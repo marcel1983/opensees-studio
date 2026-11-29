@@ -87,7 +87,6 @@ def test_the_tabs_follow_the_modelling_flow(window: MainWindow) -> None:
         "Home",
         "Define",
         "Draw",
-        "Masonry",
         "Select",
         "Assign",
         "Loads",
@@ -96,6 +95,7 @@ def test_the_tabs_follow_the_modelling_flow(window: MainWindow) -> None:
         "Design",
         "View",
         "Help",
+        "Masonry",
     ]
 
 
