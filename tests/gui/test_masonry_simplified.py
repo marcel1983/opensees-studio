@@ -47,10 +47,47 @@ def test_the_dialog_shows_every_storey_wall_and_condition(qtbot, tmp_path) -> No
     dlg.c_field.setValue(0.25)
     result = dlg.check()
     assert result is not None and result.coefficient == pytest.approx(0.25)
-    path = tmp_path / "check.md"
-    dlg.save_report(path)
-    assert path.read_text(encoding="utf-8").startswith("# Quick check of masonry walls")
     assert dlg.settings().coefficient == pytest.approx(0.25)
+
+
+@pytest.mark.gui
+def test_the_report_saves_as_pdf_html_and_markdown(qtbot, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    vm = _vm()
+    assert vm.project is not None
+    dlg = SimplifiedCheckDialog(vm.project)
+    qtbot.addWidget(dlg)
+    md = dlg.save_report(tmp_path / "check.md")
+    assert [p.name for p in md] == ["check.md", "check-plan-1.svg"]
+    text = (tmp_path / "check.md").read_text(encoding="utf-8")
+    assert text.startswith("# Quick check of masonry walls")
+    assert "(check-plan-1.svg)" in text
+    (page,) = dlg.save_report(tmp_path / "check.html")
+    assert "data:image/svg+xml;base64," in page.read_text(encoding="utf-8")
+    (pdf,) = dlg.save_report(tmp_path / "check.pdf")
+    assert pdf.read_bytes().startswith(b"%PDF") and pdf.stat().st_size > 5000
+
+
+@pytest.mark.gui
+def test_f1_help_is_usable_over_the_modal_dialog(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtWidgets import QApplication, QWidget
+
+    from opensees_studio.views.help_window import HelpController
+
+    main = QWidget()
+    qtbot.addWidget(main)
+    controller = HelpController(main)
+    vm = _vm()
+    assert vm.project is not None
+    dlg = SimplifiedCheckDialog(vm.project, main)
+    qtbot.addWidget(dlg)
+    monkeypatch.setattr(QApplication, "activeModalWidget", staticmethod(lambda: dlg))
+    controller.open_help()
+    window = controller.help_window()
+    assert window.topic_id() == "masonry.simplified_check"
+    # A child of the modal dialog is the one window the dialog does not block.
+    assert window.parentWidget() is dlg and window.isWindow()
+    dlg.done(0)
+    assert window.parentWidget() is main
 
 
 @pytest.mark.gui

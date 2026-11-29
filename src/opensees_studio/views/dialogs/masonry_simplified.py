@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core import Project
+from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.masonry.simplified import (
     REDUCED_CODES,
     SimplifiedCheck,
@@ -41,13 +42,16 @@ from opensees_studio.core.masonry.simplified import (
     SimplifiedCheckSettings,
     simplified_check,
 )
-from opensees_studio.core.masonry.simplified_report import simplified_report
+from opensees_studio.core.masonry.simplified_report import build_simplified_report
 from opensees_studio.core.seismic_codes import SEISMIC_CODES, ElfError, seismic_code
 from opensees_studio.core.units import labels_for
 from opensees_studio.views.float_field import FloatField, format_float, parse_float
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
 
+#: Save Report's file types, and the suffix each one gives a name without one.
+REPORT_FILTERS = ("PDF (*.pdf)", "HTML (*.html)", "Markdown (*.md)")
+REPORT_SUFFIXES = dict(zip(REPORT_FILTERS, (".pdf", ".html", ".md"), strict=True))
 STATUS_COLOURS = {"ok": "#2ca02c", "fails": "#d62728", "confirm": "#ff7f0e"}
 
 
@@ -78,6 +82,7 @@ class SimplifiedCheckDialog(FittedDialog):
     def __init__(self, project: Project, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Masonry Simplified Check")
+        self.setProperty(TOPIC_PROPERTY, "masonry.simplified_check")
         self._project = project
         self._loading = True
         self._result: SimplifiedCheck | None = None
@@ -398,18 +403,58 @@ class SimplifiedCheckDialog(FittedDialog):
     def _on_report(self) -> None:
         if self._result is None:
             return
-        path, _ = QFileDialog.getSaveFileName(
-            self, tr("Save Report"), "masonry-simplified-check.md", "Markdown (*.md)"
+        path, chosen = QFileDialog.getSaveFileName(
+            self,
+            tr("Save Report"),
+            "masonry-simplified-check.pdf",
+            ";;".join(REPORT_FILTERS),
         )
-        if path:
-            self.save_report(Path(path))
+        if not path:
+            return
+        target = Path(path)
+        if target.suffix.lower() not in (".pdf", ".html", ".htm", ".md"):
+            target = target.with_suffix(REPORT_SUFFIXES.get(chosen, ".pdf"))
+        try:
+            self.save_report(target)
+        except OSError as exc:
+            self.message.show_message(str(exc), "error")
+            return
+        self.message.show_message(tr("Report saved: {path}").format(path=str(target)))
 
-    def save_report(self, path: Path) -> None:
-        """Write the memory of the check to ``path``, in the interface language."""
+    def save_report(self, path: Path) -> list[Path]:
+        """Write the memory to ``path`` (PDF, HTML or Markdown by its suffix).
+
+        The memory is in the interface language, with the project's data, the
+        plan of every storey and the summary of the walls. Markdown saves each
+        plan as an SVG beside it (``<stem>-plan-<n>.svg``). Returns every file
+        written.
+        """
         assert self._result is not None
         language = "es" if current_language() == "es" else "en"
-        text = simplified_report(self._result, self.settings(), self._project.meta.units, language)
-        path.write_text(text, encoding="utf-8")
+        report = build_simplified_report(
+            self._result,
+            self.settings(),
+            self._project.meta.units,
+            language,
+            walls=self._project.masonry_walls,
+            meta=self._project.meta,
+        )
+        suffix = path.suffix.lower()
+        if suffix == ".pdf":
+            from opensees_studio.views.report_pdf import write_pdf
+
+            return [write_pdf(report.html(), path)]
+        if suffix in (".html", ".htm"):
+            path.write_text(report.html(), encoding="utf-8")
+            return [path]
+        prefix = f"{path.stem}-"
+        written = [path]
+        for figure in report.figures:
+            image = path.with_name(prefix + figure.name)
+            image.write_text(figure.svg, encoding="utf-8")
+            written.append(image)
+        path.write_text(report.markdown(prefix), encoding="utf-8")
+        return written
 
 
 __all__ = ["SimplifiedCheckDialog"]

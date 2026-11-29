@@ -172,3 +172,31 @@ def test_the_report_in_both_languages(language: str, title: str) -> None:
     if language == "es":
         assert "Cumple" in text and "Met" not in text
         assert "zona C, suelo II, menos de 4 m, piezas macizas" in text
+
+
+def test_the_full_memory_has_the_project_the_plans_and_the_summary() -> None:
+    from opensees_studio.core.masonry.simplified_report import build_simplified_report
+    from opensees_studio.core.project import ProjectMeta
+
+    walls = _rnc07_example()
+    settings = SimplifiedCheckSettings(floor_areas_m2=[63.0, 63.0])
+    result = simplified_check(walls, settings)
+    meta = ProjectMeta(name="Ejemplo I", author="Marcel")
+    report = build_simplified_report(result, settings, language="es", walls=walls, meta=meta)
+    assert [f.name for f in report.figures] == ["plan-1.svg", "plan-2.svg"]
+    assert report.figures[0].svg.startswith("<svg")
+    assert "#d62728" in report.figures[0].svg  # a wall over its strength, in red
+    md = report.markdown("casa-")
+    assert "| Nombre | Ejemplo I |" in md and "| Autor | Marcel |" in md
+    assert "![Planta del entrepiso 1 (base 0 m)](casa-plan-1.svg)" in md
+    assert "## Resumen por entrepiso y dirección" in md
+    assert "kN" in md and "e+0" not in md  # forces in kN, not 2.676e+05 N
+    page = report.html()
+    assert page.count("data:image/svg+xml;base64,") == 2
+    assert "class='fails'" in page and "<h2>Conclusión</h2>" in page
+
+
+def test_a_tiny_eccentricity_reads_zero() -> None:
+    result = simplified_check(_box(), SimplifiedCheckSettings(coefficient=0.3))
+    texts = [c.message for c in result.conditions if c.key == "eccentricity"]
+    assert texts and all("e-1" not in t for t in texts)

@@ -238,7 +238,7 @@ TEMPLATES = {
 
 
 def _g(value: float) -> str:
-    return f"{value:.4g}"
+    return f"{0.0 if abs(value) < 1e-9 else value:.4g}"
 
 
 @dataclass(frozen=True)
