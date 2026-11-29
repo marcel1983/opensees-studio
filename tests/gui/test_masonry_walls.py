@@ -290,3 +290,27 @@ def test_a_click_picks_the_wall_under_it(qtbot) -> None:  # type: ignore[no-unty
     assert wall_at(screen, project, 125.0, 300.0) == 1  # type: ignore[arg-type]
     assert wall_at(screen, project, 125.0, 262.0) == 2  # type: ignore[arg-type]  # 2 px off
     assert wall_at(screen, project, 125.0, 280.0) is None  # type: ignore[arg-type]
+
+
+@pytest.mark.gui
+def test_edit_delete_also_deletes_the_selected_walls(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.views.main_window import MainWindow
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.files.new_blank()
+    vm = window._vm
+    project = vm.project
+    assert project is not None
+    vm.apply_command(
+        SetMasonryWallsCommand(vm, [_wall(1), _wall(2, start=(0.0, 4.0), end=(5.0, 4.0))])
+    )
+    delete = window.action("edit.delete")
+    assert not delete.isEnabled()
+    window.masonry.toggle(2)
+    assert delete.isEnabled()
+    delete.trigger()
+    assert [w.id for w in project.masonry_walls] == [1]
+    assert window.masonry.selected == set() and not delete.isEnabled()
+    vm.undo_stack.undo()
+    assert len(project.masonry_walls) == 2

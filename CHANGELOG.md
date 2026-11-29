@@ -44,7 +44,8 @@ refused instead of silently downgraded).
   code puts each column and beam, why, and the clause; the code's warnings show
   under them.
 - **Masonry → Select Walls** picks walls in the viewport, and Move, Replicate
-  and Delete Walls act on them with their doors and windows, one undo step each.
+  and Delete Walls act on them with their doors and windows, one undo step each;
+  Edit → Delete (Del) deletes the selected walls too.
 
 ## [0.0.80] - 2026-11-25
 

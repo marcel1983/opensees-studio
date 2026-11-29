@@ -288,7 +288,9 @@ class MainWindow(QMainWindow):
         #: Assign → Frame: section, material, formulation, frame member options.
         self.joints = JointsController(shell)
         self.model_tools = ModelToolsController(
-            shell, select_rows=lambda nodes, elements: self._select_report_row(nodes, elements)
+            shell,
+            select_rows=lambda nodes, elements: self._select_report_row(nodes, elements),
+            walls=lambda: self.masonry,
         )
         self.exports = ExportsController(
             shell,
@@ -2360,6 +2362,8 @@ class MainWindow(QMainWindow):
         has_rs = isinstance(self.results.latest, ResponseSpectrumResults)
         n_sel = len(self._canvas.selection.nodes)
         has_series = has_project and bool(self._vm.project and self._vm.project.time_series)
+        walls = bool(getattr(self, "masonry", None) and self.masonry.selected)
+        self.action("edit.delete").setEnabled(has_project and (has_selection or walls))
         self._actions.refresh(
             ActionState(
                 has_project=has_project,

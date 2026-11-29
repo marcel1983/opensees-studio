@@ -6,7 +6,9 @@
   viewport (``views.tools.select_walls``); the walls chosen are
   :attr:`MasonryController.selected`, drawn in the selection colour.
 * Move, Replicate and Delete Walls act on that selection, each in one undo
-  step (``core.masonry.edit``).
+  step (``core.masonry.edit``). Edit → Delete (Del) deletes the selected
+  walls too, with the joints and elements selected
+  (``ModelToolsController.delete_selection``).
 
 Draw Wall is ``DrawingController.draw_wall``, a tool of the window's tool group.
 """
@@ -206,6 +208,7 @@ class MasonryController(QObject):
 
     def _show(self) -> None:
         self._shell.canvas().set_masonry_selection(self.selected)
+        self._shell.refresh_actions()  # Edit → Delete follows the walls too
 
     def _summary(self) -> str:
         if not self.selected:
