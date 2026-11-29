@@ -316,6 +316,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_move_walls": "masonry.select_walls",
     "_act_replicate_walls": "masonry.select_walls",
     "_act_delete_walls": "masonry.select_walls",
+    "_act_simplified_check": "masonry.simplified_check",
     # ── Define ──────────────────────────────────────────────────────
     "_act_grid": "define.grid",
     "_act_grid_wizard": "define.grid_wizard",
