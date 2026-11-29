@@ -287,10 +287,14 @@ def _dalas(wall: MasonryWall, code: MasonryCode, per_m: float, tol: float) -> li
         )
 
     def add(h: float, s0: float, s1: float, reason: str) -> None:
-        for z, b0, b1, reasons in beams:
+        for i, (z, b0, b1, reasons) in enumerate(beams):
             if abs(z - h) <= merge and b0 <= s0 + tol and b1 >= s1 - tol:
                 if reason not in reasons:
                     reasons.append(reason)
+                if reasons[0] == DALA_SPACING:
+                    # An intermediate beam this close to a lintel or a sill moves
+                    # to it: the opening's edge is what must be confined.
+                    beams[i] = (h, b0, b1, reasons)
                 return
         beams.append((h, s0, s1, [reason]))
 

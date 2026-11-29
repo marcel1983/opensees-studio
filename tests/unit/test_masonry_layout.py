@@ -198,6 +198,15 @@ def test_a_window_gets_a_lintel_and_a_sill() -> None:
     assert opening_beams == pytest.approx([0.9, 1.9])
 
 
+def test_an_intermediate_beam_next_to_a_sill_moves_to_the_sill() -> None:
+    # 2.7 m tall: the intermediate beam is at 1.35, 0.15 under the sill at 1.5.
+    wall = _wall(height=2.7, openings=[Opening(x=2.0, width=1.0, height=0.6, sill=1.5)])
+    layout = plan_confinement([wall], MP001)
+    levels = [(d.z, d.s0, d.s1, d.reasons) for d in layout.dalas]
+    assert (1.5, 0.0, 7.0, (lay.DALA_SPACING, lay.OPENING)) in levels
+    assert all(abs(d.z - 1.35) > 1e-9 for d in layout.dalas)
+
+
 def test_an_opening_up_to_the_top_shares_the_top_beam() -> None:
     wall = _wall(openings=[Opening(kind="door", x=2.0, width=1.0, height=2.4)])
     layout = plan_confinement([wall], MP001)
