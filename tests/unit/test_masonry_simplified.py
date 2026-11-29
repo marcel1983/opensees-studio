@@ -42,12 +42,12 @@ def test_a_box_by_hand() -> None:
     settings = SimplifiedCheckSettings(coefficient=0.3)
     result = simplified_check(_box(), settings)
     (storey,) = result.storeys
-    # W: slab 4.7 kPa × 48 m², plus half of 28 m × 0.15 m × 2.5 m × 18 kN/m³.
+    # W: roof slab 4.0 + 0.4 kPa × 48 m², plus half of 28 m × 0.15 m × 2.5 m × 18 kN/m³.
     walls = 18.0 * 0.15 * 28.0 * 2.5
-    weight = (4.7 * 48.0 + 0.5 * walls) * KN
+    weight = (4.4 * 48.0 + 0.5 * walls) * KN
     assert result.total_weight == pytest.approx(weight)
     assert result.base_shear == pytest.approx(0.3 * weight)
-    shear = 1.1 * 0.3 * weight
+    shear = 0.3 * weight  # load factor 1.0 (RNC-07 Art. 15, C4u)
     assert storey.shear == pytest.approx(shear)
     x = storey.in_direction(0)
     assert sorted(w.wall_id for w in x) == [1, 3]
@@ -84,9 +84,52 @@ def test_the_units_of_the_project_do_not_change_the_ratios() -> None:
 
 
 def test_the_seismic_code_gives_the_coefficient() -> None:
-    result = simplified_check(_box(), SimplifiedCheckSettings())
-    assert result.coefficient > 0.0
+    result = simplified_check(_box(), SimplifiedCheckSettings(reduced_coefficient=False))
+    assert result.coefficient == pytest.approx(0.45)  # RNC-07 Ec. 3 minimum S a0
     assert result.base_shear == pytest.approx(sum(s.force for s in result.storeys))
+
+
+def _rnc07_example() -> list[MasonryWall]:
+    """RNC-07 Anexo D, Ejemplo I: 9 × 7 m, two storeys of 2.5 m, load-bearing walls 1 to 4."""
+    plan = [((x, 0.0), (x, 2.5)) for x in (0.0, 9.0)]
+    plan += [((x, 4.5), (x, 7.0)) for x in (0.0, 9.0)]
+    plan += [(a, b) for y in (0.0, 7.0) for a, b in (((0, y), (1.5, y)), ((7.5, y), (9, y)))]
+    plan += [((3.0, y), (6.0, y)) for y in (0.0, 7.0)]
+    plan += [((x, 0.0), (x, 1.5)) for x in (3.0, 6.0)]
+    plan += [((x, 5.5), (x, 7.0)) for x in (3.0, 6.0)]
+    return [
+        MasonryWall(id=i + 1, start=a, end=b, height=2.5, thickness=0.15, base=z)
+        for i, (z, (a, b)) in enumerate((z, ab) for z in (0.0, 2.5) for ab in plan)
+    ]
+
+
+@pytest.mark.parametrize(("hollow", "c"), [(False, 0.31), (True, 0.42)])
+def test_the_rnc07_example_takes_the_reduced_coefficient(hollow: bool, c: float) -> None:
+    # Managua: zone C (a0 0.3), soil II, Group B, 5 m tall (RNC-07 Anexo D p. 131-132).
+    settings = SimplifiedCheckSettings(hollow_pieces=hollow, floor_areas_m2=[63.0, 63.0])
+    result = simplified_check(_rnc07_example(), settings)
+    assert result.coefficient == pytest.approx(c)
+    assert "Tabla 3" in result.code_note
+    assert result.base_shear == pytest.approx(c * result.total_weight)
+    roof, first = result.storeys[1], result.storeys[0]
+    # Ec. 11: Fi proportional to Wi hi.
+    assert roof.force / first.force == pytest.approx(roof.weight * 5.0 / (first.weight * 2.5))
+    assert first.shear == pytest.approx(result.base_shear)
+    assert result.method_applies
+
+
+def test_the_reduced_coefficients_of_tabla_3() -> None:
+    from opensees_studio.core.rnc07 import Rnc07Error, reduced_coefficient
+
+    assert reduced_coefficient("C", "II", 3.0, hollow=False)[0] == 0.30
+    assert reduced_coefficient("C", "II", 4.0, hollow=False)[0] == 0.31
+    assert reduced_coefficient("B", "III", 7.0, hollow=True)[0] == 0.48
+    assert reduced_coefficient("A", "I", 5.0, hollow=True, group="A")[0] == pytest.approx(0.12)
+    assert reduced_coefficient("C", "II", 2.8, hollow=False, rigid=False)[0] == 0.47
+    flexible = reduced_coefficient("C", "II", 5.0, hollow=False, rigid=False, a0=0.3)
+    assert flexible[0] == pytest.approx(0.45)  # Ec. 8, a0 S
+    with pytest.raises(Rnc07Error, match="12 m"):
+        reduced_coefficient("C", "II", 12.5, hollow=False)
 
 
 def test_conditions_of_the_method() -> None:
@@ -121,10 +164,11 @@ def test_settings_save_nothing_when_default() -> None:
 
 @pytest.mark.parametrize(("language", "title"), [("en", "Quick check"), ("es", "Revisión rápida")])
 def test_the_report_in_both_languages(language: str, title: str) -> None:
-    settings = SimplifiedCheckSettings(coefficient=0.3)
+    settings = SimplifiedCheckSettings()
     text = simplified_report(simplified_check(_box(), settings), settings, language=language)
     assert text.startswith(f"# {title}")
     assert "12.4.3.2.1" in text
     assert "Wall 1" in text
     if language == "es":
         assert "Cumple" in text and "Met" not in text
+        assert "zona C, suelo II, menos de 4 m, piezas macizas" in text

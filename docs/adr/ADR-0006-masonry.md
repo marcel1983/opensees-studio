@@ -80,8 +80,9 @@ as `views/canvas3d/masonry_layer.py`, drawn apart from the elements, with their
 names) · **M3 simplified method** (Masonry → Simplified Check,
 `core.masonry.simplified`: the NTC-M 2023 simplified method of 12.3.2.4 with
 FR, v'm and FAE, used whatever the masonry code of the project, since MP-001
-has no simplified method of its own; the storey shears come from the seismic
-codes of `SEISMIC_CODES` on weights taken from the walls, because a masonry
+has no simplified method of its own; the storey shears come from the reduced
+coefficients of RNC-07 Art. 31 (Tabla 3, `core.rnc07.reduced_coefficient`) or
+the seismic codes of `SEISMIC_CODES`, on weights taken from the walls, because a masonry
 project need not have joints; its data are `Project.masonry_check`, left out
 of the fingerprint, and the memory is Markdown in English or Spanish) ·
 M4 generated analysis model (wide column by default, shells as an option) ·

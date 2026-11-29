@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 
 from opensees_studio.core import Project
 from opensees_studio.core.masonry.simplified import (
+    REDUCED_CODES,
     SimplifiedCheck,
     SimplifiedCheckError,
     SimplifiedCheckSettings,
@@ -108,6 +109,7 @@ class SimplifiedCheckDialog(FittedDialog):
         self.gamma_field = field(settings.unit_weight_kn_m3, "kN/m³")
         self.dead_field = field(settings.floor_dead_kpa, "kPa", 0.0)
         self.live_field = field(settings.floor_live_kpa, "kPa", 0.0)
+        self.roof_live_field = field(settings.roof_live_kpa, "kPa", 0.0)
         self.factor_field = field(settings.load_factor, "")
         self.areas_edit = QLineEdit("; ".join(format_float(a) for a in settings.floor_areas_m2))
         self.areas_edit.setPlaceholderText("Plan rectangle of the walls")
@@ -120,7 +122,8 @@ class SimplifiedCheckDialog(FittedDialog):
         form.addRow("FR:", self.fr_field)
         form.addRow("Masonry unit weight:", self.gamma_field)
         form.addRow("Floor dead load:", self.dead_field)
-        form.addRow("Instantaneous live load:", self.live_field)
+        form.addRow("Floor live load with earthquake:", self.live_field)
+        form.addRow("Roof live load with earthquake:", self.roof_live_field)
         form.addRow("Floor areas [m²]:", self.areas_edit)
         form.addRow("Seismic load factor:", self.factor_field)
         form.addRow(self.rigid_check)
@@ -133,6 +136,16 @@ class SimplifiedCheckDialog(FittedDialog):
             self.code_combo.addItem(code.label, key)
         self.code_combo.setCurrentIndex(max(self.code_combo.findData(settings.seismic_code), 0))
         self.code_combo.currentIndexChanged.connect(self._refresh)
+        self.reduced_check = QCheckBox("Reduced coefficient of the simplified method")
+        self.reduced_check.setToolTip(
+            "RNC-07 Art. 31, Tabla 3: c_R by zone, soil, height and kind of piece; it "
+            "already holds the reductions for ductility and overstrength."
+        )
+        self.reduced_check.setChecked(settings.reduced_coefficient)
+        self.reduced_check.toggled.connect(self._refresh)
+        self.hollow_check = QCheckBox("Hollow pieces")
+        self.hollow_check.setChecked(settings.hollow_pieces)
+        self.hollow_check.toggled.connect(self._refresh)
         self.a0_field = field(settings.a0, "g")
         self.soil_edit = QLineEdit(settings.soil)
         self.soil_edit.textChanged.connect(self._refresh)
@@ -147,6 +160,8 @@ class SimplifiedCheckDialog(FittedDialog):
         self.manual_check.toggled.connect(self._refresh)
         self.c_field = field(settings.coefficient or 0.3, "")
         qform.addRow("Seismic code:", self.code_combo)
+        qform.addRow(self.reduced_check)
+        qform.addRow(self.hollow_check)
         qform.addRow("a0:", self.a0_field)
         qform.addRow("Soil:", self.soil_edit)
         qform.addRow("Group / category:", self.group_edit)
@@ -232,11 +247,14 @@ class SimplifiedCheckDialog(FittedDialog):
                 unit_weight_kn_m3=self.gamma_field.value(),
                 floor_dead_kpa=self.dead_field.value(),
                 floor_live_kpa=self.live_field.value(),
+                roof_live_kpa=self.roof_live_field.value(),
                 floor_areas_m2=areas,
                 load_factor=self.factor_field.value(),
                 rigid_floors=self.rigid_check.isChecked(),
                 seismic_code=self.code_combo.currentData(),
                 coefficient=self.c_field.value() if self.manual_check.isChecked() else None,
+                reduced_coefficient=self.reduced_check.isChecked(),
+                hollow_pieces=self.hollow_check.isChecked(),
                 a0=self.a0_field.value(),
                 soil=self.soil_edit.text().strip(),
                 importance_class=self.group_edit.text().strip(),
@@ -255,15 +273,20 @@ class SimplifiedCheckDialog(FittedDialog):
 
     # ── the check ───────────────────────────────────────────────────
     def _sync_fields(self) -> None:
-        code = seismic_code(self.code_combo.currentData())
-        a0 = code.hazard == "a0"
+        key = self.code_combo.currentData()
+        a0 = seismic_code(key).hazard == "a0"
         manual = self.manual_check.isChecked()
+        has_table = key in REDUCED_CODES and not manual
+        self.reduced_check.setEnabled(has_table)
+        reduced = has_table and self.reduced_check.isChecked()
+        self.hollow_check.setEnabled(reduced)
         for widget in (self.a0_field, self.soil_edit):
             widget.setEnabled(a0 and not manual)
         for widget in (self.sds_field, self.sd1_field):
             widget.setEnabled(not a0 and not manual)
-        for widget in (self.group_edit, self.r_field, self.period_field):
-            widget.setEnabled(not manual)
+        self.group_edit.setEnabled(not manual)
+        for widget in (self.r_field, self.period_field):
+            widget.setEnabled(not manual and not reduced)
         self.c_field.setEnabled(manual)
 
     def _refresh(self, *_args: object) -> None:

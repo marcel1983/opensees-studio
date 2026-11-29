@@ -3,13 +3,17 @@
 Masonry → Simplified Check runs it on the project's walls, before (or without)
 any analysis model. It follows NTC-Mampostería 2023 (CDMX) 12.3.2.4 for Type II
 buildings (1.6.1) and the shear strength of 12.4.3 (confined) and 12.5.4
-(reinforced); the seismic forces come from the static method of a code of
-:mod:`core.seismic_codes` (RNC-07 by default), as Marcel chose (2026-11-29).
+(reinforced), as Marcel chose (2026-11-29). The seismic coefficient is the
+reduced one of RNC-07's own simplified method (Art. 31, Tabla 3:
+``core.rnc07.reduced_coefficient``) by default, or the static method of a code
+of :mod:`core.seismic_codes`, or a c given by hand; the forces follow
+``Fi = c Wi hi ΣW / ΣWh`` (RNC-07 Ec. 11) or the code's own distribution.
 
 * **Storeys** — the walls are grouped by their base: one storey per base
   elevation, lowest first. A storey's floor is at the highest top of its walls.
 * **Weights** — each floor carries its own load (dead plus the instantaneous
-  live load, per area, times the floor area: by default the plan rectangle of
+  live load with the earthquake, the roof's on the top floor, per area, times
+  the floor area: by default the plan rectangle of
   the walls of the storey below it) and half the weight of the walls under and
   over it. The seismic code shares ``c W`` among the floors; the storey shear
   is the sum of the forces above it times the load factor.
@@ -42,6 +46,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat
 
+from opensees_studio.core import rnc07
 from opensees_studio.core._base import omit_when_default
 from opensees_studio.core.masonry.walls import MasonryWall
 from opensees_studio.core.seismic_codes import ElfError, ElfParameters, seismic_code
@@ -92,17 +97,25 @@ class SimplifiedCheckSettings(BaseModel):
     """Weight of the masonry with its plaster, kN/m³."""
     floor_dead_kpa: NonNegativeFloat = 4.0
     """Dead load of every floor and the roof, kPa (slab, finishes, ceiling)."""
-    floor_live_kpa: NonNegativeFloat = 0.7
-    """Instantaneous live load, kPa (RNC-07 CVR residential 80 kg/m²)."""
+    floor_live_kpa: NonNegativeFloat = 0.8
+    """Live load with the earthquake on the floors, kPa (RNC-07 Tabla 1, housing: 80 kg/m²)."""
+    roof_live_kpa: NonNegativeFloat = 0.4
+    """Live load with the earthquake on the roof, kPa (RNC-07 Tabla 1, roof slab: 40 kg/m²)."""
     floor_areas_m2: list[PositiveFloat] = Field(default_factory=list)
     """Floor area per storey, lowest first; missing ones are the plan rectangle."""
-    load_factor: PositiveFloat = 1.1
-    """Factor on the seismic storey shear (NTC Criterios 3.4: 1.1)."""
+    load_factor: PositiveFloat = 1.0
+    """Factor on the seismic storey shear: 1.0 in RNC-07 (Art. 15, C4u) and the
+    other seismic codes here; the NTC Criterios ask 1.1 for Type II."""
     rigid_floors: bool = True
     """Slabs that tie the walls (12.3.2.4.2 a); off for a light roof."""
     seismic_code: str = "rnc07"
     coefficient: PositiveFloat | None = None
     """A seismic coefficient c given by hand, instead of the code's."""
+    reduced_coefficient: bool = True
+    """Take the code's reduced coefficient of its simplified method where it has
+    one (RNC-07 Art. 31, Tabla 3) instead of its static method."""
+    hollow_pieces: bool = False
+    """Hollow pieces (Tabla 3 of RNC-07 has a column for them)."""
     a0: PositiveFloat = 0.3
     soil: str = "II"
     importance_class: str = "B"
@@ -119,11 +132,14 @@ class SimplifiedCheckSettings(BaseModel):
         "unit_weight_kn_m3",
         "floor_dead_kpa",
         "floor_live_kpa",
+        "roof_live_kpa",
         "floor_areas_m2",
         "load_factor",
         "rigid_floors",
         "seismic_code",
         "coefficient",
+        "reduced_coefficient",
+        "hollow_pieces",
         "a0",
         "soil",
         "importance_class",
@@ -316,6 +332,7 @@ def simplified_check(
     stress = settings.vm_mpa * 1e6 / newtons_per_unit(units) * m**2
     gamma = settings.unit_weight_kn_m3 * kn * m**3
     floor_load = (settings.floor_dead_kpa + settings.floor_live_kpa) * kn * m**2
+    roof_load = (settings.floor_dead_kpa + settings.roof_live_kpa) * kn * m**2
     bases = _storey_bases(walls, tol)
     groups = [[w for w in walls if abs(w.base - b) <= tol] for b in bases]
 
@@ -330,19 +347,29 @@ def simplified_check(
             areas.append((x1 - x0) * (y1 - y0))
     weights = []
     for k in range(len(groups)):
-        above = wall_weight[k + 1] if k + 1 < len(groups) else 0.0
-        weights.append(floor_load * areas[k] + 0.5 * wall_weight[k] + 0.5 * above)
+        roof = k + 1 == len(groups)
+        above = 0.0 if roof else wall_weight[k + 1]
+        load = roof_load if roof else floor_load
+        weights.append(load * areas[k] + 0.5 * wall_weight[k] + 0.5 * above)
     floors = [max(w.top for w in g) for g in groups]
     lowest = bases[0]
     heights = [f - lowest for f in floors]
 
     params = settings.elf_parameters()
-    if settings.coefficient is not None:
-        c = settings.coefficient
+    reduced = (
+        settings.coefficient is None
+        and settings.reduced_coefficient
+        and settings.seismic_code in REDUCED_CODES
+    )
+    if settings.coefficient is not None or reduced:
+        if settings.coefficient is not None:
+            c = settings.coefficient
+            note = f"c = {c:.4g} given by hand"
+        else:
+            c, note = _rnc07_reduced(settings, heights[-1] * m)
         total = float(sum(weights))
         moments = [w * h for w, h in zip(weights, heights, strict=True)]
         forces = [c * total * s / sum(moments) for s in moments]
-        note = f"c = {c:.4g} given by hand"
     else:
         code = seismic_code(params.code)
         code.check_hazard(params)
@@ -409,6 +436,26 @@ def simplified_check(
     result = SimplifiedCheck(note, c, total_weight, base_shear, storeys)
     result.conditions = _conditions(groups, storeys, areas, heights, settings, m)
     return result
+
+
+#: Seismic codes with reduced coefficients for their own simplified method.
+REDUCED_CODES = frozenset({"rnc07"})
+
+
+def _rnc07_reduced(settings: SimplifiedCheckSettings, height_m: float) -> tuple[float, str]:
+    """c_R of RNC-07 Art. 31 for a building ``height_m`` tall."""
+    try:
+        return rnc07.reduced_coefficient(
+            rnc07.zone_for_a0(settings.a0),
+            settings.soil,
+            height_m,
+            hollow=settings.hollow_pieces,
+            group=settings.importance_class,
+            rigid=settings.rigid_floors,
+            a0=settings.a0,
+        )
+    except rnc07.Rnc07Error as exc:
+        raise SimplifiedCheckError(str(exc)) from exc
 
 
 def project_simplified_check(project: Project) -> SimplifiedCheck:

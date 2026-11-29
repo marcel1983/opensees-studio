@@ -25,7 +25,9 @@ refused instead of silently downgraded).
 - **Masonry → Simplified Check**: the quick check of the walls with the
   simplified method of the NTC-Mampostería 2023 (12.3.2.4). The weight of each
   floor comes from the slab loads and the walls, the storey shears from the
-  seismic code you pick (RNC-07 by default) or a coefficient of your own, and
+  reduced coefficients of the RNC-07 simplified method (Art. 31, Tabla 3, by
+  zone, soil, height and solid or hollow pieces), the static method of a
+  seismic code, or a coefficient of your own, and
   each wall takes its share by effective area (FAE) against
   VmR = FR (0.5 v'm AT + 0.3 P) ≤ 1.5 FR v'm AT. It shows a table per storey and
   direction, every wall, and the conditions of the method with their clause

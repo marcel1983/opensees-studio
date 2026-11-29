@@ -55,7 +55,8 @@ _ES = {
     "fr": "FR",
     "unit_weight": "Peso volumétrico de la mampostería",
     "dead": "Carga muerta de piso",
-    "live": "Carga viva instantánea",
+    "live": "Carga viva de piso con sismo",
+    "roof_live": "Carga viva de azotea con sismo",
     "load_factor": "Factor de carga del sismo",
     "c": "Coeficiente sísmico c",
     "total_weight": "Peso total W",
@@ -119,13 +120,37 @@ _EN = {
     "fr": "FR",
     "unit_weight": "Unit weight of the masonry",
     "dead": "Floor dead load",
-    "live": "Instantaneous live load",
+    "live": "Floor live load with earthquake",
+    "roof_live": "Roof live load with earthquake",
     "load_factor": "Load factor of the earthquake",
     "c": "Seismic coefficient c",
     "total_weight": "Total weight W",
     "base_shear": "Base shear c·W",
     "templates": {},
 }
+
+
+#: The words of a coefficient's note (``core.rnc07.reduced_coefficient``) in Spanish.
+_NOTE_ES = (
+    ("given by hand", "dado a mano"),
+    ("without a rigid diaphragm", "sin diafragma rígido"),
+    ("no rigid diaphragm", "sin diafragma rígido"),
+    ("less than 4 m", "menos de 4 m"),
+    ("4 to 7 m", "entre 4 y 7 m"),
+    ("7 to 13 m", "entre 7 y 13 m"),
+    ("solid pieces", "piezas macizas"),
+    ("hollow pieces", "piezas huecas"),
+    ("Group A x 1.5", "Grupo A × 1.5"),
+    ("zone", "zona"),
+    ("soil", "suelo"),
+)
+
+
+def _note(note: str, language: str) -> str:
+    if language == "es":
+        for en, es in _NOTE_ES:
+            note = note.replace(en, es)
+    return note
 
 
 def _f(value: float) -> str:
@@ -158,6 +183,7 @@ def simplified_report(
             [str(t["unit_weight"]), f"{settings.unit_weight_kn_m3:g} kN/m³"],
             [str(t["dead"]), f"{settings.floor_dead_kpa:g} kPa"],
             [str(t["live"]), f"{settings.floor_live_kpa:g} kPa"],
+            [str(t["roof_live"]), f"{settings.roof_live_kpa:g} kPa"],
             [str(t["load_factor"]), f"{settings.load_factor:g}"],
         ],
     )
@@ -165,7 +191,7 @@ def simplified_report(
     out += _table(
         ["", ""],
         [
-            [str(t["c"]), f"{_f(result.coefficient)} ({result.code_note})"],
+            [str(t["c"]), f"{_f(result.coefficient)} ({_note(result.code_note, language)})"],
             [str(t["total_weight"]), f"{_f(result.total_weight)} {force}"],
             [str(t["base_shear"]), f"{_f(result.base_shear)} {force}"],
         ],

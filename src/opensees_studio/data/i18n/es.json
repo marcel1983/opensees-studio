@@ -2667,5 +2667,10 @@
  "A light (flexible) roof or floor: the simplified method does not apply.": "Techo o piso liviano (flexible): el método simplificado no se aplica.",
  "At least 75 % of the vertical load on walls continuous from the foundation.": "Al menos 75 % de la carga vertical en muros continuos desde la cimentación.",
  "Rooms about rectangular, short side at most 4 m.": "Áreas internas aproximadamente rectangulares, lado corto de 4 m a lo sumo.",
- "A stair or roof room at most 15 % of the top floor.": "Cubo de escaleras o cuarto de azotea de 15 % del área de la planta alta a lo sumo."
+ "A stair or roof room at most 15 % of the top floor.": "Cubo de escaleras o cuarto de azotea de 15 % del área de la planta alta a lo sumo.",
+ "Floor live load with earthquake": "Carga viva de piso con sismo",
+ "Roof live load with earthquake": "Carga viva de azotea con sismo",
+ "Reduced coefficient of the simplified method": "Coeficiente reducido del método simplificado",
+ "RNC-07 Art. 31, Tabla 3: c_R by zone, soil, height and kind of piece; it already holds the reductions for ductility and overstrength.": "RNC-07 Art. 31, Tabla 3: c_R según zona, suelo, altura y tipo de pieza; ya incluye las reducciones por ductilidad y sobrerresistencia.",
+ "Hollow pieces": "Piezas huecas"
 }
