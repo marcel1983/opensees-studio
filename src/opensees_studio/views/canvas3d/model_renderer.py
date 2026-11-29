@@ -72,6 +72,7 @@ from opensees_studio.core.units import UnitConverter
 from opensees_studio.core.view_settings import ViewSettings
 from opensees_studio.diagnostics.performance import perf
 from opensees_studio.services.deformation import DeformationSource
+from opensees_studio.views.canvas3d.masonry_layer import add_masonry_actors
 from opensees_studio.views.canvas3d.style import RenderStyle, legible
 from opensees_studio.views.canvas3d.support_glyphs import (
     N_COLOR_SLOTS,
@@ -477,6 +478,8 @@ class ModelRenderer:
         if self._settings.show_grids:
             self._timed_build("grid", self._build_grid, project)
         self._timed_build("origin_triad", self._build_origin_triad, project)
+        if self._settings.show_surfaces:  # the walls stand even with no joint yet
+            self._aux_actors.extend(add_masonry_actors(self._plotter, project))
         if not project.nodes:
             return
         if self._settings.show_nodes:

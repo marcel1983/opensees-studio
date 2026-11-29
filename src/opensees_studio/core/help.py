@@ -309,6 +309,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_tool_quick_shell": "tools.quick_frame",
     "_act_tool_measure": "tools.measure_distance",
     "_act_tool_draw_shell": "tools.draw_shell",
+    "_act_tool_draw_wall": "tools.draw_wall",
     # ── Define ──────────────────────────────────────────────────────
     "_act_grid": "define.grid",
     "_act_grid_wizard": "define.grid_wizard",
@@ -321,6 +322,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_groups": "define.groups",
     "_act_joint_patterns": "define.joint_patterns",
     "_act_section_cuts": "define.section_cuts",
+    "_act_masonry_walls": "define.masonry_walls",
     "_act_assign_group": "assign.group",
     "_act_mass_source": "define.mass_source",
     "_act_seismic_loads": "define.seismic_loads",

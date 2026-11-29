@@ -48,6 +48,8 @@ WALL_END = "wall_end"
 INTERSECTION = "intersection"
 OPENING = "opening"
 CASTILLO_SPACING = "castillo_spacing"
+#: A column the engineer added (``MasonryWall.extra_castillos``); no clause.
+MANUAL = "manual"
 FLOOR_LEVEL = "floor_level"
 DALA_SPACING = "dala_spacing"
 SCOPE = "scope"
@@ -220,6 +222,8 @@ def _castillos(
     for opening in confined:
         positions.add(opening.x, OPENING)
         positions.add(opening.end, OPENING)
+    for s in wall.extra_castillos:
+        positions.add(min(max(s, 0.0), length), MANUAL)
 
     spacing = code.castillo_max_spacing_m / per_m
     placed = positions.sorted()
@@ -474,6 +478,7 @@ __all__ = [
     "FLOOR_LEVEL",
     "FREE_EDGE",
     "INTERSECTION",
+    "MANUAL",
     "OPENING",
     "SCOPE",
     "SLENDERNESS",

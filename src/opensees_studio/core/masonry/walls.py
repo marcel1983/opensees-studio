@@ -6,10 +6,12 @@ the elevation axis) to ``base + height``, ``thickness`` thick. Its doors and
 windows are :class:`Opening` rectangles in the wall's own coordinates: ``x``
 along the wall from ``start``, ``sill`` up from ``base``.
 
-Everything else of the workflow is derived from the walls, never edited by
-hand: where the confining columns (castillos) and bond beams (dalas) go
-(:mod:`.layout`), the piers between the openings, and later the analysis model,
-its groups and section cuts. Moving a window regenerates all of it.
+Everything else of the workflow is derived from the walls: where the confining
+columns (castillos) and bond beams (dalas) go (:mod:`.layout`), the piers
+between the openings, and later the analysis model, its groups and section
+cuts. Moving a window regenerates all of it. The one thing the engineer adds by
+hand is :attr:`MasonryWall.extra_castillos`: columns the code does not ask for
+(under a beam, at a change of load), which the spacing rule then counts.
 
 A wall is ``"confined"`` (confined masonry: reinforced concrete columns and
 beams cast against the wall around every panel) or ``"reinforced"``
@@ -83,9 +85,11 @@ class MasonryWall(Entity):
     """False when nothing holds the top of the wall (a fence, a parapet): its
     effective height is twice its height."""
     openings: list[Opening] = Field(default_factory=list)
+    extra_castillos: list[float] = Field(default_factory=list)
+    """Positions along the wall (from ``start``) of columns added by hand."""
 
     serialize_without_defaults = omit_when_default(
-        "base", "kind", "load_bearing", "top_braced", "openings"
+        "base", "kind", "load_bearing", "top_braced", "openings", "extra_castillos"
     )
 
     @model_validator(mode="after")
@@ -103,6 +107,9 @@ class MasonryWall(Entity):
             if opening.x < previous_end - tolerance:
                 raise ValueError(f"Openings overlap at x = {opening.x:g}.")
             previous_end = opening.end
+        for s in self.extra_castillos:
+            if not -tolerance <= s <= length + tolerance:
+                raise ValueError(f"Column at {s:g} is outside the wall (length {length:g}).")
         return self
 
     @property

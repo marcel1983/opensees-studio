@@ -113,6 +113,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_tool_draw_truss",
                     "*_act_tool_draw_shell",
                     "_act_tool_quick_shell",
+                    "_act_tool_draw_wall",
                     "_act_tool_measure",
                 ),
             ),
@@ -125,6 +126,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_truss_wizard",
                     "_act_warehouse_wizard",
                     "_act_building_wizard",
+                    "_act_masonry_walls",
                 ),
             ),
             (

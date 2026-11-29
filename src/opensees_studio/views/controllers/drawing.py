@@ -18,6 +18,7 @@ from opensees_studio.views.tools import (
     DrawNodeTool,
     DrawShellTool,
     DrawTrussTool,
+    DrawWallTool,
     MeasureDistanceTool,
     ToolController,
 )
@@ -62,6 +63,7 @@ class DrawingController(QObject):
         self.quick_frame_tool: DrawFrameTool | None = None
         self.shell_tool: DrawShellTool | None = None
         self.quick_shell_tool: DrawShellTool | None = None
+        self.wall_tool: DrawWallTool | None = None
         self.measure_tool: MeasureDistanceTool | None = None
         #: The section Draw Frame gives its frames.
         self.section_combo = QComboBox()
@@ -189,6 +191,25 @@ class DrawingController(QObject):
                 lambda msg: self._window.statusBar().showMessage(msg)
             )
         self._tools.set_active(self.quick_shell_tool)
+
+    def draw_wall(self) -> None:
+        """Tools → Draw Wall: masonry walls in plan, so only in a 3D model."""
+        project = self._vm.project
+        if project is None or project.ndm != 3:
+            self._abort()
+            if project is not None:
+                QMessageBox.information(
+                    self._window,
+                    tr("Draw Wall"),
+                    tr("Masonry walls are drawn in plan: they need a 3D model."),
+                )
+            return
+        if self.wall_tool is None or self.wall_tool.canvas is not self._shell.canvas():
+            self.wall_tool = DrawWallTool(self._shell.canvas(), self._vm, self._window)
+            self.wall_tool.statusChanged.connect(
+                lambda msg: self._window.statusBar().showMessage(msg)
+            )
+        self._tools.set_active(self.wall_tool)
 
     def measure(self) -> None:
         if self._vm.project is None:

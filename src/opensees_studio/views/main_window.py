@@ -91,6 +91,7 @@ from opensees_studio.views.controllers.imports import ImportsController
 from opensees_studio.views.controllers.joints import JointsController
 from opensees_studio.views.controllers.library import LibraryController
 from opensees_studio.views.controllers.loads import LoadsController
+from opensees_studio.views.controllers.masonry import MasonryController
 from opensees_studio.views.controllers.members import MembersController
 from opensees_studio.views.controllers.model_lock import ModelLockController
 from opensees_studio.views.controllers.model_tools import ModelToolsController
@@ -301,6 +302,7 @@ class MainWindow(QMainWindow):
             sync_actions=lambda: self._sync_grid_actions(),
         )
         self.groups = GroupsController(shell)
+        self.masonry = MasonryController(shell)
         self.imports = ImportsController(
             shell,
             confirm_discard=lambda action: self.files.confirm_discard(action),
@@ -557,6 +559,7 @@ class MainWindow(QMainWindow):
         self._act_tool_measure = QAction(
             "&Measure Distance", self, checkable=True, shortcut=QKeySequence("F7")
         )
+        self._act_tool_draw_wall = QAction("Draw &Wall", self, checkable=True)
         self._tool_group.addAction(self._act_tool_select)
         self._tool_group.addAction(self._act_tool_draw_node)
         self._tool_group.addAction(self._act_tool_draw_frame)
@@ -565,6 +568,7 @@ class MainWindow(QMainWindow):
         self._tool_group.addAction(self._act_tool_quick_shell)
         self._tool_group.addAction(self._act_tool_draw_shell)
         self._tool_group.addAction(self._act_tool_measure)
+        self._tool_group.addAction(self._act_tool_draw_wall)
 
         # Object snaps on frame members (independent checkable icons).
         self._snap_actions: dict[SnapMode, QAction] = {}
@@ -821,6 +825,7 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.truss_wizard"))
         m_define.addAction(self.action("define.warehouse_wizard"))
         m_define.addAction(self.action("define.building_wizard"))
+        m_define.addAction(self.action("define.masonry_walls"))
         m_define.addSeparator()
         m_define.addActions(
             [
@@ -1096,6 +1101,7 @@ class MainWindow(QMainWindow):
                 self._act_tool_quick_frame,
                 self._act_tool_draw_shell,
                 self._act_tool_quick_shell,
+                self._act_tool_draw_wall,
                 self._act_tool_measure,
             ]
         )
@@ -1219,6 +1225,7 @@ class MainWindow(QMainWindow):
         tb.addAction(self._act_tool_quick_frame)
         tb.addAction(self._act_tool_draw_shell)
         tb.addAction(self._act_tool_quick_shell)
+        tb.addAction(self._act_tool_draw_wall)
         tb.addAction(self._act_tool_measure)
         # The plate section Draw Shell gives its shells; shown while it is armed.
         shell_sections = tb.addWidget(self.drawing.shell_section_combo)
@@ -1536,6 +1543,7 @@ class MainWindow(QMainWindow):
         self._act_tool_quick_shell.triggered.connect(self.drawing.quick_shell)
         self._act_tool_draw_shell.triggered.connect(self.drawing.draw_shell)
         self._act_tool_measure.triggered.connect(self.drawing.measure)
+        self._act_tool_draw_wall.triggered.connect(self.drawing.draw_wall)
         for action in self._snap_actions.values():
             action.toggled.connect(self._on_snap_mode_toggled)
 
@@ -2403,6 +2411,7 @@ class MainWindow(QMainWindow):
         self._act_tool_quick_shell.setEnabled(has_project)
         self._act_tool_draw_shell.setEnabled(has_project)
         self._act_tool_measure.setEnabled(has_project)
+        self._act_tool_draw_wall.setEnabled(has_project)
         self._act_load_combinations.setEnabled(True)
         self.action("display.show_deformed").setEnabled(has_static)
         self.action("display.show_mode_shape").setEnabled(has_modal)
