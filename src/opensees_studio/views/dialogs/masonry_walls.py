@@ -126,6 +126,18 @@ class MasonryWallsDialog(FittedDialog):
             field.setSuffix(f" {length}")
         form.addRow("Base elevation:", self.base_field)
         form.addRow("Height:", self.height_field)
+        sloped = QHBoxLayout()
+        self.sloped_check = QCheckBox("Sloped top, height at the end:")
+        self.sloped_check.setToolTip(
+            "A gable or a wall under a pitched roof: the top runs straight from "
+            "Height at the start of the wall to this height at its end."
+        )
+        self.height_end_field = FloatField()
+        self.height_end_field.setRange(1e-9, 1e9)
+        self.height_end_field.setSuffix(f" {length}")
+        sloped.addWidget(self.sloped_check)
+        sloped.addWidget(self.height_end_field, 1)
+        form.addRow(sloped)
         form.addRow("Thickness:", self.thickness_field)
         self.kind_combo = QComboBox()
         self.kind_combo.addItem(tr("Confined masonry"), "confined")
@@ -197,9 +209,11 @@ class MasonryWallsDialog(FittedDialog):
             self.end_y,
             self.base_field,
             self.height_field,
+            self.height_end_field,
             self.thickness_field,
         ):
             field.valueChanged.connect(self._on_form_changed)
+        self.sloped_check.toggled.connect(self._on_sloped_toggled)
         self.name_edit.textChanged.connect(self._on_form_changed)
         self.extra_edit.textChanged.connect(self._on_form_changed)
         self.kind_combo.currentIndexChanged.connect(self._on_form_changed)
@@ -286,6 +300,8 @@ class MasonryWallsDialog(FittedDialog):
                 self.end_y,
                 self.base_field,
                 self.height_field,
+                self.sloped_check,
+                self.height_end_field,
                 self.thickness_field,
                 self.kind_combo,
                 self.load_bearing_check,
@@ -310,6 +326,9 @@ class MasonryWallsDialog(FittedDialog):
             self.end_y.setValue(wall.end[1])
             self.base_field.setValue(wall.base)
             self.height_field.setValue(wall.height)
+            self.sloped_check.setChecked(wall.sloped)
+            self.height_end_field.setValue(wall.height_end or wall.height)
+            self.height_end_field.setEnabled(wall.sloped)
             self.thickness_field.setValue(wall.thickness)
             self.kind_combo.setCurrentIndex(max(self.kind_combo.findData(wall.kind), 0))
             self.load_bearing_check.setChecked(wall.load_bearing)
@@ -355,7 +374,7 @@ class MasonryWallsDialog(FittedDialog):
             kind=kind,  # type: ignore[arg-type]
             x=x,
             width=width,
-            height=min(height, wall.height - sill),
+            height=min(height, wall.min_height - sill),
             sill=sill,
             name=name,
         )
@@ -424,6 +443,7 @@ class MasonryWallsDialog(FittedDialog):
                 end=(self.end_x.value(), self.end_y.value()),
                 base=self.base_field.value(),
                 height=self.height_field.value(),
+                height_end=self._form_height_end(),
                 thickness=self.thickness_field.value(),
                 kind=self.kind_combo.currentData(),
                 load_bearing=self.load_bearing_check.isChecked(),
@@ -433,6 +453,19 @@ class MasonryWallsDialog(FittedDialog):
             )
         except ValidationError as exc:
             raise ValueError(_validation_text(exc)) from exc
+
+    def _form_height_end(self) -> float | None:
+        if not self.sloped_check.isChecked():
+            return None
+        end = self.height_end_field.value()
+        return None if end == self.height_field.value() else end
+
+    def _on_sloped_toggled(self, on: bool) -> None:
+        self.height_end_field.setEnabled(on)
+        if on and not self._loading and self.height_end_field.value() == self.height_field.value():
+            # Start the slope somewhere visible: a gable half as tall again.
+            self.height_end_field.setValue(1.5 * self.height_field.value())
+        self._on_form_changed()
 
     def _on_form_changed(self, *_args: object) -> None:
         if self._loading or self._wall_now() is None:

@@ -2,7 +2,7 @@
 
 The tabs follow the order a model is built, SAP2000 style::
 
-    Home · Define · Draw · Select · Assign · Loads · Analyze · Results · Design · View · Help
+    Home · Define · Draw · Masonry · Select · Assign · Loads · Analyze · Results · Design · View · Help
 
 An entry names its action by the ``MainWindow`` attribute (``"_act_run"``), so a
 renamed menu label never moves a button. ``"*"`` in front marks the group's
@@ -113,7 +113,6 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_tool_draw_truss",
                     "*_act_tool_draw_shell",
                     "_act_tool_quick_shell",
-                    "_act_tool_draw_wall",
                     "_act_tool_measure",
                 ),
             ),
@@ -126,7 +125,6 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_truss_wizard",
                     "_act_warehouse_wizard",
                     "_act_building_wizard",
-                    "_act_masonry_walls",
                 ),
             ),
             (
@@ -143,6 +141,17 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                 ),
             ),
             ("Tables", ("_act_table_editing", "_act_check_duplicates")),
+        ),
+    ),
+    (
+        "masonry",
+        "Masonry",
+        (
+            ("Draw", ("*_act_tool_draw_wall", "*_act_tool_select_walls")),
+            ("Walls", ("*_act_masonry_walls",)),
+            ("Selection", ("_act_select_all_walls", "_act_clear_wall_selection")),
+            ("Edit", ("_act_move_walls", "_act_replicate_walls", "_act_delete_walls")),
+            ("Display", ("_act_vis_walls", "_act_vis_wall_labels")),
         ),
     ),
     (

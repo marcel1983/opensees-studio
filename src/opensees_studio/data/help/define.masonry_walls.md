@@ -1,12 +1,12 @@
 ---
-title: Define → Masonry Walls
+title: Masonry → Masonry Walls
 group: Define
 summary: The masonry walls with their doors and windows, and where the code confines them, and why.
-see_also: tools.draw_wall, define.storeys
+see_also: tools.draw_wall, masonry.select_walls, define.storeys
 order: 945
 ---
 
-The walls drawn with Tools → Draw Wall, or added here, and their openings. Every
+The walls drawn with Masonry → Draw Wall, or added here, and their openings. Every
 change plans the confinement again with the chosen masonry code, so the
 elevation and the table under it show at once where the confining columns
 (castillos) and bond beams (dalas) go and the rule behind each one.
@@ -18,6 +18,11 @@ elevation and the table under it show at once where the confining columns
   ends, or remove the selected one.
 - **Start X, Y** and **End X, Y** — the ends of the wall's axis in plan.
 - **Base elevation**, **Height**, **Thickness** — in the project's length unit.
+- **Sloped top** — a gable, or a wall under a pitched roof: **Height** is then
+  the height at the start of the wall and the box beside it the height at its
+  end, and the top runs straight between them. The columns reach the top where
+  they stand, the top beam follows the slope, the beams up the wall stop where
+  the wall is too low for them, and an opening must fit under the top.
 - **Kind** — confined masonry (columns and beams around every panel) or
   reinforced masonry (bars in the cells, no confining elements: nothing is
   planned for it yet).

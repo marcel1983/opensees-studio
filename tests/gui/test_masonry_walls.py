@@ -27,6 +27,9 @@ class _CanvasStub:
     def set_snap_reference(self, point: tuple[float, float, float] | None) -> None:
         self.snap_reference = point
 
+    def set_working_plane(self, plane: str, offset: float) -> None:
+        self.working_plane = (plane, offset)
+
 
 def _vm() -> ProjectViewModel:
     vm = ProjectViewModel()
@@ -172,3 +175,118 @@ def test_the_canvas_draws_panels_columns_and_beams(qtbot) -> None:  # type: igno
     meshes = masonry_meshes(project)
     assert set(meshes) == {"walls", "castillos", "dalas"}
     assert meshes["castillos"].n_lines == 3
+
+
+@pytest.mark.gui
+def test_draw_wall_draws_on_the_chosen_level(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.storeys import Storey
+
+    vm = _vm()
+    project = vm.project
+    assert project is not None
+    project.storeys.extend([Storey(id=1, name="Piso 2", elevation=3.0)])
+    canvas = _CanvasStub()
+    tool = DrawWallTool(canvas, vm)  # type: ignore[arg-type]
+    tool.activate()
+    assert canvas.working_plane == ("XY", 0.0)
+    tool.set_level(3.0)
+    assert canvas.working_plane == ("XY", 3.0)
+    tool.on_empty_clicked(0.0, 0.0, 0.0)  # a joint at another height: the level wins
+    tool.on_empty_clicked(4.0, 0.0, 7.0)
+    (wall,) = project.masonry_walls
+    assert wall.base == pytest.approx(3.0)
+    assert wall.height == pytest.approx(2.7)  # no storey above: the default
+
+
+@pytest.mark.gui
+def test_the_level_box_lists_level_0_and_the_storeys(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.masonry.geometry import drawing_levels
+    from opensees_studio.core.storeys import Storey
+
+    vm = _vm()
+    project = vm.project
+    assert project is not None
+    project.storeys.extend(
+        [Storey(id=1, name="Base", elevation=0.0), Storey(id=2, name="Piso 2", elevation=3.0)]
+    )
+    assert drawing_levels(project) == [("Base", 0.0), ("Piso 2", 3.0)]
+    project.storeys.clear()
+    assert drawing_levels(project) == [(None, 0.0)]
+
+
+@pytest.mark.gui
+def test_the_dialog_slopes_the_top_of_a_wall(qtbot) -> None:  # type: ignore[no-untyped-def]
+    vm = _vm()
+    project = vm.project
+    assert project is not None
+    project.masonry_walls.append(_wall())
+    dlg = MasonryWallsDialog(project)
+    qtbot.addWidget(dlg)
+    dlg.sloped_check.setChecked(True)
+    dlg.height_end_field.setValue(4.0)
+    (wall,) = dlg.walls()
+    assert wall.sloped and wall.height_end == pytest.approx(4.0)
+    tops = [d for d in dlg.layout_plan().dalas if d.z_end is not None]
+    assert len(tops) == 1 and tops[0].z_end == pytest.approx(4.0)
+    dlg.sloped_check.setChecked(False)
+    assert dlg.walls()[0].height_end is None
+
+
+@pytest.mark.gui
+def test_select_move_replicate_and_delete_walls(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.views.dialogs.masonry_offset import WallOffsetDialog
+    from opensees_studio.views.main_window import MainWindow
+
+    window = MainWindow()
+    qtbot.addWidget(window)
+    window.files.new_blank()
+    vm = window._vm
+    project = vm.project
+    assert project is not None
+    vm.apply_command(
+        SetMasonryWallsCommand(vm, [_wall(1), _wall(2, start=(0.0, 4.0), end=(5.0, 4.0))])
+    )
+    masonry = window.masonry
+    masonry.toggle(2)
+    assert masonry.selected == {2}
+    monkeypatch.setattr(WallOffsetDialog, "exec", lambda self: 1)
+    monkeypatch.setattr(WallOffsetDialog, "offset", lambda self: (1.0, 0.0, 0.0))
+    monkeypatch.setattr(WallOffsetDialog, "n_copies", lambda self: 2)
+    masonry.move_walls()
+    assert project.masonry_walls[1].start == (1.0, 4.0)
+    masonry.replicate_walls()
+    assert [w.id for w in project.masonry_walls] == [1, 2, 3, 4]
+    assert project.masonry_walls[3].start == (3.0, 4.0)
+    assert project.masonry_walls[3].name == "Wall 4"
+    masonry.select_all()
+    masonry.toggle(1)
+    masonry.delete_walls()
+    assert [w.id for w in project.masonry_walls] == [1]
+    assert masonry.selected == set()
+    vm.undo_stack.undo()
+    assert len(project.masonry_walls) == 4
+    for action_id in ("masonry.move_walls", "masonry.delete_walls", "masonry.masonry_walls"):
+        assert window.action(action_id).isEnabled()
+
+
+@pytest.mark.gui
+def test_a_click_picks_the_wall_under_it(qtbot) -> None:  # type: ignore[no-untyped-def]
+    import numpy as np
+
+    from opensees_studio.views.tools.select_walls import wall_at
+
+    class _Screen:
+        """Plan view: X to the right, Y up, 10 px per metre, Z ignored."""
+
+        def to_logical_pixels(self, points):  # type: ignore[no-untyped-def]
+            pts = np.asarray(points, dtype=float)
+            return np.column_stack([100 + 10 * pts[:, 0], 300 - 10 * pts[:, 1]])
+
+    vm = _vm()
+    project = vm.project
+    assert project is not None
+    project.masonry_walls.extend([_wall(1), _wall(2, start=(0.0, 4.0), end=(5.0, 4.0))])
+    screen = _Screen()
+    assert wall_at(screen, project, 125.0, 300.0) == 1  # type: ignore[arg-type]
+    assert wall_at(screen, project, 125.0, 262.0) == 2  # type: ignore[arg-type]  # 2 px off
+    assert wall_at(screen, project, 125.0, 280.0) is None  # type: ignore[arg-type]

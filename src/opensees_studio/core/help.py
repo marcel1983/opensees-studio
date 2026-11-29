@@ -310,6 +310,12 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_tool_measure": "tools.measure_distance",
     "_act_tool_draw_shell": "tools.draw_shell",
     "_act_tool_draw_wall": "tools.draw_wall",
+    "_act_tool_select_walls": "masonry.select_walls",
+    "_act_select_all_walls": "masonry.select_walls",
+    "_act_clear_wall_selection": "masonry.select_walls",
+    "_act_move_walls": "masonry.select_walls",
+    "_act_replicate_walls": "masonry.select_walls",
+    "_act_delete_walls": "masonry.select_walls",
     # ── Define ──────────────────────────────────────────────────────
     "_act_grid": "define.grid",
     "_act_grid_wizard": "define.grid_wizard",
@@ -455,6 +461,8 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_vis_node_labels": "view.visibility",
     "_act_vis_element_labels": "view.visibility",
     "_act_vis_extruded": "view.show_extruded",
+    "_act_vis_walls": "view.visibility",
+    "_act_vis_wall_labels": "view.visibility",
     "_act_show_local_axes": "view.local_axes",
     # ── Options and Help ────────────────────────────────────────────
     "_act_set_units": "options.units",

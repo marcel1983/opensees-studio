@@ -2603,5 +2603,22 @@
  "Add Wall": "Agregar muro",
  "Remove Wall": "Quitar muro",
  "Confining column": "Castillo",
- "Bond beam": "Dala"
+ "Bond beam": "Dala",
+ "Level 0": "Nivel 0",
+ "Level the walls Draw Wall creates stand on.": "Nivel sobre el que se apoyan los muros que crea Dibujar muro.",
+ "Select the walls first: Masonry → Select Walls, then click them.": "Seleccioná primero los muros: Mampostería → Seleccionar muros, y hacé clic en ellos.",
+ "{n} wall(s) selected.": "{n} muro(s) seleccionado(s).",
+ "No wall selected.": "Ningún muro seleccionado.",
+ "Replicate <b>{n}</b> selected wall(s), with their doors and windows.": "Replicar <b>{n}</b> muro(s) seleccionado(s), con sus puertas y ventanas.",
+ "Move <b>{n}</b> selected wall(s), with their doors and windows.": "Mover <b>{n}</b> muro(s) seleccionado(s), con sus puertas y ventanas.",
+ "Sloped top, height at the end": "Borde superior inclinado, altura al final",
+ "A gable or a wall under a pitched roof: the top runs straight from Height at the start of the wall to this height at its end.": "Una culata o un muro bajo un techo inclinado: el borde superior va en línea recta desde Altura, al inicio del muro, hasta esta altura en su final.",
+ "Select Walls": "Seleccionar muros",
+ "Select All Walls": "Seleccionar todos los muros",
+ "Clear Wall Selection": "Limpiar selección de muros",
+ "Move Walls": "Mover muros",
+ "Replicate Walls": "Replicar muros",
+ "Delete Walls": "Borrar muros",
+ "Wall Labels": "Etiquetas de muros",
+ "Walls": "Muros"
 }

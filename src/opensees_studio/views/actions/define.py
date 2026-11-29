@@ -135,14 +135,4 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "loads, rigid diaphragms, the earthquake and the combinations of a design code."
         ),
     ),
-    ActionSpec(
-        "define.masonry_walls",
-        "Masonry &Walls…",
-        "masonry.edit_walls",
-        needs=Needs.PROJECT,
-        tooltip=(
-            "The masonry walls with their doors and windows, and where the masonry code "
-            "puts the confining columns and bond beams, with the reason for each."
-        ),
-    ),
 )

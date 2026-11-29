@@ -1,9 +1,16 @@
 """DrawWallTool — click the ends of masonry walls, one after the other.
 
-The first click (a joint or a grid intersection, as for Draw Frame) starts the
-wall and sets its base: the elevation of that point. Each next click ends the
-wall there and starts the next one from it, so a house is drawn as one chain
-of clicks around its rooms. Esc ends the chain; the tool stays armed.
+The walls are drawn on one level, :attr:`DrawWallTool.level`: level 0 or a
+storey, picked in the Level box the Tools bar shows while the tool is armed
+(``DrawingController.storey_combo``). Arming the tool, or picking a level,
+puts the working plane there (plan XY), so the grid intersections of that
+level are the ones that snap; the camera does not move. The first click (a
+joint or a grid intersection, as for Draw Frame) starts the wall, in plan:
+its base is the level, whatever the height of the joint clicked. Each next
+click ends the wall there and starts the next one from it, so a house is
+drawn as one chain of clicks around its rooms. Esc ends the chain; the tool
+stays armed. The snap marker shows where a click lands, coloured by what it
+snaps to (joint, grid intersection, midpoint, perpendicular, on a member).
 
 A wall is a design object (``Project.masonry_walls``), not an element: no joint
 is created. Its height runs to the next storey above its base (2.70 m when
@@ -48,6 +55,27 @@ class DrawWallTool(CanvasTool):
         super().__init__(canvas, vm, parent)
         #: Where the next wall starts (the end of the last one), or None.
         self._start: tuple[float, float, float] | None = None
+        #: The elevation the walls stand on: level 0 or a storey.
+        self.level = 0.0
+
+    # ── lifecycle ───────────────────────────────────────────────────
+    def activate(self) -> None:
+        self._canvas.set_snap_preview_enabled(True)
+        self._canvas.set_working_plane("XY", self.level)
+        super().activate()
+
+    def deactivate(self) -> None:
+        self._canvas.set_snap_reference(None)
+        self._canvas.set_snap_preview_enabled(False)
+        super().deactivate()
+
+    def set_level(self, level: float) -> None:
+        """Draw on ``level`` from now on: a chain in progress ends there."""
+        self.level = float(level)
+        self.reset()
+        if self.is_active:
+            self._canvas.set_working_plane("XY", self.level)
+            self.statusChanged.emit(self.prompt())
 
     def reset(self) -> None:
         self._start = None
@@ -59,8 +87,9 @@ class DrawWallTool(CanvasTool):
 
     def prompt(self) -> str:
         if self._start is None:
-            return "Draw Wall: click where the wall STARTS (joint or grid intersection)." + (
-                self.grid_hint()
+            return (
+                f"Draw Wall (level {self.level:g}): click where the wall STARTS "
+                "(joint or grid intersection)." + self.grid_hint()
             )
         return "Draw Wall: click where the wall ENDS; the next wall starts there (Esc to stop)."
 
@@ -81,6 +110,7 @@ class DrawWallTool(CanvasTool):
         if project.ndm != 3:
             self.statusChanged.emit("Draw Wall: walls are drawn in plan, in a 3D model.")
             return
+        point = (point[0], point[1], self.level)
         if self._start is None:
             self._begin(point)
             return
@@ -92,7 +122,7 @@ class DrawWallTool(CanvasTool):
             )
             return
         message = self._add_wall(start, point)
-        self._begin((point[0], point[1], start[2]))
+        self._begin(point)
         self.statusChanged.emit(message + " " + self.prompt())
 
     def _begin(self, point: tuple[float, float, float]) -> None:

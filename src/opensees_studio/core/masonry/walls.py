@@ -2,7 +2,10 @@
 
 A :class:`MasonryWall` is a design object, not an element: a straight wall in
 plan from ``start`` to ``end`` (global X, Y), standing on ``base`` (global Z,
-the elevation axis) to ``base + height``, ``thickness`` thick. Its doors and
+the elevation axis) to ``base + height``, ``thickness`` thick. A wall whose top
+slopes (the gable under a pitched roof) has ``height`` at its start and
+``height_end`` at its end, and its top runs straight between them
+(:meth:`MasonryWall.height_at`). Its doors and
 windows are :class:`Opening` rectangles in the wall's own coordinates: ``x``
 along the wall from ``start``, ``sill`` up from ``base``.
 
@@ -77,6 +80,9 @@ class MasonryWall(Entity):
     base: float = 0.0
     """Elevation (global Z) of the wall's bottom."""
     height: PositiveFloat
+    """Height of the wall at its start (everywhere, when its top is level)."""
+    height_end: PositiveFloat | None = None
+    """Height at its end when the top slopes; None for a level top."""
     thickness: PositiveFloat
     kind: WallKind = "confined"
     load_bearing: bool = True
@@ -89,7 +95,13 @@ class MasonryWall(Entity):
     """Positions along the wall (from ``start``) of columns added by hand."""
 
     serialize_without_defaults = omit_when_default(
-        "base", "kind", "load_bearing", "top_braced", "openings", "extra_castillos"
+        "base",
+        "height_end",
+        "kind",
+        "load_bearing",
+        "top_braced",
+        "openings",
+        "extra_castillos",
     )
 
     @model_validator(mode="after")
@@ -97,12 +109,13 @@ class MasonryWall(Entity):
         length = self.length
         if length <= 0.0:
             raise ValueError("A wall needs two different end points.")
-        tolerance = 1e-9 * max(length, self.height)
+        tolerance = 1e-9 * max(length, self.max_height)
         previous_end = -math.inf
         for opening in sorted(self.openings, key=lambda o: o.x):
             if opening.end > length + tolerance:
                 raise ValueError(f"Opening at x = {opening.x:g} runs past the end of the wall.")
-            if opening.top > self.height + tolerance:
+            under = min(self.height_at(opening.x), self.height_at(min(opening.end, length)))
+            if opening.top > under + tolerance:
                 raise ValueError(f"Opening at x = {opening.x:g} runs past the top of the wall.")
             if opening.x < previous_end - tolerance:
                 raise ValueError(f"Openings overlap at x = {opening.x:g}.")
@@ -118,9 +131,35 @@ class MasonryWall(Entity):
         return math.hypot(self.end[0] - self.start[0], self.end[1] - self.start[1])
 
     @property
+    def sloped(self) -> bool:
+        """True when the top of the wall is not level."""
+        return self.height_end is not None and self.height_end != self.height
+
+    @property
+    def max_height(self) -> float:
+        """Height of the highest point of the top."""
+        return max(self.height, self.height_end or self.height)
+
+    @property
+    def min_height(self) -> float:
+        """Height of the lowest point of the top."""
+        return min(self.height, self.height_end or self.height)
+
+    def height_at(self, s: float) -> float:
+        """Height of the top over the base, ``s`` along the wall from its start."""
+        if self.height_end is None:
+            return self.height
+        t = min(max(s / self.length, 0.0), 1.0)
+        return self.height + (self.height_end - self.height) * t
+
+    def top_at(self, s: float) -> float:
+        """Elevation (global Z) of the top, ``s`` along the wall from its start."""
+        return self.base + self.height_at(s)
+
+    @property
     def top(self) -> float:
-        """Elevation of the wall's top."""
-        return self.base + self.height
+        """Elevation of the wall's highest point."""
+        return self.base + self.max_height
 
     @property
     def direction(self) -> tuple[float, float]:
