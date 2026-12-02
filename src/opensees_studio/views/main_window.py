@@ -1037,9 +1037,8 @@ class MainWindow(QMainWindow):
         ):
             menu.menuAction().setProperty(TOPIC_PROPERTY, topic_id)
 
-        m_report = mb.addMenu("&Report")
-        for name in ("report_settings", "preview_report", "export_report", "calc_memory"):
-            m_report.addAction(self.action(f"file.{name}"))
+        report = ("report_settings", "preview_report", "export_report", "calc_memory")
+        mb.addMenu("&Report").addActions([self.action(f"file.{n}") for n in report])
         m_view = mb.addMenu("&View")
         m_view.addAction(self._act_zoom_in)
         m_view.addAction(self._act_zoom_out)
