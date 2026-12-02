@@ -32,6 +32,7 @@ A shape must also keep each member's deflection within the limits of this tab.
 - **RNC-07 Arto. 7**: span / 240 + 0.5 cm; with non-structural elements that
   vertical displacements can damage, span / 480 + 0.3 cm (for the loads applied
   after placing them).
+- **NSCM**: span / 240 (the NSCM sets no beam deflection limit of its own).
 - **IBC Table 1604.3**: floor members L/360 under live load and L/240 under dead
   plus live; roof members L/360 to L/180 and L/240 to L/120 depending on the
   ceiling; exterior walls L/240 or L/120 under wind.

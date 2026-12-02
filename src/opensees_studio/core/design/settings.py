@@ -200,6 +200,8 @@ DEFLECTION_PRESETS: dict[str, tuple[tuple[str, float, float], ...]] = {
     "RNC-07 Arto. 7, fragile non-structural elements (L/480 + 0.3 cm)": (
         ("Loads after placing them", 480.0, 0.003),
     ),
+    # NSCM gives no beam deflection limit; Marcel's choice for it (2026-12-02).
+    "NSCM (L/240)": (("Service loads", 240.0, 0.0),),
     "IBC Table 1604.3, floor members": (("Live (L)", 360.0, 0.0), ("Dead + live", 240.0, 0.0)),
     "IBC Table 1604.3, roof supporting a plaster ceiling": (
         ("Live, snow or wind", 360.0, 0.0),

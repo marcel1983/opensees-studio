@@ -17,8 +17,8 @@ refused instead of silently downgraded).
   list each section's members are chosen from (members that share a section and
   a list change together, so the model keeps as few sections), and
   **deflection limits** by code: RNC-07 Arto. 7 (span/240 + 0.5 cm, span/480 +
-  0.3 cm with fragile non-structural elements, doubled for cantilevers) and IBC
-  Table 1604.3. **Propose Sections** shows, per section, the current ratio and
+  0.3 cm with fragile non-structural elements, doubled for cantilevers), NSCM
+  (span/240) and IBC Table 1604.3. **Propose Sections** shows, per section, the current ratio and
   deflection, the proposed shape with its ratio, deflection and change in
   weight, behind a progress bar with Cancel; **Apply** adds and assigns the
   ticked sections in one undo step and runs every case again so the next
