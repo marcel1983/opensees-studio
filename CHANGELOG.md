@@ -7,6 +7,42 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Model Explorer right-click menu.** On joints and elements (or their whole
+  branch): Select, Deselect, Isolate, Hide and Show, acting on every selected
+  row of the branch together; hiding is per viewport, as View → Hide Selected.
+  On a material, a section or an analysis case, Edit… opens its dialog on that
+  row (Define… on the branch, and a double-click does the same); time series
+  and load patterns offer the Add commands of the Define menu, and a pattern
+  Show Loads.
+- **View → Visibility → Section Labels.** The section of each frame member and
+  shell, written at its centre (`B12: W10X30` with Element Labels on). Saved
+  with the viewport only when ticked.
+
+### Changed
+
+- **One label per joint and element.** A joint or element is shown by its
+  name, or else by a letter for its kind and its id: N1 joints, B1 frame
+  members and trusses (barras), S1 shells and plane quads, W walls, L links and
+  bearings (`core.labels`). The viewport labels (frames used to read `E7`;
+  shells had none), the Model Explorer, the hover text and Object Information
+  all use it.
+
+- **Numbers show at most three decimals, or scientific notation.** Fields,
+  tables, panels, dialogs, the calculation memory and the reports print every
+  number with one rule (`core.number_format`): up to three decimals from 0.1 to
+  a million (`3.333`), scientific notation with three decimals in the mantissa
+  for smaller or larger values (`1.235e-4`, `2e8`), and a value that needs no
+  more digits as it is (`0.05`, `29000`). Only the text is shortened: the model
+  and every calculation keep the full value. A numeric field whose value is
+  rounded on show gets a slightly yellow background and a tool tip with the
+  exact value; clicking into it shows every digit again, and leaving it without
+  typing keeps the exact value. Described in the help page *Units and the
+  solver*, now also in Spanish, together with *Calculation Memory*.
+
 ## [0.0.82] - 2026-12-01
 
 ### Added

@@ -134,8 +134,14 @@ These are non-obvious things that are easy to break if you don't know:
   on a command: the cycle through the stack corrupts the heap when the GC
   frees many of them (`0xC0000374`).
 - Floating-point inputs use `views.float_field.FloatField` (full double,
-  scientific notation, shortest round-trip display); do not add a plain
-  `QDoubleSpinBox`, it rounds to its decimals.
+  scientific notation; shows `core.number_format.format_number` while not
+  edited, with a yellowish background when that text is rounded, and every digit
+  while edited); do not add a plain `QDoubleSpinBox`, it rounds to its decimals.
+- A number shown to the user (a label, a table cell, a panel, the calculation
+  memory or a report) goes through `core.number_format.format_number`: at most
+  three decimals, or scientific notation. Never `f"{x:.4g}"` or `.6g` for
+  display; text that is parsed back (an editable table, an export, a script)
+  keeps the full value (`format_float`, `repr`).
 - Unsaved-changes prompt. `MainWindow.closeEvent` confirms only a
   *user-initiated* close: one the window manager sent (`event.spontaneous()`)
   or `File → Quit`, which goes through `_on_quit`. A programmatic `close()`
@@ -379,6 +385,10 @@ These are non-obvious things that are easy to break if you don't know:
   within Table B4.1-1 (`aisi_s100.dsm_limits`); outside it compression,
   flexure and shear take those of A1.2 (c), so `check_member` needs `ksi` (one
   ksi in the project's stresses) as well as `inch`.
+- A node or element is shown and reported by its label, `core.labels`: its `name`
+  when set, otherwise a prefix and its id (`N` joints, `B` frames and trusses, `S`
+  shells and quads, `W` walls, `L` links and bearings). Never format `f"E{id}"`
+  for the user: call `node_label`/`element_label`/`label_of`.
 - `Entity.id` is `PositiveInt` (>0). The sentinel `999999` is reserved
   for in-flight / temporary objects that haven't been assigned a real id.
 - Eigen determinism rule. ARPACK keeps its random start vector across
