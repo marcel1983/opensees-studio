@@ -72,6 +72,7 @@ from opensees_studio.core.design.aisc360 import (
     MemberCheck,
     Steel,
     SteelShape,
+    StrengthMemo,
     cb_from_moments,
     check_member,
 )
@@ -147,7 +148,11 @@ from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import UnitSystem, labels_for, length_scale, stress_scale
-from opensees_studio.services.element_forces import ForceComponent, extract_diagram_data
+from opensees_studio.services.element_forces import (
+    ForceComponent,
+    extract_diagram_data,
+    extract_diagram_set,
+)
 from opensees_studio.services.results import ResponseSpectrumResults, StaticResults
 
 #: Points along each member where the demands are read (ends included).
@@ -264,11 +269,19 @@ Field = dict[str, dict[int, np.ndarray]]
 def static_field(project: Any, results: StaticResults) -> Field:
     """The diagrams of a static case at the stations, in the diagram sign convention."""
     out: Field = {}
-    for component in _COMPONENTS:
-        try:
-            data = extract_diagram_data(project, results, component, stations=True)
-        except (KeyError, ValueError, IndexError):
-            continue
+    try:
+        diagrams = extract_diagram_set(project, results, _COMPONENTS, stations=True)
+    except (KeyError, ValueError, IndexError):
+        # One component that cannot be read leaves the others: read them one by one.
+        diagrams = {}
+        for component in _COMPONENTS:
+            try:
+                diagrams[component] = extract_diagram_data(
+                    project, results, component, stations=True
+                )
+            except (KeyError, ValueError, IndexError):
+                continue
+    for component, data in diagrams.items():
         values: dict[int, np.ndarray] = {}
         for k, eid in enumerate(data.element_ids):
             eid = int(eid)
@@ -1502,299 +1515,325 @@ def steel_frame_check(
         if not alternatives:
             result.notes.append("No load set with results.")
             continue
-        worst: tuple[float, MemberCheck, str, float] | None = None
+        memo: StrengthMemo = {}
+        ksi = stress_scale(SOURCE_UNITS, units)
+        inch = length_scale(SOURCE_UNITS, units)
         worst_capacity = 0.0
         max_ratios: dict[str, float] = {}
-        for label, alt, prefix in evaluations:
-            if prefix and role == "brace":
-                continue
-            values: dict[str, np.ndarray] = {}
-            for component in ("N", "V2", "V3", "M2", "M3"):
-                total = np.zeros(STATIONS)
-                for cid, factor in alt.items():
-                    per_case = fields[cid].get(component, {}).get(element.id)
-                    if per_case is not None:
-                        total = total + factor * per_case
-                values[component] = total
-            major_moment = values[m_major] if m_major else np.zeros(STATIONS)
-            cb = overrides.cb
-            if cb is None and m_major and member is not None and len(member.element_ids) > 1:
-                # Cb over the whole laterally unbraced segment, not this element alone.
-                segment_moments = {
-                    eid: sum(
-                        (
-                            factor * fields[cid].get(m_major, {}).get(eid, np.zeros(STATIONS))
-                            for cid, factor in alt.items()
-                        ),
-                        np.zeros(STATIONS),
-                    )
-                    for eid in member.element_ids
-                }
-                lateral = _bending_axes(m_major, m_minor)[1]
-                cb = _segment_cb(member, element.id, lateral, segment_moments, elements_by_id)
-            if cb is None:
-                quarter = [float(np.interp(s, _GRID, major_moment)) for s in (0.25, 0.5, 0.75)]
-                peak = float(np.max(np.abs(major_moment)))
-                cb = cb_from_moments(peak, *quarter)
-            # The diagrams draw compression positive (OpenSees' end-i axial force);
-            # the check takes tension positive. Evaluate every station with the
-            # axial force, moments and shears of that same station, so the H1
-            # interaction is not built from maxima at different places.
-            for k, station_value in enumerate(_GRID):
-                demand = Demand(
-                    axial=-float(values["N"][k]),
-                    moment_major=float(values[m_major][k]) if m_major else 0.0,
-                    moment_minor=float(values[m_minor][k]) if m_minor else 0.0,
-                    shear_major=float(values[v_major][k]) if v_major else 0.0,
-                    shear_minor=float(values[v_minor][k]) if v_minor else 0.0,
-                    cb=cb,
-                )
-                if not about_major:
+        worst: tuple[float, str, Alternative, str, int, float] | None = None
+        governing: MemberCheck | None = None
+        governing_station = -1
+        # The first pass compares every station of every load set by its ratios
+        # alone; the second checks the governing station again with its records.
+        for records in (False, True):
+            if records:
+                assert worst is not None
+                passes = [(worst[1], worst[2], worst[3])]
+                governing_station = worst[4]
+            else:
+                passes = evaluations
+            for label, alt, prefix in passes:
+                if prefix and role == "brace":
+                    continue
+                values: dict[str, np.ndarray] = {}
+                for component in ("N", "V2", "V3", "M2", "M3"):
+                    total = np.zeros(STATIONS)
+                    for cid, factor in alt.items():
+                        per_case = fields[cid].get(component, {}).get(element.id)
+                        if per_case is not None:
+                            total = total + factor * per_case
+                    values[component] = total
+                major_moment = values[m_major] if m_major else np.zeros(STATIONS)
+                cb = overrides.cb
+                if cb is None and m_major and member is not None and len(member.element_ids) > 1:
+                    # Cb over the whole laterally unbraced segment, not this element alone.
+                    segment_moments = {
+                        eid: sum(
+                            (
+                                factor * fields[cid].get(m_major, {}).get(eid, np.zeros(STATIONS))
+                                for cid, factor in alt.items()
+                            ),
+                            np.zeros(STATIONS),
+                        )
+                        for eid in member.element_ids
+                    }
+                    lateral = _bending_axes(m_major, m_minor)[1]
+                    cb = _segment_cb(member, element.id, lateral, segment_moments, elements_by_id)
+                if cb is None:
+                    quarter = [float(np.interp(s, _GRID, major_moment)) for s in (0.25, 0.5, 0.75)]
+                    peak = float(np.max(np.abs(major_moment)))
+                    cb = cb_from_moments(peak, *quarter)
+                # The diagrams draw compression positive (OpenSees' end-i axial force);
+                # the check takes tension positive. Evaluate every station with the
+                # axial force, moments and shears of that same station, so the H1
+                # interaction is not built from maxima at different places.
+                # Python floats: reading a numpy array one item at a time is slow.
+                rows = {name: array.tolist() for name, array in values.items()}
+                for k, station_value in enumerate(_GRID):
+                    if records and k != governing_station:
+                        continue
                     demand = Demand(
-                        axial=-float(values["N"][k]),
-                        moment_major=0.0,
-                        moment_minor=float(values["M3"][k]),
-                        shear_major=0.0,
-                        shear_minor=float(values["V2"][k]),
+                        axial=-rows["N"][k],
+                        moment_major=rows[m_major][k] if m_major else 0.0,
+                        moment_minor=rows[m_minor][k] if m_minor else 0.0,
+                        shear_major=rows[v_major][k] if v_major else 0.0,
+                        shear_minor=rows[v_minor][k] if v_minor else 0.0,
+                        cb=cb,
                     )
-                extra: dict[str, Any] = {}
-                if cold is not None:
-                    # One ksi in the project's stresses, for the Fy limit of B4.1.
-                    extra["ksi"] = stress_scale(SOURCE_UNITS, units)
-                if cold is not None and sheeted_side and m_major and about_major:
-                    # True when this station's moment compresses the sheeted flange.
-                    extra["sheeted"] = sheeted_side * demand.moment_major >= 0.0
-                    extra["inch"] = length_scale(SOURCE_UNITS, units)
-                check = (check_member if cold is None else aisi_s100.check_member)(
-                    shape,
-                    steel,
-                    settings.method,
-                    demand,
-                    length_x=lx,
-                    length_y=ly,
-                    length_ltb=lb,
-                    k_x=k_major,
-                    k_y=k_minor,
-                    net_area=overrides.net_area,
-                    shear_lag=overrides.shear_lag,
-                    p_delta=settings.p_delta or direct,
-                    **extra,
-                )
-                if member_seismic != "none":
-                    ca_value = ca(
-                        max(0.0, -demand.axial),
-                        settings.ry,
-                        steel.Fy,
-                        shape.A,
-                        method=settings.method,
-                    )
-                    for item in member_limits(
+                    if not about_major:
+                        demand = Demand(
+                            axial=-rows["N"][k],
+                            moment_major=0.0,
+                            moment_minor=rows["M3"][k],
+                            shear_major=0.0,
+                            shear_minor=rows["V2"][k],
+                        )
+                    extra: dict[str, Any] = {}
+                    if cold is not None:
+                        # One ksi in the project's stresses, for the Fy limit of B4.1.
+                        extra["ksi"] = ksi
+                    if cold is not None and sheeted_side and m_major and about_major:
+                        # True when this station's moment compresses the sheeted flange.
+                        extra["sheeted"] = sheeted_side * demand.moment_major >= 0.0
+                        extra["inch"] = inch
+                    check = (check_member if cold is None else aisi_s100.check_member)(
                         shape,
-                        role=role,
-                        system=member_seismic,
-                        e=steel.E,
-                        ry=settings.ry,
-                        fy=steel.Fy,
-                        ca_value=ca_value,
-                    ):
-                        key = f"AISC 341 {item.element} (case {item.case})"
-                        check.ratios[key] = item.utilization
-                        check.equations[key] = f"AISC 341-22 D1.1 case {item.case}"
-                        check.checks.append(
-                            LimitStateCheck(
-                                key,
-                                f"AISC 341-22 D1.1 case {item.case}",
-                                item.ratio,
-                                item.limit,
-                                item.utilization,
-                                (
-                                    CalcStep(
-                                        "Element slenderness",
-                                        "lambda = b/t or h/tw",
-                                        f"{item.ratio:.6g}",
-                                        item.ratio,
-                                    ),
-                                    CalcStep(
-                                        "Ductility limit",
-                                        f"D1.1 case {item.case}",
-                                        f"{item.limit:.6g}",
-                                        item.limit,
-                                    ),
-                                ),
-                            )
-                        )
-                if system == "SCBF" and role == "brace":
-                    radius = min(
-                        float(getattr(shape, "rx", math.inf)),
-                        float(getattr(shape, "ry", math.inf)),
-                        float(getattr(shape, "rz", math.inf)),
+                        steel,
+                        settings.method,
+                        demand,
+                        length_x=lx,
+                        length_y=ly,
+                        length_ltb=lb,
+                        k_x=k_major,
+                        k_y=k_minor,
+                        net_area=overrides.net_area,
+                        shear_lag=overrides.shear_lag,
+                        p_delta=settings.p_delta or direct,
+                        memo=memo,
+                        records=records,
+                        **extra,
                     )
-                    if radius > 0.0 and math.isfinite(radius):
-                        lc = max(
-                            k_major * lx,
-                            k_minor * ly,
+                    if member_seismic != "none":
+                        ca_value = ca(
+                            max(0.0, -demand.axial),
+                            settings.ry,
+                            steel.Fy,
+                            shape.A,
+                            method=settings.method,
                         )
-                        slenderness = lc / radius
-                        key = "SCBF brace slenderness (F2.5b)"
-                        check.ratios[key] = slenderness / 200.0
-                        check.equations[key] = "AISC 341-22 F2.5b"
-                        check.checks.append(
-                            LimitStateCheck(
-                                key,
-                                "AISC 341-22 F2.5b",
-                                slenderness,
-                                200.0,
-                                slenderness / 200.0,
-                                (
-                                    CalcStep(
-                                        "Brace slenderness",
-                                        "Lc/r <= 200 (Lc = KL)",
-                                        f"{slenderness:.6g}",
-                                        slenderness,
+                        for item in member_limits(
+                            shape,
+                            role=role,
+                            system=member_seismic,
+                            e=steel.E,
+                            ry=settings.ry,
+                            fy=steel.Fy,
+                            ca_value=ca_value,
+                        ):
+                            key = f"AISC 341 {item.element} (case {item.case})"
+                            check.ratios[key] = item.utilization
+                            check.equations[key] = f"AISC 341-22 D1.1 case {item.case}"
+                            check.checks.append(
+                                LimitStateCheck(
+                                    key,
+                                    f"AISC 341-22 D1.1 case {item.case}",
+                                    item.ratio,
+                                    item.limit,
+                                    item.utilization,
+                                    (
+                                        CalcStep(
+                                            "Element slenderness",
+                                            "lambda = b/t or h/tw",
+                                            f"{item.ratio:.6g}",
+                                            item.ratio,
+                                        ),
+                                        CalcStep(
+                                            "Ductility limit",
+                                            f"D1.1 case {item.case}",
+                                            f"{item.limit:.6g}",
+                                            item.limit,
+                                        ),
                                     ),
-                                ),
+                                )
                             )
+                    if system == "SCBF" and role == "brace":
+                        radius = min(
+                            float(getattr(shape, "rx", math.inf)),
+                            float(getattr(shape, "ry", math.inf)),
+                            float(getattr(shape, "rz", math.inf)),
                         )
-                    if overrides.net_area is None:
+                        if radius > 0.0 and math.isfinite(radius):
+                            lc = max(
+                                k_major * lx,
+                                k_minor * ly,
+                            )
+                            slenderness = lc / radius
+                            key = "SCBF brace slenderness (F2.5b)"
+                            check.ratios[key] = slenderness / 200.0
+                            check.equations[key] = "AISC 341-22 F2.5b"
+                            check.checks.append(
+                                LimitStateCheck(
+                                    key,
+                                    "AISC 341-22 F2.5b",
+                                    slenderness,
+                                    200.0,
+                                    slenderness / 200.0,
+                                    (
+                                        CalcStep(
+                                            "Brace slenderness",
+                                            "Lc/r <= 200 (Lc = KL)",
+                                            f"{slenderness:.6g}",
+                                            slenderness,
+                                        ),
+                                    ),
+                                )
+                            )
+                        if overrides.net_area is None:
+                            note = (
+                                "SCBF F2.5b(c): the effective net area needs An; "
+                                "Ae >= Ag is not checked."
+                            )
+                            if note not in check.notes:
+                                check.notes.append(note)
+                        else:
+                            effective = overrides.shear_lag * overrides.net_area
+                            key = "SCBF brace net area (F2.5b(c))"
+                            check.ratios[key] = shape.A / effective if effective > 0 else math.inf
+                            check.equations[key] = "AISC 341-22 F2.5b(c)"
+                            check.checks.append(
+                                LimitStateCheck(
+                                    key,
+                                    "AISC 341-22 F2.5b(c)",
+                                    shape.A,
+                                    effective,
+                                    shape.A / effective if effective > 0 else math.inf,
+                                    (
+                                        CalcStep(
+                                            "Effective net area",
+                                            "Ae = U An",
+                                            f"{effective:.6g}",
+                                            effective,
+                                        ),
+                                        CalcStep(
+                                            "Brace gross area",
+                                            "Ag",
+                                            f"{shape.A:.6g}",
+                                            shape.A,
+                                        ),
+                                    ),
+                                )
+                            )
+                        expected = settings.ry * steel.Fy * shape.A
                         note = (
-                            "SCBF F2.5b(c): the effective net area needs An; "
-                            "Ae >= Ag is not checked."
+                            f"SCBF expected brace yield strength Ry Fy Ag = {expected:.6g}; "
+                            "use it for the brace connections."
                         )
                         if note not in check.notes:
                             check.notes.append(note)
-                    else:
-                        effective = overrides.shear_lag * overrides.net_area
-                        key = "SCBF brace net area (F2.5b(c))"
-                        check.ratios[key] = shape.A / effective if effective > 0 else math.inf
-                        check.equations[key] = "AISC 341-22 F2.5b(c)"
-                        check.checks.append(
-                            LimitStateCheck(
-                                key,
-                                "AISC 341-22 F2.5b(c)",
-                                shape.A,
-                                effective,
-                                shape.A / effective if effective > 0 else math.inf,
-                                (
-                                    CalcStep(
-                                        "Effective net area",
-                                        "Ae = U An",
-                                        f"{effective:.6g}",
-                                        effective,
-                                    ),
-                                    CalcStep(
-                                        "Brace gross area",
-                                        "Ag",
-                                        f"{shape.A:.6g}",
-                                        shape.A,
-                                    ),
-                                ),
+                    elif system == "OCBF" and role == "brace":
+                        radius = min(
+                            float(getattr(shape, "rx", math.inf)),
+                            float(getattr(shape, "ry", math.inf)),
+                            float(getattr(shape, "rz", math.inf)),
+                        )
+                        if radius > 0.0 and math.isfinite(radius):
+                            lc = max(
+                                k_major * lx,
+                                k_minor * ly,
                             )
-                        )
-                    expected = settings.ry * steel.Fy * shape.A
-                    note = (
-                        f"SCBF expected brace yield strength Ry Fy Ag = {expected:.6g}; "
-                        "use it for the brace connections."
-                    )
-                    if note not in check.notes:
-                        check.notes.append(note)
-                elif system == "OCBF" and role == "brace":
-                    radius = min(
-                        float(getattr(shape, "rx", math.inf)),
-                        float(getattr(shape, "ry", math.inf)),
-                        float(getattr(shape, "rz", math.inf)),
-                    )
-                    if radius > 0.0 and math.isfinite(radius):
-                        lc = max(
-                            k_major * lx,
-                            k_minor * ly,
-                        )
-                        slenderness = lc / radius
-                        limit = ocbf_brace_slenderness_limit(steel.E, steel.Fy)
-                        key = "OCBF brace slenderness (F1.5b)"
-                        check.ratios[key] = slenderness / limit
-                        check.equations[key] = "AISC 341-22 F1.5b"
-                        check.checks.append(
-                            LimitStateCheck(
-                                key,
-                                "AISC 341-22 F1.5b",
-                                slenderness,
-                                limit,
-                                slenderness / limit,
-                                (
-                                    CalcStep(
-                                        "Brace slenderness",
-                                        "Lc/r <= 4 sqrt(E/Fy)",
-                                        f"{slenderness:.6g}",
-                                        slenderness,
+                            slenderness = lc / radius
+                            limit = ocbf_brace_slenderness_limit(steel.E, steel.Fy)
+                            key = "OCBF brace slenderness (F1.5b)"
+                            check.ratios[key] = slenderness / limit
+                            check.equations[key] = "AISC 341-22 F1.5b"
+                            check.checks.append(
+                                LimitStateCheck(
+                                    key,
+                                    "AISC 341-22 F1.5b",
+                                    slenderness,
+                                    limit,
+                                    slenderness / limit,
+                                    (
+                                        CalcStep(
+                                            "Brace slenderness",
+                                            "Lc/r <= 4 sqrt(E/Fy)",
+                                            f"{slenderness:.6g}",
+                                            slenderness,
+                                        ),
+                                        CalcStep(
+                                            "OCBF limit",
+                                            "4 sqrt(E/Fy)",
+                                            f"{limit:.6g}",
+                                            limit,
+                                        ),
                                     ),
-                                    CalcStep(
-                                        "OCBF limit",
-                                        "4 sqrt(E/Fy)",
-                                        f"{limit:.6g}",
-                                        limit,
-                                    ),
-                                ),
+                                )
                             )
-                        )
-                    note = (
-                        "OCBF F1.5b applies to braces in V or inverted-V "
-                        "configurations; this check applies it to every OCBF brace "
-                        "(conservative). F1.6a: brace connections shall use the "
-                        "overstrength seismic load; the exception caps tension at "
-                        "Ry Fy Ag/alpha_s and compression at the expected "
-                        "compression/alpha_s."
-                    )
-                    if note not in check.notes:
-                        check.notes.append(note)
-                elif system == "OCBF" and role == "beam":
-                    note = (
-                        "OCBF F1.5c: beams and their connections shall be designed "
-                        "with the overstrength seismic load. "
-                        + (
-                            "The O0 overstrength combinations are included in the envelope."
-                            if overstrength
-                            else "No O0 overstrength combination is selected; the "
-                            "beam is not checked for F1.5c."
-                        )
-                    )
-                    if note not in check.notes:
-                        check.notes.append(note)
-                    intersections = [
-                        node_id
-                        for node_id in element.nodes
-                        if any(
-                            element_roles[other.id] == "brace"
-                            for other in elements_at_node.get(int(node_id), [])
-                        )
-                        and not any(
-                            element_roles[other.id] == "column"
-                            for other in elements_at_node.get(int(node_id), [])
-                        )
-                    ]
-                    if intersections:
                         note = (
-                            "OCBF F1.4a: a brace intersects this beam away from a "
-                            f"beam-column connection at node(s) {intersections}; the "
-                            "beam must be continuous between columns and braced at "
-                            "the intersection (one set of lateral braces) to D1.2a. "
-                            "The model does not check the continuity or the lateral "
-                            "brace."
+                            "OCBF F1.5b applies to braces in V or inverted-V "
+                            "configurations; this check applies it to every OCBF brace "
+                            "(conservative). F1.6a: brace connections shall use the "
+                            "overstrength seismic load; the exception caps tension at "
+                            "Ry Fy Ag/alpha_s and compression at the expected "
+                            "compression/alpha_s."
                         )
                         if note not in check.notes:
                             check.notes.append(note)
-                if prefix:
-                    _prefix_check(check, prefix)
-                ratio = check.governing[1]
-                if prefix:
-                    worst_capacity = max(worst_capacity, ratio)
-                for name, value in check.ratios.items():
-                    max_ratios[name] = max(max_ratios.get(name, 0.0), value)
-                if worst is None or ratio > worst[0]:
-                    worst = (ratio, check, label, float(station_value))
+                    elif system == "OCBF" and role == "beam":
+                        note = (
+                            "OCBF F1.5c: beams and their connections shall be designed "
+                            "with the overstrength seismic load. "
+                            + (
+                                "The O0 overstrength combinations are included in the envelope."
+                                if overstrength
+                                else "No O0 overstrength combination is selected; the "
+                                "beam is not checked for F1.5c."
+                            )
+                        )
+                        if note not in check.notes:
+                            check.notes.append(note)
+                        intersections = [
+                            node_id
+                            for node_id in element.nodes
+                            if any(
+                                element_roles[other.id] == "brace"
+                                for other in elements_at_node.get(int(node_id), [])
+                            )
+                            and not any(
+                                element_roles[other.id] == "column"
+                                for other in elements_at_node.get(int(node_id), [])
+                            )
+                        ]
+                        if intersections:
+                            note = (
+                                "OCBF F1.4a: a brace intersects this beam away from a "
+                                f"beam-column connection at node(s) {intersections}; the "
+                                "beam must be continuous between columns and braced at "
+                                "the intersection (one set of lateral braces) to D1.2a. "
+                                "The model does not check the continuity or the lateral "
+                                "brace."
+                            )
+                            if note not in check.notes:
+                                check.notes.append(note)
+                    if prefix:
+                        _prefix_check(check, prefix)
+                    if records:
+                        governing = check
+                        continue
+                    # check.governing[1], and the running maximum of each ratio.
+                    ratio = max(check.ratios.values()) if check.ratios else 0.0
+                    if prefix:
+                        worst_capacity = max(worst_capacity, ratio)
+                    for name, value in check.ratios.items():
+                        best = max_ratios.get(name, 0.0)
+                        max_ratios[name] = value if value > best else best
+                    if worst is None or ratio > worst[0]:
+                        worst = (ratio, label, alt, prefix, k, float(station_value))
         if worst_capacity:
             result.capacity_ratio = worst_capacity
-        assert worst is not None
-        ratio, check, label, station = worst
+        assert worst is not None and governing is not None
+        ratio, label, _, _, _, station = worst
+        check = governing
         key = check.governing[0]
         result.ratio = ratio
         result.check = key
