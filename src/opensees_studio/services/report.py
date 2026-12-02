@@ -143,7 +143,7 @@ def _peaks(table: ResultTable, title: str, project: Project | None = None) -> Re
 def _supports_only(table: ResultTable, project: Project) -> ResultTable:
     restrained = {n.id for n in project.nodes if any(n.restraint)}
     rows = [
-        [label_of(project, "node", row[0]), *row[1:]]
+        [label_of(project, "node", int(row[0])), *row[1:]]
         for row in table.rows
         if row and row[0] in restrained
     ]
