@@ -22,12 +22,15 @@ from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.stability import notional_pattern
 from opensees_studio.core.number_format import format_number
 from opensees_studio.services.design_cache import steel_frame_report
+from opensees_studio.services.steel_design import CheckCancelledError
 from opensees_studio.views.controllers.shell import Shell
+from opensees_studio.views.design_progress import DesignProgress
 from opensees_studio.views.dialogs import DriftCheckDialog, NotionalLoadsDialog, SteelDesignDialog
 from opensees_studio.views.dialogs.chapter_j import ChapterJDialog
 from opensees_studio.views.dialogs.column_splices import ColumnSplicesDialog
 from opensees_studio.views.dialogs.connections import ConnectionsDialog
 from opensees_studio.views.dialogs.gussets import GussetsDialog
+from opensees_studio.views.i18n import tr
 
 
 class DesignController(QObject):
@@ -298,7 +301,12 @@ class DesignController(QObject):
         if project is None:
             return
         settings = project.design or DesignSettings()
-        report = steel_frame_report(project, self._results(), settings)
+        label = tr("Checking members")
+        try:
+            with DesignProgress(self._window, tr("Steel Frame Check"), label) as bar:
+                report = steel_frame_report(project, self._results(), settings, progress=bar)
+        except CheckCancelledError:
+            return
         if not any(m.status != "not designed" for m in report.members):
             reason = " ".join(report.notes) or (
                 "No frame member has an AISC section the check covers."

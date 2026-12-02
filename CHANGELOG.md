@@ -25,6 +25,9 @@ refused instead of silently downgraded).
   proposal sees the new forces. Scripts get the same through
   `services.auto_select.propose` and `auto_design`, which solves again until no
   section changes. A project that uses none of this saves byte-identical.
+- **A progress bar with Cancel while the steel members are checked** (Steel
+  Frame Check, Display Steel Ratios, the calculation memory and the auto select
+  proposal).
 - **A Report tab for the calculation report.** The ribbon has a **Report** tab
   (and the menu bar a Report menu) with Report Settings, Preview Report, Export
   Report and Calculation Memory. Report Settings is one window with a tab per

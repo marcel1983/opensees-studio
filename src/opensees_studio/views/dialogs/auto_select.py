@@ -15,7 +15,6 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor
 from PySide6.QtWidgets import (
-    QApplication,
     QCheckBox,
     QComboBox,
     QDialogButtonBox,
@@ -24,7 +23,6 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QListWidget,
-    QProgressDialog,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -47,12 +45,9 @@ from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, labels_for, length_scale
-from opensees_studio.services.auto_select import (
-    AutoSelectProposal,
-    ProposalCancelledError,
-    propose,
-)
-from opensees_studio.services.steel_design import load_set_label
+from opensees_studio.services.auto_select import AutoSelectProposal, propose
+from opensees_studio.services.steel_design import CheckCancelledError, load_set_label
+from opensees_studio.views.design_progress import DesignProgress
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
@@ -490,35 +485,19 @@ class AutoSelectDialog(FittedDialog):
     def run_proposal(self) -> AutoSelectProposal:
         """Propose with the results of this session and show what would change."""
         settings = self.settings()
-        bar = QProgressDialog(tr("Trying shapes…"), tr("Cancel"), 0, 0, self)
-        bar.setWindowTitle(tr("Auto Select Sections"))
-        bar.setWindowModality(Qt.WindowModality.WindowModal)
-        bar.setMinimumDuration(300)
-
-        def progress(done: int, total: int) -> None:
-            bar.setMaximum(total)
-            bar.setValue(done)
-            bar.setLabelText(tr("Trying shapes: {done} of {total}…").format(done=done, total=total))
-            QApplication.processEvents()
-            if bar.wasCanceled():
-                raise ProposalCancelledError
-
-        bar.setValue(0)
-        QApplication.processEvents()
         try:
-            proposal = propose(
-                self._project,
-                self._results,
-                settings,
-                target=self._target.value(),
-                optimize_all=self._lighten.isChecked(),
-                progress=progress,
-            )
-        except ProposalCancelledError:
+            with DesignProgress(self, tr("Auto Select Sections"), tr("Trying shapes")) as bar:
+                proposal = propose(
+                    self._project,
+                    self._results,
+                    settings,
+                    target=self._target.value(),
+                    optimize_all=self._lighten.isChecked(),
+                    progress=bar,
+                )
+        except CheckCancelledError:
             self._summary.show_message(tr("Proposal cancelled."), level="warning")
             return self._proposal or AutoSelectProposal()
-        finally:
-            bar.close()
         self._proposal = proposal
         self._show_proposal(proposal)
         self._tabs.setCurrentIndex(3)

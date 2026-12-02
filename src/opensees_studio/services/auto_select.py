@@ -49,10 +49,6 @@ from opensees_studio.services.steel_design import (
 _CHECKED = ("OK", "NG")
 
 
-class ProposalCancelledError(Exception):
-    """Raised by a ``progress`` callback to stop :func:`propose` (the user pressed Cancel)."""
-
-
 @dataclass
 class AutoSelectProposal:
     """One pass of the auto select over one set of forces."""
@@ -115,7 +111,7 @@ def propose(
     of the group within them (``services.deflection_check``; another shape's
     deflection is estimated from the inertias, the next solve gives it exactly).
     ``progress(done, total)`` is called after each check; it may raise
-    :exc:`ProposalCancelledError` to stop.
+    ``steel_design.CheckCancelledError`` to stop.
     """
     limit = settings.ratio_limit if target is None else target
     floors = floors or {}

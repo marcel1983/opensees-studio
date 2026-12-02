@@ -2758,7 +2758,6 @@
  "Also offer a lighter shape to members that pass": "Proponer también un perfil más liviano a las barras que cumplen",
  "Propose Sections": "Proponer secciones",
  "Trying shapes": "Probando perfiles",
- "Trying shapes: {done} of {total}": "Probando perfiles: {done} de {total}",
  "Proposal cancelled.": "Propuesta cancelada.",
  "{n} section group(s) to change.": "{n} grupo(s) de sección para cambiar.",
  "{n} with no passing shape in its list.": "{n} sin un perfil que cumpla en su lista.",
@@ -2773,5 +2772,7 @@
  "Dead + live": "Muerta + viva",
  "Live, snow or wind": "Viva, nieve o viento",
  "Only elastic sections named after an AISC shape are auto selected.": "Solo se autoseleccionan secciones elásticas con nombre de perfil AISC.",
- "The current section was not checked; nothing proposed.": "La sección actual no se chequeó; no se propone nada."
+ "The current section was not checked; nothing proposed.": "La sección actual no se chequeó; no se propone nada.",
+ "Checking members": "Chequeando barras",
+ "Steel Frame Check": "Chequeo de pórticos de acero"
 }
