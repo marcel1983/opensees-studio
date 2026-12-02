@@ -7,6 +7,19 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Right-click a member with the design ratios on the model to preview its
+  design calculation.** With Design → Display Steel Ratios on Model (or the
+  concrete check's *Show ratios on model*) on screen, a right-click on a frame
+  member opens its sheet of the calculation memory on US Letter pages:
+  properties, every limit state and its steps (AISC 360, AISI S100), or every
+  ratio and clause (ACI 318), with a running header and page numbers, in English
+  or Spanish. **Print…**, **Export PDF…** and **Export JPG…** (one image per
+  page, `name.jpg`, `name-2.jpg`…) write what the preview shows.
+
 ## [0.0.82] - 2026-12-01
 
 ### Added
