@@ -24,6 +24,11 @@ SPANISH: dict[str, str] = {
     "Contents": "Índice",
     "Page {page} of {pages}": "Página {page} de {pages}",
     "Every section is left out of this report.": "Todas las secciones quedaron fuera del reporte.",
+    "Views": "Vistas",
+    "Isometric view": "Vista isométrica",
+    "Plan view (X-Y)": "Vista en planta (X-Y)",
+    "Front elevation (X-Z)": "Elevación frontal (X-Z)",
+    "Side elevation (Y-Z)": "Elevación lateral (Y-Z)",
     # project block
     "Field": "Campo",
     "Value": "Valor",
@@ -191,6 +196,7 @@ SPANISH: dict[str, str] = {
 
 _PATTERNS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
     (re.compile(r"^Results — (.+)$"), r"Resultados — \1"),
+    (re.compile(r"^(.+); results in (.+)$"), r"\1; resultados en \2"),
     (re.compile(r"^Elements: (.+)$"), r"Elementos: \1"),
     (re.compile(r"^(\d)D, (\d+) DOF per joint \(Z up\)$"), r"\1D, \2 GDL por nodo (Z arriba)"),
     (re.compile(r"^Pushover curve \(node (\d+)\)$"), r"Curva pushover (nodo \1)"),

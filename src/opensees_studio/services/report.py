@@ -77,6 +77,7 @@ th, td { border: 1px solid #999; padding: 1px 4px; text-align: right; white-spac
 th { background: #e8e8e8; }
 td.text, th.text { text-align: left; }
 p.note { color: #555; font-style: italic; margin: 2px 0; }
+p.figure { text-align: center; margin: 6pt 0 12pt 0; }
 """
 
 
@@ -775,12 +776,26 @@ def _results_section(results: Any, project: Project) -> str:
     return "".join(out)
 
 
-def _report_body(project: Project, items: Sequence[Any], stamp: str) -> str:
-    """The report inside ``<body>``: the project block, then one ``<h2>`` per chapter."""
+def _report_body(
+    project: Project,
+    items: Sequence[Any],
+    stamp: str,
+    *,
+    title: str = "",
+    views: Sequence[str] = (),
+) -> str:
+    """The report inside ``<body>``: the project block, then one ``<h2>`` per chapter.
+
+    ``title`` replaces the project's name on the cover; ``views`` are the drawings
+    of the Views chapter (:data:`services.report_layout.VIEWS`), after the model.
+    """
     meta = project.meta
     units = meta.units.value if hasattr(meta.units, "value") else str(meta.units)
+    shown = getattr(meta, "display_units", None)
+    if shown is not None and shown != meta.units:
+        units += f"; results in {shown.value if hasattr(shown, 'value') else shown}"
     parts = [
-        f"<h1>{_e(meta.name)}</h1>",
+        f"<h1>{_e(title or meta.name)}</h1>",
         f"<p>{_e(meta.description)}</p>" if meta.description else "",
         _table(
             ["Field", "Value"],
@@ -806,6 +821,7 @@ def _report_body(project: Project, items: Sequence[Any], stamp: str) -> str:
         ),
         "<h2>Model</h2>",
         _model_summary(project),
+        _views_chapter(project, views),
         "<h2>Materials</h2>",
         _properties(project.materials),
         "<h2>Sections</h2>",
@@ -856,15 +872,62 @@ def build_report(
     from opensees_studio.services.report_layout import ReportOptions, compose_report
 
     options = options or ReportOptions()
-    body = _report_body(project, _sorted_results(results), _stamp(now))
+    project = with_report_units(project, options.units)
+    body = _report_body(
+        project,
+        _sorted_results(results),
+        _stamp(now),
+        title=options.title,
+        views=options.views,
+    )
     return compose_report(
         body,
-        title=f"{project.meta.name} — report",
+        title=f"{options.title or project.meta.name} — report",
         style=_STYLE,
         options=options,
         paged=paged,
+        kind=options.subtitle,
         cover_figure=_cover_figure(project) if options.cover and options.cover_figure else "",
     )
+
+
+def with_report_units(project: Project, units: str) -> Project:
+    """``project`` with its display units set to ``units`` (unchanged when empty or unknown).
+
+    A shallow copy: the results tables read ``meta.display_units``; the model itself
+    is not touched.
+    """
+    from opensees_studio.core.units import UnitSystem
+
+    if not units:
+        return project
+    try:
+        system = UnitSystem(units)
+    except ValueError:
+        return project
+    meta = project.meta.model_copy(update={"display_units": system})
+    return project.model_copy(update={"meta": meta})
+
+
+def _views_chapter(project: Project, views: Sequence[str]) -> str:
+    """The Views chapter: one drawing per chosen view (none: no chapter)."""
+    from opensees_studio.services.report_figure import model_svg, svg_data_uri
+    from opensees_studio.services.report_layout import VIEWS
+
+    out: list[str] = []
+    width, height = 600, 400
+    for key in views:
+        heading = VIEWS.get(key)
+        if heading is None:
+            continue
+        svg = model_svg(project, width=width, height=height, view=key)
+        if svg is None:
+            continue
+        out.append(
+            f"<h3>{_e(heading)}</h3><p class='figure'><img src=\"{svg_data_uri(svg)}\" "
+            f'width="{width}" height="{height}" alt="{_e(heading)}"></p>'
+        )
+    return "<h2>Views</h2>" + "".join(out) if out else ""
 
 
 def _cover_figure(project: Project) -> str:
@@ -890,9 +953,10 @@ def report_sections(
     Keys and titles are the English ones whatever the report's language, so a
     choice made for one language holds for the other.
     """
-    from opensees_studio.services.report_layout import report_outline
+    from opensees_studio.services.report_layout import VIEWS, report_outline
 
-    return report_outline(_report_body(project, _sorted_results(results), _stamp(None)))
+    body = _report_body(project, _sorted_results(results), _stamp(None), views=tuple(VIEWS))
+    return report_outline(body)
 
 
 def running_text(
@@ -901,19 +965,44 @@ def running_text(
     now: _dt.datetime | None = None,
     skip_first_page: bool = True,
     language: str = "en",
+    options: ReportOptions | None = None,
 ) -> RunningText:
     """The PDF header (project, company, author) and footer (program and date).
 
-    ``skip_first_page`` leaves the cover page without them.
+    ``skip_first_page`` leaves the cover page without them. ``options`` may
+    replace each of the three texts and the page-number format; a text takes
+    ``{project}``, ``{company}``, ``{author}``, ``{date}`` and ``{program}``.
     """
     from opensees_studio.services.report_i18n import translate
     from opensees_studio.services.report_layout import RunningText
 
     meta = project.meta
+    date = meta.date or _stamp(now)
+    program = f"OpenSees Studio {__version__}"
+    fields = {
+        "project": meta.name,
+        "company": meta.company,
+        "author": meta.author,
+        "date": date,
+        "program": program,
+    }
+
+    def fill(template: str, default: str) -> str:
+        if not template:
+            return default
+        try:
+            return template.format(**fields)
+        except (KeyError, IndexError, ValueError):
+            return template
+
+    page_format = (options.page_format if options is not None else "") or "Page {page} of {pages}"
     return RunningText(
-        header_left=meta.name,
-        header_right=" · ".join(x for x in (meta.company, meta.author) if x),
-        footer_left=f"OpenSees Studio {__version__} — {meta.date or _stamp(now)}",
+        header_left=fill(options.header_left if options else "", meta.name),
+        header_right=fill(
+            options.header_right if options else "",
+            " · ".join(x for x in (meta.company, meta.author) if x),
+        ),
+        footer_left=fill(options.footer_left if options else "", f"{program} — {date}"),
         skip_first_page=skip_first_page,
-        page_format=translate("Page {page} of {pages}", "es" if language == "es" else "en"),
+        page_format=translate(page_format, "es" if language == "es" else "en"),
     )
