@@ -1020,6 +1020,59 @@ def _tension(
     return axial
 
 
+def member_strengths(
+    shape: SteelShape,
+    steel: Steel,
+    method: Method,
+    *,
+    tension: bool,
+    cb: float,
+    length_x: float,
+    length_y: float,
+    length_ltb: float,
+    k_x: float = 1.0,
+    k_y: float = 1.0,
+    net_area: float | None = None,
+    shear_lag: float = 1.0,
+    memo: StrengthMemo | None = None,
+) -> tuple[Strength, Strength, Strength, Strength, Strength]:
+    """Axial (tension or compression), major and minor flexure, major and minor shear.
+
+    What :func:`check_member` divides the demands by; ``memo`` as there.
+    """
+    memo = bind_memo(
+        memo, (shape, steel, method, length_x, length_y, length_ltb, k_x, k_y, net_area, shear_lag)
+    )
+    if tension:
+        axial = memoized(
+            memo,
+            "tension",
+            lambda: _tension(shape, steel, method, net_area=net_area, shear_lag=shear_lag),
+        )
+    else:
+        axial = memoized(
+            memo,
+            "compression",
+            lambda: shape.compression(
+                steel, method, length_x=length_x, length_y=length_y, k_x=k_x, k_y=k_y
+            ),
+        )
+    major = memoized(
+        memo,
+        ("major", cb),
+        lambda: shape.flexure_major(steel, method, unbraced=length_ltb, cb=cb),
+    )
+    minor = memoized(
+        memo,
+        ("minor", cb),
+        lambda: shape.flexure_minor(steel, method, unbraced=length_ltb, cb=cb),
+    )
+    length = max(length_x, length_y)
+    v_major = memoized(memo, "v_major", lambda: shape.shear_major(steel, method, length=length))
+    v_minor = memoized(memo, "v_minor", lambda: shape.shear_minor(steel, method, length=length))
+    return axial, major, minor, v_major, v_minor
+
+
 def check_member(
     shape: SteelShape,
     steel: Steel,
@@ -1053,9 +1106,6 @@ def check_member(
     for the records of the governing one only.
     """
     check = MemberCheck()
-    memo = bind_memo(
-        memo, (shape, steel, method, length_x, length_y, length_ltb, k_x, k_y, net_area, shear_lag)
-    )
     mrx = demand.moment_major
     mry = demand.moment_minor
     if p_delta and demand.axial < 0.0:
@@ -1069,36 +1119,22 @@ def check_member(
             check.notes.append(
                 f"P-delta (C2.1b): B1 = {b_major:.3f} major, {b_minor:.3f} minor, Pe1 on 0.8 tau_b EI."
             )
-    if demand.axial >= 0.0:
-        axial = memoized(
-            memo,
-            "tension",
-            lambda: _tension(shape, steel, method, net_area=net_area, shear_lag=shear_lag),
-        )
-        label = "Tension"
-    else:
-        axial = memoized(
-            memo,
-            "compression",
-            lambda: shape.compression(
-                steel, method, length_x=length_x, length_y=length_y, k_x=k_x, k_y=k_y
-            ),
-        )
-        label = "Compression"
-    cb = demand.cb
-    major = memoized(
-        memo,
-        ("major", cb),
-        lambda: shape.flexure_major(steel, method, unbraced=length_ltb, cb=cb),
+    axial, major, minor, v_major, v_minor = member_strengths(
+        shape,
+        steel,
+        method,
+        tension=demand.axial >= 0.0,
+        cb=demand.cb,
+        length_x=length_x,
+        length_y=length_y,
+        length_ltb=length_ltb,
+        k_x=k_x,
+        k_y=k_y,
+        net_area=net_area,
+        shear_lag=shear_lag,
+        memo=memo,
     )
-    minor = memoized(
-        memo,
-        ("minor", cb),
-        lambda: shape.flexure_minor(steel, method, unbraced=length_ltb, cb=cb),
-    )
-    length = max(length_x, length_y)
-    v_major = memoized(memo, "v_major", lambda: shape.shear_major(steel, method, length=length))
-    v_minor = memoized(memo, "v_minor", lambda: shape.shear_minor(steel, method, length=length))
+    label = "Tension" if demand.axial >= 0.0 else "Compression"
     check.ratios[label] = abs(demand.axial) / axial.available
     check.equations[label] = axial.equation
     check.ratios["Major flexure"] = abs(mrx) / major.available

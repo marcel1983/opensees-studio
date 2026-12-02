@@ -76,10 +76,12 @@ refused instead of silently downgraded).
 - **The steel frame check is several times faster, and runs once.** A
   member's strengths are computed once instead of at every station of every
   load set, the internal force diagrams of a case are read once for all
-  components, and only the governing station writes the detailed calculation.
-  On the warehouse examples Design → Steel Frame Check goes from 27 s to 7 s
-  (454 members), from 50 s to 12 s (1,067 members) and from 68 s to 9 s (the
-  seismic one). Display Steel Ratios, the calculation memory and the report
+  components, every station of every load combination of a member is screened
+  at once with arrays, and only the governing station writes the detailed
+  calculation. On the warehouse examples Design → Steel Frame Check goes from
+  35 s to 5 s (454 members), from 69 s to 8 s (1,067 members), from 62 s to
+  5 s (the seismic one) and from 9 minutes to 11 s (the Eurocode one, with
+  hundreds of combinations). Display Steel Ratios, the calculation memory and the report
   reuse the check already done on the same model, results and settings instead
   of running it again, and the calculation memory no longer recomputes the
   finite strips of cold-formed sections (2.8 s to 0.1 s). The ratios, governing

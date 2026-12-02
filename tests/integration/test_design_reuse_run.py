@@ -73,3 +73,17 @@ def test_a_kept_check_is_reused_until_something_changes(solved) -> None:  # type
     assert design_cache.steel_frame_report(changed, results, settings) is not first
     design_cache.forget()
     assert design_cache.steel_frame_report(project, results, settings) is not first
+
+
+def test_the_screened_check_is_the_station_by_station_check(solved, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.services import steel_design
+
+    project, results = solved
+    settings = project.design or DesignSettings()
+    for variant in ({}, {"p_delta": True, "method": "ASD"}):
+        chosen = settings.model_copy(update=variant)
+        screened = steel_frame_check(project, results, chosen)
+        with monkeypatch.context() as patch:
+            patch.setattr(steel_design, "screen", lambda setup, plan: None)
+            plain = steel_frame_check(project, results, chosen)
+        assert repr(screened) == repr(plain)

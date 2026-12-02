@@ -67,14 +67,11 @@ from opensees_studio.core.design.aisc341 import (
 from opensees_studio.core.design.aisc360 import (
     I_SHAPE_FAMILIES,
     BuiltUpIShape,
-    Demand,
     IShape,
     MemberCheck,
     Steel,
     SteelShape,
     StrengthMemo,
-    cb_from_moments,
-    check_member,
 )
 from opensees_studio.core.design.aisc360_shapes import (
     ANGLE_FAMILIES,
@@ -155,11 +152,23 @@ from opensees_studio.services.element_forces import (
     extract_diagram_set,
 )
 from opensees_studio.services.results import ResponseSpectrumResults, StaticResults
+from opensees_studio.services.steel_demands import (
+    _GRID,
+    STATIONS,
+    Alternative,
+    AlternativeTerms,
+    Field,
+    alternative_demands,
+    bending_axes,
+    plan_demands,
+)
+from opensees_studio.services.steel_stations import (
+    MemberSetup,
+    screen,
+    station_check,
+    station_demand,
+)
 
-#: Points along each member where the demands are read (ends included).
-STATIONS = 25
-
-_GRID = np.linspace(0.0, 1.0, STATIONS)
 _COMPONENTS = (
     ForceComponent.N,
     ForceComponent.V2,
@@ -188,8 +197,6 @@ class UnsupportedLoadSetError(ValueError):
 
 
 # ──────────────────────────── load sets ────────────────────────────
-Alternative = dict[int, float]
-"""Case id → factor; a response spectrum case's factor carries the ± of its peak."""
 
 
 def default_load_sets(project: Any) -> list[DesignLoadSet]:
@@ -263,8 +270,6 @@ def expand(
 
 
 # ──────────────────────────── station fields ────────────────────────────
-Field = dict[str, dict[int, np.ndarray]]
-"""Component name → element id → values at the stations."""
 
 
 def static_field(project: Any, results: StaticResults) -> Field:
@@ -899,53 +904,6 @@ def member_lengths(project: Any, settings: DesignSettings | None = None) -> list
     return out
 
 
-def _bending_axes(m_major: str, m_minor: str) -> tuple[str, str]:
-    """``(major, minor)``: the local axis each buckling mode moves the member along.
-
-    ``M3`` bends towards local y, ``M2`` towards z. A 2D member bent about its
-    minor axis has no major moment: in-plane (y) is then its minor axis.
-    """
-    toward = {"M3": "y", "M2": "z"}
-    major = toward[m_major] if m_major else ("z" if toward.get(m_minor, "y") == "y" else "y")
-    return major, ("z" if major == "y" else "y")
-
-
-def _segment_cb(
-    member: DesignMember,
-    element_id: int,
-    axis: str,
-    moments: Mapping[int, np.ndarray],
-    elements: Mapping[int, Any],
-) -> float | None:
-    """F1-1 Cb over the laterally unbraced segment that holds ``element_id``.
-
-    ``moments`` maps element id to its major-axis moment at the stations, for one
-    load alternative. The segment's diagram is put together from its elements in
-    order along the member (an element pointing the other way is read backwards);
-    Cb takes absolute values, so the sign convention does not matter. None when an
-    element of the segment has no diagram.
-    """
-    first, last = member.segment(element_id, axis)  # type: ignore[arg-type]
-    xs: list[np.ndarray] = []
-    ms: list[np.ndarray] = []
-    for k in range(first, last):
-        eid = member.element_ids[k]
-        values = moments.get(eid)
-        if values is None:
-            return None
-        values = np.abs(np.asarray(values, dtype=float))
-        if int(elements[eid].nodes[0]) != member.node_ids[k]:
-            values = values[::-1]
-        xs.append(member.stations[k] + _GRID * (member.stations[k + 1] - member.stations[k]))
-        ms.append(values)
-    x = np.concatenate(xs)
-    m = np.concatenate(ms)
-    start, end = member.stations[first], member.stations[last]
-    quarter = [float(np.interp(start + f * (end - start), x, m)) for f in (0.25, 0.5, 0.75)]
-    peak = float(np.max(m))
-    return cb_from_moments(peak, *quarter) if peak > 0.0 else 1.0
-
-
 def _unbraced(
     member: DesignMember | None, element: Any, m_major: str, m_minor: str, fallback: float
 ) -> tuple[float, float, float]:
@@ -958,7 +916,7 @@ def _unbraced(
     """
     if member is None:
         return fallback, fallback, fallback
-    major, minor = _bending_axes(m_major, m_minor)
+    major, minor = bending_axes(m_major, m_minor)
     lx = member.unbraced_length(element.id, major)  # type: ignore[arg-type]
     ly = member.unbraced_length(element.id, minor)  # type: ignore[arg-type]
     return lx, ly, ly
@@ -1389,6 +1347,7 @@ def steel_frame_check(
         report.load_sets.append(label)
         alternatives += [(label, alt) for alt in options]
 
+    terms: AlternativeTerms | None = None
     capacity, capacity_records, capacity_notes = _capacity_alternatives(
         project,
         fields,
@@ -1535,94 +1494,68 @@ def steel_frame_check(
         governing_station = -1
         # The first pass compares every station of every load set by its ratios
         # alone; the second checks the governing station again with its records.
+        setup = MemberSetup(
+            shape=shape,
+            cold=cold is not None,
+            steel=steel,
+            method=settings.method,
+            length_x=lx,
+            length_y=ly,
+            length_ltb=lb,
+            k_x=k_major,
+            k_y=k_minor,
+            net_area=overrides.net_area,
+            shear_lag=overrides.shear_lag,
+            p_delta=settings.p_delta or direct,
+            memo=memo,
+            ksi=ksi,
+            inch=inch,
+            sheeted_side=sheeted_side,
+            m_major=m_major,
+            m_minor=m_minor,
+            v_major=v_major,
+            v_minor=v_minor,
+            about_major=about_major,
+        )
+        # Without AISC 341 ratios to add, the load sets are screened with arrays
+        # and only the stations that can govern are checked one by one.
+        screened = None
+        if member_seismic == "none" and not (system in ("SCBF", "OCBF") and role == "brace"):
+            if terms is None:
+                terms = AlternativeTerms([alt for _, alt in alternatives])
+            plan = plan_demands(
+                terms, fields, element, m_major, m_minor, member, overrides, elements_by_id
+            )
+            screened = screen(setup, plan)
+        if screened is not None:
+            max_ratios.update(screened[0])
+            ratio, index, k = screened[1]
+            label, alt = alternatives[index]
+            worst = (ratio, label, alt, "", k, float(_GRID[k]))
         for records in (False, True):
             if records:
                 assert worst is not None
                 passes = [(worst[1], worst[2], worst[3])]
                 governing_station = worst[4]
             else:
-                passes = evaluations
+                # The screened load sets come first in the evaluations.
+                passes = evaluations[len(alternatives) :] if screened else evaluations
             for label, alt, prefix in passes:
                 if prefix and role == "brace":
                     continue
-                values: dict[str, np.ndarray] = {}
-                for component in ("N", "V2", "V3", "M2", "M3"):
-                    total = np.zeros(STATIONS)
-                    for cid, factor in alt.items():
-                        per_case = fields[cid].get(component, {}).get(element.id)
-                        if per_case is not None:
-                            total = total + factor * per_case
-                    values[component] = total
-                major_moment = values[m_major] if m_major else np.zeros(STATIONS)
-                cb = overrides.cb
-                if cb is None and m_major and member is not None and len(member.element_ids) > 1:
-                    # Cb over the whole laterally unbraced segment, not this element alone.
-                    segment_moments = {
-                        eid: sum(
-                            (
-                                factor * fields[cid].get(m_major, {}).get(eid, np.zeros(STATIONS))
-                                for cid, factor in alt.items()
-                            ),
-                            np.zeros(STATIONS),
-                        )
-                        for eid in member.element_ids
-                    }
-                    lateral = _bending_axes(m_major, m_minor)[1]
-                    cb = _segment_cb(member, element.id, lateral, segment_moments, elements_by_id)
-                if cb is None:
-                    quarter = [float(np.interp(s, _GRID, major_moment)) for s in (0.25, 0.5, 0.75)]
-                    peak = float(np.max(np.abs(major_moment)))
-                    cb = cb_from_moments(peak, *quarter)
-                # The diagrams draw compression positive (OpenSees' end-i axial force);
-                # the check takes tension positive. Evaluate every station with the
-                # axial force, moments and shears of that same station, so the H1
-                # interaction is not built from maxima at different places.
+                values, cb = alternative_demands(
+                    alt, fields, element, m_major, m_minor, member, overrides, elements_by_id
+                )
+                # Evaluate every station with the axial force, moments and shears of
+                # that same station, so the H1 interaction is not built from maxima
+                # at different places.
                 # Python floats: reading a numpy array one item at a time is slow.
                 rows = {name: array.tolist() for name, array in values.items()}
                 for k, station_value in enumerate(_GRID):
                     if records and k != governing_station:
                         continue
-                    demand = Demand(
-                        axial=-rows["N"][k],
-                        moment_major=rows[m_major][k] if m_major else 0.0,
-                        moment_minor=rows[m_minor][k] if m_minor else 0.0,
-                        shear_major=rows[v_major][k] if v_major else 0.0,
-                        shear_minor=rows[v_minor][k] if v_minor else 0.0,
-                        cb=cb,
-                    )
-                    if not about_major:
-                        demand = Demand(
-                            axial=-rows["N"][k],
-                            moment_major=0.0,
-                            moment_minor=rows["M3"][k],
-                            shear_major=0.0,
-                            shear_minor=rows["V2"][k],
-                        )
-                    extra: dict[str, Any] = {}
-                    if cold is not None:
-                        # One ksi in the project's stresses, for the Fy limit of B4.1.
-                        extra["ksi"] = ksi
-                    if cold is not None and sheeted_side and m_major and about_major:
-                        # True when this station's moment compresses the sheeted flange.
-                        extra["sheeted"] = sheeted_side * demand.moment_major >= 0.0
-                        extra["inch"] = inch
-                    check = (check_member if cold is None else aisi_s100.check_member)(
-                        shape,
-                        steel,
-                        settings.method,
-                        demand,
-                        length_x=lx,
-                        length_y=ly,
-                        length_ltb=lb,
-                        k_x=k_major,
-                        k_y=k_minor,
-                        net_area=overrides.net_area,
-                        shear_lag=overrides.shear_lag,
-                        p_delta=settings.p_delta or direct,
-                        memo=memo,
-                        records=records,
-                        **extra,
-                    )
+                    demand = station_demand(setup, rows, k, cb)
+                    check = station_check(setup, demand, records=records)
                     if member_seismic != "none":
                         ca_value = ca(
                             max(0.0, -demand.axial),

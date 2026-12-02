@@ -287,7 +287,15 @@ These are non-obvious things that are easy to break if you don't know:
   station is compared with `records=False`; only the governing one is checked
   again with its records. A new strength goes through `memoized`, and its key
   must hold whatever besides the inputs of `bind_memo` it depends on (`Cb`,
-  the sign of the axial force, `sheeted`). The diagrams of a case for design are
+  the sign of the axial force, `sheeted`). Before that loop, a member without
+  AISC 341 ratios is screened whole: `steel_demands.plan_demands` sums every
+  load set at every station as arrays, `core.design.station_ratios` computes
+  every ratio with numpy, and `steel_stations.screen` checks the stations that
+  decide the result again with the scalar check. The arrays follow the scalar
+  formulas operation by operation so they are equal to the last bit; a change
+  to a ratio, a sum or `Cb` in the scalar check is made in the array version
+  too (`tests/unit/test_station_ratios.py`), or the screen gives up and the
+  member falls back to the slow loop. The diagrams of a case for design are
   `element_forces.extract_diagram_set` (every component in one pass).
 - An unregistered material type is not a crash: `material_forms.form_for`
   returns a read-only placeholder, the same contract `section_forms` has.
