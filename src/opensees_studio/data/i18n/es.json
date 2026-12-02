@@ -2723,6 +2723,8 @@
  "Page numbers": "Números de página",
  "Language, units, sections and their order, views, cover, header, footer and numbering of the report.": "Idioma, unidades, secciones y su orden, vistas, portada, encabezado, pie de página y numeración del reporte.",
  "The report as it would export now, with the saved settings.": "El reporte tal como se exportaría ahora, con la configuración guardada.",
+ "Rounded for display. Exact value: {value}": "Redondeado para mostrar. Valor exacto: {value}",
+ "Decimals": "Decimales",
  "Section Labels": "Rótulos de secciones",
  "Deselect": "Deseleccionar",
  "Isolate": "Aislar",
