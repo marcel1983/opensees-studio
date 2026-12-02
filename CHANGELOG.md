@@ -11,6 +11,17 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **A Report tab for the calculation report.** The ribbon has a **Report** tab
+  (and the menu bar a Report menu) with Report Settings, Preview Report, Export
+  Report and Calculation Memory. Report Settings is one window with a tab per
+  concern: language and the **units of the results**; the chapters and tables
+  with **Move Up / Move Down** to change their order (a chapter the program adds
+  later keeps its place); a **Views** chapter with the structure in isometric,
+  plan and the two elevations; the cover with its own **title and subtitle**;
+  the **header and footer** texts, with `{project}`, `{company}`, `{author}`,
+  `{date}` and `{program}`; and the **numbering** (contents, numbered headings,
+  *Page 3 of 12*, *3 / 12* or *3*). The calculation memory's PDF takes the same
+  header and footer.
 - **Model Explorer right-click menu.** On joints and elements (or their whole
   branch): Select, Deselect, Isolate, Hide and Show, acting on every selected
   row of the branch together; hiding is per viewport, as View → Hide Selected.
@@ -21,9 +32,28 @@ refused instead of silently downgraded).
 - **View → Visibility → Section Labels.** The section of each frame member and
   shell, written at its centre (`B12: W10X30` with Element Labels on). Saved
   with the viewport only when ticked.
+- **Right-click a member with the design ratios on the model to preview its
+  design calculation.** With Design → Display Steel Ratios on Model (or the
+  concrete check's *Show ratios on model*) on screen, a right-click on a frame
+  member opens its sheet of the calculation memory on US Letter pages:
+  properties, every limit state and its steps (AISC 360, AISI S100), or every
+  ratio and clause (ACI 318), with a running header and page numbers, in English
+  or Spanish. **Print…**, **Export PDF…** and **Export JPG…** (one image per
+  page, `name.jpg`, `name-2.jpg`…) write what the preview shows.
 
 ### Changed
 
+- **The report and the calculation memory name joints and members by their
+  labels** (N4, B12, or the name given to them) instead of bare numbers.
+- **The calculation memory's member sheet gives the lengths.** Next to the
+  geometric properties, now each with its unit, a table gives the element
+  length, the physical member length, the unbraced lengths Lx, Ly and Lb, Kx
+  and Ky, and the effective lengths Kx Lx and Ky Ly and slenderness K L / r with
+  the numbers that give them.
+- **The Spanish calculation memory is all in Spanish.** The limit states,
+  equation names, calculation steps and notes of the design checks are
+  translated (`services/design_i18n.py`), and the memory uses the report's
+  terms (Relación, Verificación, Nodo, Cartela, Riostra, Barra).
 - **One label per joint and element.** A joint or element is shown by its
   name, or else by a letter for its kind and its id: N1 joints, B1 frame
   members and trusses (barras), S1 shells and plane quads, W walls, L links and
