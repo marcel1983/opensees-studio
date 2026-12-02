@@ -58,3 +58,11 @@ FILE_ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("file.run_batch", "Run &Batch…", "files.run_batch", needs=None),
     ActionSpec("file.quit", "&Quit", "_on_quit", shortcut="std:Quit"),
 )
+
+#: The Report menu (and the Report tab of the ribbon), in order.
+REPORT_MENU = (
+    "file.report_settings",
+    "file.preview_report",
+    "file.export_report",
+    "file.calc_memory",
+)
