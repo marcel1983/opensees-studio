@@ -43,16 +43,19 @@ class DesignSheetWindow(QDialog):
         build: SheetBuilder,
         *,
         language: str = "en",
+        label: str = "",
         project_name: str = "",
         stem: str = "model",
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.element_id = element_id
+        #: How the member is named (``B12``); its id when not given.
+        self.label = label or str(element_id)
         self._build = build
         self._project_name = project_name
         self._stem = stem
-        self.setWindowTitle(tr("Design calculation") + f" - {tr('Element')} {element_id}")
+        self.setWindowTitle(f"{tr('Design calculation')} - {self.label}")
         self.setProperty(TOPIC_PROPERTY, "design.steel_ratios")
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint, True)
         self.resize(820, 960)
@@ -102,10 +105,9 @@ class DesignSheetWindow(QDialog):
 
     def _running(self) -> RunningText:
         spanish = self.language() == "es"
-        element = "Elemento" if spanish else "Element"
         return RunningText(
             header_left=self._project_name,
-            header_right=f"{element} {self.element_id}",
+            header_right=self.label,
             footer_left="OpenSees Studio",
             skip_first_page=False,
             page_format="Página {page} de {pages}" if spanish else "Page {page} of {pages}",
@@ -121,7 +123,7 @@ class DesignSheetWindow(QDialog):
             self._paint(self._printer)
 
     def _default_name(self, suffix: str) -> str:
-        return f"{self._stem}-element-{self.element_id}{suffix}"
+        return f"{self._stem}-{self.label}{suffix}"
 
     def _ask_pdf(self) -> None:
         path, _ = QFileDialog.getSaveFileName(

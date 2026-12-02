@@ -328,8 +328,8 @@ def test_a_right_click_on_a_member_with_ratios_previews_its_design_sheet(  # typ
     mw._act_steel_ratios.trigger()
     assert mw.display.open_member_at(QPoint(5, 5), canvas)
     (sheet,) = mw.display.sheet_windows
-    assert sheet.element_id == element_id
-    assert f"Element {element_id}" in sheet.page and "Limit states" in sheet.page
+    assert sheet.element_id == element_id and sheet.label == f"B{element_id}"
+    assert f"Element B{element_id}" in sheet.page and "Limit states" in sheet.page
     sheet._language.setCurrentIndex(1)
     assert "Cálculo de diseño del elemento" in sheet.page
     mw.display.show_design_sheet(element_id)  # the same member: the same window

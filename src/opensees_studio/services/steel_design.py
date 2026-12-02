@@ -144,6 +144,7 @@ from opensees_studio.core.design.settings import (
 )
 from opensees_studio.core.design.steel_grades import STEEL_GRADES, grade_stresses
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
+from opensees_studio.core.number_format import format_number
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import UnitSystem, labels_for, length_scale, stress_scale
@@ -582,6 +583,12 @@ class MemberResult:
     """The physical member (its first element) the element belongs to."""
     unbraced: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """``(Lx, Ly, Lb)`` the check used: from the bracing points, or the overrides."""
+    length: float = 0.0
+    """Length of the element between its two joints (offsets included)."""
+    member_length: float = 0.0
+    """Length of the physical member the element belongs to (equal to ``length`` alone)."""
+    k_factors: tuple[float, float] = (1.0, 1.0)
+    """``(Kx, Ky)`` the check used (1 with the direct analysis method)."""
 
 
 @dataclass
@@ -1499,6 +1506,9 @@ def steel_frame_check(
         ly = overrides.length_minor or auto_y
         lb = overrides.length_ltb or auto_b
         result.unbraced = (lx, ly, lb)
+        result.length = _length(project, element)
+        result.member_length = member.length if member is not None else result.length
+        result.k_factors = (k_major, k_minor)
         if not alternatives:
             result.notes.append("No load set with results.")
             continue
@@ -1611,13 +1621,13 @@ def steel_frame_check(
                                     CalcStep(
                                         "Element slenderness",
                                         "lambda = b/t or h/tw",
-                                        f"{item.ratio:.6g}",
+                                        f"{format_number(item.ratio)}",
                                         item.ratio,
                                     ),
                                     CalcStep(
                                         "Ductility limit",
                                         f"D1.1 case {item.case}",
-                                        f"{item.limit:.6g}",
+                                        f"{format_number(item.limit)}",
                                         item.limit,
                                     ),
                                 ),
@@ -1649,7 +1659,7 @@ def steel_frame_check(
                                     CalcStep(
                                         "Brace slenderness",
                                         "Lc/r <= 200 (Lc = KL)",
-                                        f"{slenderness:.6g}",
+                                        f"{format_number(slenderness)}",
                                         slenderness,
                                     ),
                                 ),
@@ -1678,13 +1688,13 @@ def steel_frame_check(
                                     CalcStep(
                                         "Effective net area",
                                         "Ae = U An",
-                                        f"{effective:.6g}",
+                                        f"{format_number(effective)}",
                                         effective,
                                     ),
                                     CalcStep(
                                         "Brace gross area",
                                         "Ag",
-                                        f"{shape.A:.6g}",
+                                        f"{format_number(shape.A)}",
                                         shape.A,
                                     ),
                                 ),
@@ -1692,7 +1702,7 @@ def steel_frame_check(
                         )
                     expected = settings.ry * steel.Fy * shape.A
                     note = (
-                        f"SCBF expected brace yield strength Ry Fy Ag = {expected:.6g}; "
+                        f"SCBF expected brace yield strength Ry Fy Ag = {format_number(expected)}; "
                         "use it for the brace connections."
                     )
                     if note not in check.notes:
@@ -1724,13 +1734,13 @@ def steel_frame_check(
                                     CalcStep(
                                         "Brace slenderness",
                                         "Lc/r <= 4 sqrt(E/Fy)",
-                                        f"{slenderness:.6g}",
+                                        f"{format_number(slenderness)}",
                                         slenderness,
                                     ),
                                     CalcStep(
                                         "OCBF limit",
                                         "4 sqrt(E/Fy)",
-                                        f"{limit:.6g}",
+                                        f"{format_number(limit)}",
                                         limit,
                                     ),
                                 ),
