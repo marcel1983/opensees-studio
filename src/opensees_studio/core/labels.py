@@ -89,6 +89,11 @@ def element_label(element: Any) -> str:
     return _named(element) or f"{element_prefix(str(getattr(element, 'type', '')))}{element.id}"
 
 
+def section_label(section: Any) -> str:
+    """What a section is shown by beside its members: its name, else ``<type> <id>``."""
+    return _named(section) or f"{getattr(section, 'type', 'Section')} {section.id}"
+
+
 def label_of(project: Any, kind: Kind, entity_id: int) -> str:
     """The label of node or element ``entity_id`` of ``project``.
 
