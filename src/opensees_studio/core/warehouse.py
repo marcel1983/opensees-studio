@@ -1465,8 +1465,8 @@ def member_design_overrides(warehouse: Warehouse) -> list[Any]:
 
     A purlin or girt is held at every frame it rests on, so its major-axis
     buckling length is its own span: as modelled, the line over all the bays
-    would count as one member. Sideways it is held by the sag rods, at equal
-    parts of the span. A screwed sheeting is on the outer flange
+    would count as one member; so is a roof stiffener. Sideways a purlin or
+    girt is held by the sag rods, at equal parts of the span. A screwed sheeting is on the outer flange
     (``sheeted_flange``, by the side of the member's local z it lies on): the
     check takes that flange as braced when it is in compression.
     """
@@ -1507,6 +1507,14 @@ def member_design_overrides(warehouse: Warehouse) -> list[Any]:
             if outward is not None and axes is not None:
                 values["sheeted_flange"] = "+" if float(np.dot(axes[2], outward)) > 0.0 else "-"
         overrides.append(SteelMemberDesign(element_id=element.id, **values))
+    # A roof stiffener beam rests on a rafter at every frame: held up there, its
+    # major-axis length is the bay, not the whole run of the building.
+    stiffeners = set(warehouse.members.get("roof_stiffeners", ()))
+    for element in warehouse.elements:
+        if element.id in stiffeners:
+            start, end = (coords[node_id] for node_id in element.nodes)
+            span = portable(float(np.linalg.norm(end - start)))
+            overrides.append(SteelMemberDesign(element_id=element.id, length_major=span))
     return overrides
 
 

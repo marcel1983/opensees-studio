@@ -18,7 +18,9 @@ refused instead of silently downgraded).
   no angles was checked with Ly = Lb = the whole eave-to-ridge length. A
   stiffener line is now a bracing point of the rafter. A warehouse generated
   with 0.0.84 or earlier keeps its lengths: generate it again, or change them
-  in the Steel Frame Check overrides.
+  in the Steel Frame Check overrides. The stiffeners themselves now take the
+  bay as their major-axis length (Lx): as one member from end wall to end wall
+  they were checked with Lx = the whole length of the building.
 
 ### Changed
 

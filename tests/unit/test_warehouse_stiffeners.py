@@ -115,6 +115,17 @@ def test_a_stiffener_line_braces_the_rafter(model_purlins: bool) -> None:
         assert overrides[element_id].length_ltb == pytest.approx(expected)
 
 
+def test_a_stiffener_takes_the_bay_as_its_major_axis_length() -> None:
+    """It rests on a rafter at every frame: not one member over the whole building."""
+    from opensees_studio.core.warehouse import member_design_overrides
+
+    warehouse = _build(roof_stiffeners="beam", stiffener_lines=1)
+    overrides = {o.element_id: o for o in member_design_overrides(warehouse)}
+    for element_id in warehouse.members["roof_stiffeners"]:
+        assert overrides[element_id].length_major == pytest.approx(6.0)
+        assert overrides[element_id].length_minor is None  # the rafters hold it sideways
+
+
 def test_a_stiffening_truss_hangs_under_its_line_with_a_web() -> None:
     warehouse = _build(roof_stiffeners="truss", stiffener_depth=0.8)
     nodes = {n.id: n for n in warehouse.nodes}
