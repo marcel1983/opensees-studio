@@ -120,6 +120,10 @@ point. So:
 - with **1**, every purlin has an angle and the length is the purlin spacing;
   with **2**, every second purlin, and so on.
 
+A **roof stiffener** line (beam or truss, below) is always a bracing point of
+the rafter: it is framed into the rafter, and the roof X braces end there. So
+the length runs between stiffener lines too, whatever the stabilising angles.
+
 The girts follow the same rule for the side columns and for the columns of the
 end walls. With **Set the unbraced
 lengths of the steel check** ticked, the wizard writes these lengths as the

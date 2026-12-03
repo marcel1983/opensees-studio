@@ -39,8 +39,9 @@ The rules that are easy to get wrong, and that the tests pin:
   purlin sits on the top flange; without a fly brace (the angle from the purlin
   down to the bottom flange) it does not hold the compression flange against
   lateral-torsional buckling. So :func:`member_design_overrides` gives every
-  rafter element the unbraced length between *fly-braced* purlins, and the whole
-  eave-to-ridge length when there are none; the girts and the side columns
+  rafter element the unbraced length between *fly-braced* purlins and roof
+  stiffener lines (framed into the rafter, and where the roof X braces end), and
+  the whole eave-to-ridge length when there are none; the girts and the side columns
   follow the same rule. Without the overrides ``core.design.members`` would take
   every purlin as a bracing point.
 * **A purlin does brace the top chord of a truss**, because it is fixed to the
@@ -964,8 +965,11 @@ def build_warehouse(
     chord_nodes: list[list[int]] = []  # [frame][station], the bottom chord of a truss
     chord_zs = [spec.bottom_chord_height(s.x) for s in stations] if truss else []
     wall_nodes: list[dict[int, list[int]]] = []  # [frame][side line] -> base, girts..., eave
+    # A stiffener line is framed into the rafter and takes the roof X: it braces it.
+    stiffened = set(stiffener_stations(spec, stations))
     rafter_lengths = _unbraced_lengths(
-        _cumulative([(s.x, s.z) for s in stations]), [s.fly_braced for s in stations]
+        _cumulative([(s.x, s.z) for s in stations]),
+        [s.fly_braced or k in stiffened for k, s in enumerate(stations)],
     )
     end_wall = end_wall_layout(spec, stations)
     end_frames = (0, spec.n_frames - 1)
@@ -1106,7 +1110,7 @@ def build_warehouse(
 
     roof_bays = set(spec.bracing_bays()) if spec.roof_bracing else set()
     wall_bays = set(spec.wall_bracing_bays()) if spec.wall_bracing else set()
-    stiffeners = stiffener_stations(spec, stations)
+    stiffeners = sorted(stiffened)
     struts = set() if spec.model_purlins else roof_strut_stations(spec, stations)
     eaves = (station_at(column_xs[side_lines[0]]), station_at(column_xs[side_lines[1]]))
     for bay in range(spec.n_bays):
