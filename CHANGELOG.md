@@ -7,6 +7,17 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Design → Member Classification → Lengths back to automatic.** Removes the
+  Lx, Ly and Lb entered for the selected members (by a wizard or in the Steel
+  Frame Check overrides), so the check takes them from the bracing points. A
+  warehouse generated before 0.0.85 keeps the rafter lengths its wizard wrote
+  (the whole eave-to-ridge length with roof stiffeners): select its rafters and
+  press it to get the lengths between the stiffeners.
+
 ## [0.0.85] - 2026-12-03
 
 ### Fixed
