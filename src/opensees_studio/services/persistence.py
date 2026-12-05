@@ -60,6 +60,7 @@ from opensees_studio.core.ground_motion import (
 )
 from opensees_studio.core.plane import migrate_2d_payload_to_xz
 from opensees_studio.diagnostics.performance import perf
+from opensees_studio.services.process_alive import process_alive
 
 PROJECT_FILE_SUFFIX = ".osmodel"
 
@@ -498,7 +499,11 @@ RUN_SNAPSHOT_SUFFIX = ".run-snapshot" + PROJECT_FILE_SUFFIX
 """``<stem>.run-snapshot.osmodel`` next to the project file."""
 
 UNTITLED_SNAPSHOT_STEM = "untitled"
-"""Stem of the snapshot of a never-saved project (kept in the app data directory)."""
+"""Stem of the snapshot of a never-saved project (kept in the app data directory).
+
+Each running instance writes its own, ``untitled-<pid>``; ``untitled`` alone is
+the shared name of earlier builds, still offered for recovery.
+"""
 
 DATA_DIR_ENV = "OPENSEES_STUDIO_DATA_DIR"
 """Environment override for the app data directory (tests point it at a temp dir)."""
@@ -528,11 +533,12 @@ def run_snapshot_path(project_path: str | Path | None) -> Path:
 
     Next to the project file as ``<stem>.run-snapshot.osmodel`` so relative
     record paths resolve exactly as they do for the project itself; for a
-    never-saved project, ``untitled.run-snapshot.osmodel`` in the app data
-    directory.
+    never-saved project, ``untitled-<pid>.run-snapshot.osmodel`` in the app
+    data directory, one per running instance so two windows never overwrite
+    each other's copy.
     """
     if project_path is None:
-        return app_data_dir() / f"{UNTITLED_SNAPSHOT_STEM}{RUN_SNAPSHOT_SUFFIX}"
+        return app_data_dir() / f"{UNTITLED_SNAPSHOT_STEM}-{os.getpid()}{RUN_SNAPSHOT_SUFFIX}"
     target = Path(project_path)
     return target.parent / f"{target.stem}{RUN_SNAPSHOT_SUFFIX}"
 
@@ -560,6 +566,40 @@ def newer_run_snapshot(project_path: str | Path) -> Path | None:
     if src.is_file() and snapshot.stat().st_mtime <= src.stat().st_mtime:
         return None
     return snapshot
+
+
+def orphaned_untitled_snapshots() -> list[Path]:
+    """Autosaves of never-saved projects whose window is gone, newest first.
+
+    The snapshot of another instance that is still running is not offered: it
+    is that window's to keep or delete. The shared ``untitled`` snapshot of an
+    older build has no owner and is always offered.
+    """
+    folder = app_data_dir()
+    if not folder.is_dir():
+        return []
+    found: list[Path] = []
+    for path in folder.glob(f"{UNTITLED_SNAPSHOT_STEM}*{RUN_SNAPSHOT_SUFFIX}"):
+        owner = path.name[: -len(RUN_SNAPSHOT_SUFFIX)][len(UNTITLED_SNAPSHOT_STEM) :]
+        if owner == "":
+            found.append(path)
+        elif owner.startswith("-") and owner[1:].isdigit():
+            pid = int(owner[1:])
+            if pid != os.getpid() and not process_alive(pid):
+                found.append(path)
+    return sorted(found, key=lambda p: p.stat().st_mtime, reverse=True)
+
+
+def adopt_untitled_snapshot(snapshot: Path) -> Path:
+    """Make an orphaned autosave this instance's own, so it follows its lifecycle.
+
+    The recovered project is unsaved, so its copy must survive until it is
+    saved or replaced, exactly as if this window had written it.
+    """
+    own = run_snapshot_path(None)
+    if snapshot != own:
+        os.replace(snapshot, own)
+    return own
 
 
 def discard_run_snapshot(project_path: str | Path | None) -> bool:

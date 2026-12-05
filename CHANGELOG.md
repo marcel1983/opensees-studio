@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **Two windows with unsaved new projects no longer share one recovery copy.**
+  Each window now writes its own autosave of a never-saved project, so one can
+  no longer overwrite (or, on closing, delete) the other's. The start page
+  offers to recover only the copy of a window that is gone, and a copy left by
+  an earlier version is still offered.
 - **A NaN or an infinity can no longer cost you the project file.** A value like
   `nan`, `inf` or `1e400` typed in the Model Tables (or set from a script) was
   accepted, saved as `null`, and the saved file then refused to open — after

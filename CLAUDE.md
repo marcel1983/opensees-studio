@@ -29,8 +29,10 @@ architecture document.
 - **Analysis execution** runs in a child process. `AnalysisRunner`
   (viewmodels) first writes the pre-run snapshot
   `<stem>.run-snapshot.osmodel` next to the project file (for a never-saved
-  project `untitled.run-snapshot.osmodel` in the app data directory,
-  override with `OPENSEES_STUDIO_DATA_DIR`), then starts
+  project `untitled-<pid>.run-snapshot.osmodel` in the app data directory,
+  one per instance, override with `OPENSEES_STUDIO_DATA_DIR`; the start page
+  offers only `orphaned_untitled_snapshots`, those whose process is gone, and
+  Recover takes the copy over with `adopt_untitled_snapshot`), then starts
   `python -u -m opensees_studio.run --project <snapshot> --cases <id> --out <dir>`
   with `QProcess` (`sys.executable`, unbuffered so the stderr of a hard exit
   is not lost). The CLI (`opensees_studio/run.py`) prints
