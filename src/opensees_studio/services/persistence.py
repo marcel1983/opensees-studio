@@ -598,7 +598,7 @@ def load_project(path: str | Path, on_notice: Notice | None = None) -> Project:
         FileNotFoundError: if the path does not exist.
         pydantic.ValidationError: if the file is structurally invalid.
         ValueError: re-raised from upstream invariants (ndm/ndf, duplicate
-            ids), a ground-motion migration conflict (dt disagreement,
+            ids; a reference to something missing is a notice, not an error), a ground-motion migration conflict (dt disagreement,
             record referencing a non-existent catalog entry), or a file
             whose ``schema_version`` is newer than this build supports.
     """
@@ -629,4 +629,15 @@ def load_project(path: str | Path, on_notice: Notice | None = None) -> Project:
             on_notice(str(w.message))
         else:
             warnings.warn(w.message, w.category, stacklevel=2)
+    # A file edited by hand or written by a faulty build may point at a node,
+    # section or pattern it does not hold. It still opens, so it can be
+    # repaired, but say so now rather than fail later at a drawing or a run.
+    try:
+        project.validate_references()
+    except ValueError as exc:
+        message = f"{src.name} refers to objects it does not hold. {exc}"
+        if on_notice is not None:
+            on_notice(message)
+        else:
+            warnings.warn(message, UserWarning, stacklevel=2)
     return project

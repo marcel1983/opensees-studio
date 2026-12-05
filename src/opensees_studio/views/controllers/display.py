@@ -556,16 +556,21 @@ class DisplayController(QObject):
         if not path:
             return
 
-        # Find the largest displacement to set a visible scale.
+        # One scale for every frame, from the largest displacement of the whole
+        # history, so the video shows the response grow and decay.
         from opensees_studio.services.deformation import (
+            transient_norm_factor,
             transient_to_deformation_at_step,
         )
+
+        norm_factor = transient_norm_factor(self._vm.project, self._results.latest)
 
         def set_step(step: int) -> None:
             src = transient_to_deformation_at_step(
                 self._vm.project,
                 self._results.latest,
                 step=step,
+                norm_factor=norm_factor,
             )
             self._shell.canvas()._renderer.set_mode(RendererMode.DEFORMED, src)
             self._shell.canvas().render()

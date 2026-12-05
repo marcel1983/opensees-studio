@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 from opensees_studio.commands import AddElementsCommand, AddNodesCommand, AddSectionsCommand
 from opensees_studio.core import UnitSystem, make_default_section
 from opensees_studio.core.model_check import check_model
+from opensees_studio.core.units import unit_system_label
 from opensees_studio.diagnostics.performance import perf
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import (
@@ -114,7 +115,7 @@ class ImportsController(QObject):
         source = dialog.source()
         self._shell.log(
             f"Imported {source.name if source else 'the PORTICO model'} "
-            f"({imported.source_units} → {imported.project.meta.units.value}): "
+            f"({imported.source_units} → {unit_system_label(imported.project.meta.units)}): "
             f"{imported.summary()}"
         )
         for note in imported.notes:
@@ -168,7 +169,7 @@ class ImportsController(QObject):
         self._apply_view_settings()
         self._shell.log(
             f"Imported {Path(path).name} ({imported.source_units} → "
-            f"{imported.project.meta.units.value}): {imported.summary()}"
+            f"{unit_system_label(imported.project.meta.units)}): {imported.summary()}"
         )
         for note in imported.notes:
             self._shell.log(note)
@@ -241,7 +242,7 @@ class ImportsController(QObject):
         source = dialog.source()
         self._shell.log(
             f"Imported {source.name if source else 'the Tcl script'} "
-            f"({imported.source_units} → {imported.project.meta.units.value}): "
+            f"({imported.source_units} → {unit_system_label(imported.project.meta.units)}): "
             f"{imported.summary()}"
         )
         for note in imported.notes:

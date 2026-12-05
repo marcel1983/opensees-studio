@@ -13,7 +13,7 @@ from typing import Any
 import numpy as np
 
 from opensees_studio.core import Project
-from opensees_studio.core.plane import translation_from_dofs
+from opensees_studio.core.plane import dof_indices, translation_from_dofs
 from opensees_studio.services.frame_curves import (
     FrameBasis,
     FrameCurves,
@@ -201,17 +201,52 @@ def motion_to_deformation(
     )
 
 
+def transient_norm_factor(project: Project, results: Any) -> float:
+    """The factor that makes the largest displacement of the whole history 10 % of the model.
+
+    An animation takes one factor for every frame, so a quiet step shows small
+    and the peak shows the peak; 1.0 when nothing moves or the model has no extent.
+    """
+    peak = 0.0
+    for node in project.nodes:
+        try:
+            history = np.asarray(results.node_disp_history(node.id), dtype=float)
+        except Exception:
+            continue
+        if history.size == 0:
+            continue
+        slots = [k for k, slot in enumerate(dof_indices(project.ndm, project.ndf)) if slot < 3]
+        slots = [k for k in slots if k < history.shape[1]]
+        if slots:
+            peak = max(peak, float(np.max(np.abs(history[:, slots]))))
+    bbox = _bounding_diagonal(project)
+    if peak > 0.0 and bbox > 0.0:
+        return (bbox * 0.10) / peak
+    return 1.0
+
+
+def _bounding_diagonal(project: Project) -> float:
+    coords = np.array([nd.coords for nd in project.nodes], dtype=float)
+    if len(coords) < 2:
+        return 1.0
+    return float(np.linalg.norm(coords.max(axis=0) - coords.min(axis=0)))
+
+
 def transient_to_deformation_at_step(
     project: Project,
     results,
     *,
     step: int = 0,
     scale: float = 1.0,
+    norm_factor: float | None = None,
 ) -> DeformationSource:
     """Build a DeformationSource from a transient analysis at one step.
 
-    Reads `node_disp_history` for every node and takes the row at `step`.
-    Auto-scales like the modal helper so the deformation is visible.
+    Reads `node_disp_history` for every node and takes the row at `step` (the
+    last row of a node whose history is shorter). The displacements are
+    multiplied by ``norm_factor``; without one, the step is auto-scaled on its
+    own like the modal helper. An animation passes
+    :func:`transient_norm_factor` so every frame keeps the same scale.
     """
     n_nodes = len(project.nodes)
     disp = np.zeros((n_nodes, 3), dtype=float)
@@ -223,23 +258,20 @@ def transient_to_deformation_at_step(
             history = results.node_disp_history(n.id)
         except Exception:
             continue
-        if step >= history.shape[0]:
-            step = history.shape[0] - 1
-        snapshot = history[step]
+        if history.shape[0] == 0:
+            continue
+        snapshot = history[min(step, history.shape[0] - 1)]
         snapshots[n.id] = np.asarray(snapshot, dtype=float)
         disp[node_id_to_row[n.id]] = translation_from_dofs(snapshot, project.ndm, project.ndf)
 
-    # Normalize like modal so scale=1.0 is visible.
-    coords = np.array([nd.coords for nd in project.nodes], dtype=float)
-    if len(coords) >= 2:
-        bbox = float(np.linalg.norm(coords.max(axis=0) - coords.min(axis=0)))
-    else:
-        bbox = 1.0
-    max_amp = float(np.max(np.abs(disp)))
-    norm_factor = 1.0
-    if max_amp > 0 and bbox > 0:
-        norm_factor = (bbox * 0.10) / max_amp
-        disp *= norm_factor
+    if norm_factor is None:
+        # Normalize like modal so scale=1.0 is visible.
+        bbox = _bounding_diagonal(project)
+        max_amp = float(np.max(np.abs(disp))) if disp.size else 0.0
+        norm_factor = 1.0
+        if max_amp > 0 and bbox > 0:
+            norm_factor = (bbox * 0.10) / max_amp
+    disp *= norm_factor
     # An animation asks for every step of the same result: reuse the member axes.
     key = (id(results), id(project))
     hit = _BASIS_CACHE.get("last")
