@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **Poisson's ratio must be below 0.5.** An elastic isotropic material or a
+  plate section with ν = 0.5 is incompressible: its bulk modulus is infinite and
+  a solid or shell model is singular. ν now has to be below 0.5; a file saved
+  with exactly 0.5 still opens, with ν = 0.49999999 and a line in the log naming
+  the material or section.
 - **g is the same exact value in every unit system.** The ft-kip and in-kip
   systems used a g rounded to seven digits (32.17405 ft/s², 386.0886 in/s²);
   they now take it from 9.80665 m/s², like the others (a change of 5 in 10⁸).
