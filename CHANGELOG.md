@@ -22,6 +22,21 @@ refused instead of silently downgraded).
   slab) got none. Each diaphragm now takes the share of the floor's mass it
   carries, with its own accidental torsion, and joints no diaphragm ties keep
   theirs. A floor with one diaphragm or none is loaded as before.
+- **Time-history animation shows the real amplitude.** File → Export →
+  Time-History Animation scaled every frame on its own, so a quiet instant
+  looked as deformed as the peak. One scale, from the peak of the whole
+  history, now holds for every frame.
+- **The ft-kip unit system names its mass unit.** It read "US (ft, kip, slug,
+  s, ksf)", but a mass in that system is in kip·s²/ft, a thousand slugs: a mass
+  typed in slugs gave periods about 31 times too long. Lists, logs and reports
+  now show "US (ft, kip, kip·s²/ft, s, ksf)"; files are unchanged.
+- **Editing groups or grid lines keeps the results.** They no longer count as a
+  model change, so the model lock does not ask to unlock and the results stay
+  current. Batch results stored by an earlier version are still offered.
+- **A project that refers to something it does not hold says so when it
+  opens.** A node, section or pattern missing from a hand-edited or damaged
+  file is now listed in the log as the file opens, instead of failing later at a
+  drawing or a run.
 
 ## [0.0.86] - 2026-12-03
 

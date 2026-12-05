@@ -32,6 +32,7 @@ from opensees_studio.core.combinations import term_label
 from opensees_studio.core.design.ratio_bands import ratio_text
 from opensees_studio.core.labels import label_of
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.units import UnitSystem, unit_system_label
 from opensees_studio.services.design_cache import steel_frame_report
 from opensees_studio.services.footings import all_footing_reports, footing_load_sets
 from opensees_studio.services.memory_tables import Ids
@@ -793,10 +794,12 @@ def _report_body(
     of the Views chapter (:data:`services.report_layout.VIEWS`), after the model.
     """
     meta = project.meta
-    units = meta.units.value if hasattr(meta.units, "value") else str(meta.units)
+    units = unit_system_label(meta.units) if isinstance(meta.units, UnitSystem) else str(meta.units)
     shown = getattr(meta, "display_units", None)
     if shown is not None and shown != meta.units:
-        units += f"; results in {shown.value if hasattr(shown, 'value') else shown}"
+        units += "; results in " + (
+            unit_system_label(shown) if isinstance(shown, UnitSystem) else str(shown)
+        )
     parts = [
         f"<h1>{_e(title or meta.name)}</h1>",
         f"<p>{_e(meta.description)}</p>" if meta.description else "",

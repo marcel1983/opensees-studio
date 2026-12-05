@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core.templates import TEMPLATES
-from opensees_studio.core.units import UnitSystem, labels_for
+from opensees_studio.core.units import UnitSystem, labels_for, unit_system_label
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.screen_fit import FittedDialog
 
@@ -72,7 +72,7 @@ class NewModelDialog(FittedDialog):
         self.units_combo = QComboBox()
         systems = list(UnitSystem.__members__.values())
         for system in systems:
-            self.units_combo.addItem(system.value, system)
+            self.units_combo.addItem(unit_system_label(system), system)
         self.units_combo.setCurrentIndex(systems.index(units))
         form.addRow("Units:", self.units_combo)
         root.addLayout(form)

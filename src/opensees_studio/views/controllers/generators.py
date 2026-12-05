@@ -30,6 +30,7 @@ from opensees_studio.core.building import (
 from opensees_studio.core.generated import GeneratedModel
 from opensees_studio.core.materials.library import is_uniaxial
 from opensees_studio.core.sections import ElasticSection
+from opensees_studio.core.units import unit_system_label
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import FrameWizard
 from opensees_studio.views.dialogs.building_wizard import BuildingWizard
@@ -155,7 +156,7 @@ class GeneratorsController(QObject):
 
         ndm, ndf = TEMPLATE_NDF[key]
         self._vm.new_project(ndm, ndf, dead_case=True, units=units, default_materials=True)
-        self._shell.log(f"New model: {TEMPLATES[key]} ({units.value}).")
+        self._shell.log(f"New model: {TEMPLATES[key]} ({unit_system_label(units)}).")
         if key == "grid":
             self._grid_wizard()
         elif key == "truss2d":

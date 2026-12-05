@@ -156,9 +156,13 @@ These are non-obvious things that are easy to break if you don't know:
   takes the change back when the user refuses to unlock. So a model change must
   go through the undo stack, and what the fingerprint leaves out
   (`FINGERPRINT_EXCLUDED_FIELDS` in `core.combinations`: combinations, design
-  settings and checks, the saved viewport; plus display units and case names)
+  settings and checks, the saved viewport, groups and grid lines; plus display
+  units and case names)
   is never asked about. A new project field that no result depends on goes in
-  that set, or saving or editing it makes every result stale. `tests/gui/conftest.py` answers the
+  that set, or saving or editing it makes every result stale; a fingerprint
+  already on disk (`batch.json`) is compared with `fingerprint_matches`, which
+  also accepts the one written before a field joined the set
+  (`LEGACY_FINGERPRINT_FIELDS`). `tests/gui/conftest.py` answers the
   unlock box with Yes for every test; `test_model_lock.py` sets its own answers.
 - Draw tools work on an empty grid. Arming one never moves the camera, and a
   click lands on a grid intersection when one is near and otherwise where the

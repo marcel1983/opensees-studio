@@ -275,6 +275,8 @@ FINGERPRINT_EXCLUDED_FIELDS = frozenset(
         "chapter_j_checks",
         "masonry_walls",
         "masonry_check",
+        "groups",
+        "coord_systems",
     }
 )
 """Project fields no case result depends on, left out of :func:`model_fingerprint`.
@@ -284,10 +286,15 @@ gusset, column-splice and Chapter J entries are design checks read only after a
 run; ``view`` is what the canvas shows, written into the project on save. The
 masonry walls (``core.masonry``) are design objects: what a run sees is the
 elements generated from them, which the fingerprint keeps; the settings of the
-masonry simplified check (``masonry_check``) are a design check's. Every
-one of them is omitted from the dump when it holds its default, so a project
-that does not use them keeps the fingerprint it had before they were excluded.
+masonry simplified check (``masonry_check``) are a design check's. The
+groups and the grid lines (``coord_systems``) name and place things for the
+user; no runner reads them. Every one of them is omitted from the dump when it
+holds its default, so a project that does not use them keeps the fingerprint it
+had before they were excluded.
 """
+
+LEGACY_FINGERPRINT_FIELDS = frozenset({"groups", "coord_systems"})
+"""Excluded since 0.0.87: a fingerprint stored before (``batch.json``) still had them."""
 
 
 def model_fingerprint(project: Project) -> str:
@@ -301,7 +308,25 @@ def model_fingerprint(project: Project) -> str:
     the **names** of the analysis cases are left out: editing them changes no
     result.
     """
-    data = project.model_dump(mode="json", by_alias=True, exclude=set(FINGERPRINT_EXCLUDED_FIELDS))
+    return _fingerprint(project, FINGERPRINT_EXCLUDED_FIELDS)
+
+
+def fingerprint_matches(project: Project, stored: str | None) -> bool:
+    """Whether ``stored`` (a fingerprint written to disk) is ``project``'s.
+
+    A fingerprint written by a build that still counted the fields of
+    :data:`LEGACY_FINGERPRINT_FIELDS` matches too, so results stored then stay
+    current for the same model.
+    """
+    if not stored:
+        return False
+    if stored == model_fingerprint(project):
+        return True
+    return stored == _fingerprint(project, FINGERPRINT_EXCLUDED_FIELDS - LEGACY_FINGERPRINT_FIELDS)
+
+
+def _fingerprint(project: Project, excluded: frozenset[str]) -> str:
+    data = project.model_dump(mode="json", by_alias=True, exclude=set(excluded))
     data["meta"] = {"units": data["meta"]["units"]}
     for case in data.get("analyses", []):
         # A label is not a model input: renaming a case must not invalidate its
