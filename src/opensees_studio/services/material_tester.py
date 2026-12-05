@@ -44,6 +44,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, PositiveInt, model_validator
 
 from opensees_studio.core import CatalogMaterial
+from opensees_studio.core.catalog_conversion import studio_material
 from opensees_studio.core.materials import (
     Concrete01,
     Concrete02,
@@ -57,8 +58,12 @@ from opensees_studio.core.materials import (
     Steel01,
     Steel02,
 )
-from opensees_studio.core.materials.library import SignatureMaterial, materials_in_emission_order
-from opensees_studio.services.catalog_emitters import emit_catalog_material
+from opensees_studio.core.materials.library import (
+    SignatureMaterial,
+    is_uniaxial,
+    materials_in_emission_order,
+)
+from opensees_studio.services.catalog_emitters import ND_CATALOG_NAMES, emit_catalog_material
 from opensees_studio.services.material_emitters import emit_material
 
 #: Material types :func:`test_uniaxial_material` can drive. Anything else raises
@@ -186,6 +191,8 @@ def _emit_uniaxial(ops: Any, mat: Any) -> None:
     """
     if isinstance(mat, ElasticIsotropic):
         raise TypeError("ElasticIsotropic is an nD material, not a uniaxial one.")
+    if not is_uniaxial(mat) or getattr(mat, "gid_name", "") in ND_CATALOG_NAMES:
+        raise TypeError(f"{getattr(mat, 'name', mat)} is an nD material, not a uniaxial one.")
     if isinstance(mat, CatalogMaterial):
         # An unwired catalog name raises NotImplementedError naming what is
         # wired; that message is more useful to the user than a TypeError.
@@ -245,6 +252,9 @@ def test_uniaxial_material(
         ops_module = _ops_default
 
     ops = ops_module
+    if isinstance(material, CatalogMaterial):
+        # Tested as the Studio material it is, so the tester and a run agree.
+        material = studio_material(material, support) or material
     mat_name = getattr(material, "name", None) or str(
         getattr(material, "type", type(material).__name__)
     )

@@ -116,7 +116,7 @@ from opensees_studio.core.storey_results import cut_force, storey_cuts
 from opensees_studio.core.support_springs import nodal_springs
 from opensees_studio.core.thermal import equivalent_nodal_loads, fixed_end_forces
 from opensees_studio.diagnostics.performance import perf
-from opensees_studio.services.catalog_emitters import emit_catalog_material
+from opensees_studio.services.catalog_emitters import CatalogContext, emit_catalog_material
 from opensees_studio.services.element_emitters import (
     SKIP_BEARING_ORIENT_ENV as SKIP_BEARING_ORIENT_ENV,
 )
@@ -550,7 +550,12 @@ class OpenSeesRunner:
         type with no emitter raises rather than emitting a guessed command.
         """
         if isinstance(mat, CatalogMaterial):
-            emit_catalog_material(mat, self._ops)
+            context = CatalogContext(
+                materials=self.project.materials,
+                ndm=self.project.ndm,
+                units=self.project.meta.units,
+            )
+            emit_catalog_material(mat, self._ops, context)
             return
         emit_material(mat, self._ops)
 
