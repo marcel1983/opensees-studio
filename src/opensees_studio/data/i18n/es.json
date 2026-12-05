@@ -2786,5 +2786,7 @@
  "Unbraced length for minor-axis buckling; 0 = between the bracing points (Design → Member Classification)": "Longitud no arriostrada para el pandeo según el eje menor; 0 = entre los puntos arriostrados (Diseño → Clasificación de miembros)",
  "Unbraced length of the compression flange; 0 = between the bracing points": "Longitud no arriostrada del ala comprimida; 0 = entre los puntos arriostrados",
  "Lengths back to automatic": "Volver a automático",
- "Removes the Lx, Ly and Lb entered for the selected members (by a wizard or in the Steel Frame Check): the check then takes them from the bracing points": "Quita los Lx, Ly y Lb ingresados para los miembros seleccionados (por un asistente o en la Verificación de pórticos de acero): la verificación los toma entonces de los puntos arriostrados"
+ "Removes the Lx, Ly and Lb entered for the selected members (by a wizard or in the Steel Frame Check): the check then takes them from the bracing points": "Quita los Lx, Ly y Lb ingresados para los miembros seleccionados (por un asistente o en la Verificación de pórticos de acero): la verificación los toma entonces de los puntos arriostrados",
+ "Invalid ordinate": "Coordenada no válida",
+ "{axis} grid, row {row}: '{text}' is not a number.": "Grilla {axis}, fila {row}: '{text}' no es un número."
 }

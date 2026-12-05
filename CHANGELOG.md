@@ -42,6 +42,18 @@ refused instead of silently downgraded).
   `round()`, `double()`, `fmod()` and `hypot()` were left unevaluated, and an
   exponent tower such as `9**9**9` kept the import busy. A script that counts
   elements or steps with integer division now imports the model Tcl builds.
+- **Define → Coordinate System/Grids refuses a grid ordinate
+  that is not a number.** A cell such as `3,5x` became 0 without a word; OK now
+  names the axis and row and keeps the dialog open.
+- **Smaller fixes from the code audit.** A long run no longer keeps its whole
+  solver output in memory (only the last 2,000 lines); a member with no axial
+  force and no axial capacity is no longer reported at an infinite ratio; ASCE
+  7-16 says "R and Ie must be positive" instead of failing on a division by
+  zero; a response spectrum case warns when a mode has a negative eigenvalue
+  (an unstable model); a number that rounds to a million is shown as 1e6, not
+  1000000; a save is on the disk before it replaces the file; and Options →
+  Solver stops a download longer than the published file and keeps the
+  previous OpenSeesPy if the new one cannot be put in place.
 
 ## [0.0.86] - 2026-12-03
 

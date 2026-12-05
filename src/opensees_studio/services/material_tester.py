@@ -377,8 +377,9 @@ def test_uniaxial_material_in_child(
         env = {**os.environ, "PYTHONUNBUFFERED": "1", **engines.child_environment()}
         flags = _CREATE_NO_WINDOW if is_frozen() and os.name == "nt" else 0
         try:
-            child = subprocess.run(
+            child = subprocess.run(  # the exit code is read below
                 cmd,
+                check=False,
                 capture_output=True,
                 text=True,
                 encoding="utf-8",

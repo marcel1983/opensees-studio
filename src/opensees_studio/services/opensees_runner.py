@@ -2275,6 +2275,13 @@ class OpenSeesRunner:
         )
 
         warnings: list[str] = []
+        negative = [k for k, lam in enumerate(modal_results.eigenvalues, start=1) if lam < 0.0]
+        if negative:
+            warnings.append(
+                f"Mode(s) {', '.join(map(str, negative))} have a negative eigenvalue: the model "
+                "is unstable or buckled there, and their periods and spectral response are not "
+                "physical. Run Analyze → Check Model Stability."
+            )
         damping: float | None = None
         if case.combination == "CQC":
             damping = (

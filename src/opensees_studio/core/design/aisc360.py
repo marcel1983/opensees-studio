@@ -794,11 +794,18 @@ def interaction(
     pr: float, pc: float, mrx: float, mcx: float, mry: float, mcy: float
 ) -> tuple[float, str]:
     """H1-1a / H1-1b: the combined ratio of axial force and biaxial flexure."""
-    p = abs(pr) / pc if pc > 0 else math.inf
-    m = (abs(mrx) / mcx if mcx > 0 else 0.0) + (abs(mry) / mcy if mcy > 0 else 0.0)
+    p = _share(pr, pc)
+    m = _share(mrx, mcx) + _share(mry, mcy)
     if p >= 0.2:
         return p + 8.0 / 9.0 * m, "H1-1a"
     return p / 2.0 + m, "H1-1b"
+
+
+def _share(demand: float, capacity: float) -> float:
+    """``|demand| / capacity``: 0 without demand, infinite for a demand nothing resists."""
+    if demand == 0.0:
+        return 0.0
+    return abs(demand) / capacity if capacity > 0.0 else math.inf
 
 
 def cb_from_moments(m_max: float, m_a: float, m_b: float, m_c: float) -> float:
@@ -1135,15 +1142,15 @@ def check_member(
         memo=memo,
     )
     label = "Tension" if demand.axial >= 0.0 else "Compression"
-    check.ratios[label] = abs(demand.axial) / axial.available
+    check.ratios[label] = _share(demand.axial, axial.available)
     check.equations[label] = axial.equation
-    check.ratios["Major flexure"] = abs(mrx) / major.available
+    check.ratios["Major flexure"] = _share(mrx, major.available)
     check.equations["Major flexure"] = major.equation
-    check.ratios["Minor flexure"] = abs(mry) / minor.available
+    check.ratios["Minor flexure"] = _share(mry, minor.available)
     check.equations["Minor flexure"] = minor.equation
-    check.ratios["Major shear"] = abs(demand.shear_major) / v_major.available
+    check.ratios["Major shear"] = _share(demand.shear_major, v_major.available)
     check.equations["Major shear"] = v_major.equation
-    check.ratios["Minor shear"] = abs(demand.shear_minor) / v_minor.available
+    check.ratios["Minor shear"] = _share(demand.shear_minor, v_minor.available)
     check.equations["Minor shear"] = v_minor.equation
     ratio, equation = interaction(
         demand.axial,
@@ -1157,10 +1164,8 @@ def check_member(
     check.equations["P-M interaction"] = equation
     if not records:
         return check
-    p = abs(demand.axial) / axial.available if axial.available > 0 else math.inf
-    m = (abs(mrx) / major.available if major.available > 0 else 0.0) + (
-        abs(mry) / minor.available if minor.available > 0 else 0.0
-    )
+    p = _share(demand.axial, axial.available)
+    m = _share(mrx, major.available) + _share(mry, minor.available)
     check.checks.append(
         LimitStateCheck(
             "P-M interaction",
