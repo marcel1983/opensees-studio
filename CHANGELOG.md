@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **Poisson's ratio must be below 0.5.** An elastic isotropic material or a
+  plate section with ν = 0.5 is incompressible: its bulk modulus is infinite and
+  a solid or shell model is singular. ν now has to be below 0.5; a file saved
+  with exactly 0.5 still opens, with ν = 0.49999999 and a line in the log naming
+  the material or section.
 - **Two windows with unsaved new projects no longer share one recovery copy.**
   Each window now writes its own autosave of a never-saved project, so one can
   no longer overwrite (or, on closing, delete) the other's. The start page
