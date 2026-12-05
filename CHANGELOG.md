@@ -23,6 +23,11 @@ refused instead of silently downgraded).
   a solid or shell model is singular. ν now has to be below 0.5; a file saved
   with exactly 0.5 still opens, with ν = 0.49999999 and a line in the log naming
   the material or section.
+- **Two windows with unsaved new projects no longer share one recovery copy.**
+  Each window now writes its own autosave of a never-saved project, so one can
+  no longer overwrite (or, on closing, delete) the other's. The start page
+  offers to recover only the copy of a window that is gone, and a copy left by
+  an earlier version is still offered.
 - **A NaN or an infinity can no longer cost you the project file.** A value like
   `nan`, `inf` or `1e400` typed in the Model Tables (or set from a script) was
   accepted, saved as `null`, and the saved file then refused to open — after
