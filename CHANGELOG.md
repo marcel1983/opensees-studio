@@ -11,6 +11,10 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **The load dialogs no longer pre-select another project's load pattern.**
+  They offer the pattern used last, but after New or Open a pattern with the
+  same number and another name (pattern 2 was LIVE, now it is WIND) is no
+  longer chosen for you.
 - **Catalog materials run.** Only the Elastic one of the 34 gidopensees catalog
   materials could be analysed; the others stopped the run. Each one that is a
   Library material (Steel01/02, the concretes, Hysteretic, the soil springs, the
