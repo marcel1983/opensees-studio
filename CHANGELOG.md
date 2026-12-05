@@ -32,6 +32,11 @@ refused instead of silently downgraded).
   no longer overwrite (or, on closing, delete) the other's. The start page
   offers to recover only the copy of a window that is gone, and a copy left by
   an earlier version is still offered.
+- **g is the same exact value in every unit system.** The ft-kip and in-kip
+  systems used a g rounded to seven digits (32.17405 ft/s², 386.0886 in/s²);
+  they now take it from 9.80665 m/s², like the others (a change of 5 in 10⁸).
+  Define → Add Path TimeSeries starts its factor at g in the project's units
+  instead of 386.4 in/s² whatever the units were.
 - **A NaN or an infinity can no longer cost you the project file.** A value like
   `nan`, `inf` or `1e400` typed in the Model Tables (or set from a script) was
   accepted, saved as `null`, and the saved file then refused to open — after
