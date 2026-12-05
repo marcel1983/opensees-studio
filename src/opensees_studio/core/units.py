@@ -159,8 +159,8 @@ def labels_for(units: UnitSystem) -> UnitLabels:
 _GRAVITY: dict[UnitSystem, float] = {
     UnitSystem.SI_M_N: 9.80665,
     UnitSystem.SI_MM_N: 9806.65,
-    UnitSystem.US_FT_KIP: 32.17405,
-    UnitSystem.US_IN_KIP: 386.0886,
+    UnitSystem.US_FT_KIP: _G_M_S2 / _FT_M,
+    UnitSystem.US_IN_KIP: _G_M_S2 / _IN_M,
     UnitSystem.SI_M_KN: _G_M_S2,
     UnitSystem.SI_MM_KN: _G_M_S2 * 1000.0,
     UnitSystem.MKS_M_KGF: _G_M_S2,

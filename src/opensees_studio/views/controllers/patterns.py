@@ -42,6 +42,7 @@ class PatternsController(QObject):
         dlg = LinearTimeSeriesDialog(
             next_ts_id=proj.next_time_series_id(),
             parent=self._window,
+            units=proj.meta.units,
         )
         if dlg.exec() != QDialog.DialogCode.Accepted:
             return
