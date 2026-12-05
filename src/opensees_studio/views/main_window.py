@@ -55,7 +55,7 @@ from opensees_studio.core.object_info import element_info, node_info
 from opensees_studio.core.view_settings import ViewSettings
 from opensees_studio.services import (
     engines,
-    run_snapshot_path,
+    orphaned_untitled_snapshots,
 )
 from opensees_studio.services.results import (
     InfluenceLineResults,
@@ -462,8 +462,7 @@ class MainWindow(QMainWindow):
         )
         self._start_page.openRequested.connect(lambda path: self.files.open_recent(path))
         self._start_page.recoverRequested.connect(lambda: self.files.recover_untitled())
-        untitled = run_snapshot_path(None)
-        self._start_page.set_recovery(untitled if untitled.is_file() else None)
+        self._start_page.set_recovery(next(iter(orphaned_untitled_snapshots()), None))
         self._central = QStackedWidget(self)
         self._central.addWidget(self._start_page)
         self._central.addWidget(self._main_canvas)
@@ -2225,8 +2224,7 @@ class MainWindow(QMainWindow):
     def _on_project_changed(self, project: Project | None) -> None:
         if project is None:
             self._start_page.refresh()
-            untitled = run_snapshot_path(None)
-            self._start_page.set_recovery(untitled if untitled.is_file() else None)
+            self._start_page.set_recovery(next(iter(orphaned_untitled_snapshots()), None))
         self._central.setCurrentWidget(
             self._main_canvas if project is not None else self._start_page
         )

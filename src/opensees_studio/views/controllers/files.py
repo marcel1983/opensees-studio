@@ -10,7 +10,12 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QDialog, QFileDialog, QMenu, QMessageBox
 
 from opensees_studio.commands import SetProjectMetaCommand
-from opensees_studio.services import PROJECT_FILE_SUFFIX, load_project, run_snapshot_path
+from opensees_studio.services import (
+    PROJECT_FILE_SUFFIX,
+    adopt_untitled_snapshot,
+    load_project,
+    orphaned_untitled_snapshots,
+)
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import ProjectInfoDialog
 from opensees_studio.views.dialogs.batch_run import BatchRunDialog
@@ -191,15 +196,28 @@ class FilesController(QObject):
         )
         return answer == QMessageBox.StandardButton.Yes
 
+    def recoverable_untitled(self) -> Path | None:
+        """The newest autosave of a never-saved project whose window is gone.
+
+        Another window's copy is not offered while that window is open.
+        """
+        found = orphaned_untitled_snapshots()
+        return found[0] if found else None
+
     def recover_untitled(self) -> None:
         """Start page → Recover: the autosaved never-saved project, as unsaved changes."""
-        snapshot = run_snapshot_path(None)
+        snapshot = self.recoverable_untitled()
+        if snapshot is None:
+            return
         try:
             project = load_project(snapshot)
         except Exception as exc:
             QMessageBox.critical(self._window, "Recover failed", str(exc))
             return
         self._vm.adopt(project)
+        # The copy is this window's now: kept until the project is saved or
+        # replaced, and not offered to another window in the meantime.
+        adopt_untitled_snapshot(snapshot)
         self._shell.log(f"Recovered the unsaved project from {snapshot} (not yet saved).")
 
     def confirm_discard(self, action: str) -> bool:

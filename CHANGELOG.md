@@ -16,6 +16,11 @@ refused instead of silently downgraded).
   a solid or shell model is singular. ν now has to be below 0.5; a file saved
   with exactly 0.5 still opens, with ν = 0.49999999 and a line in the log naming
   the material or section.
+- **Two windows with unsaved new projects no longer share one recovery copy.**
+  Each window now writes its own autosave of a never-saved project, so one can
+  no longer overwrite (or, on closing, delete) the other's. The start page
+  offers to recover only the copy of a window that is gone, and a copy left by
+  an earlier version is still offered.
 - **g is the same exact value in every unit system.** The ft-kip and in-kip
   systems used a g rounded to seven digits (32.17405 ft/s², 386.0886 in/s²);
   they now take it from 9.80665 m/s², like the others (a change of 5 in 10⁸).
