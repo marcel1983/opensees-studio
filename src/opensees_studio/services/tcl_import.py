@@ -22,10 +22,9 @@ command substitution), and no shell, file or network command is ever run.
 
 from __future__ import annotations
 
-import ast
-import math
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -78,6 +77,10 @@ from opensees_studio.core import (
     ZeroLengthSectionElement,
     default_global_system,
 )
+from opensees_studio.services.tcl_expr import arithmetic as _arithmetic
+from opensees_studio.services.tcl_expr import is_on as _is_on
+from opensees_studio.services.tcl_expr import truth as _truth
+from opensees_studio.services.tcl_expr import whole_number as _whole_number
 
 #: Label the dialog and the log use for the file's own units.
 TCL_SOURCE = "OpenSees Tcl"
@@ -110,14 +113,6 @@ _ANALYSIS_COMMANDS = frozenset(
 _QUERY_COMMANDS = frozenset({"getTime", "print", "puts", "nodeDisp", "nodeReaction"})
 
 _UNSUPPORTED_MESH = frozenset({"block3D"})
-
-#: Tcl operators Python spells differently.
-_OPERATOR_WORDS = (
-    (re.compile(r"\beq\b"), "=="),
-    (re.compile(r"\bne\b"), "!="),
-    (re.compile(r"\btrue\b"), "1"),
-    (re.compile(r"\bfalse\b"), "0"),
-)
 
 
 class TclImportError(ValueError):
@@ -338,142 +333,6 @@ def _unescape(text: str) -> str:
             out.append(char)
         index += 1
     return "".join(out)
-
-
-# ─────────────────────────── expression evaluator ───────────────────────────
-
-
-_ALLOWED_FUNCTIONS: dict[str, Any] = {
-    "abs": abs,
-    "acos": math.acos,
-    "asin": math.asin,
-    "atan": math.atan,
-    "atan2": math.atan2,
-    "ceil": math.ceil,
-    "cos": math.cos,
-    "cosh": math.cosh,
-    "exp": math.exp,
-    "floor": math.floor,
-    "log": math.log,
-    "log10": math.log10,
-    "max": max,
-    "min": min,
-    "pow": pow,
-    "sin": math.sin,
-    "sinh": math.sinh,
-    "sqrt": math.sqrt,
-    "tan": math.tan,
-    "tanh": math.tanh,
-}
-
-_ALLOWED_NODES = (
-    ast.Expression,
-    ast.BinOp,
-    ast.UnaryOp,
-    ast.Constant,
-    ast.Call,
-    ast.Name,
-    ast.Load,
-    ast.Add,
-    ast.Sub,
-    ast.Mult,
-    ast.Div,
-    ast.FloorDiv,
-    ast.Mod,
-    ast.Pow,
-    ast.USub,
-    ast.UAdd,
-    ast.Compare,
-    ast.Eq,
-    ast.NotEq,
-    ast.Lt,
-    ast.LtE,
-    ast.Gt,
-    ast.GtE,
-    ast.BoolOp,
-    ast.And,
-    ast.Or,
-    ast.UnaryOp,
-    ast.Not,
-)
-
-
-def _arithmetic(text: str) -> str:
-    """Evaluate the arithmetic subset of Tcl ``expr`` without ``eval``."""
-    expression = text.strip()
-    if not expression:
-        return ""
-    expression = expression.replace("^", "**")
-    expression = re.sub(r"&&", " and ", expression)
-    expression = re.sub(r"\|\|", " or ", expression)
-    expression = re.sub(r"!(?!=)", " not ", expression)
-    for pattern, replacement in _OPERATOR_WORDS:
-        expression = pattern.sub(replacement, expression)
-    try:
-        tree = ast.parse(expression, mode="eval")
-    except SyntaxError:
-        return _string_expression(expression)
-    for node in ast.walk(tree):
-        if not isinstance(node, _ALLOWED_NODES):
-            return _string_expression(expression)
-        if isinstance(node, ast.Call) and (
-            not isinstance(node.func, ast.Name) or node.func.id not in _ALLOWED_FUNCTIONS
-        ):
-            return _string_expression(expression)
-        if isinstance(node, ast.Name) and node.id not in _ALLOWED_FUNCTIONS:
-            return _string_expression(expression)
-    try:
-        result = eval(compile(tree, "<expr>", "eval"), {"__builtins__": {}}, _ALLOWED_FUNCTIONS)
-    except (ArithmeticError, ValueError, TypeError):
-        return _string_expression(expression)
-    if isinstance(result, bool):
-        return "1" if result else "0"
-    if isinstance(result, float) and result.is_integer():
-        return str(int(result))
-    return str(result)
-
-
-def _strip_quotes(text: str) -> str:
-    value = text.strip()
-    if len(value) >= 2 and value[0] == value[-1] and value[0] in {'"', "'"}:
-        return value[1:-1]
-    return value
-
-
-def _string_expression(text: str) -> str:
-    """Tcl conditions such as ``$kind == "quad"``, which mypy's grammar rejects."""
-    expression = text.strip()
-    for separator, want_all in (("||", False), ("&&", True)):
-        if separator in expression:
-            parts = [_truth(_arithmetic(part)) for part in expression.split(separator)]
-            return "1" if (all(parts) if want_all else any(parts)) else "0"
-    if expression.startswith("!") and not expression.startswith("!="):
-        return "0" if _truth(_arithmetic(expression[1:])) else "1"
-    match = re.match(r"^(.*?)\s*(==|!=|eq|ne)\s*(.*)$", expression)
-    if match is None:
-        return text.strip()
-    left = _strip_quotes(match.group(1))
-    right = _strip_quotes(match.group(3))
-    try:
-        equal = float(left) == float(right)
-    except ValueError:
-        equal = left == right
-    positive = match.group(2) in {"==", "eq"}
-    return "1" if equal == positive else "0"
-
-
-def _truth(value: str) -> bool:
-    try:
-        return float(value) != 0.0
-    except ValueError:
-        return value.strip().lower() in {"true", "yes"}
-
-
-def _is_on(value: str) -> bool:
-    try:
-        return float(value) != 0.0
-    except ValueError:
-        return value.strip().lower() in {"true", "yes"}
 
 
 # ─────────────────────────── project builder ───────────────────────────
@@ -858,6 +717,9 @@ class _Interpreter:
         self.procs: dict[str, tuple[list[tuple[str, str | None]], str]] = {}
         self._current_section: int | None = None
         self._source_depth = 0
+        #: Whether the words being read are a model command's arguments
+        #: (``node``, ``element`` …), where a whole float stands for an integer.
+        self._command_args = False
 
     # ── variables and expansion ──────────────────────────────────────
     def _get(self, name: str) -> str:
@@ -904,7 +766,8 @@ class _Interpreter:
         return "".join(out)
 
     def _word(self, word: _Word) -> str:
-        return word.text if word.braced else self._expand(word.text)
+        text = word.text if word.braced else self._expand(word.text)
+        return _whole_number(text) if self._command_args else text
 
     def _expr(self, word: _Word) -> str:
         return _arithmetic(self._expand(word.text))
@@ -922,10 +785,10 @@ class _Interpreter:
     def _command(self, words: list[_Word], source: Path) -> str:
         name = self._word(words[0])
         if name in self.procs:
-            return self._call_proc(name, words[1:], source)
+            return self._with_args(False, lambda: self._call_proc(name, words[1:], source))
         control = getattr(self, f"_ctrl_{name}", None)
         if control is not None:
-            return str(control(words[1:], source))
+            return self._with_args(False, lambda: str(control(words[1:], source)))
         if name in _ANALYSIS_COMMANDS or name in _QUERY_COMMANDS:
             self.builder.ignore(name)
             return ""
@@ -940,7 +803,15 @@ class _Interpreter:
         if handler is None:
             self.builder.ignore(name)
             return ""
-        return str(handler(words[1:], source))
+        return self._with_args(True, lambda: str(handler(words[1:], source)))
+
+    def _with_args(self, model_command: bool, run: Callable[[], str]) -> str:
+        """Run ``run`` with the words read as a model command's (True) or as Tcl's own."""
+        previous, self._command_args = self._command_args, model_command
+        try:
+            return run()
+        finally:
+            self._command_args = previous
 
     # ── Tcl control structures ───────────────────────────────────────
     def _ctrl_set(self, words: list[_Word], source: Path) -> str:

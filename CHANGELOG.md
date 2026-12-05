@@ -37,6 +37,11 @@ refused instead of silently downgraded).
   opens.** A node, section or pattern missing from a hand-edited or damaged
   file is now listed in the log as the file opens, instead of failing later at a
   drawing or a run.
+- **File → Import → OpenSees Tcl follows Tcl's arithmetic.** `expr 7/2` gave
+  3.5 where Tcl gives 3, `^` was read as a power where Tcl reads XOR, `int()`,
+  `round()`, `double()`, `fmod()` and `hypot()` were left unevaluated, and an
+  exponent tower such as `9**9**9` kept the import busy. A script that counts
+  elements or steps with integer division now imports the model Tcl builds.
 
 ## [0.0.86] - 2026-12-03
 
