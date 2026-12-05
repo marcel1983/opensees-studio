@@ -48,6 +48,7 @@ from typing import Any
 import numpy as np
 
 from opensees_studio.core import PathTimeSeries, Project
+from opensees_studio.core._base import non_finite_paths
 from opensees_studio.core.ground_motion import (
     content_hash_of_bytes,
     content_hash_of_file,
@@ -461,7 +462,20 @@ def _project_json(project: Project) -> str:
     Record-backed series whose catalog entry is ``ok`` drop their values
     (they are re-read from the record file on load); ``pending_sidecar``
     entries keep theirs embedded.
+
+    Raises:
+        ValueError: a field holds NaN or an infinity (one that reached the model
+            without validation, such as an in-place list edit). JSON would write
+            it as ``null`` and the file would not load again, so nothing is written.
     """
+    bad = non_finite_paths(project.model_dump(by_alias=True))
+    if bad:
+        listed = ", ".join(bad[:5]) + (f" and {len(bad) - 5} more" if len(bad) > 5 else "")
+        raise ValueError(
+            f"The project holds a value that is not a finite number ({listed}). It was "
+            "not written: JSON stores NaN and infinity as null, and the file would no "
+            "longer open. Correct those values and save again."
+        )
     payload = project.model_dump(mode="json", by_alias=True)
     payload["schema_version"] = SCHEMA_VERSION
 

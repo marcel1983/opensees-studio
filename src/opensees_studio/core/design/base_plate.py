@@ -137,7 +137,7 @@ class BasePlateDesign(BaseModel):
     J8 (1.0 when the plate covers the pier, at most 4).
     """
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     node_id: PositiveInt
     n_length: PositiveFloat

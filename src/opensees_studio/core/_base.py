@@ -11,6 +11,7 @@ immutable entities. Unknown keys are refused (``extra="forbid"``).
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_serializer
@@ -24,6 +25,9 @@ class Entity(BaseModel):
         extra="forbid",  # unknown JSON keys are an error, not a silent ignore
         validate_assignment=True,
         populate_by_name=True,
+        # A NaN or an infinity has no place in a model: the JSON of a save
+        # writes it as null, which no longer loads (services.persistence).
+        allow_inf_nan=False,
     )
 
     id: PositiveInt = Field(
@@ -52,3 +56,23 @@ def omit_when_default(*names: str) -> Any:
         return data
 
     return _serialize
+
+
+def non_finite_paths(data: Any, path: str = "") -> list[str]:
+    """Where ``data`` (a ``model_dump``: dicts, lists, tuples, numbers) holds NaN or an infinity.
+
+    Each place reads like ``nodes[1].coords[0]``. A model refuses such a value
+    when it is built or assigned (``allow_inf_nan=False``); this walk catches
+    one that got in another way, as an in-place edit of a list, before a save
+    writes it out as ``null``.
+    """
+    if isinstance(data, float):
+        return [] if math.isfinite(data) else [path or "value"]
+    found: list[str] = []
+    if isinstance(data, dict):
+        for key, value in data.items():
+            found += non_finite_paths(value, f"{path}.{key}" if path else str(key))
+    elif isinstance(data, list | tuple):
+        for index, value in enumerate(data):
+            found += non_finite_paths(value, f"{path}[{index}]")
+    return found

@@ -573,7 +573,7 @@ class CombinedColumn(BaseModel):
     comes from its node.
     """
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     node_id: PositiveInt
     column_x: PositiveFloat
@@ -591,7 +591,7 @@ class CombinedFootingDesign(BaseModel):
     lowest pedestal (or at the supports with no pedestal).
     """
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     name: str = Field(min_length=1)
     columns: list[CombinedColumn] = Field(min_length=2)

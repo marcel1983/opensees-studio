@@ -22,7 +22,7 @@ BOLT_GRADES: dict[str, tuple[str, float]] = {
 class ShearTabDesign(BaseModel):
     """The shear tab at one end of one beam, as a project saves it (project units)."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     element_id: PositiveInt
     end: str = Field(pattern="^[ij]$", description="Which end of the beam: 'i' or 'j'.")

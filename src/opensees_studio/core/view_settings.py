@@ -31,7 +31,7 @@ _HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 class ViewSettings(BaseModel):
     """Visibility toggles, colours and screen-space sizes of one 3D viewport."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(frozen=True, extra="forbid", allow_inf_nan=False)
 
     # ── visibility ───────────────────────────────────────────────────
     show_grids: bool = True

@@ -100,7 +100,7 @@ CLAUSES = {
 class SimplifiedCheckSettings(BaseModel):
     """What the engineer gives the quick check (``Project.masonry_check``), in SI."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     vm_mpa: PositiveFloat = DEFAULT_VM_MPA
     """v'm on the gross area, MPa (Tabla 12.2.3.2.2: 0.2 for the usual pieces)."""

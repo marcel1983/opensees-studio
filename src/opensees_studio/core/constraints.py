@@ -12,7 +12,7 @@ from opensees_studio.core._base import Entity
 class EqualDOFConstraint(BaseModel):
     """``equalDOF`` - slave node follows the retained node in chosen DOFs."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     retained_node: PositiveInt = Field(..., description="Master / retained node tag.")
     constrained_node: PositiveInt = Field(..., description="Slave / constrained node tag.")
@@ -65,7 +65,7 @@ class RigidDiaphragm(Entity):
 class RigidLink(BaseModel):
     """``rigidLink`` - a rigid ``beam`` (all DOFs, with the lever arm) or ``bar`` (translations)."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     kind: Literal["beam", "bar"] = "beam"
     retained_node: PositiveInt = Field(..., description="Master / retained node tag.")

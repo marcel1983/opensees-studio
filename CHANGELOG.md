@@ -7,6 +7,22 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Fixed
+
+- **A NaN or an infinity can no longer cost you the project file.** A value like
+  `nan`, `inf` or `1e400` typed in the Model Tables (or set from a script) was
+  accepted, saved as `null`, and the saved file then refused to open — after
+  replacing the good one. Every model field now refuses a non-finite number, the
+  Model Tables name the cell, and a save that still finds one writes nothing.
+- **Seismic Loads with two diaphragms on one floor.** The equivalent lateral
+  force of a storey went whole to the first diaphragm found on it, so a second
+  block on the same level (an expansion joint, two towers on one podium, a split
+  slab) got none. Each diaphragm now takes the share of the floor's mass it
+  carries, with its own accidental torsion, and joints no diaphragm ties keep
+  theirs. A floor with one diaphragm or none is loaded as before.
+
 ## [0.0.86] - 2026-12-03
 
 ### Added

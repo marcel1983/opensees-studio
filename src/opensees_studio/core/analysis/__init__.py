@@ -198,7 +198,7 @@ NOTIONAL_DIRECTIONS: tuple[str, ...] = get_args(NotionalDirection)
 class DirectAnalysisTag(BaseModel):
     """Marks a static case made by Design → Direct Analysis Method, and what it stands for."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
     serialize_without_defaults = omit_when_default("order", "lateral", "overstrength")
 
     combination: str = Field(..., description="The load combination, e.g. '1.2D+1.6L'.")
@@ -575,7 +575,7 @@ class ResponseSpectrumCase(Entity):
 class Axle(BaseModel):
     """One axle of a moving load: its force and its distance behind the front axle."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     load: float = Field(..., description="Axle force, along the case's load direction.")
     offset: float = Field(
@@ -625,7 +625,7 @@ class ConstructionStage(BaseModel):
     ``n_steps`` load steps and locked, so the next stage starts from this state.
     """
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     name: str = ""
     add_group_ids: list[PositiveInt] = Field(default_factory=list)
