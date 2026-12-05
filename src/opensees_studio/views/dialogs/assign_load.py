@@ -60,7 +60,7 @@ class AssignLoadDialog(FittedDialog):
         self._pattern_cb.addItem(tr("<New pattern…>"), _NEW_PATTERN_SENTINEL)
         # The pattern chosen last (any load dialog), else the first one, else "New".
         self._pattern_cb.setCurrentIndex(0)
-        last = load_target.last_pattern_id()
+        last = load_target.last_pattern_id(self._existing_patterns)
         if last is not None and self._pattern_cb.findData(last) >= 0:
             self._pattern_cb.setCurrentIndex(self._pattern_cb.findData(last))
         self._pattern_cb.currentIndexChanged.connect(self._on_pattern_changed)
@@ -121,7 +121,8 @@ class AssignLoadDialog(FittedDialog):
     def _on_accept(self) -> None:
         pid = self.selected_pattern_id()
         if pid is not None:
-            load_target.remember_pattern(pid)
+            names = dict(self._existing_patterns)
+            load_target.remember_pattern(pid, names.get(pid, ""))
         self.accept()
 
     def _on_pattern_changed(self, _idx: int) -> None:

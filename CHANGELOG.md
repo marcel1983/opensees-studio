@@ -11,6 +11,10 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **The load dialogs no longer pre-select another project's load pattern.**
+  They offer the pattern used last, but after New or Open a pattern with the
+  same number and another name (pattern 2 was LIVE, now it is WIND) is no
+  longer chosen for you.
 - **Poisson's ratio must be below 0.5.** An elastic isotropic material or a
   plate section with ν = 0.5 is incompressible: its bulk modulus is infinite and
   a solid or shell model is singular. ν now has to be below 0.5; a file saved
