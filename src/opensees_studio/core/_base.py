@@ -12,6 +12,7 @@ immutable entities. Unknown keys are refused (``extra="forbid"``).
 from __future__ import annotations
 
 import math
+import warnings
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_serializer
@@ -76,3 +77,27 @@ def non_finite_paths(data: Any, path: str = "") -> list[str]:
         for index, value in enumerate(data):
             found += non_finite_paths(value, f"{path}[{index}]")
     return found
+
+
+#: The largest Poisson's ratio a model accepts. At exactly 0.5 the bulk modulus
+#: ``E / (3 (1 - 2 nu))`` is infinite and a solid or plate stiffness is singular.
+NU_MAX = 0.49999999
+
+
+def nearly_incompressible(data: Any, owner: str) -> Any:
+    """Replace a stored ``nu`` of exactly 0.5 by :data:`NU_MAX`, with a warning.
+
+    Files written before ``nu < 0.5`` was enforced keep opening: a model
+    validator (``mode="before"``) calls this, and ``load_project`` passes the
+    warning on to the log.
+    """
+    if not isinstance(data, dict) or data.get("nu") != 0.5:
+        return data
+    name = data.get("name") or data.get("id")
+    warnings.warn(
+        f"{owner} {name}: Poisson's ratio 0.5 makes the bulk modulus infinite; "
+        f"it was set to {NU_MAX}.",
+        UserWarning,
+        stacklevel=2,
+    )
+    return {**data, "nu": NU_MAX}
