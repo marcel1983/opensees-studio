@@ -326,13 +326,14 @@ def _quad(el: QuadElement, ctx: ElementContext) -> None:
     # element quad         eleTag n1 n2 n3 n4 thk type matTag <pressure rho b1 b2>
     # element bbarQuad     eleTag n1 n2 n3 n4 thk matTag
     # element enhancedQuad eleTag n1 n2 n3 n4 thk type matTag
+    behaviour = _quad_behaviour(el, ctx)
     if el.variant == "quad":
         ctx.ops.element(
             "quad",
             el.id,
             *el.nodes,
             el.thickness,
-            el.behaviour,
+            behaviour,
             el.material_id,
             el.pressure,
             el.rho,
@@ -342,9 +343,27 @@ def _quad(el: QuadElement, ctx: ElementContext) -> None:
     elif el.variant == "bbarQuad":
         ctx.ops.element("bbarQuad", el.id, *el.nodes, el.thickness, el.material_id)
     else:  # enhancedQuad
-        ctx.ops.element(
-            "enhancedQuad", el.id, *el.nodes, el.thickness, el.behaviour, el.material_id
-        )
+        ctx.ops.element("enhancedQuad", el.id, *el.nodes, el.thickness, behaviour, el.material_id)
+
+
+def _quad_behaviour(el: QuadElement, ctx: ElementContext) -> str:
+    """The plane type the quad asks its material for.
+
+    The multi-yield soil materials copy themselves only for ``PlaneStrain``
+    (OpenSees refuses ``PlaneStrain2D`` for them and the element is not
+    built); every other material keeps the name it has always been given.
+    """
+    if el.behaviour != "PlaneStrain2D":
+        return el.behaviour
+    material = next((m for m in ctx.project.materials if m.id == el.material_id), None)
+    if getattr(material, "gid_name", "") in _PLANE_STRAIN_ONLY:
+        return "PlaneStrain"
+    return el.behaviour
+
+
+_PLANE_STRAIN_ONLY = frozenset(
+    {"PressureIndependMultiYield", "PressureDependMultiYield", "PressureDependMultiYield02"}
+)
 
 
 @element_emitter(BeamWithHingesElement)

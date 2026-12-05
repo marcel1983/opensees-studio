@@ -15,6 +15,13 @@ refused instead of silently downgraded).
   They offer the pattern used last, but after New or Open a pattern with the
   same number and another name (pattern 2 was LIVE, now it is WIND) is no
   longer chosen for you.
+- **Catalog materials run.** Only the Elastic one of the 34 gidopensees catalog
+  materials could be analysed; the others stopped the run. Each one that is a
+  Library material (Steel01/02, the concretes, Hysteretic, the soil springs, the
+  wrappers…) now runs as that material, with exactly the same command; the
+  hyperbolic gap, the bond-slip (kip-in projects), the multi-yield soils in
+  their elastic stage and the contact material have their own. Ramberg-Osgood,
+  Damage2p and user materials are not in this OpenSees build and say so.
 - **Poisson's ratio must be below 0.5.** An elastic isotropic material or a
   plate section with ν = 0.5 is incompressible: its bulk modulus is infinite and
   a solid or shell model is singular. ν now has to be below 0.5; a file saved
