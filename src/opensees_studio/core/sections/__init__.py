@@ -29,7 +29,7 @@ from pydantic import (
     model_validator,
 )
 
-from opensees_studio.core._base import Entity, omit_when_default
+from opensees_studio.core._base import Entity, nearly_incompressible, omit_when_default
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 
 
@@ -533,7 +533,13 @@ class ElasticMembranePlateSection(Entity):
 
     type: Literal["ElasticMembranePlateSection"] = "ElasticMembranePlateSection"
     E: PositiveFloat = Field(..., description="Plate elastic modulus.")
-    nu: float = Field(..., ge=-1.0, le=0.5, description="Poisson's ratio.")
+    nu: float = Field(..., ge=-1.0, lt=0.5, description="Poisson's ratio, below 0.5.")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nu_below_half(cls, data: object) -> object:
+        return nearly_incompressible(data, "Section")
+
     h: PositiveFloat = Field(..., description="Plate thickness.")
     rho: float = Field(default=0.0, ge=0.0, description="Mass density per unit volume.")
     unit_weight: float = Field(

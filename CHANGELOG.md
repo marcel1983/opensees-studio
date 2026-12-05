@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **Poisson's ratio must be below 0.5.** An elastic isotropic material or a
+  plate section with ν = 0.5 is incompressible: its bulk modulus is infinite and
+  a solid or shell model is singular. ν now has to be below 0.5; a file saved
+  with exactly 0.5 still opens, with ν = 0.49999999 and a line in the log naming
+  the material or section.
 - **A NaN or an infinity can no longer cost you the project file.** A value like
   `nan`, `inf` or `1e400` typed in the Model Tables (or set from a script) was
   accepted, saved as `null`, and the saved file then refused to open — after
