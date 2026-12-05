@@ -66,7 +66,7 @@ from opensees_studio.core.view_settings import ViewSettings
 class Revision(BaseModel):
     """One row of the calculation report's revision table."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default("date", "by", "description")
 
     code: str = Field(min_length=1, description="Revision code, e.g. A or 01.")
@@ -78,7 +78,7 @@ class Revision(BaseModel):
 class ProjectMeta(BaseModel):
     """Project-level metadata."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     # A project that never changed its display system dumps exactly as before.
     serialize_without_defaults = omit_when_default("display_units", "company", "date", "revisions")
 
@@ -106,7 +106,7 @@ class ProjectMeta(BaseModel):
 class Project(BaseModel):
     """The root aggregate. Serializable to/from JSON via ``model_dump_json``."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     # The building fields and the load combinations are additive: a project
     # without storeys, diaphragms, rigid links, a mass source or combinations
     # saves byte-identical to before they existed.

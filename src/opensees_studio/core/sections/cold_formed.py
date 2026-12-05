@@ -85,7 +85,7 @@ _CHORDS_PER_QUARTER = 6
 class ColdFormedShape(BaseModel):
     """A cold-formed profile by its out-to-out dimensions (a section's drawing hint)."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default("assembly")
     kind: Literal["cold_formed"] = "cold_formed"
     profile: ColdFormedProfile

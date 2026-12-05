@@ -795,7 +795,7 @@ class FootingDesign(BaseModel):
     (ACI 318-19 13.2.7.1). Unit weights are force per length³.
     """
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     node_id: PositiveInt
     length_x: PositiveFloat

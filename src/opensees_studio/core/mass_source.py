@@ -56,7 +56,7 @@ about it is below this fraction of ``total mass * diaphragm size``."""
 class MassSourcePattern(BaseModel):
     """One load pattern of the mass source and its factor."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     pattern_id: PositiveInt
     factor: float = Field(default=1.0, ge=0.0, description="Scale on the pattern's weight.")
@@ -65,7 +65,7 @@ class MassSourcePattern(BaseModel):
 class MassSource(BaseModel):
     """Where the model's mass comes from, besides the masses typed on nodes."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     element_self_mass: bool = Field(
         default=True, description="Self weight of the weighted frames and shells, over g."

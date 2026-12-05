@@ -31,7 +31,7 @@ ChapterJType = Literal[
 class ChapterJCheck(BaseModel):
     """One user-defined AISC 360 Chapter J limit state."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default(
         "name",
         "fexx",

@@ -100,7 +100,7 @@ STABILITY_METHOD_LABELS: dict[str, str] = {
 class SteelMemberDesign(BaseModel):
     """Design overrides of one frame element; every field defaults to "as modelled"."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default(
         "shape",
         "k_major",
@@ -184,7 +184,7 @@ class SteelMemberDesign(BaseModel):
 class AutoSelectList(BaseModel):
     """A named list of AISC shapes a member's section may be chosen from (Design → Auto Select)."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     name: str = Field(min_length=1)
     shapes: list[str] = Field(
@@ -223,7 +223,7 @@ DEFLECTION_PRESETS: dict[str, tuple[tuple[str, float, float], ...]] = {
 class DeflectionLimit(BaseModel):
     """One serviceability limit: a member under ``load set`` deflects at most span / divisor + extra."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default("label", "extra")
 
     label: str = ""
@@ -238,7 +238,7 @@ class DeflectionLimit(BaseModel):
 class DesignLoadSet(BaseModel):
     """One analysis case or load combination the check envelopes."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
 
     source: Literal["case", "combination"]
     ref_id: PositiveInt
@@ -247,7 +247,7 @@ class DesignLoadSet(BaseModel):
 class ConcreteDesign(BaseModel):
     """ACI 318-19 settings of Design → Concrete Frame Check (project units)."""
 
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     stirrup_area: PositiveFloat | None = Field(
         default=None, description="Av of one stirrup set; None = two 10 mm legs (157 mm²)."
@@ -265,7 +265,7 @@ class ConcreteDesign(BaseModel):
 class DesignSettings(BaseModel):
     """Steel frame check and storey drift check settings of a project."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default(
         "method",
         "fy",

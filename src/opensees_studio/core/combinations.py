@@ -82,7 +82,7 @@ FIELD_LABELS: dict[str, str] = {
 class CombinationTerm(BaseModel):
     """One included case (or combination) and its scale factor."""
 
-    model_config = ConfigDict(extra="forbid", validate_assignment=True)
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     # A term on an analysis case, the usual kind, stores no ``source``.
     serialize_without_defaults = omit_when_default("source")
 
