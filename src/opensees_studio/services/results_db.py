@@ -36,6 +36,7 @@ query never scans the file end to end.
 
 from __future__ import annotations
 
+import logging
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
@@ -54,6 +55,8 @@ from opensees_studio.services.results import (
     StaticResults,
     TransientResults,
 )
+
+_log = logging.getLogger(__name__)
 
 #: Suffix of the results database, next to the project file.
 DB_SUFFIX = "_results.sqlite"
@@ -520,10 +523,12 @@ def _record_transient(
     # copy (velocity, acceleration, element state) stays in the HDF5 file.
     if project is not None:
         rows: list[tuple[Any, ...]] = []
+        skipped: list[int] = []
         for node in getattr(project, "nodes", []):
             try:
                 history = results.node_disp_history(int(node.id))
             except Exception:  # a node with no recorded history
+                skipped.append(int(node.id))
                 continue
             for step in range(len(history)):
                 rows.append((run_id, int(node.id), step, *_padded(history[step], _NDF)))
@@ -532,6 +537,13 @@ def _record_transient(
             "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             rows,
         )
+        if skipped:
+            _log.debug(
+                "case %s: %d node(s) have no displacement history and are not in the database: %s",
+                getattr(results, "case_id", "?"),
+                len(skipped),
+                ", ".join(map(str, skipped[:20])) + (" …" if len(skipped) > 20 else ""),
+            )
     return run_id
 
 

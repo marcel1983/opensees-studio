@@ -35,6 +35,7 @@ Command order (enforced; reordering is a runtime error in OpenSees):
 from __future__ import annotations
 
 import itertools
+import logging
 import os
 import tempfile
 from collections.abc import Callable, Sequence
@@ -142,6 +143,8 @@ from opensees_studio.services.section_emitters import (
     emit_section,
     fiber_torsion_materials,
 )
+
+_log = logging.getLogger(__name__)
 
 # Derived-series tag block: the runner materialises the velocity companion of an
 # ImposedSupportMotion displacement record as its own Path series. The tag lives
@@ -2151,7 +2154,16 @@ class OpenSeesRunner:
                 if not forces:
                     try:
                         forces = ops.eleForce(el.id)
-                    except Exception:
+                    except Exception as exc:
+                        # Neither response exists for this element type: its
+                        # forces are missing from this step, not zero.
+                        _log.debug(
+                            "pushover case %s step %s: no forces for element %s (%s)",
+                            case.id,
+                            step,
+                            el.id,
+                            exc,
+                        )
                         continue
                 if el.id not in element_forces:
                     element_forces[el.id] = np.zeros(
