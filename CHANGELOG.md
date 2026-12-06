@@ -7,7 +7,7 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
-## [Unreleased]
+## [0.0.88] - 2026-12-06
 
 ### Added
 
@@ -28,7 +28,6 @@ refused instead of silently downgraded).
   and Fu from its section's steel material (A36 is checked with 36 ksi), no
   longer from the dialog's values, which now apply only to members without a
   steel material.
-
 - **The Windows executable has an icon and a version.** `OpenSeesStudio.exe`
   shows the OpenSees Studio icon in Explorer and the taskbar, and its
   Properties → Details tab names the product, the version and the license.
@@ -38,8 +37,6 @@ refused instead of silently downgraded).
 - **Signed Windows builds are ready to switch on.** Release builds sign the
   executable through SignPath once the repository has its token; until then
   they stay unsigned as before.
-
-## [Unreleased]
 
 ### Fixed
 
