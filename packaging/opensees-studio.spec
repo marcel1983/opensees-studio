@@ -180,6 +180,18 @@ if sys.platform.startswith("linux"):
 
 pyz = PYZ(a.pure)  # noqa: F821
 
+# Written by build.py (make_windows_resources) before PyInstaller runs. An
+# executable with an icon, a product name and a version looks less like a
+# dropper to antivirus heuristics, and SignPath requires the name and version
+# on whatever it signs. A plain `pyinstaller` call without them still builds.
+_WIN_ICON = None
+_WIN_VERSION = None
+if sys.platform.startswith("win"):
+    _ico = ROOT / "build" / "windows" / f"{APP_NAME}.ico"
+    _version_info = ROOT / "build" / "windows" / "version_info.txt"
+    _WIN_ICON = str(_ico) if _ico.is_file() else None
+    _WIN_VERSION = str(_version_info) if _version_info.is_file() else None
+
 exe = EXE(  # noqa: F821
     pyz,
     a.scripts,
@@ -196,9 +208,11 @@ exe = EXE(  # noqa: F821
     target_arch=None,
     codesign_identity=None,
     entitlements_file=None,
-    # The roadmap still owes a native .ico; macOS gets its .icns from the
-    # BUNDLE below.
-    icon=None,
+    # Windows: the icon and the version resource (product name, version,
+    # copyright) build.py writes into build/windows first. macOS gets its
+    # .icns from the BUNDLE below.
+    icon=_WIN_ICON,
+    version=_WIN_VERSION,
 )
 
 coll = COLLECT(  # noqa: F821

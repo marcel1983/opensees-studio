@@ -206,7 +206,51 @@ The binaries themselves are **not signed** unless the repository has signing
 secrets configured, which is why the READMEs tell users about the Gatekeeper
 and SmartScreen prompts. `desktop.yml` has the signing steps already wired;
 they are skipped when the secrets are absent, so a fork still builds working
-archives. To turn them on, add:
+archives.
+
+### Windows
+
+Since June 2023 a code-signing certificate's private key must live on a
+hardware token or in the issuer's cloud HSM, so a new certificate can no
+longer be exported to a `.pfx` and stored as a secret. `desktop.yml` therefore
+signs through **SignPath**, which keeps the key and signs what CI sends it.
+Open-source projects can get the certificate and the service free from the
+SignPath Foundation (apply at <https://signpath.org/apply>; it asks for an
+OSI license, MFA on the repository, a "Code signing policy" section on the
+project page and one manual approval per release). Azure Artifact Signing
+(formerly Trusted Signing) is cheaper than a paid certificate but, as of
+2026-12, takes individual developers only from the USA and Canada.
+
+Once the SignPath project exists:
+
+1. In SignPath, add the predefined *GitHub.com* trusted build system and link
+   it to the project.
+2. Give the project an artifact configuration whose root is the zip that
+   `actions/upload-artifact` makes of the one executable:
+
+   ```xml
+   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+     <zip-file>
+       <pe-file path="OpenSeesStudio.exe">
+         <authenticode-sign />
+       </pe-file>
+     </zip-file>
+   </artifact-configuration>
+   ```
+3. Add the repository secret `SIGNPATH_API_TOKEN` (a submitter's API token)
+   and the repository variables `SIGNPATH_ORGANIZATION_ID`, and, when they
+   differ from the defaults, `SIGNPATH_PROJECT_SLUG` (`opensees-studio`) and
+   `SIGNPATH_SIGNING_POLICY_SLUG` (`release-signing`).
+
+Only tag builds are signed. The job waits up to an hour for the request to be
+approved in SignPath, puts the signed `OpenSeesStudio.exe` back in the bundle,
+checks it with `Get-AuthenticodeSignature` and only then zips it.
+
+A certificate whose key *can* be exported (an older one, or your own HSM)
+still works through `WINDOWS_CERT_PFX` / `WINDOWS_CERT_PASSWORD`; that step is
+skipped when SignPath is configured.
+
+### macOS and the secrets
 
 | Secret | What it is |
 | --- | --- |
@@ -216,7 +260,8 @@ archives. To turn them on, add:
 | `MACOS_NOTARY_APPLE_ID` | Apple ID used with `notarytool` |
 | `MACOS_NOTARY_TEAM_ID` | team id |
 | `MACOS_NOTARY_PASSWORD` | app-specific password for that Apple ID |
-| `WINDOWS_CERT_PFX` | base64 of the code-signing certificate (`.pfx`) |
+| `SIGNPATH_API_TOKEN` | SignPath API token (Windows, see above) |
+| `WINDOWS_CERT_PFX` | base64 of an exportable code-signing certificate (`.pfx`) |
 | `WINDOWS_CERT_PASSWORD` | its password |
 
 Two details that are easy to get wrong, and are why `build.py` has
@@ -225,9 +270,30 @@ and the archive are separate steps, and on macOS the notary ticket is stapled
 afterwards, which means the archive has to be written twice — the second time
 so what users download carries the ticket.
 
-**This path has not been exercised against a real certificate**: it is written
-from the documented tool invocations and gated so that it cannot break an
-unsigned build. Treat the first signed release as the test.
+**These paths have not been exercised against a real certificate**: they are
+written from the documented tool invocations and gated so that they cannot
+break an unsigned build. Treat the first signed release as the test.
+
+### Antivirus false positives
+
+A few antivirus engines flag PyInstaller programs on sight (0.0.87 on
+VirusTotal: Bkav Pro and SecureAge, 2 of 68). Three things in the Windows
+build lower that, and signing does the most:
+
+- `build.py` embeds an icon and a version resource (product name, version,
+  copyright) in `OpenSeesStudio.exe`: an executable with neither looks like a
+  dropper to the heuristics.
+- `desktop.yml` compiles PyInstaller's bootloader from source on the runner
+  instead of using the prebuilt one, which is the same in every PyInstaller
+  program, malware included.
+- UPX stays off (`upx=False` in the spec): packed executables are flagged far
+  more often.
+
+A detection that remains is reported to the vendor with the file's SHA256 and
+the release link. The addresses VirusTotal lists for false positives are at
+<https://docs.virustotal.com/docs/false-positive-contacts> (Bkav:
+`fpreport@bkav.com`; SecureAge: <https://www.secureage.com/support/report-false-positive>).
+Each release is a new file, so a report covers that build only.
 
 ## Cross-platform builds
 
