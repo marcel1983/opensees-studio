@@ -21,6 +21,19 @@ refused instead of silently downgraded).
   executable through SignPath once the repository has its token; until then
   they stay unsigned as before.
 
+## [Unreleased]
+
+### Fixed
+
+- **A Warehouse Wizard stiffening truss no longer leaves its bottom chord
+  loose.** Every web member was pinned both ways, so nothing held the bottom
+  chord across the building: the model had a mechanism, and its sideways
+  displacements were whatever the solver's round-off made them (0.45 m under
+  the live load on one machine, 2 mm on another). Each vertical is now pinned in
+  the plane of the truss and framed into the rafter in the plane of the frame.
+  A warehouse generated before this keeps its model: generate it again to get
+  the fix.
+
 ## [0.0.87] - 2026-12-05
 
 ### Fixed

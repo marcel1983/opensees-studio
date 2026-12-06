@@ -141,6 +141,26 @@ def test_a_stiffening_truss_hangs_under_its_line_with_a_web() -> None:
     assert all(by_id[i].releases.any for i in webs)
 
 
+def test_the_verticals_of_a_stiffening_truss_hold_its_bottom_chord_sideways() -> None:
+    from opensees_studio.core.geometry.local_axes import frame_local_axes
+
+    warehouse = _build(roof_stiffeners="truss", stiffener_depth=0.8)
+    nodes = {n.id: n.coords for n in warehouse.nodes}
+    by_id = {e.id: e for e in warehouse.elements}
+    webs = [by_id[i] for i in warehouse.members["stiffener_webs"]]
+    verticals = [e for e in webs if nodes[e.nodes[0]][:2] == nodes[e.nodes[1]][:2]]
+    assert len(verticals) == 4
+    for element in verticals:
+        axes = frame_local_axes(3, nodes[element.nodes[0]], nodes[element.nodes[1]])
+        assert axes is not None and abs(axes[2][0]) == pytest.approx(1.0)  # local z = global X
+        for end in (element.releases.i, element.releases.j):
+            # Pinned in the plane of the truss, framed into the rafter across it:
+            # with M2 released too, the bottom chord is a mechanism across the building.
+            assert end is not None and end.released == ("M3",)
+    diagonals = [e for e in webs if e not in verticals]
+    assert all(e.releases.i.released == ("M2", "M3") for e in diagonals)  # type: ignore[union-attr]
+
+
 def test_a_double_x_has_a_strut_at_mid_height() -> None:
     bare = _build(wall_bracing_type="double_x")
     by_id = {e.id: e for e in bare.elements}

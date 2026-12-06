@@ -164,7 +164,9 @@ bays, so the whole roof can be braced and only two bays of each wall.
   columns, each on the nearest purlin line. Each takes the place of the purlin
   on its line, and its load. A stiffening truss has that beam as its top chord,
   a bottom chord **Stiffening truss depth** below it, a vertical at every frame
-  and one diagonal per bay (only on a roof with rafters). With stiffeners the
+  and one diagonal per bay (only on a roof with rafters). The diagonals are
+  pinned; each vertical is pinned in the plane of the truss and framed into
+  the rafter in the plane of the frame, which holds the bottom chord sideways. With stiffeners the
   roof X braces are cut at their lines: each X lies within a space between two
   of them, and **X panels per roof slope** then counts the panels of each space.
 - **Bracing of a braced bay** of the side walls — one **X from the base to the
