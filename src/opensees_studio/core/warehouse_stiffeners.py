@@ -5,7 +5,10 @@ one at mid-span of each nave and ``spec.stiffener_lines`` more on each side,
 evenly between mid-span and the column lines. A *beam* is continuous and
 framed into the rafters; a *truss* has that beam as its top chord, a bottom
 chord ``spec.stiffener_depth`` below it, a vertical at every frame and one
-diagonal per bay. Either takes the place of the purlin on its line, and its
+diagonal per bay. The diagonals are pinned; a vertical is pinned in the plane
+of the truss only and framed into the rafter in the plane of the frame, which
+is what holds the bottom chord sideways (with every web pinned both ways the
+chord could slide and roll freely across the building: a mechanism). Either takes the place of the purlin on its line, and its
 load. With stiffeners the roof X braces are cut at their lines, so each X lies
 within a space between two of them.
 
@@ -26,6 +29,8 @@ import itertools
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
+from opensees_studio.core.geometry.frame_options import EndRelease, FrameReleases
+
 if TYPE_CHECKING:
     from opensees_studio.core.warehouse import RoofStation, Warehouse, WarehouseSpec
 
@@ -33,6 +38,13 @@ if TYPE_CHECKING:
 ROOF_STIFFENERS: tuple[str, ...] = ("none", "beam", "truss")
 #: The kinds of bracing of a braced bay of a side wall.
 WALL_BRACING_TYPES: tuple[str, ...] = ("x", "double_x", "moment_frame")
+#: A vertical of a stiffening truss. Its local z is global X (``frame_vecxz``
+#: gives a vertical member ``vecxz = (1, 0, 0)``), so M3 bends it in the plane
+#: of the truss, pinned there, and M2 in the plane of the frame, kept: the
+#: vertical holds the bottom chord across the building.
+STIFFENER_VERTICAL_RELEASES = FrameReleases(
+    i=EndRelease(released=("M3",)), j=EndRelease(released=("M3",))
+)
 #: Section keys of the stiffeners and of the wall bracing, with their defaults.
 STIFFENER_SECTION_SHAPES: dict[str, str] = {
     "stiffener": "W8X18",
@@ -188,7 +200,7 @@ def build_stiffener_truss(
                 bottom,
                 roof_nodes[frame][k],
                 "stiffener_web",
-                releases=brace_releases,
+                releases=STIFFENER_VERTICAL_RELEASES,
             )
         for bay in range(spec.n_bays):
             # Alternating diagonals: a Warren web with verticals along the building.
@@ -203,6 +215,7 @@ def build_stiffener_truss(
 __all__ = [
     "ROOF_STIFFENERS",
     "STIFFENER_SECTION_SHAPES",
+    "STIFFENER_VERTICAL_RELEASES",
     "WALL_BRACING_TYPES",
     "add_wall_bracing",
     "build_stiffener_truss",
