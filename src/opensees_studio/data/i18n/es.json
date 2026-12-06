@@ -1687,7 +1687,7 @@
  "Net area An for D2-2 tension rupture; 0 = rupture not checked": "Área neta An para la rotura por tracción D2-2; 0 = no se verifica la rotura",
  "Shear-lag factor U in Ae = U An (D2-2)": "Factor de retraso de corte U en Ae = U An (D2-2)",
  "Close with OK and paint every member by its governing ratio": "Cerrar con Aceptar y pintar cada miembro según su ratio determinante",
- "Frame members whose section is an AISC <b>W, M, S, HP, channel, tee, equal-leg angle, HSS or pipe</b> shape (by name, or named below) are checked for tension, compression, flexure, shear and the H1 interaction, over the results of the load sets ticked here": "Las barras cuya sección es un perfil AISC <b>W, M, S, HP, canal, T, angular de alas iguales, HSS o tubo</b> (por nombre, o nombrado abajo) se verifican a tracción, compresión, flexión, corte y la interacción H1, sobre los resultados de los conjuntos de cargas marcados aquí",
+ "Frame members whose section is an AISC <b>W, M, S, HP, channel, tee, equal-leg angle, HSS or pipe</b> shape, a built-up shape or a <b>double angle</b> (by name, or named below) are checked for tension, compression, flexure, shear and the H1 interaction, over the results of the load sets ticked here": "Las barras cuya sección es un perfil AISC <b>W, M, S, HP, canal, T, angular de alas iguales, HSS o tubo</b>, un perfil armado o un <b>angular doble</b> (por nombre, o nombrado abajo) se verifican a tracción, compresión, flexión, corte y la interacción H1, sobre los resultados de los conjuntos de cargas marcados aquí",
  "Sag rod lines per bay (purlins)": "Líneas de tensores por vano (correas)",
  "Sag rod lines per bay (girts)": "Líneas de tensores por vano (largueros)",
  "Sheeting screwed to the purlins and girts": "Chapa atornillada a las correas y largueros",
@@ -2788,5 +2788,17 @@
  "Lengths back to automatic": "Volver a automático",
  "Removes the Lx, Ly and Lb entered for the selected members (by a wizard or in the Steel Frame Check): the check then takes them from the bracing points": "Quita los Lx, Ly y Lb ingresados para los miembros seleccionados (por un asistente o en la Verificación de pórticos de acero): la verificación los toma entonces de los puntos arriostrados",
  "Invalid ordinate": "Coordenada no válida",
- "{axis} grid, row {row}: '{text}' is not a number.": "Grilla {axis}, fila {row}: '{text}' no es un número."
+ "{axis} grid, row {row}: '{text}' is not a number.": "Grilla {axis}, fila {row}: '{text}' no es un número.",
+ "Only <b>steel</b> members are checked: one whose section's material is concrete or masonry is left out. Fy and Fu are the grade of the shape's family, else those of the section's steel material, else the values below": "Solo se verifican las barras de <b>acero</b>: una cuya sección sea de un material de hormigón o mampostería queda fuera. Fy y Fu son los del grado de la familia del perfil; si no tiene, los del material de acero de la sección; si no, los valores de abajo",
+ "Double Angles": "Angulares dobles",
+ "Add an analysis section for each double angle no section is named after": "Agregar una sección de análisis por cada angular doble que no dé nombre a ninguna sección",
+ "Long legs (LLBB)": "Alas largas (LLBB)",
+ "Short legs (SLBB)": "Alas cortas (SLBB)",
+ "Welded or pretensioned bolts": "Soldados o pernos pretensados",
+ "Snug-tight bolts": "Pernos ajustados (snug-tight)",
+ "The name {name} is used twice": "El nombre {name} se usa dos veces",
+ "The name {name} is a built-up shape": "El nombre {name} es de un perfil armado",
+ "Two equal angles back to back, with a gap s between them (the gusset plate; s = 0: in contact). Name a section after one (or give it as a member's shape override) and the steel check uses it: E3 and E4 with the slenderness about y modified for the stitch connectors spaced a (E6; a = 0: not given), F9 in the plane of symmetry, G3 on the legs": "Dos angulares iguales espalda con espalda, con una separación s entre ellos (la cartela; s = 0: en contacto). Nombrá una sección como uno de ellos (o indicalo como perfil de una barra) y la verificación de acero lo usa: E3 y E4 con la esbeltez respecto a y modificada por los conectores separados a (E6; a = 0: no indicada), F9 en el plano de simetría, G3 en las alas",
+ "Legs back to back": "Alas espalda con espalda",
+ "Connectors": "Conectores"
 }

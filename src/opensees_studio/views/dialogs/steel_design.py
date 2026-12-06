@@ -45,11 +45,10 @@ from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.design_cache import steel_frame_report
+from opensees_studio.services.member_steel import default_fu, default_fy
 from opensees_studio.services.steel_design import (
     CheckCancelledError,
     DesignReport,
-    default_fu,
-    default_fy,
     default_load_sets,
     load_set_label,
     storey_drift_check,
@@ -114,9 +113,10 @@ class SteelDesignDialog(FittedDialog):
         layout.addWidget(
             QLabel(
                 "Frame members whose section is an AISC <b>W, M, S, HP, channel, tee, "
-                "equal-leg angle, HSS or pipe</b> shape (by name, "
-                "or named below) are checked for tension, compression, flexure, shear and "
-                "the H1 interaction, over the results of the load sets ticked here."
+                "equal-leg angle, HSS or pipe</b> shape, a built-up shape or a <b>double "
+                "angle</b> (by name, or named below) are checked for tension, compression, "
+                "flexure, shear and the H1 interaction, over the results of the load sets "
+                "ticked here."
             )
         )
         layout.addWidget(
@@ -124,6 +124,13 @@ class SteelDesignDialog(FittedDialog):
                 "A member with a <b>cold-formed</b> section (lipped or plain channel, lipped "
                 "zee) is checked by AISI S100-16 with the Direct Strength Method; Fy and Fu "
                 "are those of the section's material."
+            )
+        )
+        layout.addWidget(
+            QLabel(
+                "Only <b>steel</b> members are checked: one whose section's material is "
+                "concrete or masonry is left out. Fy and Fu are the grade of the shape's "
+                "family, else those of the section's steel material, else the values below."
             )
         )
         top = QHBoxLayout()

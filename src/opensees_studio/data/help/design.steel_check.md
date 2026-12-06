@@ -2,7 +2,7 @@
 title: Design → Steel Frame Check (AISC 360-16)
 group: Design
 summary: Demand/capacity ratios of steel members over the results of this session.
-see_also: design.steel_ratios, design.drift_check, design.connections, design.gussets, design.column_splices, design.chapter_j, define.load_combinations
+see_also: design.double_angles, design.steel_ratios, design.drift_check, design.connections, design.gussets, design.column_splices, design.chapter_j, define.load_combinations
 order: 490
 ---
 
@@ -12,6 +12,13 @@ against ANSI/AISC 360-16, by LRFD or ASD: **W, M, S, HP** (I-shapes), **C, MC**
 square HSS**, **round HSS** and **pipes**. The section's **name** says which shape it is
 (sections from Define → Section Library are named that way); type another shape
 in the overrides to check a member with it.
+
+Only **steel members** are checked. A member whose section is made of a
+concrete or masonry material (a concrete model, or a material with f'c and no
+Fy, such as the default 3000Psi, 4000Psi and CMU materials) is left out with a
+note, even when its section carries an AISC name or the overrides name a shape.
+A material that says nothing (an elastic material without Fy or f'c) leaves the
+member to its section's name, as before.
 
 While the members are checked a progress bar counts them; **Cancel** stops the
 check and keeps the table as it was. Display Steel Ratios and the calculation
@@ -39,14 +46,20 @@ The other families use their own sections of the Specification:
   geometric axes without lateral-torsional restraint (0.8 My, toe in
   compression), G3. Unequal-leg angles are not designed (their flexure is about
   the principal axes).
+- **Double angles** (2L, Design → Double Angles): back to back, in contact or
+  with a gap; E4 with the E6 slenderness of the stitches, F9 in the plane of
+  symmetry, G3. See that page.
 - **Rectangular HSS**: E7 walls, F7 flange and web local buckling (the effective
   section modulus of F7-3 for a slender flange) and lateral-torsional buckling
   of a deep tube, G4. **Round HSS and pipes**: E7-6, F8, G5 with Lv half the
   member length.
 
-HSS walls use the design thickness 0.93 tnom. The default Fy is 50 ksi and Fu
-65 ksi: set them for the material (A500 Grade C round HSS 46 ksi, A53 pipe 35
-ksi). Torsion is not checked. The base member check does not by itself satisfy
+HSS walls use the design thickness 0.93 tnom. **Fy and Fu** of a hot-rolled
+member are the member's own grade, else the grade of its shape's family, else
+those of its **section's steel material** (A36, A572Gr50, A992, A500GrB of the
+default materials, or a Steel01/Steel02 material; Fu the dialog's when the
+material has none), else the dialog's values (50 and 65 ksi by default). The
+report's Grade column names the material that gave them. Torsion is not checked. The base member check does not by itself satisfy
 the seismic provisions of AISC 341 or the connection provisions of Chapter J:
 the **Seismic system** field adds the AISC 341 checks described below, and the
 connection checks live in their own dialogs.
@@ -141,7 +154,8 @@ checked with its whole unbraced length, not a quarter of it.
 
 # The values the dialog asks for
 - **Method** LRFD (φ) or ASD (Ω); **Fy** and **Fu** (50 and 65 ksi by default,
-  in the project's stress unit); **ratio limit** above which a member is
+  in the project's stress unit) for a member with no grade and no steel
+  material; **ratio limit** above which a member is
   reported **NG**.
 - **Overrides for the selected members**: the AISC shape, K about each axis, the
   unbraced lengths **Lx** (major-axis buckling), **Ly** (minor-axis buckling)
