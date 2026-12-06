@@ -762,10 +762,12 @@ goes to `~/.local/share/opensees-studio/engines` (or under `$XDG_DATA_HOME`),
 so it survives replacing the AppImage with a newer one.
 
 The first launch of a downloaded bundle may be blocked by the operating
-system, since these binaries are not code-signed. On macOS, right-click the
+system while the binaries are not code-signed. On macOS, right-click the
 app → Open the first time (on macOS 15 and later: try to open it once, then
 System Settings → Privacy & Security → "Open Anyway"); on Windows, "More info" → "Run anyway" in the
-SmartScreen prompt.
+SmartScreen prompt. One or two of the ~70 engines on VirusTotal may flag the
+Windows executable: that is a known false positive of PyInstaller programs
+(see [`packaging/README.md`](packaging/README.md#antivirus-false-positives)).
 
 Maintainers build and publish them with
 `python packaging/build.py --gui-smoke --zip`; see

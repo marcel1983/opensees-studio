@@ -60,6 +60,17 @@ APPDIR = BUILD / f"{APP_NAME}.AppDir"
 MAC_APP = DIST / f"{APP_NAME}.app"
 MAC_ICNS = BUILD / "macos" / f"{APP_NAME}.icns"
 
+#: Windows: the icon and the version resource build.py writes before
+#: PyInstaller runs; the spec embeds both in ``OpenSeesStudio.exe`` when they
+#: exist. An executable with no icon, no product name and no version is one of
+#: the things antivirus heuristics count against a PyInstaller build, and the
+#: product name and version are what SignPath requires of a signed binary.
+WIN_DIR = BUILD / "windows"
+WIN_ICO = WIN_DIR / f"{APP_NAME}.ico"
+WIN_VERSION_INFO = WIN_DIR / "version_info.txt"
+PRODUCT_NAME = "OpenSees Studio"
+ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
+
 #: Set by ``desktop.yml`` on a tag build to the tag (``v0.0.65``); it puts the
 #: version into every published file name.
 RELEASE_VERSION_ENV = "OPENSEES_STUDIO_RELEASE_VERSION"
@@ -150,9 +161,146 @@ def build(clean: bool) -> None:
             shutil.rmtree(target, ignore_errors=True)
     if sys.platform == "darwin":
         make_icns()
+    if sys.platform.startswith("win"):
+        make_windows_resources()
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", str(SPEC)]
     print(f"[build] {' '.join(cmd)}")
     subprocess.run(cmd, cwd=ROOT, check=True)
+
+
+def app_version() -> str:
+    """The version the bundle carries: the release tag's, else the package's."""
+    version = release_version()
+    if version:
+        return version
+    init = (ROOT / "src" / "opensees_studio" / "__init__.py").read_text(encoding="utf-8")
+    for line in init.splitlines():
+        if line.startswith("__version__"):
+            return line.split("=", 1)[1].strip().strip("\"'")
+    return "0.0.0"
+
+
+def version_tuple(version: str) -> tuple[int, int, int, int]:
+    """``"0.0.87"`` → ``(0, 0, 87, 0)``; a suffix such as ``rc1`` is dropped."""
+    parts: list[int] = []
+    for piece in version.split(".")[:4]:
+        digits = ""
+        for char in piece:
+            if not char.isdigit():
+                break
+            digits += char
+        parts.append(min(int(digits or 0), 65535))
+    parts += [0] * (4 - len(parts))
+    return (parts[0], parts[1], parts[2], parts[3])
+
+
+def windows_version_info(version: str) -> str:
+    """The ``VSVersionInfo`` text PyInstaller's ``EXE(version=...)`` reads.
+
+    It becomes the executable's Details tab in Explorer: product name,
+    description, version, copyright and original file name.
+    """
+    numbers = version_tuple(version)
+    dotted = ".".join(str(n) for n in numbers)
+    strings = {
+        "CompanyName": PRODUCT_NAME,
+        "FileDescription": PRODUCT_NAME,
+        "FileVersion": dotted,
+        "InternalName": APP_NAME,
+        "LegalCopyright": "OpenSees Studio contributors. GNU AGPL-3.0.",
+        "OriginalFilename": f"{APP_NAME}.exe",
+        "ProductName": PRODUCT_NAME,
+        "ProductVersion": version,
+    }
+    entries = ",\n".join(
+        f"          StringStruct({key!r}, {value!r})" for key, value in strings.items()
+    )
+    return f"""VSVersionInfo(
+  ffi=FixedFileInfo(
+    filevers={numbers},
+    prodvers={numbers},
+    mask=0x3f,
+    flags=0x0,
+    OS=0x40004,
+    fileType=0x1,
+    subtype=0x0,
+    date=(0, 0)
+  ),
+  kids=[
+    StringFileInfo([
+      StringTable(
+        '040904B0',
+        [
+{entries}
+        ])
+    ]),
+    VarFileInfo([VarStruct('Translation', [1033, 1200])])
+  ]
+)
+"""
+
+
+def ico_bytes(images: dict[int, bytes]) -> bytes:
+    """Pack PNG images, keyed by their size in pixels, into one ``.ico`` file.
+
+    Windows Vista and later read PNG entries inside an ICO directly, so the
+    file is a 6-byte header, one 16-byte entry per image and the PNGs as they
+    are. A size of 256 is written as 0, as the format requires.
+    """
+    sizes = sorted(images)
+    header = (0).to_bytes(2, "little") + (1).to_bytes(2, "little")
+    header += len(sizes).to_bytes(2, "little")
+    offset = 6 + 16 * len(sizes)
+    directory = b""
+    payload = b""
+    for size in sizes:
+        data = images[size]
+        side = 0 if size >= 256 else size
+        directory += bytes([side, side, 0, 0])
+        directory += (1).to_bytes(2, "little") + (32).to_bytes(2, "little")
+        directory += len(data).to_bytes(4, "little") + offset.to_bytes(4, "little")
+        payload += data
+        offset += len(data)
+    return header + directory + payload
+
+
+def make_windows_resources() -> None:
+    """Write the version resource and the ``.ico`` the Windows executable embeds.
+
+    The version resource needs nothing but this file. The icon is drawn from
+    ``packaging/linux/opensees-studio.svg`` with Qt, as on macOS; without Qt
+    the executable keeps PyInstaller's default icon and the build goes on.
+    """
+    WIN_DIR.mkdir(parents=True, exist_ok=True)
+    version = app_version()
+    WIN_VERSION_INFO.write_text(windows_version_info(version), encoding="utf-8")
+    print(f"[build] Windows version resource: {version} ({WIN_VERSION_INFO})")
+    try:
+        from PySide6.QtCore import QBuffer, QByteArray, QIODevice, Qt
+        from PySide6.QtGui import QGuiApplication, QImage, QPainter
+        from PySide6.QtSvg import QSvgRenderer
+    except ImportError as exc:
+        print(f"[build] no Qt to render the Windows icon ({exc}); using the default icon")
+        return
+    os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+    app = QGuiApplication.instance() or QGuiApplication([])
+    renderer = QSvgRenderer(str(LINUX_DIR / "opensees-studio.svg"))
+    images: dict[int, bytes] = {}
+    for size in ICO_SIZES:
+        image = QImage(size, size, QImage.Format.Format_ARGB32)
+        image.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(image)
+        renderer.render(painter)
+        painter.end()
+        data = QByteArray()
+        buffer = QBuffer(data)
+        buffer.open(QIODevice.OpenModeFlag.WriteOnly)
+        image.save(buffer, "PNG")
+        buffer.close()
+        images[size] = bytes(data.data())
+    del app
+    WIN_ICO.write_bytes(ico_bytes(images))
+    print(f"[build] Windows icon: {WIN_ICO}")
 
 
 def make_icns() -> Path | None:

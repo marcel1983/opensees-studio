@@ -75,6 +75,7 @@ jobs:
     env:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
       OPENSEES_STUDIO_RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
     strategy:
       fail-fast: false
@@ -103,6 +104,18 @@ jobs:
 
       - name: Install the GUI and packaging stack
         run: pip install --retries 5 -e ".[gui,packaging]"
+
+      # The bootloader PyInstaller ships prebuilt is the same few kilobytes at
+      # the front of every PyInstaller program on the internet, malware
+      # included, so some antivirus engines flag it on sight (VirusTotal: Bkav
+      # and SecureAge on 0.0.87). Compiling it here with the runner's MSVC
+      # gives this bundle a bootloader of its own. setup.py fails the install
+      # if the compile fails, so a broken toolchain cannot ship the stock one.
+      - name: Build PyInstaller's bootloader from source (Windows)
+        if: runner.os == 'Windows'
+        env:
+          PYINSTALLER_COMPILE_BOOTLOADER: "1"
+        run: pip install --retries 5 --force-reinstall --no-deps --no-binary pyinstaller "pyinstaller>=6.16"
 
       # The smoke test inside build.py solves a bundled example through the
       # frozen CLI. On Linux the GUI start test runs under xvfb, and on macOS
@@ -136,12 +149,14 @@ jobs:
         run: python packaging/build.py
 
       # ── Signing ─────────────────────────────────────────────────────────
-      # Both steps are skipped unless the secrets exist, so a fork (or a tag
-      # pushed without them) still produces working, unsigned archives — just
-      # with the Gatekeeper / SmartScreen prompts the README describes. Set
-      # MACOS_CERT_P12, MACOS_CERT_PASSWORD, MACOS_SIGN_IDENTITY,
+      # Every signing step is skipped unless its secrets exist, so a fork (or a
+      # tag pushed without them) still produces working, unsigned archives —
+      # just with the Gatekeeper / SmartScreen prompts the README describes.
+      # Set MACOS_CERT_P12, MACOS_CERT_PASSWORD, MACOS_SIGN_IDENTITY,
       # MACOS_NOTARY_APPLE_ID, MACOS_NOTARY_TEAM_ID, MACOS_NOTARY_PASSWORD for
-      # macOS and WINDOWS_CERT_PFX / WINDOWS_CERT_PASSWORD for Windows. See
+      # macOS. Windows signs through SignPath (SIGNPATH_API_TOKEN plus the
+      # SIGNPATH_* repository variables) or, with a certificate whose key can
+      # be exported, WINDOWS_CERT_PFX / WINDOWS_CERT_PASSWORD. See
       # packaging/README.md, "Signing".
       - name: Sign and notarize (macOS, when configured)
         if: runner.os == 'macOS' && env.MACOS_CERT_P12 != ''
@@ -183,8 +198,52 @@ jobs:
           rm -f dist/*.zip
           python packaging/build.py --zip-only
 
-      - name: Sign (Windows, when configured)
-        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX != ''
+      # SignPath (free for open source through the SignPath Foundation) keeps
+      # the key in its HSM: the job uploads the executable, SignPath signs it
+      # once a SignPath approver accepts the request (the Foundation wants a
+      # manual approval per release), and the signed file goes back into the
+      # bundle before it is zipped. Tag builds only, so a PR or a manual run
+      # never waits on an approval. The artifact configuration in SignPath is
+      # a zip-file root holding pe-file OpenSeesStudio.exe (packaging/README.md).
+      - name: Upload the executable for signing (Windows, SignPath)
+        id: unsigned-exe
+        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v7
+        with:
+          name: OpenSeesStudio-windows-unsigned-exe
+          path: dist/OpenSeesStudio/OpenSeesStudio.exe
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Sign (Windows, SignPath)
+        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'opensees-studio' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
+          wait-for-completion: true
+          # The approval is a person clicking in SignPath: give them an hour.
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: build/signed
+
+      - name: Put the signed executable in the bundle (Windows, SignPath)
+        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $exe = "dist\OpenSeesStudio\OpenSeesStudio.exe"
+          Copy-Item "build\signed\OpenSeesStudio.exe" $exe -Force
+          $sig = Get-AuthenticodeSignature $exe
+          Write-Output "$($sig.Status): $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { throw "the signed executable does not verify: $($sig.StatusMessage)" }
+
+      # A certificate in a .pfx file. Certificates issued since June 2023 keep
+      # their key on a token or in the issuer's cloud and cannot be exported,
+      # so this path only fits an older certificate or a self-managed HSM.
+      - name: Sign (Windows, .pfx certificate)
+        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX != '' && env.SIGNPATH_API_TOKEN == ''
         env:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
@@ -192,10 +251,15 @@ jobs:
         run: |
           [IO.File]::WriteAllBytes("$env:RUNNER_TEMP\cert.pfx",
             [Convert]::FromBase64String($env:WINDOWS_CERT_PFX))
+          # signtool is in the Windows SDK, not on the runner's PATH.
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
           $exe = "dist\OpenSeesStudio\OpenSeesStudio.exe"
-          & signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD `
+          & $signtool sign /f "$env:RUNNER_TEMP\cert.pfx" /p $env:WINDOWS_CERT_PASSWORD `
             /fd sha256 /tr http://timestamp.digicert.com /td sha256 $exe
-          & signtool verify /pa /v $exe
+          if ($LASTEXITCODE -ne 0) { throw "signtool sign failed" }
+          & $signtool verify /pa /v $exe
+          if ($LASTEXITCODE -ne 0) { throw "signtool verify failed" }
           Remove-Item "$env:RUNNER_TEMP\cert.pfx"
 
       # Always runs, signed or not: without the signing steps this is the only
