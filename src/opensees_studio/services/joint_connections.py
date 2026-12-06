@@ -31,13 +31,13 @@ from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.shear_tab import BOLT_GRADES, ShearTabDesign, check_shear_tab
 from opensees_studio.core.design.steel_grades import grade_stresses
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
+from opensees_studio.services.member_steel import member_steel
 from opensees_studio.services.results import StaticResults
 from opensees_studio.services.steel_design import (
     UnsupportedLoadSetError,
     default_load_sets,
     expand,
     load_set_label,
-    member_steel,
     shape_family,
     shape_in_units,
     static_field,

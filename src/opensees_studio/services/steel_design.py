@@ -25,6 +25,10 @@ tabulated properties (scaled to the project's units) give the capacity; the
 analysis keeps using the section's own values, and a difference in area of
 more than 2 % is reported.
 
+Steel members only. A member whose section's material is concrete or masonry
+(``core.material_kinds``) is not checked, whatever its name; a steel material
+gives Fy and Fu when neither the member nor its family has a grade.
+
 Cold-formed members. A member whose section carries a cold-formed profile
 (Section Library → Add Cold-Formed) is checked by AISI S100-16 with the Direct
 Strength Method instead (ADR-0005): same demands, load sets, unbraced lengths
@@ -123,6 +127,8 @@ from opensees_studio.core.design.connections import (
     rbs_protected_zone,
 )
 from opensees_studio.core.design.direct_analysis import is_direct_analysis_case
+from opensees_studio.core.design.double_angle import DoubleAngleShape, double_angle_shape
+from opensees_studio.core.design.double_angle_model import DoubleAngle
 from opensees_studio.core.design.gussets import gusset_checks
 from opensees_studio.core.design.members import (
     DesignMember,
@@ -139,10 +145,14 @@ from opensees_studio.core.design.settings import (
     CHECKED_SEISMIC_SYSTEMS,
     DesignLoadSet,
     DesignSettings,
-    SteelMemberDesign,
 )
-from opensees_studio.core.design.steel_grades import STEEL_GRADES, grade_stresses
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
+from opensees_studio.core.material_kinds import (
+    element_materials,
+    material_label,
+    not_steel,
+    steel_with_fy,
+)
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.project import Project
 from opensees_studio.core.sections import ElasticSection
@@ -152,6 +162,13 @@ from opensees_studio.services.element_forces import (
     ForceComponent,
     extract_diagram_data,
     extract_diagram_set,
+)
+from opensees_studio.services.member_steel import (
+    NOT_STEEL_NOTE,
+    NOT_STEEL_SUMMARY,
+    cold_formed_steel,
+    member_steel,
+    project_steel,
 )
 from opensees_studio.services.results import ResponseSpectrumResults, StaticResults
 from opensees_studio.services.steel_demands import (
@@ -179,8 +196,6 @@ _COMPONENTS = (
     ForceComponent.M2,
     ForceComponent.M3,
 )
-_FY_KSI = 50.0
-_FU_KSI = 65.0
 
 #: localForce index of (component, end) for the response spectrum peaks.
 _PEAK_INDEX_3D = {
@@ -415,23 +430,28 @@ CHECKED_FAMILIES = (
 
 
 def shape_in_units(
-    name: str, units: Any, built_up: Mapping[str, BuiltUpShape] | None = None
+    name: str,
+    units: Any,
+    built_up: Mapping[str, BuiltUpShape] | None = None,
+    double_angles: Mapping[str, DoubleAngle] | None = None,
 ) -> SteelShape:
     """The AISC shape ``name`` as the class of its family, in the project's ``units``.
 
     ``built_up`` maps upper-case names to the project's built-up shapes
     (``DesignSettings.built_up_by_name()``); a name found there is that welded
-    I-shape, already in project units.
+    I-shape, already in project units. ``double_angles`` does the same for the
+    project's double angles (``DesignSettings.double_angles_by_name()``).
 
     Raises:
-        KeyError: not an AISC v16 shape (nor a built-up one).
+        KeyError: not an AISC v16 shape (nor a built-up one or a double angle).
         ValueError: a shape these provisions do not cover, or a table row
             missing a property the family needs.
     """
-    if built_up:
-        found = built_up.get(name.strip().upper())
-        if found is not None:
-            return built_up_ishape(found)
+    key = name.strip().upper()
+    if built_up and (found := built_up.get(key)) is not None:
+        return built_up_ishape(found)
+    if double_angles and (pair := double_angles.get(key)) is not None:
+        return double_angle_shape(pair, units)
     shape = get_shape(shape_name(name))
     family = shape.family
     if family in I_SHAPE_FAMILIES:
@@ -522,80 +542,13 @@ def shape_in_units(
 
 
 def shape_family(shape: Any) -> str:
-    """The steel grade family of a checked shape: ``BU`` for a built-up one, else its table family."""
+    """The steel grade family of a checked shape: ``BU`` for a built-up one, ``L`` for a
+    double angle, else its table family."""
     if isinstance(shape, BuiltUpIShape):
         return "BU"
+    if isinstance(shape, DoubleAngleShape):
+        return "L"
     return get_shape(shape.name).family
-
-
-def member_steel(
-    settings: DesignSettings, family: str, member: SteelMemberDesign, units: Any
-) -> tuple[float, float, str]:
-    """``(Fy, Fu, grade label)`` of a member: its own grade, its family's, or the project's.
-
-    The grade label is empty when the project's Fy and Fu (or their 50 / 65 ksi
-    defaults) apply.
-    """
-    key = member.grade or settings.steel_grades.get(family)
-    if key in STEEL_GRADES:
-        fy, fu = grade_stresses(key, family, units)
-        return fy, fu, STEEL_GRADES[key].label
-    fy = settings.fy if settings.fy is not None else default_fy(units)
-    fu = settings.fu if settings.fu is not None else default_fu(units)
-    return fy, fu, ""
-
-
-def cold_formed_steel(
-    project: Any,
-    section: Any,
-    settings: DesignSettings,
-    member: SteelMemberDesign,
-    units: Any,
-) -> tuple[float, float, str, str]:
-    """``(Fy, Fu, grade label, note)`` of a cold-formed member.
-
-    The member's own grade when the user set one; else the ``Fy`` and ``Fu`` of
-    the section's material (ADR-0005: sheet steels are materials, not AISC
-    grades); else the project's, with a note saying so.
-    """
-    if member.grade in STEEL_GRADES:
-        fy, fu = grade_stresses(member.grade, "", units)
-        return fy, fu, STEEL_GRADES[member.grade].label, ""
-    material_id = getattr(section, "material_id", None)
-    material = next((m for m in project.materials if m.id == material_id), None)
-    project_fu = settings.fu if settings.fu is not None else default_fu(units)
-    material_fy = float(getattr(material, "Fy", None) or 0.0)
-    if material_fy > 0.0:
-        material_fu = float(getattr(material, "Fu", None) or 0.0) or project_fu
-        return material_fy, material_fu, str(getattr(material, "name", "")), ""
-    project_fy = settings.fy if settings.fy is not None else default_fy(units)
-    note = "The section's material has no Fy: the project's Fy and Fu were used."
-    return project_fy, project_fu, "", note
-
-
-def project_steel(settings: DesignSettings, units: Any) -> tuple[float, float]:
-    """``(Fy, Fu)`` of the checks that take one value for the whole frame.
-
-    The project's Fy and Fu when set, else the W-shape grade when one is chosen,
-    else 50 / 65 ksi. The joint, connection and capacity-design checks use it.
-    """
-    if settings.fy is None and "W" in settings.steel_grades:
-        key = settings.steel_grades["W"]
-        if key in STEEL_GRADES:
-            return grade_stresses(key, "W", units)
-    fy = settings.fy if settings.fy is not None else default_fy(units)
-    fu = settings.fu if settings.fu is not None else default_fu(units)
-    return fy, fu
-
-
-def default_fy(units: Any) -> float:
-    """50 ksi in the project's stress unit."""
-    return _FY_KSI * stress_scale(SOURCE_UNITS, units)
-
-
-def default_fu(units: Any) -> float:
-    """65 ksi in the project's stress unit."""
-    return _FU_KSI * stress_scale(SOURCE_UNITS, units)
 
 
 # ──────────────────────────── the check ────────────────────────────
@@ -849,6 +802,9 @@ def _axes(project: Any, section: Any, shape: SteelShape) -> tuple[str, str, str,
         return ("M3", "V2", "", "", True) if major else ("", "", "M3", "V2", False)
     iy = float(getattr(section, "Iy", 0.0) or 0.0)
     iz = float(getattr(section, "Iz", 0.0) or 0.0)
+    if isinstance(shape, DoubleAngleShape):  # its Iy may pass Ix: match them instead
+        straight = abs(iy - shape.Ix) + abs(iz - shape.Iy)
+        iy, iz = (1.0, 0.0) if straight <= abs(iz - shape.Ix) + abs(iy - shape.Iy) else (0.0, 1.0)
     if iy >= iz:
         return "M2", "V3", "M3", "V2", True
     return "M3", "V2", "M2", "V3", True
@@ -911,7 +867,12 @@ def member_lengths(project: Any, settings: DesignSettings | None = None) -> list
         section = sections.get(getattr(element, "section_id", -1))
         name = settings.member(element.id).shape or (getattr(section, "name", "") or "")
         try:
-            shape: Any = shape_in_units(name, project.meta.units, settings.built_up_by_name())
+            shape: Any = shape_in_units(
+                name,
+                project.meta.units,
+                settings.built_up_by_name(),
+                settings.double_angles_by_name(),
+            )
         except (KeyError, ValueError):
             iz = float(getattr(section, "Iz", 1.0) or 1.0)
             iy = float(getattr(section, "Iy", 0.0) or 0.0)
@@ -991,7 +952,9 @@ def _capacity_alternatives(
         section = sections.get(getattr(element, "section_id", -1))
         name = overrides.shape or (getattr(section, "name", "") or "")
         try:
-            shape = shape_in_units(name, units, settings.built_up_by_name())
+            shape = shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError) as exc:
             notes.append(f"Capacity design: brace {element.id} has no AISC shape ({exc}).")
             continue
@@ -1445,6 +1408,7 @@ def steel_frame_check(
 
     sections = {s.id: s for s in project.sections}
     cold_formed_checked = False
+    not_steel_members = 0
     checked = [
         e
         for e in project.elements
@@ -1457,6 +1421,12 @@ def steel_frame_check(
         report.members.append(result)
         overrides = settings.member(element.id)
         section = sections.get(getattr(element, "section_id", -1))
+        materials = element_materials(project, element)
+        other = not_steel(materials)
+        if other is not None:
+            result.notes.append(NOT_STEEL_NOTE.format(material=material_label(other)))
+            not_steel_members += 1
+            continue
         name = overrides.shape or (getattr(section, "name", "") or "")
         e = float(getattr(section, "E", 0.0) or 0.0) or 29000.0 * stress_scale(SOURCE_UNITS, units)
         g = float(getattr(section, "G", 0.0) or 0.0) or e / 2.6
@@ -1478,13 +1448,15 @@ def steel_frame_check(
             cold_formed_checked = True
         else:
             try:
-                shape = shape_in_units(name, units, settings.built_up_by_name())
+                shape = shape_in_units(
+                    name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+                )
             except (KeyError, ValueError) as exc:
                 reason = exc.args[0] if exc.args else str(exc)
                 result.notes.append(f"No AISC shape to check with: {reason}")
                 continue
             member_fy, member_fu, result.grade = member_steel(
-                settings, shape_family(shape), overrides, units
+                settings, shape_family(shape), overrides, units, steel_with_fy(materials)
             )
         result.shape = shape.name
         # AISC 341 is for hot-rolled members: a cold-formed one takes none of it.
@@ -1831,6 +1803,8 @@ def steel_frame_check(
         result.checks = list(check.checks)
         result.notes.extend(dict.fromkeys(check.notes))
         result.status = "NG" if ratio > settings.ratio_limit else "OK"
+    if not_steel_members:
+        report.notes.append(NOT_STEEL_SUMMARY.format(n=not_steel_members))
     if cold_formed_checked:
         report.notes.append(
             f"Cold-formed members are checked by {aisi_s100.SPECIFICATION} with the Direct Strength "
@@ -1962,7 +1936,9 @@ def _ishape_members(
         section = sections.get(getattr(element, "section_id", -1))
         name = overrides.shape or (getattr(section, "name", "") or "")
         try:
-            shape = shape_in_units(name, units, settings.built_up_by_name())
+            shape = shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError):
             continue
         if not isinstance(shape, IShape):
@@ -2164,7 +2140,9 @@ def _connection_results(
         section = sections.get(getattr(beam, "section_id", -1))
         name = getattr(section, "name", "") or ""
         try:
-            shape = shape_in_units(name, units, settings.built_up_by_name())
+            shape = shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError) as exc:
             result.status = "invalid"
             result.notes.append(f"No AISC shape for the beam: {exc}")
@@ -2257,7 +2235,10 @@ def _connection_results(
                     column_name = getattr(column_section, "name", "") or ""
                     try:
                         column_shape = shape_in_units(
-                            column_name, units, settings.built_up_by_name()
+                            column_name,
+                            units,
+                            settings.built_up_by_name(),
+                            settings.double_angles_by_name(),
                         )
                     except (KeyError, ValueError):
                         column_shape = None
@@ -2363,7 +2344,9 @@ def _scbf_protected_zones(
         section = sections.get(getattr(element, "section_id", -1))
         name = getattr(section, "name", "") or ""
         try:
-            shape = shape_in_units(name, units, settings.built_up_by_name())
+            shape = shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError):
             continue
         depth = float(getattr(shape, "d", getattr(shape, "H", getattr(shape, "D", 0.0))))
@@ -2432,7 +2415,9 @@ def _scbf_beam_column_joints(
         section = sections.get(getattr(element, "section_id", -1))
         name = overrides.shape or (getattr(section, "name", "") or "")
         try:
-            return shape_in_units(name, units, settings.built_up_by_name())
+            return shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError):
             return None
 
@@ -2540,7 +2525,9 @@ def _column_splice_results(
             section = sections.get(getattr(element, "section_id", -1))
             name = overrides.shape or (getattr(section, "name", "") or "")
             try:
-                return shape_in_units(name, units, settings.built_up_by_name())
+                return shape_in_units(
+                    name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+                )
             except (KeyError, ValueError):
                 return None
 
@@ -2605,7 +2592,9 @@ def _gusset_results(
         section = sections.get(getattr(brace, "section_id", -1))
         name = getattr(section, "name", "") or ""
         try:
-            shape = shape_in_units(name, units, settings.built_up_by_name())
+            shape = shape_in_units(
+                name, units, settings.built_up_by_name(), settings.double_angles_by_name()
+            )
         except (KeyError, ValueError) as exc:
             result.status = "invalid"
             result.notes.append(f"No AISC shape for the brace: {exc}")

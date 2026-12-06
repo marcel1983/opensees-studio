@@ -386,8 +386,16 @@ def _governing_parts(member: Any, labels: dict[str, str]) -> tuple[str, str, str
 
 def _member_shape(project: Any, shape_name: str, element_id: int = 0) -> object | None:
     """The AISC shape of that name, or the cold-formed profile of the element's section."""
+    design = getattr(project, "design", None)
     try:
-        return shape_in_units(shape_name, project.meta.units)
+        if design is None:
+            return shape_in_units(shape_name, project.meta.units)
+        return shape_in_units(
+            shape_name,
+            project.meta.units,
+            design.built_up_by_name(),
+            design.double_angles_by_name(),
+        )
     except (KeyError, ValueError):
         pass
     element = next((e for e in project.elements if e.id == element_id), None)

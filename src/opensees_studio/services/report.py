@@ -35,6 +35,7 @@ from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, unit_system_label
 from opensees_studio.services.design_cache import steel_frame_report
 from opensees_studio.services.footings import all_footing_reports, footing_load_sets
+from opensees_studio.services.member_steel import default_fu, default_fy
 from opensees_studio.services.memory_tables import Ids
 from opensees_studio.services.result_tables import (
     ResultTable,
@@ -54,8 +55,6 @@ from opensees_studio.services.results import (
     TransientResults,
 )
 from opensees_studio.services.steel_design import (
-    default_fu,
-    default_fy,
     default_load_sets,
     load_set_label,
     storey_drift_check,

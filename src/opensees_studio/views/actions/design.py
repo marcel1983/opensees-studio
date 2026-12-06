@@ -17,6 +17,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     # Members.
     _design("member_classification", "&Member Classification…"),
     _design("built_up", "B&uilt-Up Shapes…"),
+    _design("double_angles", "D&ouble Angles…"),
     # Steel frame.
     _design("steel_check", "&Steel Frame Check (AISC 360-16)…"),
     _design("steel_ratios", "Display Steel &Ratios on Model"),

@@ -1003,9 +1003,8 @@ class MainWindow(QMainWindow):
             ]
         )
         m_design.addSeparator()
-        m_design.addActions(
-            [self.action("design.member_classification"), self.action("design.built_up")]
-        )
+        members = ("member_classification", "built_up", "double_angles")
+        m_design.addActions([self.action(f"design.{name}") for name in members])
         m_design.addSeparator()
         steel = ("steel_check", "steel_ratios", "auto_select", "drift_check")
         m_design.addActions([self.action(f"design.{name}") for name in steel])

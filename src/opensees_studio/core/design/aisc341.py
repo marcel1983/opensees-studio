@@ -33,6 +33,7 @@ from opensees_studio.core.design.aisc360_shapes import (
     RoundHSS,
     Tee,
 )
+from opensees_studio.core.design.double_angle import DoubleAngleShape
 from opensees_studio.core.design.expected import cpr
 
 Ductility = Literal["moderate", "high"]
@@ -287,6 +288,8 @@ def member_limits(
         add("Stem", 7, shape.stem_ratio)
     elif isinstance(shape, EqualLegAngle):
         add("Leg", 7, shape.leg_ratio)
+    elif isinstance(shape, DoubleAngleShape):
+        add("Leg", 7, max(shape.web_ratio, shape.out_ratio))
     elif isinstance(shape, RectHSS):
         case = 2 if role == "brace" else (13 if system in ("SCBF", "OCBF") else 12)
         add("Wall B", case, shape.b_flat / shape.t)

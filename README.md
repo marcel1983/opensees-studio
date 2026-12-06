@@ -510,12 +510,15 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   that combination's own factored gravity; it then reports Δ2/Δ1 per storey
   (C2.2b(d)), and the steel check reads these cases with K = 1. Design →
   Built-Up Shapes defines welded I-shapes and plate girders from their plates
-  (kc flange limits, F4/F5, web shear with stiffeners). Design →
+  (kc flange limits, F4/F5, web shear with stiffeners), and Design → Double
+  Angles pairs of AISC angles back to back, in contact or with a gap, with
+  their stitch connectors (E4 with the E6 modified slenderness, F9). Design →
   Member Classification shows the physical members (collinear elements of one
   section), their role and the unbraced lengths Lx, Ly and Lb from their bracing
   points; the check uses those lengths, so a meshed member keeps its real ones.
-- **Design** — AISC 360-16 member check (LRFD or ASD) for W, M, S, HP,
-  channels, tees, equal-leg angles, rectangular and round HSS and pipes:
+- **Design** — AISC 360-16 member check (LRFD or ASD) of the steel members
+  (a section of a concrete or masonry material is left out) for W, M, S, HP,
+  channels, tees, equal-leg and double angles, rectangular and round HSS and pipes:
   tension (D2), compression (E3, E4, E7), flexure (F2–F10), shear (G2–G6) and
   H1 interaction over the combinations already run, at 25 stations, with `Cb`
   from the moment diagram and per-member K, Lb, Cb, net area and shear-lag

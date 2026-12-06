@@ -175,6 +175,34 @@ class DesignController(QObject):
                 f"{chosen} element(s) with a role set by hand."
             )
 
+    def double_angles(self) -> None:
+        """Design → Double Angles: pairs of angles, and their analysis sections, one undo step."""
+        from opensees_studio.views.dialogs.double_angles import DoubleAnglesDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = DoubleAnglesDialog(project, self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        sections = dialog.new_sections()
+        if settings == (project.design or DesignSettings()) and not sections:
+            return
+        stack = self._vm.undo_stack
+        stack.beginMacro("Double angles")
+        try:
+            if settings != (project.design or DesignSettings()):
+                self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+            if sections:
+                self._vm.apply_command(AddSectionsCommand(self._vm, sections))
+        finally:
+            stack.endMacro()
+        self._shell.log(
+            f"Double angles: {len(settings.double_angles)} defined"
+            + (f", {len(sections)} analysis section(s) added." if sections else ".")
+        )
+
     def built_up(self) -> None:
         """Design → Built-Up Shapes: welded I-shapes, and their analysis sections, one undo step."""
         from opensees_studio.views.dialogs.built_up_shapes import BuiltUpShapesDialog
@@ -248,7 +276,7 @@ class DesignController(QObject):
         forces of the new sections.
         """
         from opensees_studio.commands import AssignSectionCommand
-        from opensees_studio.core.auto_select import apply_changes
+        from opensees_studio.core.auto_select import apply_changes, with_pairs
         from opensees_studio.views.dialogs.auto_select import AutoSelectDialog
 
         project = self._vm.project
@@ -262,6 +290,8 @@ class DesignController(QObject):
         if settings == (project.design or DesignSettings()) and not changes:
             return
         changed = apply_changes(project, changes) if changes else project
+        if changed.design is not None:  # the double angles the changes made
+            settings = with_pairs(settings, changed.design.double_angles)
         known = {s.id for s in project.sections}
         sections = [s for s in changed.sections if s.id not in known]
         before = {e.id: getattr(e, "section_id", None) for e in project.elements}

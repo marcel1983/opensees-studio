@@ -345,6 +345,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_notional_loads",
                     "_act_member_classification",
                     "_act_built_up",
+                    "_act_double_angles",
                 ),
             ),
             (

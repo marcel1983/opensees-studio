@@ -19,6 +19,7 @@ from opensees_studio.core._base import omit_when_default
 from opensees_studio.core.design.base_plate import BasePlateDesign
 from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.combined_footing import CombinedFootingDesign
+from opensees_studio.core.design.double_angle_model import DoubleAngle
 from opensees_studio.core.design.footing import FootingDesign
 from opensees_studio.core.design.shear_tab_model import ShearTabDesign
 
@@ -286,6 +287,7 @@ class DesignSettings(BaseModel):
         "base_plates",
         "shear_tabs",
         "built_up",
+        "double_angles",
         "footings",
         "combined_footings",
         "footing_service_sets",
@@ -375,6 +377,13 @@ class DesignSettings(BaseModel):
             "section or member override naming one is checked with its properties."
         ),
     )
+    double_angles: list[DoubleAngle] = Field(
+        default_factory=list,
+        description=(
+            "Pairs of angles back to back (Design → Double Angles); a section or member "
+            "override naming one is checked as a double angle (E4, E6, F9)."
+        ),
+    )
 
     footings: list[FootingDesign] = Field(
         default_factory=list,
@@ -429,6 +438,10 @@ class DesignSettings(BaseModel):
     def built_up_by_name(self) -> dict[str, BuiltUpShape]:
         """Built-up shapes by upper-case name (names are matched case-blind)."""
         return {shape.name.strip().upper(): shape for shape in self.built_up}
+
+    def double_angles_by_name(self) -> dict[str, DoubleAngle]:
+        """Double angles by upper-case name (names are matched case-blind)."""
+        return {pair.name.strip().upper(): pair for pair in self.double_angles}
 
     drift_limit: PositiveFloat = Field(
         default=0.020, description="Allowable storey drift ratio (drift / storey height)."

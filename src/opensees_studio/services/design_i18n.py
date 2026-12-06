@@ -41,6 +41,8 @@ SPANISH_DESIGN: dict[str, str] = {
     "Flange area": "Área de las alas",
     "Web area": "Área del alma",
     "Leg area": "Área del ala del ángulo",
+    "Web legs area": "Área de las alas espalda con espalda",
+    "Outstanding legs area": "Área de las alas salientes",
     "Flange slenderness": "Esbeltez del ala",
     "Web slenderness": "Esbeltez del alma",
     "Slenderness": "Esbeltez",
@@ -76,6 +78,18 @@ SPANISH_DESIGN: dict[str, str] = {
     "Major flexure: the sheeting braces the compression flange (Lb = 0).": (
         "Flexión eje mayor: la chapa arriostra el ala comprimida (Lb = 0)."
     ),
+    "Connector spacing a not given: E6 slenderness not modified.": (
+        "Separación a de los conectores no indicada: la esbeltez no se modifica según E6."
+    ),
+    "Double-angle flexure: the smaller of the web legs in tension and in compression (F9).": (
+        "Flexión del angular doble: la menor entre las alas espalda con espalda traccionadas "
+        "y comprimidas (F9)."
+    ),
+    "Double angle bent about its axis of symmetry: yielding and leg local buckling; "
+    "lateral-torsional buckling is not checked.": (
+        "Angular doble flexionado respecto a su eje de simetría: fluencia y pandeo local del "
+        "ala; el pandeo lateral-torsional no se verifica."
+    ),
     "Minor flexure: the lower strength of the two senses of the moment "
     "(flange tips or web in compression).": (
         "Flexión eje menor: la menor resistencia de los dos sentidos del momento "
@@ -87,6 +101,11 @@ SPANISH_DESIGN: dict[str, str] = {
 _PHRASES: tuple[tuple[str, str], ...] = (
     ("lateral-torsional buckling stress", "tensión de pandeo lateral-torsional"),
     ("lateral-torsional buckling", "pandeo lateral-torsional"),
+    ("web leg local buckling", "pandeo local del ala espalda con espalda"),
+    ("web legs in compression", "alas espalda con espalda comprimidas"),
+    ("web legs in tension", "alas espalda con espalda traccionadas"),
+    ("leg local buckling", "pandeo local del ala"),
+    ("flexural-torsional", "flexotorsional"),
     ("global buckling stress", "tensión de pandeo global"),
     ("local-global buckling", "pandeo local-global"),
     ("flange local buckling", "pandeo local del ala"),
@@ -150,6 +169,26 @@ _PATTERNS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = 
         r"No hay perfil AISC con el cual verificar: \1",
     ),
     (re.compile(r"^Not checked by (.+?): (.+)$"), r"No verificado según \1: \2"),
+    (
+        re.compile(r"^\(Lc/r\)m = (.+) from \(Lc/r\)o = (.+) \((E6-\w+)\)\.$"),
+        r"(Lc/r)m = \1 a partir de (Lc/r)o = \2 (\3).",
+    ),
+    (
+        re.compile(r"^E6\.2: a/ri = (.+) exceeds 3/4 of the member's slenderness \((.+)\)\.$"),
+        r"E6.2: a/ri = \1 supera 3/4 de la esbeltez de la barra (\2).",
+    ),
+    (
+        re.compile(r"^Not a steel member: its material (.+) is not steel\.$"),
+        r"No es una barra de acero: su material \1 no es acero.",
+    ),
+    (
+        re.compile(
+            r"^(\d+) member\(s\) not checked: their section's material is concrete or "
+            r"masonry, not steel\.$"
+        ),
+        r"\1 barra(s) sin verificar: el material de su sección es hormigón o mampostería, "
+        r"no acero.",
+    ),
     (re.compile(r"^Combination (.+)$"), r"Combinación \1"),
     (re.compile(r"^Case (.+)$"), r"Caso \1"),
 ]

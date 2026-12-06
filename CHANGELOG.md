@@ -9,7 +9,25 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Double angles (2L).** Design → Double Angles defines a pair of AISC
+  angles back to back, in contact or with a gap (the gusset plate), long or
+  short legs back to back, with their stitch connectors (welded or snug-tight
+  bolts) and spacing. It adds the analysis section, and the Steel Frame Check
+  designs it to AISC 360-16: E4 flexural-torsional buckling with the E6
+  modified slenderness, F9 in the plane of symmetry, G3 on the legs. Auto
+  Select tries the angles of a list as pairs with the same gap.
+
 ### Changed
+
+- **The steel frame check designs steel members only.** A member whose
+  section is made of a concrete or masonry material is left out with a note,
+  even when its section is named after an AISC shape or the overrides name
+  one. A hot-rolled member with no grade of its own or of its family takes Fy
+  and Fu from its section's steel material (A36 is checked with 36 ksi), no
+  longer from the dialog's values, which now apply only to members without a
+  steel material.
 
 - **The Windows executable has an icon and a version.** `OpenSeesStudio.exe`
   shows the OpenSees Studio icon in Explorer and the taskbar, and its
