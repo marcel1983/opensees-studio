@@ -136,6 +136,17 @@ mass source and the design settings. One function inserts it,
 3. if a command still refuses, the macro is undone and removed from the stack.
 
 A script uses `GeneratedModel.apply(project)` instead, with no undo stack.
+A `GeneratedModel` that names a `workspace` switches the project's contextual
+ribbon tab in the same macro.
+
+The dialog of a parametric wizard is a `views.dialogs.parametric_wizard.ParametricWizard`:
+the modern-style `QWizard` with its wireframe preview on the side and the help
+page of its command, `CompletablePage` (Next follows a check),
+`length_field`/`pressure_field` in the project's units, `closing_note`, and
+`dry_run` for the last page, which plans the structure with the controller's
+planner and says what cannot be built (`check_text`, `cannot_text`) before
+Finish. The Warehouse and Building wizards are built on it, and so is every new
+one; `add_pages` numbers the pages in order.
 
 ## Seismic codes
 
