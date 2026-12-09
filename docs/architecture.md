@@ -123,7 +123,9 @@ A wizard does not edit the project. Its geometry lives in `core` as a pure
 function (`core.frames.build_portal_frame`, `core.trusses.build_truss`,
 `core.templates`, `core.warehouse.plan_warehouse`,
 `core.building.plan_building`, `core.lattice_tower.build_lattice_tower` for the
-towers to come), and what the project gains
+towers to come, whose members `core.design.tia222` will check: the TIA-222-H
+strengths of angles, tubes and bars ported from openXtorre and pinned against
+its Rust functions in `tests/data/tia222_openxtorre.json`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,
