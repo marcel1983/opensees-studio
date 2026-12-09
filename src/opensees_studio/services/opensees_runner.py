@@ -183,6 +183,19 @@ def _transient_eigen_modes(case: Any, project: Project) -> int | None:
     return None
 
 
+def case_model(project: Project, case: Any) -> tuple[Project, list[str]]:
+    """The model ``case`` runs on, and notes on what differs from ``project``.
+
+    A static case with P-Delta or a stiffness factor runs on a copy
+    (``core.design.direct_analysis.analysis_model``); every other case on
+    ``project`` itself. The runner and the script export both build from it,
+    so an exported script carries the same reduced stiffness and transformation.
+    """
+    if isinstance(case, StaticCase) and (case.p_delta or case.stiffness_factor != 1.0):
+        return analysis_model(project, p_delta=case.p_delta, stiffness_factor=case.stiffness_factor)
+    return project, []
+
+
 class OpenSeesRunner:
     """Translator + executor. Instantiate with a project, then ``run(case)``."""
 
@@ -413,12 +426,11 @@ class OpenSeesRunner:
     def _run(self, case: Any, results_dir: Path | None = None) -> Any:
         """Run ``case``; a static case with P-Delta or a stiffness factor runs on a copy."""
         self._model_notes = []
-        if not isinstance(case, StaticCase) or (not case.p_delta and case.stiffness_factor == 1.0):
-            return self._run_case(case, results_dir)
         original = self.project
-        self.project, self._model_notes = analysis_model(
-            original, p_delta=case.p_delta, stiffness_factor=case.stiffness_factor
-        )
+        model, notes = case_model(original, case)
+        if model is original:
+            return self._run_case(case, results_dir)
+        self.project, self._model_notes = model, notes
         try:
             return self._run_case(case, results_dir)
         finally:
