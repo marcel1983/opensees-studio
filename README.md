@@ -518,7 +518,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   points; the check uses those lengths, so a meshed member keeps its real ones.
 - **Design** — AISC 360-16 member check (LRFD or ASD) of the steel members
   (a section of a concrete or masonry material is left out) for W, M, S, HP,
-  channels, tees, equal-leg and double angles, rectangular and round HSS and pipes:
+  channels, tees, equal-leg, unequal-leg and double angles, rectangular and round HSS and pipes:
   tension (D2), compression (E3, E4, E7), flexure (F2–F10), shear (G2–G6) and
   H1 interaction over the combinations already run, at 25 stations, with `Cb`
   from the moment diagram and per-member K, Lb, Cb, net area and shear-lag

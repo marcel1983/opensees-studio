@@ -53,9 +53,12 @@ def test_each_family_gets_its_class() -> None:
         assert isinstance(shape_in_units(name, KIP_IN), kind), name
 
 
-def test_unequal_leg_angles_are_refused() -> None:
-    with pytest.raises(ValueError, match="unequal legs"):
-        shape_in_units("L4X3X1/2", KIP_IN)
+def test_unequal_leg_angles_are_their_own_class() -> None:
+    from opensees_studio.core.design.unequal_angle import UnequalLegAngle
+
+    angle = shape_in_units("L4X3X1/2", KIP_IN)
+    assert isinstance(angle, UnequalLegAngle)
+    assert (angle.long, angle.short, angle.t) == (4.0, 3.0, 0.5)
 
 
 def test_shapes_scale_to_si() -> None:

@@ -791,11 +791,24 @@ def shear_minor(shape: IShape, steel: Steel, method: Method) -> Strength:
 
 # ──────────────────────────── interaction ────────────────────────────
 def interaction(
-    pr: float, pc: float, mrx: float, mcx: float, mry: float, mcy: float
+    pr: float,
+    pc: float,
+    mrx: float,
+    mcx: float,
+    mry: float,
+    mcy: float,
+    *,
+    stress_sum: bool = False,
 ) -> tuple[float, str]:
-    """H1-1a / H1-1b: the combined ratio of axial force and biaxial flexure."""
+    """H1-1a / H1-1b: the combined ratio of axial force and biaxial flexure.
+
+    With ``stress_sum`` it is H2-1 instead, the plain sum of the three ratios
+    (an unsymmetric shape, its moments about the principal axes).
+    """
     p = _share(pr, pc)
     m = _share(mrx, mcx) + _share(mry, mcy)
+    if stress_sum:
+        return p + m, "H2-1"
     if p >= 0.2:
         return p + 8.0 / 9.0 * m, "H1-1a"
     return p / 2.0 + m, "H1-1b"
@@ -1141,6 +1154,10 @@ def check_member(
         shear_lag=shear_lag,
         memo=memo,
     )
+    principal = getattr(shape, "principal_moments", None)
+    if principal is not None:
+        # An unsymmetric shape bends about its principal axes (F10) and H2 sums the ratios.
+        mrx, mry = principal(mrx, mry)
     label = "Tension" if demand.axial >= 0.0 else "Compression"
     check.ratios[label] = _share(demand.axial, axial.available)
     check.equations[label] = axial.equation
@@ -1159,6 +1176,7 @@ def check_member(
         major.available,
         mry,
         minor.available,
+        stress_sum=principal is not None,
     )
     check.ratios["P-M interaction"] = ratio
     check.equations["P-M interaction"] = equation
@@ -1175,7 +1193,12 @@ def check_member(
             ratio,
             (
                 _step("Axial ratio", "p = Pr / Pc", f"{format_number(p)}", p),
-                _step("Moment ratio", "m = Mrx/Mcx + Mry/Mcy", f"{format_number(m)}", m),
+                _step(
+                    "Moment ratio",
+                    "m = Mrw/Mcw + Mrz/Mcz" if principal is not None else "m = Mrx/Mcx + Mry/Mcy",
+                    f"{format_number(m)}",
+                    m,
+                ),
                 _step("Interaction", equation, f"{format_number(ratio)}", ratio),
             ),
         )

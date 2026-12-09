@@ -146,6 +146,7 @@ from opensees_studio.core.design.settings import (
     DesignLoadSet,
     DesignSettings,
 )
+from opensees_studio.core.design.unequal_angle import UnequalLegAngle
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.material_kinds import (
     element_materials,
@@ -501,9 +502,20 @@ def shape_in_units(
     if family in ANGLE_FAMILIES:
         v = need("d", "bf", "tw", "sx", "sy", "rx", "ry", "iy", "j", "cw")
         if abs(v["d"] - v["bf"]) > 1e-9:
-            raise ValueError(
-                f"{shape.name} has unequal legs: its flexure about the principal axes "
-                "(F10) is not covered"
+            return UnequalLegAngle(
+                name=shape.name,
+                A=shape.area * f**2,
+                long=max(v["d"], v["bf"]) * f,
+                short=min(v["d"], v["bf"]) * f,
+                t=v["tw"] * f,
+                Ix=shape.ix * f**4,
+                Iy=v["iy"] * f**4,
+                Sx=v["sx"] * f**3,
+                Sy=v["sy"] * f**3,
+                rx=v["rx"] * f,
+                ry=v["ry"] * f,
+                J=v["j"] * f**4,
+                Cw=v["cw"] * f**6,
             )
         return EqualLegAngle(
             name=shape.name,
