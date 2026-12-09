@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Unequal-leg angles in the steel check.** An L with unequal legs is no longer
+  reported as not designed: compression by E3 or the E4-4 cubic of an
+  unsymmetric member and E7, flexure about the principal axes by F10 (lateral-
+  torsional buckling with βw), shear by G3 and the H2-1 interaction. E5's
+  effective slenderness of an angle loaded through one leg is available to the
+  tower and truss wizards to come.
+
 - **Workspaces.** A picker at the bottom right of the status bar adds a
   contextual ribbon tab for the kind of structure, next to Home: **Warehouse**
   (wizard, cases, run, steel checks, report) or **Building** (wizard, storeys,

@@ -291,12 +291,13 @@ def test_a_brace_at_midspan_halves_the_unbraced_length() -> None:
     assert lx == pytest.approx(SPAN)
 
 
-def test_unequal_angle_is_reported_not_designed() -> None:
+def test_unequal_angle_is_designed_with_h2() -> None:
     project = _beam(2, section_name="L4X3X1_2", shape="L4X3X1_2")
     report = steel_frame_check(project, _results(project), DesignSettings())
     member = report.members[0]
-    assert member.status == "not designed"
-    assert "unequal legs" in member.notes[0]
+    assert member.status != "not designed"
+    interaction = next(c for c in member.checks if c.name == "P-M interaction")
+    assert interaction.equation == "H2-1"
 
 
 def test_p_delta_lifts_the_ratio_of_a_beam_column() -> None:

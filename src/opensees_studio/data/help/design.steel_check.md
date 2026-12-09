@@ -8,7 +8,7 @@ order: 490
 
 Checks every frame member whose section is an AISC shape of a covered family
 against ANSI/AISC 360-16, by LRFD or ASD: **W, M, S, HP** (I-shapes), **C, MC**
-(channels), **WT, MT, ST** (tees), **L with equal legs**, **rectangular and
+(channels), **WT, MT, ST** (tees), **L** (equal and unequal legs), **rectangular and
 square HSS**, **round HSS** and **pipes**. The section's **name** says which shape it is
 (sections from Define → Section Library are named that way); type another shape
 in the overrides to check a member with it.
@@ -44,8 +44,14 @@ The other families use their own sections of the Specification:
   stem in tension and the stem in compression.
 - **Equal-leg angles**: E3 about the minor principal axis z, E4, F10 about the
   geometric axes without lateral-torsional restraint (0.8 My, toe in
-  compression), G3. Unequal-leg angles are not designed (their flexure is about
-  the principal axes).
+  compression), G3.
+- **Unequal-leg angles**: E3 about z, or the E4-4 cubic of an unsymmetric
+  member when b/t > 0.71 √(E/Fy), E7 with both legs; F10 about the principal
+  axes w and z (Mcr of F10-4 with the negative βw and Cb at most 1.5, leg local
+  buckling of the long leg); G3 on the weaker leg. The moments about the
+  geometric axes become moments about w and z as the sum of both contributions
+  (either orientation of the legs), and the interaction is H2-1, the sum of the
+  three ratios. The principal axes and βw come from the plate dimensions.
 - **Double angles** (2L, Design → Double Angles): back to back, in contact or
   with a gap; E4 with the E6 slenderness of the stitches, F9 in the plane of
   symmetry, G3. See that page.

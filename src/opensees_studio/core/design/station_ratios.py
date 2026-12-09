@@ -121,7 +121,13 @@ def aisc_ratios(
     p_delta: bool = False,
     memo: StrengthMemo | None = None,
 ) -> Ratios | None:
-    """:func:`~opensees_studio.core.design.aisc360.check_member`'s ratios for every demand."""
+    """:func:`~opensees_studio.core.design.aisc360.check_member`'s ratios for every demand.
+
+    None for a shape checked about its principal axes (an unequal-leg angle):
+    the scalar check handles it.
+    """
+    if hasattr(shape, "principal_moments"):
+        return None
     tension = axial >= 0.0
     keys, inverse = _groups(tension, cb, None)
     capacities = np.empty((len(keys), 5))
