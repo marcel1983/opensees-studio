@@ -19,6 +19,15 @@ refused instead of silently downgraded).
   first one twice (2 x 20 + 100 instead of 120): each preload is now locked
   with `loadConst -time 0.0` before the next one starts. Static, pushover and
   transient cases are all fixed; a case with a single preload is unchanged.
+- **The exported OpenSees script runs the same analysis as the application.**
+  A static case with a stiffness factor or P-Delta exported the full-stiffness,
+  first-order model (a cantilever with factor 0.5 deflected half as much in the
+  script), and a transient case exported no preload, so a sustained load
+  started from zero. The script now builds the case's own model, runs and locks
+  the preloads before a transient case, computes mode-1 Rayleigh damping from
+  its own eigenvalue, takes off the removed patterns, and stops with an error
+  when a step does not converge (a transient step first tries the
+  application's fallback algorithms).
 
 ## [0.0.88] - 2026-12-06
 
