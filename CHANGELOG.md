@@ -7,6 +7,19 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Workspaces.** A picker at the bottom right of the status bar adds a
+  contextual ribbon tab for the kind of structure, next to Home: **Warehouse**
+  (wizard, cases, run, steel checks, report) or **Building** (wizard, storeys,
+  mass source, seismic loads, diaphragms, checks, report). The Warehouse and
+  Building wizards switch to theirs, and the project saves the choice
+  (`meta.workspace`, left out of the file while it is `general`). The menus and
+  the general tabs never change, and the choice leaves results current. First
+  piece of the common base for the steel-structure wizards.
+
 ## [0.0.89] - 2026-12-09
 
 ### Fixed

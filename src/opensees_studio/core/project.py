@@ -80,7 +80,9 @@ class ProjectMeta(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     # A project that never changed its display system dumps exactly as before.
-    serialize_without_defaults = omit_when_default("display_units", "company", "date", "revisions")
+    serialize_without_defaults = omit_when_default(
+        "display_units", "company", "date", "revisions", "workspace"
+    )
 
     name: str = "Untitled"
     description: str = ""
@@ -101,6 +103,11 @@ class ProjectMeta(BaseModel):
     numbers the analysis produced (diagrams, displacements, tables, curves)
     for display only; the model and its inputs are untouched.
     """
+
+    workspace: str = "general"
+    """The contextual ribbon tab the project shows (``core.workspaces``):
+    ``general`` (none), ``warehouse``, ``building``… Display only, like
+    :attr:`display_units`."""
 
 
 class Project(BaseModel):

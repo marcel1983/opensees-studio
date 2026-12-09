@@ -1849,6 +1849,7 @@ class WarehousePlan:
         project.combinations.extend(self.combinations)
         if self.design is not None:
             project.design = self.design
+        project.meta.workspace = "warehouse"
 
 
 def envelope_name(group: str) -> str:

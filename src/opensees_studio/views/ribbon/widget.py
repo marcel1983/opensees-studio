@@ -34,7 +34,7 @@ from shiboken6 import isValid
 
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.ribbon.icons import command_icon_name, icon_for, menu_icon_name
-from opensees_studio.views.ribbon.layout import RIBBON_LAYOUT
+from opensees_studio.views.ribbon.layout import CONTEXTUAL_TABS, RIBBON_LAYOUT
 
 #: Icon sizes of the large and the small buttons, in pixels.
 LARGE_ICON = 32
@@ -73,6 +73,8 @@ class RibbonTab:
     id: str
     label: str
     groups: list[RibbonGroup] = field(default_factory=list)
+    workspace: str = ""
+    """The workspace that shows this contextual tab; empty for a general tab."""
 
 
 def _clean(text: str) -> str:
@@ -143,9 +145,8 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
     menu_bar = window.menuBar()
     attribute_of = {id(v): k for k, v in vars(window).items() if k.startswith("_act_")}
     placed: set[int] = set()
-    tabs: list[RibbonTab] = []
-    for tab_id, tab_label, groups in RIBBON_LAYOUT:
-        tab = RibbonTab(id=tab_id, label=tab_label)
+
+    def build(tab: RibbonTab, groups: tuple[tuple[str, tuple[str, ...]], ...]) -> RibbonTab:
         for title, entries in groups:
             group = RibbonGroup(title=title)
             for entry in entries:
@@ -161,7 +162,14 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
                 item.primary = entry.startswith("*")
                 group.items.append(item)
             tab.groups.append(group)
-        tabs.append(tab)
+        return tab
+
+    tabs = [build(RibbonTab(id=i, label=label), groups) for i, label, groups in RIBBON_LAYOUT]
+    # The contextual tabs go right after Home, hidden until their workspace is on.
+    tabs[1:1] = [
+        build(RibbonTab(id=i, label=label, workspace=key), groups)
+        for key, i, label, groups in CONTEXTUAL_TABS
+    ]
 
     other = RibbonGroup(title=OTHER)
     for menu_action in menu_bar.actions():
@@ -193,6 +201,7 @@ class RibbonBar(QWidget):
         self._group_labels: list[tuple[QLabel, str]] = []
         self._menu_buttons: list[tuple[QToolButton, RibbonItem]] = []
         self._menus_button: QToolButton | None = None
+        self._workspace = ""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._build()
         self.setCurrentTab(tabs[0].id if tabs else "")
@@ -229,8 +238,9 @@ class RibbonBar(QWidget):
         self._tabbar = QTabBar(self)
         self._tabbar.setExpanding(False)
         self._tabbar.setDrawBase(False)
-        for tab in self._tabs:
+        for index, tab in enumerate(self._tabs):
             self._tabbar.addTab(tr(tab.label))
+            self._tabbar.setTabVisible(index, not tab.workspace)
         self._tabbar.currentChanged.connect(self._on_tab_changed)
         row.addWidget(self._tabbar, 1)
         menus = QToolButton(self)
@@ -376,6 +386,34 @@ class RibbonBar(QWidget):
         """Reflect the menu bar state on the **Menus** button."""
         if self._menus_button is not None:
             self._menus_button.setChecked(visible)
+
+    def set_workspace(self, key: str) -> None:
+        """Show the contextual tabs of workspace ``key`` and hide the others.
+
+        A hidden tab that was selected gives way to the first general tab; a
+        newly shown one is selected, so the user sees what the workspace adds.
+        Setting the workspace the strip already shows changes nothing.
+        """
+        if key == self._workspace:
+            return
+        self._workspace = key
+        current = self.currentTab()
+        shown = ""
+        for index, tab in enumerate(self._tabs):
+            if not tab.workspace:
+                continue
+            visible = tab.workspace == key
+            self._tabbar.setTabVisible(index, visible)
+            if visible:
+                shown = shown or tab.id
+        if shown and shown != current:
+            self.setCurrentTab(shown)
+        elif not shown and any(t.id == current and t.workspace for t in self._tabs):
+            self.setCurrentTab(self._tabs[0].id)
+
+    def visible_tabs(self) -> list[str]:
+        """The ids of the tabs the strip shows now."""
+        return [t.id for i, t in enumerate(self._tabs) if self._tabbar.isTabVisible(i)]
 
     def setCurrentTab(self, tab_id: str) -> None:
         for index, tab in enumerate(self._tabs):

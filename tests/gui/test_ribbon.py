@@ -82,7 +82,8 @@ def test_the_layout_places_each_command_once(window: MainWindow) -> None:
 
 
 def test_the_tabs_follow_the_modelling_flow(window: MainWindow) -> None:
-    labels = [tab.label for tab in build_ribbon_tabs(window)]
+    # The contextual tabs of a workspace (test_workspace.py) are not part of the flow.
+    labels = [tab.label for tab in build_ribbon_tabs(window) if not tab.workspace]
     assert labels == [
         "Home",
         "Define",

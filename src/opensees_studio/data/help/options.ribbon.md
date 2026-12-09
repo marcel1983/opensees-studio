@@ -35,6 +35,23 @@ ones, all with their label. A submenu (Import, Export, Open Recent, Time Series,
 Color By, Language…) is one drop-down button. Every menu command has exactly one
 place in the ribbon.
 
+# Workspaces: a tab for the kind of structure
+
+The **Workspace** picker at the bottom right of the status bar adds one
+contextual tab right after **Home**, with what one kind of structure needs:
+
+- **General** - no extra tab; the general ribbon only.
+- **Warehouse** - the Warehouse Wizard, cases and combinations, run, the steel
+  design basis, checks, ratios, auto select and drift, and the report.
+- **Building** - the Building Wizard, storeys, mass source, seismic loads,
+  diaphragms and rigid links, run, the steel, concrete, drift and footing
+  checks, and the report.
+
+A wizard sets the workspace when it creates the model (one undo step with the
+model), and the project saves it. The general tabs and the menus never change:
+the contextual tab only gathers commands that are also in them. Changing the
+workspace does not touch the model, so results stay current.
+
 # Icons
 
 Every command has its own icon, the same in the ribbon, the menus and the

@@ -25,6 +25,7 @@ from opensees_studio.commands.groups import SetGroupsCommand
 from opensees_studio.commands.loads import AddPatternLoadsCommand
 from opensees_studio.commands.materials import AddMaterialsCommand
 from opensees_studio.commands.nodes import AddNodesCommand
+from opensees_studio.commands.project_info import SetWorkspaceCommand
 from opensees_studio.commands.sections import AddSectionsCommand
 from opensees_studio.commands.series_and_patterns import (
     AddLoadPatternCommand,
@@ -185,6 +186,8 @@ def insert_generated(vm: ProjectViewModel, model: GeneratedModel, *, text: str) 
             vm.apply_command(SetMassSourceCommand(vm, model.mass_source))
         if model.design is not None:
             vm.apply_command(SetDesignSettingsCommand(vm, model.design))
+        if model.workspace is not None and model.workspace != project.meta.workspace:
+            vm.apply_command(SetWorkspaceCommand(vm, model.workspace))
     except Exception:
         stack.endMacro()
         _take_back(stack, index)

@@ -447,3 +447,49 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
         ),
     ),
 )
+
+#: Contextual tabs: (workspace key, tab id, tab label, groups), shown next to
+#: Home only while the project's workspace (``core.workspaces``) is that key.
+#: They repeat commands of the general tabs on purpose: a contextual tab
+#: gathers what one kind of structure needs, and the general tabs stay whole.
+CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], ...]], ...] = (
+    (
+        "warehouse",
+        "ws_warehouse",
+        "Warehouse",
+        (
+            ("Warehouse", ("*_act_warehouse_wizard",)),
+            ("Cases", ("*_act_case_manager", "_act_load_combinations", "_act_seismic_loads")),
+            ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
+            (
+                "Steel Check",
+                (
+                    "*_act_design_basis",
+                    "*_act_steel_check",
+                    "_act_steel_ratios",
+                    "_act_auto_select",
+                    "_act_drift_check",
+                ),
+            ),
+            ("Report", ("*_act_calc_memory", "_act_export_report")),
+        ),
+    ),
+    (
+        "building",
+        "ws_building",
+        "Building",
+        (
+            ("Building", ("*_act_building_wizard", "_act_storeys", "_act_mass_source")),
+            (
+                "Storeys",
+                ("_act_seismic_loads", "_act_assign_diaphragm", "_act_assign_rigid_link"),
+            ),
+            ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
+            (
+                "Check",
+                ("*_act_steel_check", "_act_concrete_check", "_act_drift_check", "_act_footings"),
+            ),
+            ("Report", ("*_act_calc_memory", "_act_export_report")),
+        ),
+    ),
+)
