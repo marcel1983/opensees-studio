@@ -109,6 +109,7 @@ from opensees_studio.core.modal import (
 from opensees_studio.core.modal_combination import DEFAULT_MODAL_DAMPING, closely_spaced_pairs
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.plane import dof_signs, to_solver_coords
+from opensees_studio.core.preloads import preload_history, preload_pattern_ids
 from opensees_studio.core.prestress import tendon_equivalent_loads
 from opensees_studio.core.section_cuts import cut_resultant, section_cuts
 from opensees_studio.core.section_materials import shear_dropped_note, sync_material_links
@@ -243,7 +244,7 @@ class OpenSeesRunner:
         # A section made of a material solves with that material's E, G and
         # weight, even in a project a script edited without the view model.
         sync_material_links(self.project)
-        pattern_ids = self._static_pattern_ids(case) if isinstance(case, StaticCase) else None
+        pattern_ids = self._history_pattern_ids(case) if isinstance(case, StaticCase) else None
         plan = self._frame_plan = plan_frame_members(self.project, pattern_ids)
         if plan.shear_dropped:
             note = shear_dropped_note(plan.shear_dropped)
@@ -462,10 +463,7 @@ class OpenSeesRunner:
         """Temperature loads run in static cases only (their end-force correction)."""
         if isinstance(case, StaticCase):
             return
-        ids = set(getattr(case, "pattern_ids", []) or [])
-        for preload_id in getattr(case, "preload_case_ids", []) or []:
-            preload = next((c for c in self.project.analyses if c.id == preload_id), None)
-            ids.update(getattr(preload, "pattern_ids", []) or [])
+        ids = self._history_pattern_ids(case)
         heated = [
             p.name or str(p.id)
             for p in self.project.load_patterns
@@ -484,12 +482,7 @@ class OpenSeesRunner:
         and delegates to ``Project.check_ground_motion_records``, which
         raises a message naming each unusable record and its path.
         """
-        pattern_ids = list(getattr(case, "pattern_ids", []))
-        for preload_id in getattr(case, "preload_case_ids", []):
-            preload = next((c for c in self.project.analyses if c.id == preload_id), None)
-            if preload is not None:
-                pattern_ids.extend(getattr(preload, "pattern_ids", []))
-        self.project.check_ground_motion_records(pattern_ids)
+        self.project.check_ground_motion_records(sorted(self._history_pattern_ids(case)))
 
     # ─────────────────────── nodes / fixes / mass ───────────────────────
     def _emit_node(self, node: Any) -> None:
@@ -532,10 +525,7 @@ class OpenSeesRunner:
 
     def _imposes_displacement(self, case: Any) -> bool:
         """Whether ``case`` (or a preload it runs) has a pattern with imposed displacements."""
-        ids = set(getattr(case, "pattern_ids", []) or [])
-        for preload_id in getattr(case, "preload_case_ids", []) or []:
-            preload = next((c for c in self.project.analyses if c.id == preload_id), None)
-            ids.update(getattr(preload, "pattern_ids", []) or [])
+        ids = self._history_pattern_ids(case)
         return any(
             getattr(p, "imposed_displacements", None)
             for p in self.project.load_patterns
@@ -1107,39 +1097,26 @@ class OpenSeesRunner:
             factor = float(factors[index]) if factors else 1.0
             self._emit_pattern(pat if factor == 1.0 else self._scaled_pattern(pat, factor))
 
-    def _run_preload_sequence(self, preload_ids: list[int], parent_case_id: int) -> None:
-        """Run a list of StaticCase preloads, then lock load + reset time.
+    def _run_preload_sequence(self, case: Any) -> None:
+        """Run ``case``'s preload history, then lock load + reset time.
 
         Shared by :meth:`_run_static`, :meth:`_run_transient` and
-        :meth:`_run_pushover`. After
-        all preload cases finish, ``ops.loadConst -time 0.0`` freezes the
-        applied load as a baseline (any Linear time series attached to
-        subsequent patterns won't re-ramp it) and rewinds pseudo-time so
-        the continuation case begins at t=0. ``wipeAnalysis`` clears the
-        static analysis objects so the caller can install its own
-        integrator / algorithm.
+        :meth:`_run_pushover`. The history is every preload through chains of
+        preloads, oldest first, each once (``core.preloads``). After each one
+        runs, ``ops.loadConst -time 0.0`` freezes the load applied so far as a
+        baseline and rewinds pseudo-time, so neither the next preload nor the
+        continuation case ramps a Linear pattern of an earlier one again (two
+        preloads of 20 and 100 leave 120 on the structure, not 2 x 20 + 100).
+        ``wipeAnalysis`` clears the static analysis objects so the caller can
+        install its own integrator / algorithm.
         """
         ops = self._ops
-        if not preload_ids:
+        history = preload_history(self.project.analyses, case)
+        if not history:
             return
-        # Every preload pattern keeps ramping through the later preload cases.
+        # The correction-solve test looks at every pattern on the structure.
         applied_ids: list[int] = []
-        for preload_id in preload_ids:
-            preload_case = next(
-                (c for c in self.project.analyses if c.id == preload_id),
-                None,
-            )
-            if preload_case is None:
-                raise ValueError(
-                    f"AnalysisCase {parent_case_id}: preload_case_ids "
-                    f"references missing AnalysisCase id={preload_id}."
-                )
-            if not isinstance(preload_case, StaticCase):
-                raise TypeError(
-                    f"AnalysisCase {parent_case_id}: preload_case_ids only "
-                    f"supports StaticCase entries; got "
-                    f"{type(preload_case).__name__}."
-                )
+        for preload_case in history:
             self._emit_patterns_for_case(preload_case.pattern_ids, preload_case.pattern_factors)
             applied_ids.extend(preload_case.pattern_ids)
             self._setup_analysis(preload_case)
@@ -1150,7 +1127,7 @@ class OpenSeesRunner:
                         f"Preload StaticCase {preload_case.id} failed at "
                         f"step {step + 1}/{preload_case.n_steps}."
                     )
-        ops.loadConst("-time", 0.0)
+            ops.loadConst("-time", 0.0)
         ops.wipeAnalysis()
 
     #: Convergence tests that measure the force unbalance: an iterating
@@ -1463,12 +1440,10 @@ class OpenSeesRunner:
             forces = ops.eleForce(element_id)
         return forces
 
-    def _static_pattern_ids(self, case: StaticCase) -> set[int]:
-        """The patterns a static case applies: its own and its preloads'."""
-        ids = set(case.pattern_ids)
-        for preload_id in case.preload_case_ids:
-            preload = next((c for c in self.project.analyses if c.id == preload_id), None)
-            ids.update(getattr(preload, "pattern_ids", []) or [])
+    def _history_pattern_ids(self, case: Any) -> set[int]:
+        """The patterns a case applies: its own and those of its whole preload history."""
+        ids = set(getattr(case, "pattern_ids", []) or [])
+        ids.update(preload_pattern_ids(self.project.analyses, case))
         return ids
 
     def _check_static_preloads(self, case: StaticCase) -> None:
@@ -1479,9 +1454,9 @@ class OpenSeesRunner:
         heated preload is refused rather than reported without them.
         """
         patterns = {p.id: p for p in self.project.load_patterns}
-        for preload_id in case.preload_case_ids:
-            preload = next((c for c in self.project.analyses if c.id == preload_id), None)
-            for pid in getattr(preload, "pattern_ids", []) or []:
+        for preload in preload_history(self.project.analyses, case):
+            preload_id = preload.id
+            for pid in preload.pattern_ids:
                 pattern = patterns.get(pid)
                 if isinstance(pattern, PlainLoadPattern) and pattern.temperature_loads:
                     raise ValueError(
@@ -1497,16 +1472,17 @@ class OpenSeesRunner:
             # The preloads run first and are locked (loadConst -time 0): the case's
             # results are the whole state, preload included.
             self._check_static_preloads(case)
-            self._run_preload_sequence(list(case.preload_case_ids), case.id)
+            self._run_preload_sequence(case)
         self._emit_patterns_for_case(case.pattern_ids, case.pattern_factors)
         if case.notional_ratio > 0.0:
             self._emit_notional_loads(case)
         self._case_notes = list(self._model_notes)
         if case.preload_case_ids:
-            names = {c.id: c.name or str(c.id) for c in self.project.analyses}
             self._case_notes.append(
                 "Preloaded by "
-                + ", ".join(names.get(i, str(i)) for i in case.preload_case_ids)
+                + ", ".join(
+                    c.name or str(c.id) for c in preload_history(self.project.analyses, case)
+                )
                 + ": the results are the whole state, preload included (do not add the "
                 "preload case again in a combination)."
             )
@@ -1525,7 +1501,7 @@ class OpenSeesRunner:
         section_cut_forces = {g.cut_id: np.zeros((case.n_steps, 6)) for g in section_cut_geometry}
         node_coords = {n.id: n.coords for n in self.project.nodes}
 
-        correct = self._needs_correction_solve(case, sorted(self._static_pattern_ids(case)))
+        correct = self._needs_correction_solve(case, sorted(self._history_pattern_ids(case)))
         thermal = self._thermal_end_forces(case)
         for step in range(case.n_steps):
             status = self._analyze_static_step(case, correct)
@@ -2078,7 +2054,7 @@ class OpenSeesRunner:
         # become the DisplacementControl reference.
         preload_ids = list(getattr(case, "preload_case_ids", []) or [])
         if preload_ids:
-            self._run_preload_sequence(preload_ids, case.id)
+            self._run_preload_sequence(case)
             linear_ids = list(case.pattern_ids)
         else:
             const_ids: list[int] = []
@@ -2511,10 +2487,7 @@ class OpenSeesRunner:
         # Preload phase — run each referenced StaticCase to completion
         # before the transient recorders open, so the static solve's
         # intermediate steps don't bloat the time-history file.
-        self._run_preload_sequence(
-            getattr(case, "preload_case_ids", []) or [],
-            case.id,
-        )
+        self._run_preload_sequence(case)
 
         # Damping that needs eigenvalues: one ``eigen`` call per case, *after*
         # the preload so λ₁ reflects the loaded tangent stiffness (for linear

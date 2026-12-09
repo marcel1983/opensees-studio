@@ -7,6 +7,19 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Fixed
+
+- **Results changed: chained preloads.** A case whose preload case has a
+  preload of its own now starts from the whole chain: case 1 preloaded by 2,
+  itself preloaded by 3, ran 2 and then 1 and left 3 out (an external
+  validation of 0.0.88 found a reaction of 101 instead of 121). And a case
+  with two or more preloads whose patterns use a Linear series applied the
+  first one twice (2 x 20 + 100 instead of 120): each preload is now locked
+  with `loadConst -time 0.0` before the next one starts. Static, pushover and
+  transient cases are all fixed; a case with a single preload is unchanged.
+
 ## [0.0.88] - 2026-12-06
 
 ### Added
