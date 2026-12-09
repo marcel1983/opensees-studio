@@ -105,6 +105,7 @@ from opensees_studio.views.controllers.transforms import TransformsController
 from opensees_studio.views.controllers.units import UnitsController
 from opensees_studio.views.controllers.viewport import ViewportController
 from opensees_studio.views.controllers.visibility import VisibilityController
+from opensees_studio.views.controllers.workspace import WorkspaceController
 from opensees_studio.views.dialogs import (
     AddNodeDialog,
     MoveDialog,
@@ -337,6 +338,7 @@ class MainWindow(QMainWindow):
             show_reactions_dock=lambda: self._show_reactions_dock(),
             action=lambda action_id: self.action(action_id),
         )
+        self.workspace = WorkspaceController(shell, ribbon=lambda: getattr(self, "_ribbon", None))
         #: The display units: Options → Set Display Units and the status bar's picker.
         self.units = UnitsController(
             shell, refresh=lambda converter: self._refresh_displayed_units(converter)
@@ -425,6 +427,7 @@ class MainWindow(QMainWindow):
         self._build_selection_toolbar()
         self._build_status_bar()
         self._build_ribbon()
+        self.workspace.sync()
         self._wire()
         self._refresh_action_enablement()
         self._restore_session_state()
@@ -1398,6 +1401,7 @@ class MainWindow(QMainWindow):
 
         # SAP2000-style bottom-right unit picker: the same state as
         # Options → Set Display Units.
+        self.statusBar().addPermanentWidget(self.workspace.widget)
         self.statusBar().addPermanentWidget(QLabel("Units:"))
         self.statusBar().addPermanentWidget(self.units.combo)
 

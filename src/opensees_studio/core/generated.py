@@ -53,6 +53,8 @@ class GeneratedModel:
     """The project's design settings as they should be, or None to leave them."""
     notes: list[str] = field(default_factory=list)
     """Lines for the log: what the generator decided on the user's behalf."""
+    workspace: str | None = None
+    """The workspace (``core.workspaces``) the project switches to, or None to leave it."""
 
     def apply(self, project: Project) -> None:
         """Write the model into ``project`` (headless: scripts and tests, no undo)."""
@@ -79,6 +81,8 @@ class GeneratedModel:
             project.mass_source = self.mass_source
         if self.design is not None:
             project.design = self.design
+        if self.workspace is not None:
+            project.meta.workspace = self.workspace
 
 
 __all__ = ["GeneratedModel"]

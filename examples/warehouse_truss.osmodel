@@ -4,7 +4,8 @@
     "name": "Trussed warehouse 30 x 36 m",
     "description": "",
     "author": "",
-    "units": "SI (m, N, kg, s, Pa)"
+    "units": "SI (m, N, kg, s, Pa)",
+    "workspace": "warehouse"
   },
   "ndm": 3,
   "ndf": 6,

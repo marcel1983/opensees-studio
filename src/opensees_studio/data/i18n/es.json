@@ -2800,5 +2800,11 @@
  "The name {name} is a built-up shape": "El nombre {name} es de un perfil armado",
  "Two equal angles back to back, with a gap s between them (the gusset plate; s = 0: in contact). Name a section after one (or give it as a member's shape override) and the steel check uses it: E3 and E4 with the slenderness about y modified for the stitch connectors spaced a (E6; a = 0: not given), F9 in the plane of symmetry, G3 on the legs": "Dos angulares iguales espalda con espalda, con una separación s entre ellos (la cartela; s = 0: en contacto). Nombrá una sección como uno de ellos (o indicalo como perfil de una barra) y la verificación de acero lo usa: E3 y E4 con la esbeltez respecto a y modificada por los conectores separados a (E6; a = 0: no indicada), F9 en el plano de simetría, G3 en las alas",
  "Legs back to back": "Alas espalda con espalda",
- "Connectors": "Conectores"
+ "Connectors": "Conectores",
+ "Workspace": "Espacio de trabajo",
+ "The general ribbon only, for any model.": "Solo la cinta general, para cualquier modelo.",
+ "Steel warehouses and sheds: the Warehouse Wizard, wind and snow, the steel checks.": "Bodegas y naves de acero: el asistente de bodegas, viento y ceniza, las verificaciones de acero.",
+ "Multi-storey buildings: storeys, diaphragms, mass source and seismic loads.": "Edificios de varios pisos: pisos, diafragmas, fuente de masa y cargas sísmicas.",
+ "Workspace: the ribbon tab for the kind of structure. The menus never change.": "Espacio de trabajo: la pestaña de la cinta para el tipo de estructura. Los menús no cambian.",
+ "Workspace: {name}.": "Espacio de trabajo: {name}."
 }
