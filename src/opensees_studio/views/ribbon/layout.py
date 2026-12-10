@@ -592,7 +592,7 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
             ("Bridge", ("*_act_truss_bridge_wizard",)),
             ("Cases", ("*_act_case_manager", "_act_load_combinations")),
             ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
-            ("Live Load", ("*_act_influence_line",)),
+            ("Live Load", ("*_act_bridge_live_load", "*_act_influence_line")),
             (
                 "Steel Check",
                 (

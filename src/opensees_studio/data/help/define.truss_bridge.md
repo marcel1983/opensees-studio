@@ -2,7 +2,7 @@
 title: Define → Create Truss Bridge
 group: Define
 summary: A simply supported steel through-truss road bridge with the deck, the wind of AASHTO LRFD and influence lines for HL-93.
-see_also: display.influence_line, define.truss, define.load_combinations, options.ribbon
+see_also: design.bridge_live_load, display.influence_line, define.truss, define.load_combinations, options.ribbon
 order: 949
 ---
 
@@ -66,15 +66,17 @@ the project. They are a starting point for a 50 to 70 m span, not a design.
   on the windward truss, one quarter on the leeward one.
 - **Influence stringer 1, 2 …** — a unit load walking along each line of
   stringers (**Influence line stops per stringer** stops in each panel).
-  Display → Influence Line puts HL-93 on any response of them: its HL-93 row
-  takes the number of loaded lanes, `m` and the dynamic allowance.
+  **Design → Bridge Live Load** places the HL-93 lanes across the roadway on
+  them and adds DC and DW for every member; Display → Influence Line puts
+  HL-93 on any one response of them.
 
 # Combinations
 From Tables 3.4.1-1 and 3.4.1-2, without the live load: **Strength I (DC,
 DW)** at 1.25 DC + 1.50 DW, **Strength III** with each wind and the permanent
 loads at their maximum (1.25, 1.50) and minimum (0.90, 0.65) factors, **Service
-I (DC, DW)**, and their envelope. Add the factored HL-93 envelope of the
-influence line (1.75 for Strength I) to the Strength I results.
+I (DC, DW)**, and their envelope. **Design → Bridge Live Load** gives
+Strength I and Service I with the HL-93 lanes for the axial force of every
+member.
 
 Not generated yet: the live load as static cases, braking (BR), the wind on
 the live load (WL) and with it Strength V, the Service I wind, skewed wind,

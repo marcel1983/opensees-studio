@@ -271,6 +271,7 @@ def hl93_envelope(
     im: float = 0.33,
     negative_moment: bool = False,
     rear_steps: int = 17,
+    lane_values: Sequence[float] | np.ndarray | None = None,
 ) -> LiveLoadEnvelope:
     """The HL-93 extremes of one unit influence line, for one lane (Art. 3.6.1.3.1).
 
@@ -279,17 +280,20 @@ def hl93_envelope(
     14 to 30 ft are tried (17: every foot). ``negative_moment`` adds the two
     trucks of 3.6.1.3.1 (negative moment between points of contraflexure and
     reactions at interior piers); they enter the minimum and, for a reaction
-    whose line is positive, the maximum.
+    whose line is positive, the maximum. ``lane_values``, when given, is the
+    line the lane load acts on (a lane spread over 10 ft of a deck is not on
+    the wheel lines); by default the lane load acts on ``values``.
     """
     d = np.asarray(distances, dtype=float)
     v = np.asarray(values, dtype=float)
-    if d.size < 2 or d.shape != v.shape:
+    w = v if lane_values is None else np.asarray(lane_values, dtype=float)
+    if d.size < 2 or d.shape != v.shape or w.shape != v.shape:
         raise AashtoError("an influence line needs two or more stops, one value per stop")
     spacings = np.linspace(TRUCK_REAR_MIN, TRUCK_REAR_MAX, max(rear_steps, 1))
     out: dict[float, tuple[float, str]] = {}
     for sign in (1.0, -1.0):
         x, part = _signed_parts(d, v, sign)
-        lane = _lane_effect(x, part)
+        lane = _lane_effect(*_signed_parts(d, w, sign))
         best = (0.0, "truck")
         for name, axle_sets in (
             ("truck", [design_truck(float(s)) for s in spacings]),
