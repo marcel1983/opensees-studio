@@ -11,6 +11,16 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Telecom tower wizard.** Define → Create Telecom Tower builds a
+  self-supporting lattice tower (3 or 4 legs, taper, X, single, K or diamond
+  bracing), its antennas, dishes and feed lines, and the TIA-222-H wind: per
+  panel `qz Gh CF (Df ΣAf + Dr ΣAr Rr)` with Kz, Kzt, Ke and Gh, per
+  appurtenance `qz Gh Ka EPA`, at 0°/45° (square) or 0°/60°/90° (triangular),
+  plus service cases, with the TIA-222-H combinations 1.2D + 1.0W, 0.9D + 1.0W
+  and 1.0D + 1.0Ws. The wind functions are ported from openXtorre and pinned to
+  its own results. New **Tower** workspace; example
+  `examples/tower_lattice_30m.osmodel`.
+
 - **Stair walking vibration.** The stair wizard checks a straight stair
   against AISC Design Guide 11 (2nd ed.) 4.3: vertical and lateral natural
   frequencies of the flight (≥ 5 and 2.5 Hz) and the peak acceleration of a

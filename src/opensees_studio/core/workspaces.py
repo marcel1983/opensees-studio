@@ -60,6 +60,11 @@ WORKSPACES: dict[str, Workspace] = {
             "Stair",
             "Steel stairs: the Stair Wizard, the live load of the code, the steel checks.",
         ),
+        Workspace(
+            "tower",
+            "Tower",
+            "Telecom towers: the Telecom Tower Wizard, TIA-222-H wind, the steel checks.",
+        ),
     )
 }
 """Every workspace, in the order the picker lists them."""

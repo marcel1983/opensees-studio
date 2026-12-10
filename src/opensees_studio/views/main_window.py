@@ -857,6 +857,7 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.building_wizard"))
         m_define.addAction(self.action("define.sign_wizard"))
         m_define.addAction(self.action("define.stair_wizard"))
+        m_define.addAction(self.action("define.tower_wizard"))
         m_define.addSeparator()
         m_define.addActions(
             [

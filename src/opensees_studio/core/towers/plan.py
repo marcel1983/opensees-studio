@@ -1,0 +1,571 @@
+"""Plan a self-supporting lattice telecom tower: its frame, TIA-222-H wind and combinations.
+
+:func:`plan_tower` changes nothing; it returns a
+:class:`~opensees_studio.core.generated.GeneratedModel` that
+``commands.generated.insert_generated`` inserts as one undo step, or that a
+script applies with ``GeneratedModel.apply``. The frame is
+:func:`core.lattice_tower.build_lattice_tower`.
+
+Wind (TIA-222-H 2.6, :mod:`core.towers.tia_wind`), one load case per direction
+(0° and 45° on a square tower; 0°, 60° and 90° on a triangular one, measured
+from the normal to face 1, the face on the -Y side):
+
+* every panel is a section: its solidity ``ε`` is the projected area of the
+  members of one face (both legs, the diagonals and the horizontal above it)
+  over its gross area (height × mean width); ``F = qz Gh (EPA)S`` with ``qz`` at
+  its mid-height, and ``(EPA)S = CF (Df ΣAf + Dr ΣAr Rr)``. Half of ``F`` goes
+  to the legs at each of its two levels, shared equally between the legs;
+* an appurtenance (antenna, dish, RRU) adds ``qz Gh Ka (EPA_N cos²θ + EPA_T
+  sin²θ)`` at its elevation, on the legs of the nearest level; a feed line its
+  EPA per length to the panels it runs along;
+* the service wind, when given, has cases of its own.
+
+The weights of appurtenances and feed lines go into the ``DEAD`` case (the
+self weight of the members is that case's own) as joint loads on the legs.
+The combinations are TIA-222-H 2.3.2: ``1.2 D + 1.0 W`` and ``0.9 D + 1.0 W``
+per direction, ``1.0 D + 1.0 Ws`` under the service wind, with an envelope of
+each. Ice, earthquake and the pattern loads of 3.7 are not generated.
+
+No Qt, no OpenSees.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from opensees_studio.core.generated import GeneratedModel
+from opensees_studio.core.lattice_tower import (
+    GROUP_COLOURS,
+    GROUPS,
+    LatticeTower,
+    LatticeTowerError,
+    LatticeTowerSpec,
+    build_lattice_tower,
+)
+from opensees_studio.core.number_format import format_number
+from opensees_studio.core.towers.tia_wind import (
+    FT,
+    MPH,
+    PSF,
+    Exposure,
+    WindDirection,
+    appurtenance_epa,
+    direction_factors,
+    gust_factor,
+    ke,
+    kz,
+    kzt_method1,
+    lattice_cf,
+    round_reduction,
+    velocity_pressure,
+    wind_directions,
+)
+from opensees_studio.core.units import UnitSystem, length_scale
+from opensees_studio.core.warehouse import force_from_kn, portable
+
+if TYPE_CHECKING:
+    from opensees_studio.core.project import Project
+
+#: AISC shapes the members take when no section is chosen.
+DEFAULT_TOWER_SHAPES: dict[str, str] = {
+    "legs": "L4X4X3_8",
+    "diagonals": "L2X2X3_16",
+    "horizontals": "L2X2X3_16",
+}
+
+#: The service wind speed of TIA-222-H 2.8.3, 60 mph, in m/s.
+DEFAULT_SERVICE_SPEED = 60.0 * MPH
+
+
+class TowerError(LatticeTowerError):
+    """The tower or its loads cannot be planned."""
+
+
+@dataclass(frozen=True)
+class Appurtenance:
+    """A discrete appurtenance: antennas, a dish, RRUs, a mount, at one elevation."""
+
+    name: str
+    elevation: float
+    """Height above the base of the tower, in project units."""
+    epa_front: float
+    """EPA facing the wind (EPA_N), m², of one."""
+    epa_side: float
+    """EPA with the wind along its side (EPA_T), m², of one."""
+    weight: float
+    """kN, of one."""
+    count: int = 1
+    azimuth: float = 0.0
+    """Degrees, from the normal to face 1 (the face on the -Y side) towards +X."""
+    ka: float = 1.0
+    """Ka of 2.6.9.2 (1.0 exposed, 0.8 three or more mounts at one level, 1 - ε inside a face)."""
+
+
+@dataclass(frozen=True)
+class FeedLine:
+    """A group of feed lines (coax, waveguides) or a ladder along the tower."""
+
+    bottom: float
+    top: float
+    """Heights above the base, in project units."""
+    epa: float
+    """EPA per length, m²/m (the width of the group for a flat face)."""
+    weight: float
+    """kN/m."""
+    ka: float = 1.0
+
+
+@dataclass(frozen=True)
+class TowerWind:
+    """The TIA-222-H wind of the site."""
+
+    speed: float
+    """Basic wind speed V of the risk category (3-s gust at 10 m), m/s."""
+    exposure: Exposure = Exposure.C
+    topographic_category: int = 1
+    crest_height: float = 0.0
+    """H of topographic categories 2 to 4, m."""
+    site_elevation: float = 0.0
+    """Ground elevation above sea level, m (the factor Ke)."""
+    service_speed: float | None = DEFAULT_SERVICE_SPEED
+    """m/s; None: no service cases."""
+
+
+@dataclass(frozen=True)
+class TowerLoads:
+    wind: TowerWind | None = None
+    appurtenances: tuple[Appurtenance, ...] = ()
+    feed_lines: tuple[FeedLine, ...] = ()
+
+
+@dataclass(frozen=True)
+class SectionWind:
+    """The wind on one panel in one direction, SI."""
+
+    panel: int
+    z: float
+    """Mid-height, m."""
+    qz: float
+    """Pa."""
+    solidity: float
+    cf: float
+    epa: float
+    """m², structure and feed lines."""
+    force: float
+    """N."""
+
+
+@dataclass
+class TowerPlan:
+    tower: LatticeTower
+    model: GeneratedModel = field(default_factory=GeneratedModel)
+    wind: dict[str, list[SectionWind]] = field(default_factory=dict)
+    """Case name -> its sections."""
+
+
+def _sections(
+    project: Project, scratch: Project, chosen: Mapping[str, int | None]
+) -> tuple[dict[str, int], list[Any]]:
+    from opensees_studio.core.aisc import get_shape, shape_to_elastic_section
+    from opensees_studio.core.default_materials import find_default_material
+    from opensees_studio.core.section_materials import linked
+    from opensees_studio.core.units import stress_scale
+
+    units = project.meta.units
+    existing = {s.id for s in project.sections}
+    ids: dict[str, int] = {}
+    created: dict[str, int] = {}
+    new: list[Any] = []
+    e = 200e9 * stress_scale(UnitSystem.SI_M_N, units)
+    material = find_default_material(project)
+    for kind in GROUPS:
+        section_id = chosen.get(kind)
+        if section_id is not None:
+            if section_id not in existing:
+                raise TowerError(f"Section {section_id} ({kind}) is not in the project.")
+            ids[kind] = int(section_id)
+            continue
+        name = DEFAULT_TOWER_SHAPES[kind]
+        if name not in created:
+            section = shape_to_elastic_section(
+                get_shape(name),
+                elastic_modulus=e,
+                shear_modulus=e / 2.6,
+                section_id=scratch.next_section_id(),
+                units=units,
+                ndm=project.ndm,
+                with_shear_areas=True,
+            )
+            if material is not None:
+                section = linked(section, material, units)
+            scratch.sections.append(section)
+            new.append(section)
+            created[name] = section.id
+        ids[kind] = created[name]
+    return ids, new
+
+
+def member_width(section: Any) -> tuple[float, bool]:
+    """``(width facing the wind, round)`` of a section's shape, in its units."""
+    shape = getattr(section, "shape", None)
+    kind = getattr(shape, "kind", None)
+    if kind == "pipe":
+        return float(shape.od), True  # type: ignore[union-attr]
+    if kind in ("angle", "rect", "tube"):
+        return float(max(shape.d, shape.b)), False  # type: ignore[union-attr]
+    if kind in ("ishape", "channel", "tee"):
+        return float(max(shape.d, shape.bf)), False  # type: ignore[union-attr]
+    name = getattr(section, "name", "") or f"#{getattr(section, 'id', '?')}"
+    raise TowerError(
+        f"Section {name} has no shape to take its width facing the wind from: "
+        "choose an AISC angle, pipe or tube."
+    )
+
+
+@dataclass
+class _Face:
+    flat: float = 0.0
+    rounds: list[tuple[float, float]] = field(default_factory=list)
+    """(area, diameter) of each round member, m² and m."""
+
+    @property
+    def round_area(self) -> float:
+        return sum(a for a, _d in self.rounds)
+
+
+def face_areas(tower: LatticeTower, scratch: Project, metres: float) -> list[_Face]:
+    """The projected areas of the members of one face, per panel, m²."""
+    spec = tower.spec
+    levels = spec.levels()
+    n = spec.legs
+    nodes = {node.id: node.coords for node in scratch.nodes}
+    sections = {s.id: s for s in scratch.sections}
+    elements = {e.id: e for e in tower.elements}
+    oz = spec.origin[2]
+    faces = [_Face() for _ in spec.panels]
+
+    def add(panel: int, element_id: int, share: float) -> None:
+        element = elements[element_id]
+        width, round_ = member_width(sections[element.section_id])
+        i, j = element.nodes
+        area = share * math.dist(nodes[i], nodes[j]) * width * metres * metres
+        if round_:
+            faces[panel].rounds.append((area, width * metres))
+        else:
+            faces[panel].flat += area
+
+    def panel_of(z: float) -> int:
+        for p in range(len(spec.panels)):
+            if z <= levels[p + 1] + 1e-9:
+                return p
+        return len(spec.panels) - 1
+
+    for element_id in tower.members["legs"]:
+        i, j = elements[element_id].nodes
+        z = (nodes[i][2] + nodes[j][2]) / 2.0 - oz
+        add(panel_of(z), element_id, 2.0 / n)
+    for element_id in tower.members["diagonals"]:
+        panel, face = tower.face_of[element_id]
+        if face == 0:
+            add(panel, element_id, 1.0)
+    for element_id in tower.members["horizontals"]:
+        level, face = tower.face_of[element_id]
+        if face == 0:
+            add(max(level - 1, 0), element_id, 1.0)
+    return faces
+
+
+def _direction(azimuth: float) -> tuple[float, float]:
+    th = math.radians(azimuth)
+    return math.sin(th), math.cos(th)
+
+
+def _overlap(lo: float, hi: float, a: float, b: float) -> float:
+    return max(min(hi, b) - max(lo, a), 0.0)
+
+
+def plan_tower(
+    project: Project,
+    spec: LatticeTowerSpec,
+    *,
+    sections: Mapping[str, int | None] | None = None,
+    loads: TowerLoads | None = None,
+    group_names: Mapping[str, str] | None = None,
+) -> TowerPlan:
+    """Plan ``spec`` for ``project`` without changing it.
+
+    Raises:
+        TowerError: when the project is not a 3D frame model or the numbers do
+            not describe a tower.
+    """
+    from opensees_studio.core.combinations import CombinationTerm, LoadCombination
+    from opensees_studio.core.defaults import make_dead_load_case, make_load_cases
+    from opensees_studio.core.loads import NodalLoad, PlainLoadPattern
+    from opensees_studio.core.member_groups import section_groups
+
+    if (project.ndm, project.ndf) != (3, 6):
+        raise TowerError(
+            "A tower needs a 3D frame model (ndm = 3, ndf = 6); this project is "
+            f"ndm = {project.ndm}, ndf = {project.ndf}."
+        )
+    scratch = project.model_copy(deep=True)
+    section_ids, new_sections = _sections(project, scratch, dict(sections or {}))
+    try:
+        tower = build_lattice_tower(
+            spec,
+            section_ids,
+            first_node_id=project.next_node_id(),
+            first_element_id=project.next_element_id(),
+        )
+    except LatticeTowerError as exc:
+        raise TowerError(str(exc)) from exc
+    model = GeneratedModel(
+        sections=new_sections, nodes=tower.nodes, elements=tower.elements, workspace="tower"
+    )
+    plan = TowerPlan(tower=tower, model=model)
+    scratch.nodes.extend(tower.nodes)
+    scratch.elements.extend(tower.elements)
+    groups = section_groups(
+        tower.members,
+        elements=tower.elements,
+        sections=scratch.sections,
+        names={**GROUPS, **(group_names or {})},
+        colours=GROUP_COLOURS,
+        taken={g.name for g in project.groups},
+        first_id=scratch.next_group_id(),
+    )
+    scratch.groups.extend(groups)
+    model.groups.extend(groups)
+    model.notes.append(tower.summary())
+    if loads is None:
+        return plan
+
+    units = project.meta.units
+    metres = length_scale(units, UnitSystem.SI_M_N)
+    levels = spec.levels()
+    legs = spec.legs
+    for item in loads.appurtenances:
+        if not 0.0 <= item.elevation <= spec.height + 1e-9:
+            raise TowerError(f"{item.name or 'An appurtenance'} is not on the tower.")
+        if item.count < 1 or item.epa_front < 0.0 or item.epa_side < 0.0 or item.weight < 0.0:
+            raise TowerError(f"{item.name or 'An appurtenance'}: give positive numbers.")
+    for line in loads.feed_lines:
+        if line.top <= line.bottom or line.bottom < 0.0 or line.epa < 0.0 or line.weight < 0.0:
+            raise TowerError("A feed line runs from a lower to a higher point with positive loads.")
+
+    def nearest_level(elevation: float) -> int:
+        return min(range(len(levels)), key=lambda k: abs(levels[k] - elevation))
+
+    def on_legs(level: int, fx: float, fy: float, fz: float) -> list[Any]:
+        share = 1.0 / legs
+        return [
+            NodalLoad(
+                node_id=node_id,
+                forces=(
+                    portable(fx * share),
+                    portable(fy * share),
+                    portable(fz * share),
+                    0.0,
+                    0.0,
+                    0.0,
+                ),
+            )
+            for node_id in tower.leg_nodes[level]
+        ]
+
+    def merged(items: list[Any]) -> list[Any]:
+        totals: dict[int, list[float]] = {}
+        for load in items:
+            total = totals.setdefault(load.node_id, [0.0] * 6)
+            for k, value in enumerate(load.forces):
+                total[k] += value
+        return [
+            NodalLoad(node_id=node_id, forces=tuple(portable(v) for v in values))  # type: ignore[arg-type]
+            for node_id, values in totals.items()
+        ]
+
+    def add_case(series: Any, pattern: Any, case: Any) -> None:
+        for target, planned, item in (
+            (scratch.time_series, model.time_series, series),
+            (scratch.load_patterns, model.patterns, pattern),
+            (scratch.analyses, model.cases, case),
+        ):
+            target.append(item)
+            planned.append(item)
+
+    dead = next(
+        (p for p in project.load_patterns if isinstance(p, PlainLoadPattern) and p.self_weight),
+        None,
+    )
+    if dead is None:
+        add_case(*make_dead_load_case(scratch))
+        dead = model.patterns[-1]
+    gravity: list[Any] = []
+    for item in loads.appurtenances:
+        weight = force_from_kn(item.weight * item.count, units)
+        gravity += on_legs(nearest_level(item.elevation), 0.0, 0.0, -weight)
+    for line in loads.feed_lines:
+        for p in range(len(spec.panels)):
+            length = _overlap(levels[p], levels[p + 1], line.bottom, line.top)
+            if length > 0.0:
+                weight = force_from_kn(line.weight * length * metres, units)
+                gravity += on_legs(p, 0.0, 0.0, -weight / 2.0)
+                gravity += on_legs(p + 1, 0.0, 0.0, -weight / 2.0)
+    if gravity:
+        model.pattern_loads.append((dead.id, "nodal_loads", merged(gravity)))
+
+    strength: list[tuple[str, int]] = []
+    service: list[tuple[str, int]] = []
+    wind = loads.wind
+    if wind is not None:
+        if wind.speed <= 0.0:
+            raise TowerError("The basic wind speed must be positive.")
+        faces = face_areas(tower, scratch, metres)
+        height_ft = spec.height * metres / FT
+        gh = gust_factor(height_ft)
+        site = ke(wind.site_elevation / FT)
+        directions = wind_directions(legs)
+        runs: list[tuple[str, float, bool]] = [
+            (f"WIND {format_number(az)}°", az, False) for _d, az in directions
+        ]
+        if wind.service_speed:
+            runs += [(f"WIND SERVICE {format_number(az)}°", az, True) for _d, az in directions]
+        taken = {p.name for p in scratch.load_patterns} | {c.name for c in scratch.analyses}
+        names: list[str] = []
+        for base, _az, _s in runs:
+            name, k = base, 2
+            while name in taken:
+                name, k = f"{base} ({k})", k + 1
+            taken.add(name)
+            names.append(name)
+        series, patterns, cases = make_load_cases(scratch, names)
+        kinds = {az: d for d, az in directions}
+
+        def factors(z_m: float) -> tuple[float, float, float]:
+            z_ft = z_m / FT
+            k_zt = kzt_method1(
+                z_ft, wind.exposure, wind.topographic_category, wind.crest_height / FT
+            )
+            return kz(z_ft, wind.exposure), k_zt, site
+
+        def pressure(z_m: float, v_mph: float, is_service: bool) -> float:
+            k_z, k_zt, k_e = factors(z_m)
+            return velocity_pressure(k_z, k_zt, k_e, v_mph, service=is_service) * PSF
+
+        for (base, azimuth, is_service), name, one_series, pattern, case in zip(
+            runs, names, series, patterns, cases, strict=True
+        ):
+            add_case(one_series, pattern, case)
+            (service if is_service else strength).append((base, case.id))
+            speed = (wind.service_speed if is_service else wind.speed) or 0.0
+            v_mph = speed / MPH
+            direction: WindDirection = kinds[azimuth]
+            ux, uy = _direction(azimuth)
+            items: list[Any] = []
+            records: list[SectionWind] = []
+            for p, face in enumerate(faces):
+                z0, z1 = levels[p] * metres, levels[p + 1] * metres
+                zm = (z0 + z1) / 2.0
+                qz = pressure(zm, v_mph, is_service)
+                gross = (z1 - z0) * (spec.width_at(levels[p]) + spec.width_at(levels[p + 1]))
+                gross *= metres / 2.0
+                e = min((face.flat + face.round_area) / gross, 1.0)
+                cf = lattice_cf(e, legs)
+                df, dr = direction_factors(legs, direction, e)
+                k_z, k_zt, k_e = factors(zm)
+                root = math.sqrt(k_zt * k_z * k_e) * v_mph
+                ar_rr = sum(a * min(round_reduction(e, root * d / FT), 1.0) for a, d in face.rounds)
+                epa = cf * (df * face.flat + dr * ar_rr)
+                for line in loads.feed_lines:
+                    length = _overlap(z0, z1, line.bottom * metres, line.top * metres)
+                    epa += line.ka * line.epa * length
+                force = qz * gh * epa
+                records.append(SectionWind(p, zm, qz, e, cf, epa, force))
+                f = force_from_kn(force / 1000.0, units) / 2.0
+                items += on_legs(p, f * ux, f * uy, 0.0) + on_legs(p + 1, f * ux, f * uy, 0.0)
+            for item in loads.appurtenances:
+                epa = appurtenance_epa(
+                    item.epa_front,
+                    item.epa_side,
+                    azimuth - item.azimuth,
+                    ka=item.ka,
+                    count=item.count,
+                )
+                force = pressure(item.elevation * metres, v_mph, is_service) * gh * epa
+                f = force_from_kn(force / 1000.0, units)
+                items += on_legs(nearest_level(item.elevation), f * ux, f * uy, 0.0)
+            model.pattern_loads.append((pattern.id, "nodal_loads", merged(items)))
+            plan.wind[name] = records
+        model.notes.append(
+            f"TIA-222-H wind: V = {format_number(wind.speed)} m/s, exposure "
+            f"{wind.exposure.value}, Gh = {format_number(gh)}, "
+            f"{len(directions)} direction(s)"
+            + (
+                f", service V = {format_number(wind.service_speed)} m/s."
+                if wind.service_speed
+                else "."
+            )
+        )
+
+    dead_cases = [
+        c.id
+        for c in scratch.analyses
+        if c.type == "Static" and dead.id in getattr(c, "pattern_ids", ())
+    ]
+    used = {c.name for c in project.combinations}
+    next_id = scratch.next_combination_id()
+    envelopes: dict[str, list[int]] = {"TIA-222-H strength": [], "TIA-222-H service": []}
+
+    def combine(name: str, dead_factor: float, wind_id: int | None, group: str) -> None:
+        if name in used:
+            return
+        terms = [CombinationTerm(ref_id=i, factor=dead_factor) for i in dead_cases]
+        if wind_id is not None:
+            terms.append(CombinationTerm(ref_id=wind_id, factor=1.0))
+        combination = LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
+        model.combinations.append(combination)
+        envelopes[group].append(combination.id)
+
+    if not strength:
+        combine("1.2D", 1.2, None, "TIA-222-H strength")
+    for base, case_id in strength:
+        combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
+        combine(f"0.9D + 1.0 {base}", 0.9, case_id, "TIA-222-H strength")
+    for base, case_id in service:
+        combine(f"1.0D + 1.0 {base}", 1.0, case_id, "TIA-222-H service")
+    for group, ids in envelopes.items():
+        name = f"{group} envelope"
+        if len(ids) > 1 and name not in used:
+            model.combinations.append(
+                LoadCombination(
+                    id=next_id + len(model.combinations),
+                    name=name,
+                    combination_type="Envelope",
+                    terms=[CombinationTerm(source="combination", ref_id=i) for i in ids],
+                )
+            )
+    model.notes.append(
+        "Not generated: ice, the earthquake of TIA-222-H 2.7 and the pattern loads of 3.7. "
+        "The members are checked by Design → Steel Frame Check (AISC 360); the TIA-222-H "
+        "member strengths of chapter 4 are in core.design.tia222."
+    )
+    return plan
+
+
+__all__ = [
+    "DEFAULT_SERVICE_SPEED",
+    "DEFAULT_TOWER_SHAPES",
+    "Appurtenance",
+    "FeedLine",
+    "SectionWind",
+    "TowerError",
+    "TowerLoads",
+    "TowerPlan",
+    "TowerWind",
+    "face_areas",
+    "member_width",
+    "plan_tower",
+]
