@@ -28,6 +28,15 @@ refused instead of silently downgraded).
   2.5.2.6.3-1) or the diagonals outside 40° to 60° (Steel Bridge Design
   Handbook 2022). The HL-93 envelope is pinned to Table 3 of the Handbook's
   Design Example 2B (two 90 ft spans).
+- **Design → Bridge Live Load (AASHTO LRFD).** The HL-93 load in design lanes
+  placed across the roadway where they are worst, on the influence lines of a
+  bridge's stringer lines: a wheel between two stringers goes to them by the
+  lever rule (4.6.2.4), lanes of 12 ft with wheels no closer than 2 ft to
+  their edge and the lane load over 10 ft, one to every lane loaded with the
+  multiple presence factor. With the DC and DW cases it lists the axial force
+  of every member for Strength I (`γp` where worse, 1.75 LL) and Service I.
+  On the Bridge tab of the ribbon. `core.bridges.lanes` (with `Hl93Batch`, the
+  one-line envelope for many lines at once).
 - **An elevated tank wizard** (Define → Create Elevated Tank, AWWA D100-21): a
   steel water tank on columns braced by tension-only rods, from the number of
   columns, the radii at the base and the tank, the panels and the size of the

@@ -49,6 +49,7 @@ class DesignController(QObject):
         results: Callable[[], dict[int, Any]],
         show_ratios: Callable[..., None],
         run_all: Callable[[], None] | None = None,
+        all_results: Callable[[], list[Any]] | None = None,
     ) -> None:
         super().__init__(shell.window)
         self._shell = shell
@@ -57,6 +58,8 @@ class DesignController(QObject):
         self._results = results
         self._show_ratios = show_ratios
         self._run_all = run_all
+        #: Every current result, influence lines included (the report's list).
+        self._all_results = all_results
 
     # ── basis and stability ───────────────────────────────────────────
     def design_basis(self) -> None:
@@ -386,6 +389,28 @@ class DesignController(QObject):
         self._shell.log(f"Tank member check (AWWA D100-21): {dialog.report().summary()}")
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
+    def bridge_live_load(self) -> None:
+        """Design → Bridge Live Load: HL-93 lanes on the stringer lines' influence lines."""
+        from opensees_studio.views.dialogs.bridge_live_load import BridgeLiveLoadDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        results = dict(self._results())
+        if self._all_results is not None:
+            for item in self._all_results():
+                case_id = getattr(item, "case_id", None)
+                if case_id is not None:
+                    results.setdefault(case_id, item)
+        dialog = BridgeLiveLoadDialog(project, results, self._window)
+        dialog.exec()
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(
+                f"Bridge live load (AASHTO LRFD): {len(report.members)} member(s), "
+                f"{report.lanes} design lane(s)."
+            )
 
     def ground_tank(self) -> None:
         """Design → Ground Tank: the AWWA D100-21 calculator of a flat-bottom tank."""

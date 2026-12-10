@@ -272,7 +272,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   edition): a simply supported steel through-truss road bridge (Pratt or
   Warren) with floor beams, stringers, top and bottom bracing and portals, the
   deck (DC, DW), the Strength III wind of Art. 3.8 and an influence line case
-  per line of stringers for HL-93 on Display → Influence Line.
+  per line of stringers; Design → Bridge Live Load places the HL-93 lanes
+  across the deck and gives Strength I and Service I for every member.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

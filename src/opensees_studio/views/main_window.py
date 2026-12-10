@@ -402,6 +402,7 @@ class MainWindow(QMainWindow):
                 report, settings, concrete=concrete
             ),
             run_all=lambda: self.action("analyze.run_all").trigger(),
+            all_results=lambda: self.results.for_report(self._vm.project),
         )
         #: The Model Explorer's right-click menu and double-click.
         self.explorer = ExplorerController(
@@ -1009,7 +1010,7 @@ class MainWindow(QMainWindow):
         m_design.addActions([self.action(f"design.{name}") for name in members])
         m_design.addSeparator()
         steel = ["steel_check", "steel_ratios", "auto_select", "drift_check", "tower_check"]
-        steel.extend(("tank_check", "ground_tank"))
+        steel.extend(("tank_check", "ground_tank", "bridge_live_load"))
         m_design.addActions([self.action(f"design.{name}") for name in steel])
         m_design.addSeparator()
         m_connections = m_design.addMenu("Steel &Connections")
