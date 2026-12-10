@@ -376,6 +376,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_stair_wizard": "define.stair",
     "_act_tower_wizard": "define.tower",
     "_act_monopole_wizard": "define.monopole",
+    "_act_guyed_wizard": "define.guyed",
     "_act_material_library": "define.material_library",
     "_act_default_materials": "define.default_materials",
     "_act_friction_library": "define.friction_library",

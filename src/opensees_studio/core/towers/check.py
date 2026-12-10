@@ -3,7 +3,9 @@
 A monopole's shaft (the ``Pole`` group) is checked by the interaction of 4.8.2,
 ``Pu/φPn + Mu/φMn + (Vu/φVn + Tu/φTn)²``, with the strengths of
 :func:`opensees_studio.core.design.tia222.pole_strength`, at each end of each
-member, ``Mu`` and ``Vu`` the resultants of both local axes.
+member, ``Mu`` and ``Vu`` the resultants of both local axes. A guy of a guyed
+mast (a ``Guys <strand>`` group) takes ``φ = 0.6`` times the breaking strength
+of its strand (4.9.7).
 
 Each member is checked axially, as the tower's members are designed: a leg with
 ``K = 1`` (``KL/r = L/r``, table 4-3), a diagonal or a horizontal with the
@@ -33,13 +35,23 @@ from typing import Any
 from opensees_studio.core.design import tia222
 from opensees_studio.core.number_format import format_number
 
-#: Member roles, keyed by the start of a group's name (the tower wizard's groups).
+#: Member roles, keyed by a group's name up to its first space: the wizards' groups,
+#: in English and as the Spanish interface names them (``data/i18n/es.json``).
 ROLE_PREFIXES: dict[str, str] = {
     "Pole": "pole",
+    "Poste": "pole",
     "Legs": "leg",
+    "Patas": "leg",
     "Diagonals": "diagonal",
+    "Diagonales": "diagonal",
     "Horizontals": "horizontal",
+    "Horizontales": "horizontal",
 }
+
+
+def group_role(name: str) -> str | None:
+    """The role of a group's members from its name (``Legs L4X4X3_8`` is ``leg``)."""
+    return ROLE_PREFIXES.get(name.partition(" ")[0])
 
 
 class TowerCheckError(ValueError):
@@ -259,20 +271,41 @@ def check_pole(
     return PoleCheck(element_id, section_name, shape, strength, worst)
 
 
+@dataclass(frozen=True)
+class GuyCheck:
+    """A guy's largest tension against ``φ`` times its breaking strength (4.9.7)."""
+
+    element_id: int
+    strand: str
+    tension: float
+    tension_by: str
+    strength: float
+
+    @property
+    def ratio(self) -> float:
+        return self.tension / self.strength
+
+    @property
+    def ok(self) -> bool:
+        return self.ratio <= 1.0 + 1e-9
+
+
 @dataclass
 class TowerCheckReport:
     members: list[MemberCheck]
     notes: list[str]
     poles: list[PoleCheck] = field(default_factory=list)
+    guys: list[GuyCheck] = field(default_factory=list)
 
     @property
-    def all_checks(self) -> list[MemberCheck | PoleCheck]:
-        checks: list[MemberCheck | PoleCheck] = [*self.members]
+    def all_checks(self) -> list[MemberCheck | PoleCheck | GuyCheck]:
+        checks: list[MemberCheck | PoleCheck | GuyCheck] = [*self.members]
         checks.extend(self.poles)
+        checks.extend(self.guys)
         return checks
 
     @property
-    def failing(self) -> list[MemberCheck | PoleCheck]:
+    def failing(self) -> list[MemberCheck | PoleCheck | GuyCheck]:
         return [m for m in self.all_checks if not m.ok]
 
     @property
@@ -281,7 +314,7 @@ class TowerCheckReport:
 
     @property
     def checked(self) -> int:
-        return len(self.members) + len(self.poles)
+        return len(self.all_checks)
 
     def summary(self) -> str:
         if not self.checked:

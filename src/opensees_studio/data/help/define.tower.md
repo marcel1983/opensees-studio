@@ -2,7 +2,7 @@
 title: Define → Create Telecom Tower
 group: Define
 summary: A self-supporting lattice telecom tower: legs, bracing, antennas, TIA-222-H wind and combinations.
-see_also: define.monopole, design.tower_check, define.section_library, define.sign, define.load_combinations, design.steel_check
+see_also: define.monopole, define.guyed, design.tower_check, define.section_library, define.sign, define.load_combinations, design.steel_check
 order: 944
 ---
 

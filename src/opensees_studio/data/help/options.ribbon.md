@@ -49,7 +49,7 @@ contextual tab right after **Home**, with what one kind of structure needs:
 - **Sign** - the Sign Wizard, cases and combinations, run, the steel design
   basis, check, ratios and auto select, and the report.
 - **Stair** - the same for the Stair Wizard.
-- **Tower** - the same for the Telecom Tower and Monopole wizards, plus the
+- **Tower** - the same for the Telecom Tower, Monopole and Guyed Mast wizards, plus the
   TIA-222-H tower member check.
 
 A wizard sets the workspace when it creates the model (one undo step with the

@@ -86,6 +86,9 @@ class TowerPreview(WireframePreview):
 class TowerWizard(ParametricWizard):
     """Collects a lattice tower's geometry, sections, appurtenances and wind."""
 
+    TITLE = "Telecom Tower Wizard"
+    TOPIC = "define.tower"
+
     def __init__(
         self,
         sections: list[Any],
@@ -97,8 +100,8 @@ class TowerWizard(ParametricWizard):
     ) -> None:
         preview = TowerPreview()
         super().__init__(
-            title="Telecom Tower Wizard",
-            topic="define.tower",
+            title=self.TITLE,
+            topic=self.TOPIC,
             units=units,
             preview=preview,
             parent=parent,
@@ -114,13 +117,23 @@ class TowerWizard(ParametricWizard):
         self._build_appurtenances_page()
         self._build_wind_page()
         self.add_pages(
-            (self._page_geometry, self._page_sections, self._page_items, self._page_wind)
+            (
+                self._page_geometry,
+                self._page_sections,
+                self._page_items,
+                *self._extra_pages(),
+                self._page_wind,
+            )
         )
         self._refresh()
         self.currentIdChanged.connect(lambda _id: self._refresh_plan())
         self.resize(900, 660)
 
     # ── pages ───────────────────────────────────────────────────────
+    def _extra_pages(self) -> tuple[Any, ...]:
+        """Pages a subclass adds before the wind page (the guyed mast's guys)."""
+        return ()
+
     def _build_geometry_page(self) -> None:
         page = CompletablePage()
         page.complete_check = lambda: not self._error
@@ -260,7 +273,7 @@ class TowerWizard(ParametricWizard):
             return
         self._plan_error = ""
         text = ""
-        ready = not self._error and not self._items.error
+        ready = not self._error and not self._items.error and self._extra_ready()
         if self._planner is not None and ready and self.currentPage() is self._page_wind:
             try:
                 plan = self._planner(self.spec(), self.section_choice(), self.loads())
@@ -271,6 +284,9 @@ class TowerWizard(ParametricWizard):
                 text = self._plan_summary(plan)
         self._wind_summary.setText(text)
         self._page_wind.completeChanged.emit()
+
+    def _extra_ready(self) -> bool:
+        return True
 
     def _plan_summary(self, plan: TowerPlan) -> str:
         model = plan.model
