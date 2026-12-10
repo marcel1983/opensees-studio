@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Monopole wizard.** Define → Create Monopole builds a tapered steel pole
+  (round or 8, 12, 16 or 18 sides) from its shafts and slip-joint laps, cut
+  into members with the section of their diameter and P-Delta
+  transformations, its antennas and feed lines, the TIA-222-H wind on a pole
+  (Kd 0.95, Gh 1.10, CF of tables 2-8a/2-8b) along +Y and +X, and the TIA-222-H
+  combinations, each solved as a Newton case of its own. Example
+  `examples/monopole_30m.osmodel`.
+
 - **Telecom tower wizard.** Define → Create Telecom Tower builds a
   self-supporting lattice tower (3 or 4 legs, taper, X, single, K or diamond
   bracing), its antennas, dishes and feed lines, and the TIA-222-H wind: per

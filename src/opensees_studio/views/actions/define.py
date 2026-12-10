@@ -165,4 +165,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "its bracing, antennas and feed lines, the wind of TIA-222-H and its combinations."
         ),
     ),
+    ActionSpec(
+        "define.monopole_wizard",
+        "Create M&onopole…",
+        "generators.create_monopole",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A tapered round or polygonal steel pole from its shafts, with antennas and feed "
+            "lines, the wind of TIA-222-H and its combinations solved with P-Delta."
+        ),
+    ),
 )

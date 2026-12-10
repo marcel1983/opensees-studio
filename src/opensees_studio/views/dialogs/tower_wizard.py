@@ -23,12 +23,8 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QHBoxLayout,
     QLabel,
-    QPushButton,
     QSpinBox,
-    QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -45,14 +41,10 @@ from opensees_studio.core.lattice_tower import (
 )
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.towers import (
-    DEFAULT_SERVICE_SPEED,
     DEFAULT_TOWER_SHAPES,
     Appurtenance,
-    Exposure,
-    FeedLine,
     TowerLoads,
     TowerPlan,
-    TowerWind,
 )
 from opensees_studio.core.units import UnitSystem
 from opensees_studio.core.warehouse import length_from_m
@@ -62,8 +54,8 @@ from opensees_studio.views.dialogs.parametric_wizard import (
     cannot_text,
     check_text,
     closing_note,
-    number_field,
 )
+from opensees_studio.views.dialogs.tower_pages import AppurtenanceEditor, WindForm
 from opensees_studio.views.dialogs.wireframe_preview import WireframePreview
 from opensees_studio.views.dialogs.wizard_sections import (
     DefineSections,
@@ -76,21 +68,6 @@ from opensees_studio.views.i18n import tr
 
 #: What plans the tower the fields describe: ``(spec, sections, loads)``.
 Planner = Callable[[LatticeTowerSpec, Mapping[str, int | None], TowerLoads], TowerPlan]
-
-#: Columns of the appurtenance table.
-APPURTENANCE_COLUMNS = (
-    "Name",
-    "Elevation",
-    "Count",
-    "EPA front [m²]",
-    "EPA side [m²]",
-    "Weight each [kN]",
-    "Azimuth [°]",
-    "Ka",
-)
-
-#: The appurtenance a new tower starts with: six panel antennas on three sectors.
-DEFAULT_APPURTENANCE = ("Panel antennas", 6, 0.85, 0.35, 0.25, 0.0, 0.8)
 
 
 class TowerPreview(WireframePreview):
@@ -131,7 +108,6 @@ class TowerWizard(ParametricWizard):
         self._define_sections = define_sections
         self._planner = planner
         self._error = ""
-        self._table_error = ""
         self._plan_error = ""
         self._build_geometry_page()
         self._build_sections_page()
@@ -218,103 +194,27 @@ class TowerWizard(ParametricWizard):
 
     def _build_appurtenances_page(self) -> None:
         page = CompletablePage()
-        page.complete_check = lambda: not self._table_error
+        page.complete_check = lambda: not self._items.error
         self._page_items = page
         page.setTitle("Appurtenances")
         page.setSubTitle("Antennas, dishes and mounts at their elevation, and the feed lines.")
         layout = QVBoxLayout(page)
-        self._table = QTableWidget(0, len(APPURTENANCE_COLUMNS))
-        self._table.setHorizontalHeaderLabels([tr(c) for c in APPURTENANCE_COLUMNS])
-        self._table.setToolTip(
-            "Elevation above the base in the project's length. EPA is the effective "
-            "projected area (CA·AA) of one, facing the wind (front) and edgewise (side). "
-            "Azimuth: where it faces, in degrees from the normal to face 1 (the face on the "
-            "-Y side) towards +X. Ka: 1.0 exposed, 0.8 for three or more mounts at one level."
-        )
-        self._table.itemChanged.connect(self._on_table_changed)
-        buttons = QHBoxLayout()
-        add = QPushButton("Add appurtenance")
-        remove = QPushButton("Remove selected")
-        add.clicked.connect(
-            lambda: self.add_appurtenance(Appurtenance("", self._height.value(), 1.0, 0.5, 0.2))
-        )
-        remove.clicked.connect(self._remove_selected)
-        buttons.addWidget(add)
-        buttons.addWidget(remove)
-        buttons.addStretch(1)
-        layout.addWidget(self._table)
-        layout.addLayout(buttons)
-        form = QFormLayout()
-        self._line_epa = number_field(0.15, minimum=0.0, maximum=10.0, step=0.01, suffix="m²/m")
-        self._line_epa.setToolTip(
-            "Feed lines and the ladder from the base to the top appurtenance: their EPA per "
-            "metre of tower (zero: none)."
-        )
-        self._line_weight = number_field(0.05, minimum=0.0, maximum=10.0, step=0.01, suffix="kN/m")
-        form.addRow("Feed lines, EPA:", self._line_epa)
-        form.addRow("Feed lines, weight:", self._line_weight)
-        layout.addLayout(form)
-        self._items_note = QLabel()
-        self._items_note.setWordWrap(True)
-        layout.addWidget(self._items_note)
-        name, count, front, side, weight, azimuth, ka = DEFAULT_APPURTENANCE
-        self.add_appurtenance(
-            Appurtenance(
-                tr(name),
-                self._height.value() - length_from_m(0.5, self._units),
-                front,
-                side,
-                weight,
-                count,
-                azimuth,
-                ka,
-            )
-        )
+        self._items = AppurtenanceEditor(self._height.value())
+        layout.addWidget(self._items)
+        self._items.add_default(self._height.value() - length_from_m(0.5, self._units))
+        self._items.changed.connect(page.completeChanged)
 
     def _build_wind_page(self) -> None:
         page = CompletablePage()
         page.complete_check = lambda: not self._plan_error
         page.setTitle("Wind (TIA-222-H)")
         page.setSubTitle("The basic wind speed of the site and its exposure.")
-        form = QFormLayout(page)
-        self._speed = number_field(45.0, minimum=1.0, maximum=150.0, step=1.0, suffix="m/s")
-        self._speed.setToolTip(
-            "Basic wind speed V of TIA-222-H: the 3-second gust at 10 m of the risk "
-            "category of the structure (ASCE 7 maps or the local code converted to a 3-s gust)."
-        )
-        self._exposure = QComboBox()
-        for exposure in Exposure:
-            self._exposure.addItem(exposure.value, userData=exposure)
-        self._exposure.setCurrentIndex(1)
-        self._topo = QSpinBox()
-        self._topo.setRange(1, 4)
-        self._topo.setToolTip(
-            "Topographic category 1 (flat) to 4 of TIA-222-H 2.6.6; 2 to 4 need the crest height."
-        )
-        self._crest = number_field(0.0, minimum=0.0, maximum=2000.0, step=5.0, suffix="m")
-        self._site = number_field(0.0, minimum=0.0, maximum=6000.0, step=50.0, suffix="m")
-        self._site.setToolTip("Ground elevation above sea level, for the factor Ke.")
-        self._service = QCheckBox("Service wind cases")
-        self._service.setChecked(True)
-        self._service_speed = number_field(
-            DEFAULT_SERVICE_SPEED, minimum=1.0, maximum=150.0, step=1.0, suffix="m/s"
-        )
-        self._service_speed.setToolTip("TIA-222-H 2.8.3: 60 mph (26.8 m/s) unless specified.")
-        form.addRow("Basic wind speed:", self._speed)
-        form.addRow("Exposure:", self._exposure)
-        form.addRow("Topographic category:", self._topo)
-        form.addRow("Crest height:", self._crest)
-        form.addRow("Site elevation:", self._site)
-        form.addRow(self._service)
-        form.addRow("Service wind speed:", self._service_speed)
+        layout = QVBoxLayout(page)
+        self._wind = WindForm()
+        layout.addWidget(self._wind)
         self._wind_summary = QLabel()
-        form.addRow(closing_note(self._wind_summary))
-        for field in (self._speed, self._crest, self._site, self._service_speed):
-            field.valueChanged.connect(self._refresh_plan)
-        self._exposure.currentIndexChanged.connect(self._refresh_plan)
-        self._topo.valueChanged.connect(self._refresh_plan)
-        self._service.toggled.connect(self._service_speed.setEnabled)
-        self._service.toggled.connect(self._refresh_plan)
+        layout.addWidget(closing_note(self._wind_summary))
+        self._wind.changed.connect(self._refresh_plan)
         self._page_wind = page
 
     # ── behaviour ───────────────────────────────────────────────────
@@ -329,42 +229,8 @@ class TowerWizard(ParametricWizard):
             fill_section_combo(combo, self._default_text(key), sections)
 
     def add_appurtenance(self, item: Appurtenance) -> None:
-        """A row for ``item`` at the end of the table."""
-        row = self._table.rowCount()
-        self._table.blockSignals(True)
-        self._table.insertRow(row)
-        values = (
-            item.name,
-            format_number(item.elevation),
-            str(item.count),
-            format_number(item.epa_front),
-            format_number(item.epa_side),
-            format_number(item.weight),
-            format_number(item.azimuth),
-            format_number(item.ka),
-        )
-        for column, text in enumerate(values):
-            self._table.setItem(row, column, QTableWidgetItem(text))
-        self._table.blockSignals(False)
-        self._on_table_changed()
-
-    def _remove_selected(self) -> None:
-        for row in sorted({i.row() for i in self._table.selectedIndexes()}, reverse=True):
-            self._table.removeRow(row)
-        self._on_table_changed()
-
-    def _on_table_changed(self, *_args: object) -> None:
-        try:
-            items = self.appurtenances()
-        except ValueError as exc:
-            self._table_error = str(exc)
-            self._items_note.setText(check_text(self._table_error))
-        else:
-            self._table_error = ""
-            self._items_note.setText(
-                tr("{n} appurtenance row(s).").format(n=len(items)) if items else ""
-            )
-        self._page_items.completeChanged.emit()
+        """A row for ``item`` at the end of the appurtenance table."""
+        self._items.add(item)
 
     def _refresh(self, *_args: object) -> None:
         try:
@@ -394,7 +260,7 @@ class TowerWizard(ParametricWizard):
             return
         self._plan_error = ""
         text = ""
-        ready = not self._error and not self._table_error
+        ready = not self._error and not self._items.error
         if self._planner is not None and ready and self.currentPage() is self._page_wind:
             try:
                 plan = self._planner(self.spec(), self.section_choice(), self.loads())
@@ -454,50 +320,20 @@ class TowerWizard(ParametricWizard):
         return {key: chosen_section(combo) for key, combo in self._section_combos.items()}
 
     def appurtenances(self) -> tuple[Appurtenance, ...]:
-        """The rows of the table.
+        """The rows of the appurtenance table.
 
         Raises:
             ValueError: when a cell is not a number.
         """
-        out: list[Appurtenance] = []
-        for row in range(self._table.rowCount()):
-
-            def cell(column: int, row: int = row) -> str:
-                item = self._table.item(row, column)
-                return item.text().strip() if item is not None else ""
-
-            try:
-                numbers = [float(cell(c).replace(",", ".")) for c in range(1, 8)]
-            except ValueError:
-                raise ValueError(
-                    tr("Row {row}: every column but the name is a number.").format(row=row + 1)
-                ) from None
-            elevation, count, front, side, weight, azimuth, ka = numbers
-            if count < 1 or count != int(count):
-                raise ValueError(tr("Row {row}: the count is a whole number.").format(row=row + 1))
-            out.append(
-                Appurtenance(cell(0), elevation, front, side, weight, int(count), azimuth, ka)
-            )
-        return tuple(out)
+        return self._items.appurtenances()
 
     def loads(self) -> TowerLoads:
         """The wind, the appurtenances and the feed lines."""
-        items = self.appurtenances()
-        lines: tuple[FeedLine, ...] = ()
-        if self._line_epa.value() > 0.0 or self._line_weight.value() > 0.0:
-            top = max((i.elevation for i in items), default=self._height.value())
-            top = min(top, self._height.value())
-            if top > 0.0:
-                lines = (FeedLine(0.0, top, self._line_epa.value(), self._line_weight.value()),)
-        wind = TowerWind(
-            speed=self._speed.value(),
-            exposure=self._exposure.currentData(),
-            topographic_category=self._topo.value(),
-            crest_height=self._crest.value(),
-            site_elevation=self._site.value(),
-            service_speed=self._service_speed.value() if self._service.isChecked() else None,
+        return TowerLoads(
+            wind=self._wind.wind(),
+            appurtenances=self.appurtenances(),
+            feed_lines=self._items.feed_lines(self._height.value()),
         )
-        return TowerLoads(wind=wind, appurtenances=items, feed_lines=lines)
 
 
-__all__ = ["APPURTENANCE_COLUMNS", "TowerPreview", "TowerWizard"]
+__all__ = ["TowerPreview", "TowerWizard"]
