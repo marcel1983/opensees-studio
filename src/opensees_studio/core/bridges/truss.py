@@ -245,6 +245,8 @@ class BridgeSummary:
     """Horizontal wind on the bridge, kN."""
     wind_uplift: float = 0.0
     """Vertical wind on the bridge, kN."""
+    advice: list[str] = field(default_factory=list)
+    """What :func:`geometry_advice` found, as text."""
 
 
 @dataclass
@@ -254,6 +256,56 @@ class TrussBridgePlan:
     bridge: TrussBridge
     model: GeneratedModel
     summary: BridgeSummary = field(default_factory=BridgeSummary)
+
+
+#: Least vertical clearance from the roadway to the overhead bracing of a
+#: through truss (Art. 2.3.3.2), m.
+MIN_BRACING_CLEARANCE = 17.5 * lrfd.FOOT
+#: Traditional least depth of a truss, a fraction of its span (Table 2.5.2.6.3-1).
+MIN_DEPTH_RATIO = 0.100
+#: Slope of the diagonals the Steel Bridge Design Handbook (2022, ch. 5)
+#: recommends, degrees from the horizontal.
+DIAGONAL_SLOPES = (40.0, 60.0)
+
+
+def geometry_advice(spec: TrussBridgeSpec, metres: float = 1.0) -> list[tuple[str, dict[str, str]]]:
+    """``(template, values)`` of what ``spec`` does not meet among the usual limits.
+
+    Advice, not errors: Art. 2.3.3.2 (17.5 ft from the roadway to the overhead
+    bracing, measured here to the top chord's working line, an upper bound),
+    the optional depth of Table 2.5.2.6.3-1 (0.100 L) and the 40° to 60°
+    diagonals of the Steel Bridge Design Handbook. ``metres`` is metres per
+    project length unit.
+    """
+    spec.check()
+    out: list[tuple[str, dict[str, str]]] = []
+    if spec.depth * metres < MIN_BRACING_CLEARANCE:
+        out.append(
+            (
+                "The top bracing is less than 17.5 ft ({limit} m) above the roadway "
+                "(AASHTO 2.3.3.2).",
+                {"limit": format_number(MIN_BRACING_CLEARANCE)},
+            )
+        )
+    if spec.depth < MIN_DEPTH_RATIO * spec.span:
+        out.append(
+            (
+                "The depth is less than 0.100 L = {depth} (AASHTO Table 2.5.2.6.3-1, optional).",
+                {"depth": format_number(MIN_DEPTH_RATIO * spec.span)},
+            )
+        )
+    run = spec.panel / 2.0 if spec.truss_type == "warren" else spec.panel
+    slope = math.degrees(math.atan2(spec.depth, run))
+    low, high = DIAGONAL_SLOPES
+    if not low - 1e-9 <= slope <= high + 1e-9:
+        out.append(
+            (
+                "The diagonals slope {slope}°, outside the 40° to 60° the Steel Bridge "
+                "Design Handbook recommends.",
+                {"slope": format_number(slope)},
+            )
+        )
+    return out
 
 
 def _sections(
@@ -488,6 +540,10 @@ def plan_truss_bridge(
         summary.multiple_presence = lrfd.multiple_presence(summary.lanes)
     except lrfd.AashtoError as exc:
         raise BridgeError(str(exc)) from exc
+    for template, values in geometry_advice(spec, metres):
+        text = template.format(**values)
+        summary.advice.append(text)
+        model.notes.append(text)
     plan = TrussBridgePlan(bridge=bridge, model=model, summary=summary)
     model.notes.append(
         f"{spec.truss_type.capitalize()} through truss, {spec.panels} panels of "
@@ -774,6 +830,7 @@ __all__ = [
     "BRIDGE_GROUPS",
     "CONCRETE_UNIT_WEIGHT",
     "DEFAULT_BRIDGE_SHAPES",
+    "MIN_BRACING_CLEARANCE",
     "TRUSS_TYPES",
     "BridgeError",
     "BridgeLoads",
@@ -783,5 +840,6 @@ __all__ = [
     "TrussBridgePlan",
     "TrussBridgeSpec",
     "build_truss_bridge",
+    "geometry_advice",
     "plan_truss_bridge",
 ]

@@ -252,3 +252,25 @@ def test_plan_applies_cleanly():
     plan.model.apply(project)
     project.validate_references()
     assert project.meta.workspace == "bridge"
+
+
+def test_geometry_advice_follows_aashto_and_the_handbook():
+    from opensees_studio.core.bridges.truss import geometry_advice
+
+    assert geometry_advice(TrussBridgeSpec()) == []  # 60 m, 7.5 m deep, 45°
+    shallow = TrussBridgeSpec(span=80.0, panels=8, depth=5.0)
+    texts = [template for template, _values in geometry_advice(shallow)]
+    assert any("17.5 ft" in t for t in texts)  # 5 m < 5.334 m
+    assert any("0.100 L" in t for t in texts)  # 5 m < 8 m
+    assert any("40° to 60°" in t for t in texts)  # atan(5/10) = 26.6°
+    plan = plan_truss_bridge(_project(), shallow)
+    assert len(plan.summary.advice) == 3
+    assert all(a in plan.model.notes for a in plan.summary.advice)
+    # Warren diagonals rise over half a panel.
+    assert geometry_advice(TrussBridgeSpec(truss_type="warren", panels=8, depth=7.5)) == [
+        (
+            "The diagonals slope {slope}°, outside the 40° to 60° the Steel Bridge "
+            "Design Handbook recommends.",
+            {"slope": "63.435"},
+        )
+    ]

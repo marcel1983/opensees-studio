@@ -3288,5 +3288,8 @@
  "Floor beams": "Vigas de piso",
  "Bottom bracing": "Arriostre inferior",
  "Top bracing": "Arriostre superior",
- "<i>The sections that do not exist yet are created with the bridge, as the same undoable step: AISC wide flanges and angles. They are a starting point, not a design.</i>": "<i>Las secciones que todavía no existen se crean con el puente, en el mismo paso que se puede deshacer: perfiles W y ángulos AISC. Son un punto de partida, no un diseño.</i>"
+ "<i>The sections that do not exist yet are created with the bridge, as the same undoable step: AISC wide flanges and angles. They are a starting point, not a design.</i>": "<i>Las secciones que todavía no existen se crean con el puente, en el mismo paso que se puede deshacer: perfiles W y ángulos AISC. Son un punto de partida, no un diseño.</i>",
+ "The top bracing is less than 17.5 ft ({limit} m) above the roadway (AASHTO 2.3.3.2).": "El arriostre superior queda a menos de 17.5 ft ({limit} m) sobre la calzada (AASHTO 2.3.3.2).",
+ "The depth is less than 0.100 L = {depth} (AASHTO Table 2.5.2.6.3-1, optional).": "El peralte es menor que 0.100 L = {depth} (AASHTO Tabla 2.5.2.6.3-1, opcional).",
+ "The diagonals slope {slope}°, outside the 40° to 60° the Steel Bridge Design Handbook recommends.": "Las diagonales tienen {slope}° de inclinación, fuera de los 40° a 60° que recomienda el Steel Bridge Design Handbook."
 }

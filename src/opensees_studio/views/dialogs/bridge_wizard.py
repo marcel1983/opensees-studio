@@ -32,6 +32,7 @@ from opensees_studio.core.bridges.truss import (
     TrussBridgePlan,
     TrussBridgeSpec,
     build_truss_bridge,
+    geometry_advice,
 )
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, length_scale
@@ -279,7 +280,7 @@ class TrussBridgeWizard(ParametricWizard):
         else:
             self._error = ""
             self._preview.set_bridge(bridge, spec.origin)
-            self._geometry_summary.setText(
+            lines = [
                 tr(
                     "Panels of <b>{panel} {unit}</b>, depth/span <b>1/{ratio}</b>: "
                     "{nodes} joints, {elements} members."
@@ -290,7 +291,12 @@ class TrussBridgeWizard(ParametricWizard):
                     nodes=len(bridge.nodes),
                     elements=len(bridge.elements),
                 )
-            )
+            ]
+            lines += [
+                "<i>" + tr(template).format(**values) + "</i>"
+                for template, values in geometry_advice(spec, self._metres)
+            ]
+            self._geometry_summary.setText("<br>".join(lines))
         self._page_geometry.completeChanged.emit()
         self._refresh_plan()
 
