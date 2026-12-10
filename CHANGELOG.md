@@ -11,6 +11,19 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **A truss bridge wizard** (Define → Create Truss Bridge, AASHTO LRFD 9th
+  edition, 2020): a simply supported steel through-truss road bridge, Pratt or
+  Warren, from the span, panels, depth, width between trusses, roadway and
+  lines of stringers; continuous chords and end posts, pinned web members,
+  floor beams, simple-span stringers, top and bottom X bracing joined at the
+  crossing, struts and rigid portals. Loads: DC (steel, slab, barriers), DW,
+  the Strength III wind across the bridge (`PZ = 2.56e-6 V² KZ G CD`, CD 2.0
+  / 1.0 on the trusses, 1.3 on the floor, and the vertical wind of 3.8.2), and
+  one unit-load influence line case per line of stringers for the HL-93
+  button of Display → Influence Line. Strength I, Strength III and Service I
+  combinations without the live load. A new **Bridge** workspace. Example
+  `examples/truss_bridge_60m.osmodel`. The wind rules are in
+  `core.bridges.aashto_wind`.
 - **An elevated tank wizard** (Define → Create Elevated Tank, AWWA D100-21): a
   steel water tank on columns braced by tension-only rods, from the number of
   columns, the radii at the base and the tank, the panels and the size of the

@@ -195,4 +195,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "tension-only rods, the water, and the wind and earthquake of AWWA D100-21."
         ),
     ),
+    ActionSpec(
+        "define.truss_bridge_wizard",
+        "Create T&russ Bridge…",
+        "generators.create_truss_bridge",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A steel through-truss road bridge: trusses, floor beams, stringers and "
+            "bracing, the deck, the wind of AASHTO LRFD and influence lines for HL-93."
+        ),
+    ),
 )
