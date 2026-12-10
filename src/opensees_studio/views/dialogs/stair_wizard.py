@@ -21,6 +21,7 @@ from typing import Any
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QWidget
 
 from opensees_studio.core.code_combinations import CODES
+from opensees_studio.core.design.footfall import BARE_STAIR_DAMPING
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.stairs import (
     DEFAULT_FINISH_KPA,
@@ -47,6 +48,7 @@ from opensees_studio.views.dialogs.parametric_wizard import (
     cannot_text,
     check_text,
     closing_note,
+    number_field,
 )
 from opensees_studio.views.dialogs.wireframe_preview import WireframePreview
 from opensees_studio.views.dialogs.wizard_sections import (
@@ -230,16 +232,23 @@ class StairWizard(ParametricWizard):
             "RNC-07 Tabla 1 and NSCM Tabla 7.1.1 (500 kg/m²). It follows the code; change it "
             "for a heavier use."
         )
+        self._damping = number_field(BARE_STAIR_DAMPING, minimum=0.001, maximum=0.2, step=0.005)
+        self._damping.setToolTip(
+            "Damping ratio β for the walking vibration check of a straight stair (AISC "
+            "Design Guide 11, 4.3): 0.01 for a bare stair, 0.03 to 0.04 with a drywall "
+            "soffit and treads, risers and guardrails with frictional interfaces."
+        )
         form.addRow("Design code:", self._code)
         form.addRow(self._dwelling)
         form.addRow("Finish dead load:", self._finish)
         form.addRow("Live load:", self._live)
+        form.addRow("Damping for walking vibration:", self._damping)
         self._loads_summary = QLabel()
         self._loads_summary.setWordWrap(True)
         form.addRow(closing_note(self._loads_summary))
         self._code.currentIndexChanged.connect(self._on_code_changed)
         self._dwelling.toggled.connect(self._on_code_changed)
-        for field in (self._finish, self._live):
+        for field in (self._finish, self._live, self._damping):
             field.valueChanged.connect(self._refresh_plan)
         self._page_loads = page
 
@@ -312,7 +321,7 @@ class StairWizard(ParametricWizard):
 
     def _plan_summary(self, plan: StairPlan) -> str:
         model = plan.model
-        return tr(
+        text = tr(
             "<b>{nodes}</b> joints, <b>{elements}</b> members, <b>{cases}</b> new load "
             "cases and <b>{combinations}</b> combinations."
         ).format(
@@ -321,6 +330,20 @@ class StairWizard(ParametricWizard):
             cases=len(model.cases),
             combinations=len(model.combinations),
         )
+        vib = plan.vibration
+        if vib is not None:
+            text += "<br>" + tr(
+                "Walking vibration (DG11): vertical <b>{fv} Hz</b>, lateral <b>{fl} Hz</b>, "
+                "normal descent <b>{normal} %g</b>, rapid descent <b>{rapid} %g</b>."
+            ).format(
+                fv=format_number(vib.vertical_hz),
+                fl=format_number(vib.lateral_hz),
+                normal=format_number(100 * vib.normal),
+                rapid=format_number(100 * vib.rapid),
+            )
+            if vib.failures():
+                text += " " + tr("<b>Does not pass</b>: see the log after Finish.")
+        return text
 
     # ── results ─────────────────────────────────────────────────────
     def spec(self) -> StairSpec:
@@ -354,6 +377,7 @@ class StairWizard(ParametricWizard):
             finish=self._finish.value() / per_kpa,
             live=self._live.value() / per_kpa,
             dwelling=self._dwelling.isChecked(),
+            damping=self._damping.value(),
         )
 
 
