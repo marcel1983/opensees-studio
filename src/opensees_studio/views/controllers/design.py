@@ -374,6 +374,19 @@ class DesignController(QObject):
             failing = dialog.failing_elements()
             self._shell.canvas().selection.set_selection(set(), failing)
 
+    def tank_check(self) -> None:
+        """Design → Tank Members: AWWA D100-21 over this session's results."""
+        from opensees_studio.views.dialogs.tank_check import TankCheckDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = TankCheckDialog(project, self._results(), self._window)
+        dialog.exec()
+        self._shell.log(f"Tank member check (AWWA D100-21): {dialog.report().summary()}")
+        if dialog.select_failing_requested:
+            self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
     # ── connections ───────────────────────────────────────────────────
     def joint_connections(self) -> None:
         """Design → Connections by Joint: topology of every member end, shear tabs checked."""

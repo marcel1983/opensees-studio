@@ -264,7 +264,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   pattern loads of 3.7 on lattice towers and guyed masts.
 - **An elevated tank wizard** (Define → Create Elevated Tank): a steel water
   tank on columns braced by tension-only rods, with the water, the wind and the
-  earthquake of AWWA D100-21 and its combinations.
+  earthquake of AWWA D100-21 and its combinations, and Design → Tank Members
+  to check its columns, struts and rods.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.
