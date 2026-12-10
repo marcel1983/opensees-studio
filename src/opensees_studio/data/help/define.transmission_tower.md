@@ -47,8 +47,7 @@ job (the load trees) and gives no loads itself, so you enter them:
 recommended), **Exposure**, **Kzt**, **Wind span**, **Weight span**, **Line
 angle**, radial glaze **Ice thickness** at 10 m (with the concurrent speed),
 and per attachment the wire's **Diameter**, **Weight**, horizontal **Tension
-H** in that weather (from your sag-tension calculation; it is not computed
-here) and **Hardware** weight. A row without a diameter has no wire. With the
+H** in that weather and **Hardware** weight. A row without a diameter has no wire. With the
 wires at the average height of their attachments `zh`:
 
 - pressure `Q Kz Kzt V² Gw Cf`, `Q = 0.613`, `Kz = 2.01 (zh/zg)^(2/α)` (held at
@@ -57,6 +56,21 @@ wires at the average height of their attachments `zh`:
 - ice `tz = t (zh/10)^0.10 Kzt^0.35`, weight `0.0282 (d + tz) tz` N/m (mm);
 - **Transverse** = pressure × `(d + 2 tz)` × wind span + `2 H sin(Δ/2)`;
   **Vertical** = (wire + ice weight) × weight span + hardware; factor 1.0.
+
+**Tension From Sag-Tension…** fills the selected row's tension H from a known
+state of the wire (MOP 74 Sec. 4.4 and 4.5): the **Ruling span**
+(`√(Σ S³ / Σ S)` of the spans between dead-ends, Eq. 4-1), the wire's **EA**
+and **Expansion α** (from its manufacturer), and the horizontal tension of the
+bare wire in still air at a temperature (the stringing or everyday state).
+The wire keeps its unstressed length; in this weather (the wind pressure
+above with `cos² Ψ` on `d + 2 tz`, the ice weight) and the **Hypothesis
+temperature** its catenary `C = H / w` (Eq. 4-8) and its elastic and thermal
+stretch give H, and the sag `C (cosh(S/2C) - 1)` is shown. The tension is
+linear elastic: one state of the wire, initial or final if you give the final
+modulus; creep and the permanent stretch of heavy loads are not modelled. The
+manual's Table 5-1 checks it: its sags follow from its tensions, and its six
+Rail conductor tensions follow from one of them within 0.2 % with the EA and α
+two of them fix.
 
 The hypothesis (with that azimuth on the steel and factors 1.0) and its rows
 replace any of the same name. The manual's suspension tower of section 5.0 is
