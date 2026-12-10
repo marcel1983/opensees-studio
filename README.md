@@ -244,7 +244,12 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **A stair wizard** (Define → Create Stair): a steel stair, straight or with a
   U or L landing, its stringers, treads, landing beams and posts, and the stair
   live load of ASCE 7-22 Table 4.3-1, RNC-07 Tabla 1 or NSCM Tabla 7.1.1 on the
-  plan, with the combinations of the code.
+  plan, with the combinations of the code, and the walking vibration of a
+  straight stair (AISC Design Guide 11).
+- **A telecom tower wizard** (Define → Create Telecom Tower): a self-supporting
+  lattice tower on three or four legs with its bracing, antennas and feed
+  lines, the TIA-222-H wind on every panel and appurtenance in each direction,
+  and the TIA-222-H combinations.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

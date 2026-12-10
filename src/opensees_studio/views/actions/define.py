@@ -155,4 +155,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "stringers and treads, the live load of the code and its combinations."
         ),
     ),
+    ActionSpec(
+        "define.tower_wizard",
+        "Create Telecom &Tower…",
+        "generators.create_tower",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A self-supporting lattice telecom tower from a few numbers: three or four legs, "
+            "its bracing, antennas and feed lines, the wind of TIA-222-H and its combinations."
+        ),
+    ),
 )

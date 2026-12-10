@@ -543,6 +543,65 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_tower(self) -> None:
+        """Define → Create Telecom Tower: a self-supporting lattice tower, one undo step.
+
+        The plan is ``core.towers.plan_tower`` and goes in through
+        ``commands.generated.insert_generated``; this only asks and reports.
+        """
+        from opensees_studio.core.lattice_tower import GROUPS
+        from opensees_studio.core.towers import plan_tower
+        from opensees_studio.views.dialogs.tower_wizard import TowerWizard
+
+        project = self._vm.project
+        if project is None:
+            QMessageBox.information(self._window, "Tower", "Open or create a project first.")
+            return
+        if (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Tower",
+                tr(
+                    "A tower needs a 3D frame model (ndm = 3, ndf = 6); this project "
+                    "is ndm = {ndm}, ndf = {ndf}."
+                ).format(ndm=project.ndm, ndf=project.ndf),
+            )
+            return
+        group_names = {key: tr(name) for key, name in GROUPS.items()}
+        wizard = TowerWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=lambda spec, sections, loads: plan_tower(
+                project, spec, sections=sections, loads=loads, group_names=group_names
+            ),
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = plan_tower(
+                project,
+                wizard.spec(),
+                sections=wizard.section_choice(),
+                loads=wizard.loads(),
+                group_names=group_names,
+            )
+            insert_generated(self._vm, plan.model, text="Create tower")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the tower", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Tower: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        if model.sections:
+            self._shell.log("Sections created: " + ", ".join(s.name for s in model.sections) + ".")
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project
