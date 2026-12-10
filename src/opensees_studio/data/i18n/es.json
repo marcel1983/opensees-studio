@@ -3552,5 +3552,11 @@
  "Maintenance vehicle (pedestrian Guide)": "Vehículo de mantenimiento (guía peatonal)",
  "AASHTO Guide Specifications for Pedestrian Bridges Art. 3.2: one H5 or H10 truck (0.2 W and 0.8 W, 14 ft apart), no IM, Strength I only and never with the pedestrian load.": "Guía AASHTO para puentes peatonales Art. 3.2: un camión H5 o H10 (0.2 W y 0.8 W, separados 14 ft), sin IM, solo Resistencia I y nunca junto con la carga peatonal.",
  "{vehicle} maintenance vehicle, no IM: maximum {high} with the front axle at {at_high}, minimum {low} at {at_low}. Strength I only (1.75), never with the pedestrian load.": "Vehículo de mantenimiento {vehicle}, sin IM: máximo {high} con el eje delantero en {at_high}, mínimo {low} en {at_low}. Solo Resistencia I (1.75), nunca junto con la carga peatonal.",
- "The maintenance vehicle acts downward: the case's load must be negative along Z.": "El vehículo de mantenimiento actúa hacia abajo: la carga del caso debe ser negativa según Z."
+ "The maintenance vehicle acts downward: the case's load must be negative along Z.": "El vehículo de mantenimiento actúa hacia abajo: la carga del caso debe ser negativa según Z.",
+ "HL-93 design lanes": "Carriles de diseño HL-93",
+ "{vehicle} maintenance vehicle (pedestrian Guide 3.2)": "Vehículo de mantenimiento {vehicle} (guía peatonal 3.2)",
+ "A pedestrian bridge open to vehicles takes one H5 (clear deck 7 to 10 ft) or H10 (over 10 ft) truck, no IM, in Strength I only.": "Un puente peatonal con acceso vehicular lleva un camión H5 (tablero libre de 7 a 10 ft) o H10 (más de 10 ft), sin IM, solo en Resistencia I.",
+ "{n} members, one {vehicle} truck anywhere on a clear deck from {left} to {right}, {lines} stringer lines.": "{n} barras, un camión {vehicle} en cualquier lugar de un tablero libre de {left} a {right}, {lines} líneas de largueros.",
+ "Maintenance vehicle (pedestrian Guide Art. 3.2): one truck, no IM, no m; Strength I only, never with the pedestrian load, so Service I is DC + DW.": "Vehículo de mantenimiento (guía peatonal Art. 3.2): un camión, sin IM ni m; solo Resistencia I, nunca con la carga peatonal, así que Servicio I es DC + DW.",
+ "the deck is narrower than the vehicle's wheels (6 ft)": "el tablero es más angosto que la trocha del vehículo (6 ft)"
 }

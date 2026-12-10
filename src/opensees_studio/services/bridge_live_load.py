@@ -11,6 +11,12 @@ and ``m`` included) is added to the static DC and DW cases:
   and 1.50 / 0.65 for DW (Tables 3.4.1-1 and -2), each taken where it is worst;
 * Service I: ``DC + DW + 1.00 (LL + IM)``.
 
+With ``vehicle`` (``"H5"`` or ``"H10"``) the live load is instead the single
+maintenance truck of the AASHTO pedestrian bridge Guide, Art. 3.2
+(:mod:`core.bridges.maintenance`): no IM, no ``m``, in Strength I only, so
+Service I is DC and DW alone (the pedestrian load is a static case of its own,
+never added to the truck).
+
 The force is the axial force at end i, tension positive. The deck is taken to
 run along X: a stringer line is where it sits in Y. No Qt, no OpenSees.
 """
@@ -25,7 +31,9 @@ import numpy as np
 
 from opensees_studio.core.analysis import InfluenceLineCase
 from opensees_studio.core.bridges import aashto_lrfd as lrfd
+from opensees_studio.core.bridges import pedestrian as ped
 from opensees_studio.core.bridges.lanes import DeckLanes
+from opensees_studio.core.bridges.maintenance import MaintenanceDeck
 from opensees_studio.core.units import metres_per_unit, newtons_per_unit
 from opensees_studio.services.results import InfluenceLineResults
 
@@ -54,6 +62,8 @@ class MemberLiveLoad:
     vehicle_min: str
     dc: float
     dw: float
+    in_service: bool = True
+    """The live load enters Service I (not the maintenance vehicle)."""
 
     @staticmethod
     def _permanent(value: float, factors: tuple[float, float], larger: bool) -> float:
@@ -80,11 +90,11 @@ class MemberLiveLoad:
 
     @property
     def service_max(self) -> float:
-        return self.dc + self.dw + SERVICE_LL * self.ll_max
+        return self.dc + self.dw + (SERVICE_LL * self.ll_max if self.in_service else 0.0)
 
     @property
     def service_min(self) -> float:
-        return self.dc + self.dw + SERVICE_LL * self.ll_min
+        return self.dc + self.dw + (SERVICE_LL * self.ll_min if self.in_service else 0.0)
 
 
 @dataclass
@@ -96,6 +106,8 @@ class BridgeLiveLoadReport:
     roadway: tuple[float, float] = (0.0, 0.0)
     offsets: list[float] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    vehicle: str = ""
+    """H5 or H10 when the live load is the maintenance vehicle; empty for HL-93."""
 
 
 def stringer_cases(project: Any) -> list[tuple[float, InfluenceLineCase]]:
@@ -145,12 +157,15 @@ def bridge_live_load(
     im: float = 0.33,
     negative_moment: bool = False,
     roadway: tuple[float, float] | None = None,
+    vehicle: str | None = None,
 ) -> BridgeLiveLoadReport:
-    """The HL-93 lanes, DC and DW of every member with an end force in the lines.
+    """The HL-93 lanes (or the maintenance ``vehicle``), DC and DW of every member with an end force in the lines.
 
     ``results`` maps case ids to results (the influence lines and the static
     cases). ``roadway`` is ``(left, right)`` in Y, in the project's length
-    units; by default :func:`roadway_edges`.
+    units; by default :func:`roadway_edges`. ``vehicle`` is ``"H5"`` or
+    ``"H10"`` for the maintenance truck of a pedestrian bridge (``im`` and
+    ``negative_moment`` are then not used).
 
     Raises:
         BridgeLiveLoadError: no stringer line has run, their stops differ, or
@@ -178,17 +193,28 @@ def bridge_live_load(
     left, right = roadway if roadway is not None else roadway_edges(offsets)
     metres = metres_per_unit(project.meta.units)
     newtons = newtons_per_unit(project.meta.units)
+    deck: DeckLanes | None = None
+    truck: MaintenanceDeck | None = None
     try:
-        deck = DeckLanes(
-            [y * metres for y in offsets],
-            left * metres,
-            right * metres,
-            distances * metres,
-            im=im,
-            negative_moment=negative_moment,
-        )
-    except lrfd.AashtoError as exc:
-        raise BridgeLiveLoadError(str(exc)) from exc
+        if vehicle:
+            truck = MaintenanceDeck(
+                [y * metres for y in offsets],
+                left * metres,
+                right * metres,
+                distances * metres,
+                ped.vehicle_named(vehicle),
+            )
+        else:
+            deck = DeckLanes(
+                [y * metres for y in offsets],
+                left * metres,
+                right * metres,
+                distances * metres,
+                im=im,
+                negative_moment=negative_moment,
+            )
+    except (lrfd.AashtoError, KeyError) as exc:
+        raise BridgeLiveLoadError(str(exc.args[0] if exc.args else exc)) from exc
 
     statics = {}
     for name, case_id in (("DC", dc_case), ("DW", dw_case)):
@@ -196,10 +222,11 @@ def bridge_live_load(
         statics[name] = getattr(res, "element_forces", {}) if res is not None else {}
     groups = _member_groups(project)
     report = BridgeLiveLoadReport(
-        lanes=deck.lanes,
-        lane_width=deck.lane_width / metres,
+        lanes=deck.lanes if deck is not None else 1,
+        lane_width=deck.lane_width / metres if deck is not None else 0.0,
         roadway=(left, right),
         offsets=offsets,
+        vehicle=vehicle or "",
     )
     common = set(lines[0][1].element_forces)
     for _, res in lines[1:]:
@@ -208,9 +235,30 @@ def bridge_live_load(
         rows = np.array(
             [_axial(res.element_forces[element_id]) / abs(res.load) for _, res in lines]
         )
-        env = deck.envelope(rows)
         dc = statics["DC"].get(element_id)
         dw = statics["DW"].get(element_id)
+        dc_force = float(_axial(dc)[-1]) if dc is not None else 0.0
+        dw_force = float(_axial(dw)[-1]) if dw is not None else 0.0
+        if truck is not None:
+            found = truck.envelope(rows)
+            report.members.append(
+                MemberLiveLoad(
+                    element_id=element_id,
+                    group=groups.get(element_id, ""),
+                    ll_max=found.maximum / newtons,
+                    ll_min=found.minimum / newtons,
+                    lanes_max=1 if found.maximum > 0.0 else 0,
+                    lanes_min=1 if found.minimum < 0.0 else 0,
+                    vehicle_max=truck.vehicle.name,
+                    vehicle_min=truck.vehicle.name,
+                    in_service=False,
+                    dc=dc_force,
+                    dw=dw_force,
+                )
+            )
+            continue
+        assert deck is not None
+        env = deck.envelope(rows)
         report.members.append(
             MemberLiveLoad(
                 element_id=element_id,
@@ -221,9 +269,14 @@ def bridge_live_load(
                 lanes_min=len(env.lanes_at_minimum),
                 vehicle_max=env.vehicle_at_maximum,
                 vehicle_min=env.vehicle_at_minimum,
-                dc=float(_axial(dc)[-1]) if dc is not None else 0.0,
-                dw=float(_axial(dw)[-1]) if dw is not None else 0.0,
+                dc=dc_force,
+                dw=dw_force,
             )
+        )
+    if truck is not None:
+        report.notes.append(
+            "Maintenance vehicle (pedestrian Guide Art. 3.2): one truck, no IM, no m; "
+            "Strength I only, never with the pedestrian load, so Service I is DC + DW."
         )
     if dc_case is None or not statics["DC"]:
         report.notes.append("No DC results: the DC column is zero. Run the dead load case.")

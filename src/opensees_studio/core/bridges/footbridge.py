@@ -26,8 +26,11 @@ Combinations: Table 3.4.1-1 rows of Art. 3.7 with the factors the Guide's
 Design Example uses (AASHTO LRFD 2007): Strength I ``1.25 DC + 1.75 PL``,
 Strength III ``γp DC + 1.40 WS``, Service I ``DC + PL + 0.30 WS``.
 
-Not generated: the maintenance vehicle (Art. 3.2, H5 or H10, which goes on
-the influence lines), fatigue (Art. 3.5), the lateral frame force of Art.
+The maintenance vehicle (Art. 3.2, H5 or H10) is no static case: it moves on
+the stringer lines' influence lines in Design → Bridge Live Load
+(:mod:`core.bridges.maintenance`).
+
+Not generated: fatigue (Art. 3.5), the lateral frame force of Art.
 7.1.1 (it needs the factored chord forces; :func:`pedestrian.lateral_frame_force`),
 temperature and earthquake.
 
@@ -376,7 +379,8 @@ def plan_footbridge(
         f"{format_number(summary.pl)} kN/m on the whole deck (pattern it with the influence "
         "lines). Maintenance vehicle (Table 3.2-1): "
         + (summary.vehicle or "none under 7 ft")
-        + ", only where vehicles are not kept off; not generated. Check Art. 5 (L/360), "
+        + ", only where vehicles are not kept off: Design → Bridge Live Load moves it on the "
+        "influence lines (Strength I only). Check Art. 5 (L/360), "
         "Art. 6 (3.0 Hz vertical, 1.3 Hz lateral) and the U-frames of Art. 7.1."
     )
     return plan

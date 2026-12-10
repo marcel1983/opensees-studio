@@ -68,3 +68,57 @@ def test_without_the_influence_lines_it_says_what_to_run() -> None:
     statics = {k: v for k, v in results.items() if not hasattr(v, "distances")}
     with pytest.raises(BridgeLiveLoadError, match="Influence stringer"):
         bridge_live_load(project, statics, dc_case=None, dw_case=None)
+
+
+def test_the_maintenance_vehicle_on_a_pedestrian_bridge() -> None:
+    import numpy as np
+
+    from opensees_studio.core.bridges import pedestrian as ped
+    from opensees_studio.core.bridges.footbridge import (
+        FootbridgeLoads,
+        footbridge_spec,
+        plan_footbridge,
+    )
+    from opensees_studio.core.bridges.lanes import lever_weights
+    from opensees_studio.core.influence import moving_load_envelope
+    from opensees_studio.core.units import metres_per_unit, newtons_per_unit
+    from opensees_studio.services.bridge_live_load import stringer_cases
+
+    project = Project(ndm=3, ndf=6)
+    project.materials.extend(default_materials(1, project.meta.units))
+    plan = plan_footbridge(project, footbridge_spec(), loads=FootbridgeLoads())
+    plan.model.apply(project)
+    results = {
+        case.id: OpenSeesRunner(project).run(case)
+        for case in project.analyses
+        if case.name == "DEAD" or isinstance(case, InfluenceLineCase)
+    }
+    dc, _dw = default_cases(project)
+    report = bridge_live_load(project, results, dc_case=dc, dw_case=None, vehicle="H5")
+    assert report.vehicle == "H5"
+    chord = {m.element_id: m for m in report.members}[plan.bridge.members["bottom_chords"][5]]
+    assert chord.ll_max > 0.0
+    assert chord.strength_max == pytest.approx(
+        (1.25 if chord.dc > 0.0 else 0.9) * chord.dc + 1.75 * chord.ll_max
+    )
+    # The maintenance vehicle is Strength I only.
+    assert chord.service_max == pytest.approx(chord.dc)
+
+    # The batch equals the scalar sweep at the worst place across, in project units.
+    metres = metres_per_unit(project.meta.units)
+    newtons = newtons_per_unit(project.meta.units)
+    axles = [lrfd.Axle(a.load / newtons, a.offset / metres) for a in ped.vehicle_named("H5").axles]
+    lines = [(y, results[c.id]) for y, c in stringer_cases(project)]
+    offsets = [y for y, _ in lines]
+    left, right = report.roadway
+    gauge = ped.VEHICLE_WHEEL_SPACING / metres
+    places = np.concatenate([[left, right - gauge], offsets, np.array(offsets) - gauge])
+    best = 0.0
+    for y in np.unique(np.clip(places, left, right - gauge)):
+        w = (lever_weights(offsets, y) + lever_weights(offsets, y + gauge)) / 2.0
+        line = sum(
+            wk * -np.asarray(res.element_forces[chord.element_id])[:, 0] / abs(res.load)
+            for wk, (_, res) in zip(w, lines, strict=True)
+        )
+        best = max(best, moving_load_envelope(lines[0][1].distances, line, axles).maximum)
+    assert chord.ll_max == pytest.approx(best, rel=1e-9)
