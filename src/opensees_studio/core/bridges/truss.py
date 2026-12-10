@@ -119,6 +119,10 @@ DEFAULT_BRIDGE_SHAPES: dict[str, str] = {
 
 TRUSS_TYPES = ("pratt", "warren")
 END_POSTS = ("inclined", "vertical")
+#: How the truss members' sections stand: ``in_plane`` puts their depth in the
+#: truss's plane, ``across`` turns them 90° so their wider side runs across the
+#: bridge (the tubes of the AASHTO pedestrian Guide's Design Example).
+TUBE_ORIENTATIONS = ("in_plane", "across")
 
 #: Unit weights of Table 3.5.1-1, N/m³: normal-weight concrete with f'c up to
 #: 5.0 ksi and bituminous wearing surfaces.
@@ -160,6 +164,9 @@ class TrussBridgeSpec:
     half_through: bool = False
     """No overhead bracing: the top chords are held by U-frames, verticals rigid with the
     floor beams (a pony truss, Guide Spec. for Pedestrian Bridges Art. 7.1)."""
+    tubes: str = "in_plane"
+    """:data:`TUBE_ORIENTATIONS`: chords, posts, verticals and diagonals with their depth
+    in the truss's plane, or turned 90° (``across``)."""
 
     def check(self) -> None:
         if self.truss_type not in TRUSS_TYPES:
@@ -174,6 +181,8 @@ class TrussBridgeSpec:
             raise BridgeError("The floor needs at least 2 lines of stringers.")
         if self.end_posts not in END_POSTS:
             raise BridgeError(f"Unknown end posts {self.end_posts!r} (inclined or vertical).")
+        if self.tubes not in TUBE_ORIENTATIONS:
+            raise BridgeError(f"Unknown tube orientation {self.tubes!r} (in_plane or across).")
         if self.truss_type == "warren" and (self.end_posts == "vertical" or self.half_through):
             raise BridgeError(
                 "Vertical end posts and half-through trusses need verticals: use a Pratt truss."
@@ -394,10 +403,12 @@ def build_truss_bridge(
         nodes.append(Node(id=node_id, coords=point, restraint=restraint))
         return node_id
 
-    def add_element(group: str, i: int, j: int, *, pin_i: bool = False, pin_j: bool = False) -> int:
+    def add_element(
+        group: str, i: int, j: int, *, pin_i: bool = False, pin_j: bool = False, angle: float = 0.0
+    ) -> int:
         element_id = counter["element"]
         counter["element"] += 1
-        extra: dict[str, Any] = {}
+        extra: dict[str, Any] = {"local_axis_angle": angle} if angle else {}
         if pin_i or pin_j:
             extra["releases"] = FrameReleases(
                 i=_PINNED if pin_i else EndRelease(), j=_PINNED if pin_j else EndRelease()
@@ -434,8 +445,10 @@ def build_truss_bridge(
     offsets = spec.stringer_offsets()
     floor = [[add_node(k * p, y, 0.0) for y in offsets] for k in range(n + 1)]
 
+    turned = 90.0 if spec.tubes == "across" else 0.0
+
     def truss(t: int, group: str, i: int, j: int, **pins: bool) -> None:
-        trusses[t].append(add_element(group, i, j, **pins))
+        trusses[t].append(add_element(group, i, j, angle=turned, **pins))
 
     vertical_ends = spec.end_posts == "vertical"
     # A half-through truss's verticals are the legs of its U-frames.

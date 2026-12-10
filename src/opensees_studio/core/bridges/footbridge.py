@@ -95,9 +95,10 @@ def footbridge_spec(
     deck: float = 3.048,
     stringers: int = 3,
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0),
+    tubes: str = "across",
 ) -> TrussBridgeSpec:
     """A pony truss spec; the defaults are the Guide's example (72 ft, 12 panels, 5 ft deep,
-    trusses 10.5 ft apart, a 10 ft deck), in metres."""
+    trusses 10.5 ft apart, a 10 ft deck, the tubes' wider side across the bridge), in metres."""
     return TrussBridgeSpec(
         span=span,
         panels=panels,
@@ -109,6 +110,7 @@ def footbridge_spec(
         origin=origin,
         end_posts="vertical",
         half_through=True,
+        tubes=tubes,
     )
 
 
@@ -167,13 +169,20 @@ class FootbridgePlan:
     summary: FootbridgeSummary = field(default_factory=FootbridgeSummary)
 
 
-def _face(section: Any, metres: float) -> float:
-    """The width a member shows in the truss's elevation, m: the smaller side of a tube."""
+def _face(section: Any, metres: float, across: bool = True) -> float:
+    """The width a member shows in the truss's elevation, m.
+
+    A tube's depth ``d`` stands along local z: in the truss's plane it faces
+    the wind; turned ``across`` (:data:`core.bridges.truss.TUBE_ORIENTATIONS`)
+    its width ``b`` does.
+    """
     shape = getattr(section, "shape", None)
     kind = getattr(shape, "kind", None)
     if kind == "pipe":
         return float(shape.od) * metres  # type: ignore[union-attr]
-    if kind in ("rect", "tube", "angle"):
+    if kind in ("rect", "tube"):
+        return float(shape.b if across else shape.d) * metres  # type: ignore[union-attr]
+    if kind == "angle":
         return float(min(shape.d, shape.b)) * metres  # type: ignore[union-attr]
     if kind in ("ishape", "channel", "tee"):
         return float(shape.d) * metres  # type: ignore[union-attr]
@@ -223,7 +232,8 @@ def _wind(
             i, j = element.nodes
             pi, pj = coords[i], coords[j]
             length = math.dist((pi[0], pi[2]), (pj[0], pj[2])) * metres
-            force = summary.pressure * _face(sections[element.section_id], metres) * length
+            face = _face(sections[element.section_id], metres, spec.tubes == "across")
+            force = summary.pressure * face * length
             shear += force
             push(i, force / 2.0)
             push(j, force / 2.0)

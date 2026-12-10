@@ -11,6 +11,16 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pedestrian Bridge wizard: orientation of the truss members.** **Truss
+  members** turns the chords, end posts, verticals and diagonals with their
+  wider side across the bridge (the default, as in the AASHTO Guide's Design
+  Example) or keeps their depth in the truss plane. The wind on the trusses
+  takes the face that stands in the truss plane.
+- **Results changed: pedestrian bridge example.** `footbridge_72ft` now has
+  its tubes turned across, as in the Guide's example: the verticals bend about
+  their strong axis in the U-frames (U-frame C 2.863 kip/in, as the example),
+  so the chord, post and vertical forces move by up to a few percent
+  (`docs/results-changes.md`).
 - **Design → U-Frames (Pedestrian Bridges).** Art. 7.1 of the AASHTO
   pedestrian bridge Guide on a half-through truss: the U-frame stiffness C
   (Galambos, as the Guide's example), K of every top chord member from Table
