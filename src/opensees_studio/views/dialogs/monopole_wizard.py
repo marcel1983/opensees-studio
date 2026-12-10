@@ -180,7 +180,7 @@ class MonopoleWizard(ParametricWizard):
         page.setTitle("Wind (TIA-222-H)")
         page.setSubTitle("The basic wind speed of the site and its exposure.")
         layout = QVBoxLayout(page)
-        self._wind = WindForm()
+        self._wind = WindForm(patterns=False)
         layout.addWidget(self._wind)
         self._wind_summary = QLabel()
         layout.addWidget(closing_note(self._wind_summary))

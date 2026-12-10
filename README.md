@@ -260,7 +260,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   Newton; the tower check verifies the guys too.
 - **TIA-222-H ice and earthquake** in the three tower wizards: the weight of
   the ice, the wind on the iced structure and `1.2D + 1.0Di + 1.0Wi`; the
-  equivalent lateral force of 2.7 with `(1.2 ± 0.2 SDS) D + 1.0 E`.
+  equivalent lateral force of 2.7 with `(1.2 ± 0.2 SDS) D + 1.0 E`; the
+  pattern loads of 3.7 on lattice towers and guyed masts.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

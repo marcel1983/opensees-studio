@@ -159,6 +159,8 @@ class TowerWind:
     """Ground elevation above sea level, m (the factor Ke)."""
     service_speed: float | None = DEFAULT_SERVICE_SPEED
     """m/s; None: no service cases."""
+    patterns: bool = False
+    """The pattern loads of TIA-222-H 3.7 (mean pressure on part of the height)."""
 
 
 @dataclass(frozen=True)
@@ -356,6 +358,42 @@ def face_areas(tower: LatticeTower, scratch: Project, metres: float) -> list[_Fa
     return faces
 
 
+#: The mean pressure factor of the pattern loads (TIA-222-H 3.7) by exposure.
+_MEAN_PRESSURE = {Exposure.B: 0.55, Exposure.C: 0.60, Exposure.D: 0.65}
+
+
+def mean_pressure_factor(exposure: Exposure) -> float:
+    """The factor on the wind in the mean-pressure zone of a pattern load."""
+    return _MEAN_PRESSURE[exposure]
+
+
+def pattern_zones(
+    spec: LatticeTowerSpec, guy_elevations: Sequence[float] | None, ft: float
+) -> list[tuple[str, float, float]]:
+    """The zones of mean pressure of TIA-222-H 3.7, ``(label, from, to)`` above the base.
+
+    ``ft`` is one project length in ft. A self-supporting lattice: above and
+    below the change of slope of its legs (figure 3-2). A guyed mast with three
+    spans or more, one of the top three longer than 80 ft: each of those three
+    spans, the cantilever counting as one (figure 3-3).
+    """
+    height = spec.height
+    if guy_elevations is None:
+        z = spec.taper_height
+        if 1e-9 < z < height - 1e-9 and not math.isclose(spec.base_width, spec.top_width):
+            return [("above apex", z, height), ("below apex", 0.0, z)]
+        return []
+    tol = 1.0 / ft
+    edges = sorted(
+        {0.0, height, *(z for z in guy_elevations if tol < z < height - tol)}, reverse=True
+    )
+    spans = [(edges[k + 1], edges[k]) for k in range(len(edges) - 1)]
+    if len(spans) >= 3 and any((b - a) * ft > 80.0 for a, b in spans[:3]):
+        labels = ("top span", "2nd span", "3rd span")
+        return [(labels[k], a, b) for k, (a, b) in enumerate(spans[:3])]
+    return []
+
+
 def _direction(azimuth: float) -> tuple[float, float]:
     th = math.radians(azimuth)
     return math.sin(th), math.cos(th)
@@ -401,12 +439,14 @@ def add_tia_combinations(
     service: list[tuple[str, int]],
     ice: Sequence[tuple[str, int]] = (),
     ice_case: int | None = None,
+    patterns: Sequence[tuple[str, int]] = (),
 ) -> None:
     """TIA-222-H 2.3.2 combinations of the dead cases with each wind case, and envelopes.
 
     ``strength``, ``service`` and ``ice`` are ``(name, case id)`` of the wind
     cases; ``ice_case`` is the case of the weight of ice, ``Di``, which goes
-    with each wind on ice as ``1.2 D + 1.0 Di + 1.0 Wi``.
+    with each wind on ice as ``1.2 D + 1.0 Di + 1.0 Wi``; ``patterns`` are the
+    pattern loads of 3.7, with ``1.2 D`` only.
     """
     from opensees_studio.core.combinations import CombinationTerm, LoadCombination
 
@@ -438,6 +478,8 @@ def add_tia_combinations(
     for base, case_id in strength:
         combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
         combine(f"0.9D + 1.0 {base}", 0.9, case_id, "TIA-222-H strength")
+    for base, case_id in patterns:
+        combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
     if ice_case is not None:
         for base, case_id in ice:
             combine(f"1.2D + 1.0Di + 1.0 {base}", 1.2, case_id, "TIA-222-H strength", ice_case)
@@ -504,11 +546,13 @@ def plan_tower(
     loads: TowerLoads | None = None,
     group_names: Mapping[str, str] | None = None,
     guyed: bool = False,
+    guy_elevations: Sequence[float] | None = None,
 ) -> TowerPlan:
     """Plan ``spec`` for ``project`` without changing it.
 
     ``guyed`` takes the gust factor of a guyed mast (``Gh = 0.85``); the guys
-    themselves are :func:`opensees_studio.core.towers.guyed.plan_guyed`'s.
+    themselves are :func:`opensees_studio.core.towers.guyed.plan_guyed`'s, which
+    passes their ``guy_elevations`` for the pattern loads.
 
     Raises:
         TowerError: when the project is not a 3D frame model or the numbers do
@@ -628,6 +672,7 @@ def plan_tower(
     strength: list[tuple[str, int]] = []
     service: list[tuple[str, int]] = []
     iced: list[tuple[str, int]] = []
+    patterned: list[tuple[str, int]] = []
     ice_case: int | None = None
     wind = loads.wind
     ice = loads.ice
@@ -646,14 +691,22 @@ def plan_tower(
         gh = gust_factor(height_ft, guyed=guyed)
         site = ke(wind.site_elevation / FT)
         directions = wind_directions(legs)
-        runs: list[tuple[str, float, str]] = [
-            (f"WIND {format_number(az)}°", az, "strength") for _d, az in directions
+        runs: list[tuple[str, float, str, tuple[str, float, float] | None]] = [
+            (f"WIND {format_number(az)}°", az, "strength", None) for _d, az in directions
+        ]
+        zones = pattern_zones(spec, guy_elevations, metres / FT) if wind.patterns else []
+        runs += [
+            (f"WIND {format_number(az)}° pattern {label}", az, "pattern", (label, lo, hi))
+            for _d, az in directions
+            for label, lo, hi in zones
         ]
         if ice is not None:
-            runs += [(f"WIND ICE {format_number(az)}°", az, "ice") for _d, az in directions]
+            runs += [(f"WIND ICE {format_number(az)}°", az, "ice", None) for _d, az in directions]
         if wind.service_speed:
-            runs += [(f"WIND SERVICE {format_number(az)}°", az, "service") for _d, az in directions]
-        bases = [base for base, _az, _k in runs] + (["ICE"] if ice is not None else [])
+            runs += [
+                (f"WIND SERVICE {format_number(az)}°", az, "service", None) for _d, az in directions
+            ]
+        bases = [run[0] for run in runs] + (["ICE"] if ice is not None else [])
         names = unique_names(scratch, bases)
         series, patterns, cases = make_load_cases(scratch, names)
         kinds = {az: d for d, az in directions}
@@ -675,15 +728,29 @@ def plan_tower(
                 return 0.0
             return ice_thickness(ice.thickness, z_m / FT, ice.risk_category, factors(z_m)[1])
 
-        for (base, azimuth, kind), name, one_series, pattern, case in zip(
+        for (base, azimuth, kind, zone), name, one_series, pattern, case in zip(
             runs, names, series, patterns, cases, strict=False
         ):
             add_case(one_series, pattern, case)
-            {"strength": strength, "service": service, "ice": iced}[kind].append((base, case.id))
+            {"strength": strength, "service": service, "ice": iced, "pattern": patterned}[
+                kind
+            ].append((base, case.id))
             is_service = kind == "service"
             with_ice = kind == "ice"
+
+            def fp(
+                z: float,
+                zone: tuple[str, float, float] | None = zone,
+                mean: float = mean_pressure_factor(wind.exposure),
+            ) -> float:
+                """The pattern factor at ``z`` (project length above the base)."""
+                if zone is not None and zone[1] < z <= zone[2]:
+                    return mean
+                return 1.0
+
             speed = {
                 "strength": wind.speed,
+                "pattern": wind.speed,
                 "service": wind.service_speed or 0.0,
                 "ice": ice.speed if ice is not None else 0.0,
             }[kind]
@@ -714,7 +781,7 @@ def plan_tower(
                     length = _overlap(z0, z1, line.bottom * metres, line.top * metres)
                     per_metre = line.epa_ice if with_ice and line.epa_ice is not None else line.epa
                     epa += line.ka * per_metre * length
-                force = qz * gh * epa
+                force = qz * gh * epa * fp(zm / metres)
                 records.append(SectionWind(p, zm, qz, e, cf, epa, force))
                 f = force_from_kn(force / 1000.0, units) / 2.0
                 items += on_legs(p, f * ux, f * uy, 0.0) + on_legs(p + 1, f * ux, f * uy, 0.0)
@@ -724,6 +791,7 @@ def plan_tower(
                     front, side, azimuth - item.azimuth, ka=item.ka, count=item.count
                 )
                 force = pressure(item.elevation * metres, v_mph, is_service) * gh * epa
+                force *= fp(item.elevation)
                 f = force_from_kn(force / 1000.0, units)
                 items += on_legs(nearest_level(item.elevation), f * ux, f * uy, 0.0)
             model.pattern_loads.append((pattern.id, "nodal_loads", merged_nodal_loads(items)))
@@ -740,6 +808,12 @@ def plan_tower(
             f"{wind.exposure.value}, Gh = {format_number(gh)}, "
             f"{len(directions)} direction(s)"
             + (
+                f", pattern loads (3.7, mean factor {format_number(mean_pressure_factor(wind.exposure))}) "
+                f"in {len(zones)} zone(s)"
+                if zones
+                else ""
+            )
+            + (
                 f", service V = {format_number(wind.service_speed)} m/s."
                 if wind.service_speed
                 else "."
@@ -755,7 +829,9 @@ def plan_tower(
                 "per direction, 1.2D + 1.0Di + 1.0Wi."
             )
 
-    add_tia_combinations(project, scratch, model, dead.id, strength, service, iced, ice_case)
+    add_tia_combinations(
+        project, scratch, model, dead.id, strength, service, iced, ice_case, patterned
+    )
     if loads.seismic is not None and not guyed:
         # A guyed mast's earthquake waits for its guys (plan_guyed).
         weights = joint_weights(scratch, model, [e.id for e in tower.elements], dead.id)
@@ -816,6 +892,8 @@ __all__ = [
     "TowerWind",
     "WindRun",
     "face_areas",
+    "mean_pressure_factor",
     "member_width",
+    "pattern_zones",
     "plan_tower",
 ]

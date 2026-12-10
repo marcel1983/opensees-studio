@@ -62,6 +62,12 @@ their EPA with ice and the weight of the ice per metre. Zero for none.
 - **Service wind cases** — the same wind with the service speed (60 mph,
   26.8 m/s, unless the owner gives another), for the deflections and the
   twist of the antennas.
+- **Pattern loads (TIA-222-H 3.7)** — on a tower whose legs change slope,
+  one more wind case per direction with the mean pressure (0.55, 0.60 or 0.65
+  of the wind for exposure B, C or D) above the change of slope, and one with
+  it below; each only with `1.2 D`. On a guyed mast with three spans or more,
+  one of the top three longer than 80 ft (24.4 m), one case per each of those
+  spans (the cantilever counts as one), the guys keeping their full wind.
 
 # Ice (TIA-222-H)
 Tick **Ice cases** and give the **ice thickness** ti of the map, the **wind
@@ -111,6 +117,6 @@ every direction, `1.2 D + 1.0 Di + 1.0 Wi` with ice, `(1.2 ± 0.2 SDS) D +
 1.0 E` with the earthquake, `1.0 D + 1.0 Ws` with the service wind, and an
 envelope of each group.
 
-Not generated yet: the pattern loads of 3.7; a monopole is Define → Create Monopole and a guyed mast Define → Create
+Not generated yet: the modal procedure of 2.7.7.2; a monopole is Define → Create Monopole and a guyed mast Define → Create
 Guyed Mast. Design → Tower Members checks the members to TIA-222-H chapter 4. The wind functions
 are a port of openXtorre and are pinned against its own results.
