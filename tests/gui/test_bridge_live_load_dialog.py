@@ -43,6 +43,14 @@ def test_the_dialog_lists_every_member(qtbot) -> None:  # type: ignore[no-untype
     second = dialog.report()
     assert second is not None
     assert max(m.ll_max for m in second.members) < max(m.ll_max for m in first.members)
+    # The H10 maintenance truck instead: no IM, Service I without it.
+    dialog.live_load.setCurrentIndex(2)
+    assert not dialog.im.isEnabled()
+    dialog.run()
+    truck = dialog.report()
+    assert truck is not None and truck.vehicle == "H10"
+    assert "H10" in dialog.summary.text()
+    assert all(m.service_max == pytest.approx(m.dc + m.dw) for m in truck.members)
 
 
 def test_without_results_the_dialog_says_so(qtbot) -> None:  # type: ignore[no-untyped-def]

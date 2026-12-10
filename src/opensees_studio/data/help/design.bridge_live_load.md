@@ -2,7 +2,7 @@
 title: Design → Bridge Live Load (AASHTO LRFD)
 group: Design
 summary: The HL-93 load in design lanes placed across the deck, on the stringer lines' influence lines, with DC and DW into Strength I and Service I.
-see_also: define.truss_bridge, display.influence_line, define.load_combinations
+see_also: define.truss_bridge, define.footbridge, display.influence_line, define.load_combinations
 order: 515
 ---
 
@@ -39,6 +39,24 @@ dialog takes the results of this session.
 The roadway's edges default to half a stringer spacing past the outer
 stringer lines, which is how the wizard spaces them; change them for another
 deck. The deck must run along X.
+
+# Maintenance vehicle (pedestrian bridges)
+Pick **H5** or **H10 maintenance vehicle** in **Live load** for a pedestrian
+bridge from **Define → Create Pedestrian Bridge** that vehicles can reach
+(AASHTO Guide Specifications for the Design of Pedestrian Bridges, Art. 3.2):
+H5 (2 and 8 kip) for a clear deck of 7 to 10 ft, H10 (4 and 16 kip) over
+10 ft, axles 14 ft apart, wheels 6 ft apart. The roadway edges are then the
+edges of the clear deck.
+
+- **One truck**, no IM and no multiple presence factor, moved along the span
+  both ways and across the deck: its two wheel lines go to the stringer lines
+  by the lever rule as above. The Guide sets no distance from a wheel to the
+  edge of the deck, so a wheel may stand at the edge.
+- Both axles always count, also where one relieves the force (the Guide does
+  not drop axles as the HL-93 rule does).
+- The truck enters **Strength I** only (`γp DC + γp DW + 1.75 LL`) and never
+  with the pedestrian load, which is a static case of its own in the model's
+  combinations. **Service I** is then DC + DW alone.
 
 # The table
 For every member: DC, DW and the HL-93 envelope (IM and `m` included), the

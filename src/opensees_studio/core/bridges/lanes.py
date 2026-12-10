@@ -76,7 +76,7 @@ def band_weights(offsets: Sequence[float] | np.ndarray, start: float, width: flo
 
 # ------------------------------------------------------------------- batches
 @dataclass(frozen=True)
-class _Placement:
+class Placement:
     """Every position of one vehicle, both ways: where its axles stand on the line."""
 
     name: str
@@ -96,6 +96,25 @@ def _fronts(stops: np.ndarray, offsets: np.ndarray) -> np.ndarray:
     too, which cannot beat them.
     """
     return np.unique(np.concatenate([stops + offset for offset in offsets]))
+
+
+def place_vehicle(
+    distances: np.ndarray, name: str, factor: float, axles: Sequence[lrfd.Axle]
+) -> Placement:
+    """Where every axle of ``axles`` stands at every front position, both ways."""
+    d = distances
+    length = float(d[-1])
+    loads = np.array([a.load for a in axles])
+    offsets = np.array([a.offset for a in axles])
+    ahead = _fronts(d, offsets)[:, None] - offsets[None, :]
+    # Travelling the other way: the scalar sweeps the mirrored line.
+    back = _fronts(d[-1] - d[::-1], offsets)[:, None] - offsets[None, :]
+    at = np.concatenate([ahead, back])
+    x = np.concatenate([ahead, length - back])
+    inside = (at >= 0.0) & (at <= length)
+    index = np.clip(np.searchsorted(d, x, side="right") - 1, 0, d.size - 2)
+    t = (x - d[index]) / (d[index + 1] - d[index])
+    return Placement(name, factor, loads, index, t, inside)
 
 
 class Hl93Batch:
@@ -134,20 +153,8 @@ class Hl93Batch:
             ]
         self._placements = [self._place(name, f, axles) for name, f, axles in vehicles]
 
-    def _place(self, name: str, factor: float, axles: tuple[lrfd.Axle, ...]) -> _Placement:
-        d = self.distances
-        length = float(d[-1])
-        loads = np.array([a.load for a in axles])
-        offsets = np.array([a.offset for a in axles])
-        ahead = _fronts(d, offsets)[:, None] - offsets[None, :]
-        # Travelling the other way: the scalar sweeps the mirrored line.
-        back = _fronts(d[-1] - d[::-1], offsets)[:, None] - offsets[None, :]
-        at = np.concatenate([ahead, back])
-        x = np.concatenate([ahead, length - back])
-        inside = (at >= 0.0) & (at <= length)
-        index = np.clip(np.searchsorted(d, x, side="right") - 1, 0, d.size - 2)
-        t = (x - d[index]) / (d[index + 1] - d[index])
-        return _Placement(name, factor, loads, index, t, inside)
+    def _place(self, name: str, factor: float, axles: tuple[lrfd.Axle, ...]) -> Placement:
+        return place_vehicle(self.distances, name, factor, axles)
 
     def _lane(self, lines: np.ndarray, sign: float) -> np.ndarray:
         """``∫ w η dx`` over the part of each line of ``sign`` (exact for a piecewise-linear line)."""

@@ -60,7 +60,10 @@ DC + PL + 0.30 WS, and the envelope of the strength combinations.
 
 The geometry page names the maintenance vehicle of Table 3.2-1 (H5 for a
 deck of 7 to 10 ft, H10 over 10 ft). It applies only where vehicles are not
-kept off, never with PL, Strength I only, and is not generated.
+kept off, never with PL, Strength I only. It is no static case: run the
+**Influence stringer** cases and pick it in **Design → Bridge Live Load**,
+which moves one truck along and across the deck and adds it to DC in
+Strength I.
 
 Not generated either: fatigue (Art. 3.5), temperature and earthquake. The
 steel checks of the Design menu follow AISC 360, not AASHTO Section 6.

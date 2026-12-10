@@ -11,6 +11,12 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Maintenance vehicle in Design → Bridge Live Load (pedestrian bridges).**
+  **Live load** can now be the H5 or H10 truck of the AASHTO pedestrian
+  bridge Guide (Art. 3.2) instead of the HL-93 lanes: one truck moved along
+  the span both ways and across the clear deck, its wheel lines shared between
+  the stringer lines by the lever rule, no IM and no `m`, in Strength I only
+  (Service I is DC + DW). The Pedestrian Bridge wizard's note points to it.
 - **Maintenance vehicle on influence lines (pedestrian bridges).** Display →
   Influence Line has a **Maintenance vehicle** button: the H5 or H10 truck of
   the AASHTO Guide Specifications for Pedestrian Bridges (Art. 3.2, Table

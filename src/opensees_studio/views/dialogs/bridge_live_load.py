@@ -1,4 +1,8 @@
-"""Design → Bridge Live Load (AASHTO LRFD): HL-93 lanes on the deck, with DC and DW."""
+"""Design → Bridge Live Load (AASHTO LRFD): HL-93 lanes on the deck, with DC and DW.
+
+For a pedestrian bridge the live load can be the H5 or H10 maintenance truck
+of the AASHTO pedestrian bridge Guide (Art. 3.2) instead.
+"""
 
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core.analysis import InfluenceLineCase
+from opensees_studio.core.bridges.pedestrian import MAINTENANCE_VEHICLES
 from opensees_studio.core.labels import label_of
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import newtons_per_unit
@@ -80,6 +85,21 @@ class BridgeLiveLoadDialog(QDialog):
         layout.addWidget(intro)
 
         form = QFormLayout()
+        self.live_load = QComboBox()
+        self.live_load.addItem(tr("HL-93 design lanes"), None)
+        for name in MAINTENANCE_VEHICLES:
+            self.live_load.addItem(
+                tr("{vehicle} maintenance vehicle (pedestrian Guide 3.2)").format(vehicle=name),
+                name,
+            )
+        self.live_load.setToolTip(
+            tr(
+                "A pedestrian bridge open to vehicles takes one H5 (clear deck 7 to 10 ft) or "
+                "H10 (over 10 ft) truck, no IM, in Strength I only."
+            )
+        )
+        self.live_load.currentIndexChanged.connect(self._on_live_load)
+        form.addRow(tr("Live load:"), self.live_load)
         self.im = FloatField()
         self.im.setRange(0.0, 100.0)
         self.im.setValue(33.0)
@@ -129,6 +149,11 @@ class BridgeLiveLoadDialog(QDialog):
         layout.addWidget(buttons)
         self.run()
 
+    def _on_live_load(self) -> None:
+        lanes = self.live_load.currentData() is None
+        self.im.setEnabled(lanes)
+        self.dual_trucks.setEnabled(lanes)
+
     def report(self) -> BridgeLiveLoadReport | None:
         return self._report
 
@@ -143,6 +168,7 @@ class BridgeLiveLoadDialog(QDialog):
                 im=self.im.value() / 100.0,
                 negative_moment=self.dual_trucks.isChecked(),
                 roadway=(self.left.value(), self.right.value()),
+                vehicle=self.live_load.currentData(),
             )
         except BridgeLiveLoadError as exc:
             self._report = None
@@ -155,6 +181,24 @@ class BridgeLiveLoadDialog(QDialog):
         self._fill(self._report)
 
     def _fill(self, report: BridgeLiveLoadReport) -> None:
+        if report.vehicle:
+            self.summary.setText(
+                tr(
+                    "{n} members, one {vehicle} truck anywhere on a clear deck from {left} to "
+                    "{right}, {lines} stringer lines."
+                ).format(
+                    n=len(report.members),
+                    vehicle=report.vehicle,
+                    left=format_number(report.roadway[0]),
+                    right=format_number(report.roadway[1]),
+                    lines=len(report.offsets),
+                )
+            )
+        else:
+            self._lanes_summary(report)
+        self._fill_table(report)
+
+    def _lanes_summary(self, report: BridgeLiveLoadReport) -> None:
         self.summary.setText(
             tr(
                 "{n} members, {lanes} design lanes of {width} on a roadway from {left} to "
@@ -168,6 +212,8 @@ class BridgeLiveLoadDialog(QDialog):
                 lines=len(report.offsets),
             )
         )
+
+    def _fill_table(self, report: BridgeLiveLoadReport) -> None:
         self.notes.setText("\n".join(tr(n) for n in report.notes))
         kn = newtons_per_unit(self._project.meta.units) / 1000.0
         self.table.setRowCount(len(report.members))
