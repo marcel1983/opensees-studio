@@ -35,6 +35,13 @@ refused instead of silently downgraded).
   two types per sheet) and the footing schedule S-602. Equal footings share a
   mark (`Z-1`…), combined footings are `ZC-1`…; the anchor rods' projection
   reads POR DEFINIR.
+- **Drawings: base plate and shear tab details.** After the footing details,
+  File → Export → Drawings adds the designed base plates (PB-k: plan with the
+  column outline and the rods in the check's rows, section with the
+  embedment) and shear tabs (PC-k: elevation with bolts, edge distances and
+  the AWS A2.4 fillet symbol on both sides with its electrode), four per sheet.
+  The plate weld, grout, holes, rod projection and bolt joint type read POR
+  DEFINIR.
 - **File → Project Information** has Client, Location and Checked by, for the
   drawings' title block.
 

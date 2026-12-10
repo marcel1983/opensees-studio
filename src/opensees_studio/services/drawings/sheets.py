@@ -12,6 +12,8 @@ title block are the skill's template (:mod:`services.drawings.template`).
   gives (:func:`available_sheets`), drawn by :mod:`services.drawings.framing`.
 * **S-100 foundation plan, S-5xx footing details, S-602 footing schedule**:
   when footings were designed (:mod:`services.drawings.foundations`).
+* **S-5xx base plate and shear tab details** after the footing details, when
+  they were designed (:mod:`services.drawings.connections`).
 
 No Qt. PyMuPDF only for the PDF.
 """
@@ -33,6 +35,10 @@ from opensees_studio.core.drawings.foundations import (
 from opensees_studio.core.drawings.framing import framing_sheets
 from opensees_studio.core.drawings.general_notes import GeneralNotes, general_notes, title_block
 from opensees_studio.services.drawings import template as t
+from opensees_studio.services.drawings.connections import (
+    connection_sheet,
+    connection_sheet_list,
+)
 from opensees_studio.services.drawings.foundations import (
     detail_sheet,
     footing_schedule_sheet,
@@ -179,7 +185,11 @@ def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
 
 def available_sheets(project: Any) -> list[tuple[str, str]]:
     """(sheet, title) of every sheet ``project`` gives, S-001 first."""
-    listed = [*foundation_sheets(project), *framing_sheets(project)]
+    listed = [
+        *foundation_sheets(project),
+        *framing_sheets(project),
+        *connection_sheet_list(project),
+    ]
     return [("S-001", SHEETS["S-001"]), *sorted(listed, key=lambda item: item[0])]
 
 
@@ -198,6 +208,9 @@ def build_sheet(project: Any, sheet: str, size: str = "A1") -> Sheet:
         return Sheet(sheet, size, doc)
     if sheet.startswith("S-5") and sheet in found:
         doc, undefined = detail_sheet(project, sheet, size)
+        return Sheet(sheet, size, doc, undefined)
+    if sheet in {s for s, _ in connection_sheet_list(project)}:
+        doc, undefined = connection_sheet(project, sheet, size)
         return Sheet(sheet, size, doc, undefined)
     if sheet == "S-601" and any(s == "S-601" for s, _ in framing_sheets(project)):
         doc, undefined = schedule_sheet(project, size)
