@@ -10,6 +10,8 @@ title block are the skill's template (:mod:`services.drawings.template`).
   weld) in the last column.
 * **S-1xx plans, S-2xx elevations, S-601 member schedule**: those the model
   gives (:func:`available_sheets`), drawn by :mod:`services.drawings.framing`.
+* **S-100 foundation plan, S-5xx footing details, S-602 footing schedule**:
+  when footings were designed (:mod:`services.drawings.foundations`).
 
 No Qt. PyMuPDF only for the PDF.
 """
@@ -23,9 +25,19 @@ from typing import Any
 
 from ezdxf.fonts import fonts
 
+from opensees_studio.core.drawings.foundations import (
+    FOOTING_SCHEDULE,
+    FOUNDATION_PLAN,
+    foundation_sheets,
+)
 from opensees_studio.core.drawings.framing import framing_sheets
 from opensees_studio.core.drawings.general_notes import GeneralNotes, general_notes, title_block
 from opensees_studio.services.drawings import template as t
+from opensees_studio.services.drawings.foundations import (
+    detail_sheet,
+    footing_schedule_sheet,
+    foundation_plan_sheet,
+)
 from opensees_studio.services.drawings.framing import DrawingError, framing_sheet, schedule_sheet
 
 #: Sheet sizes offered (ISO 5457, landscape) and the sheets there are.
@@ -167,7 +179,8 @@ def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
 
 def available_sheets(project: Any) -> list[tuple[str, str]]:
     """(sheet, title) of every sheet ``project`` gives, S-001 first."""
-    return [("S-001", SHEETS["S-001"]), *framing_sheets(project)]
+    listed = [*foundation_sheets(project), *framing_sheets(project)]
+    return [("S-001", SHEETS["S-001"]), *sorted(listed, key=lambda item: item[0])]
 
 
 def build_sheet(project: Any, sheet: str, size: str = "A1") -> Sheet:
@@ -176,6 +189,16 @@ def build_sheet(project: Any, sheet: str, size: str = "A1") -> Sheet:
         raise DrawingError(f"Sheet size {size!r} is not one of {', '.join(SIZES)}.")
     if sheet == "S-001":
         return general_notes_sheet(project, size)
+    found = {s for s, _ in foundation_sheets(project)}
+    if sheet == FOUNDATION_PLAN and sheet in found:
+        doc, notes = foundation_plan_sheet(project, size)
+        return Sheet(sheet, size, doc, notes=notes)
+    if sheet == FOOTING_SCHEDULE and sheet in found:
+        doc, _ = footing_schedule_sheet(project, size)
+        return Sheet(sheet, size, doc)
+    if sheet.startswith("S-5") and sheet in found:
+        doc, undefined = detail_sheet(project, sheet, size)
+        return Sheet(sheet, size, doc, undefined)
     if sheet == "S-601" and any(s == "S-601" for s, _ in framing_sheets(project)):
         doc, undefined = schedule_sheet(project, size)
         return Sheet(sheet, size, doc, undefined)

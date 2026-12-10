@@ -46,8 +46,25 @@ Collinear pieces of one member are drawn and labelled once, and three or more
 parallel members of one designation and span get one label with **TÍP.**
 (typical). A label that has no room is left out and counted under the view
 title; the export lists those sheets too, and the schedule names every
-designation. Foundations, base plates and connection details come in a later
-version.
+designation.
+
+When footings were designed (Design → Footings, Design → Combined Footings):
+
+- **S-100 Planta de fundaciones**: every footing's outline and pedestals with
+  its mark, on the grid of the plans. Equal isolated footings (same size,
+  pedestal, reinforcement, concrete, steel and level) share a mark `Z-1`,
+  `Z-2`…; each combined footing is `ZC-1`, `ZC-2`…
+- **S-501, S-502… Detalles de zapatas**: two footing types per sheet, each as
+  its plan (both layers of bars and the cut A-A) and its section A-A (bars,
+  pedestal, ground line, the anchor rods of a base plate designed at that
+  support) at 1:10, 1:20, 1:50 or 1:100, with the bar call-outs (`Ø16 @ 200 EN
+  X INF.`, `#5` in a US project), the cover and the levels of the top and the
+  bottom of the footing. The anchor rods' projection above the concrete is not
+  in the model and reads POR DEFINIR.
+- **S-602 Cuadro de zapatas**: mark, count, L x B x h, pedestal, bottom and top
+  bars, f'c, fy, bottom level and the allowable soil pressure of the design.
+
+Base plate and connection details come in a later version.
 
 # POR DEFINIR
 A value the model or a calculation does not give is never invented: it reads

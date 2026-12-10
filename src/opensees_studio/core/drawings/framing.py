@@ -114,15 +114,17 @@ class FramingView:
     axes: list[Axis] = field(default_factory=list)
     levels: list[Level] = field(default_factory=list)
     supports: list[Support] = field(default_factory=list)
+    outline: list[tuple[float, float]] = field(default_factory=list)
+    """Other points the view must hold (a foundation plan's footing corners)."""
 
     def extents(self) -> tuple[float, float, float, float]:
-        """(xmin, ymin, xmax, ymax) of the members, columns and supports, mm."""
+        """(xmin, ymin, xmax, ymax) of the members, columns, supports and outline, mm."""
         xs: list[float] = []
         ys: list[float] = []
         for bar in self.bars:
             xs += [bar.start[0], bar.end[0]]
             ys += [bar.start[1], bar.end[1]]
-        for point in [c.at for c in self.columns] + [s.at for s in self.supports]:
+        for point in [c.at for c in self.columns] + [s.at for s in self.supports] + self.outline:
             xs.append(point[0])
             ys.append(point[1])
         if not xs:
@@ -281,7 +283,7 @@ def _metres(units: UnitSystem) -> float:
     return metres_per_unit(units)
 
 
-def _plan_system(project: Any) -> Any | None:
+def plan_system(project: Any) -> Any | None:
     for system in project.coord_systems:
         grid = system.grid
         if not grid.is_cylindrical and grid.x_grid_lines and grid.y_grid_lines:
@@ -298,7 +300,7 @@ def plan_levels(project: Any) -> list[tuple[str, float]]:
     if project.storeys:
         levels = [(s.name or f"N{s.id}", float(s.elevation)) for s in sorted_storeys(project)]
     else:
-        system = _plan_system(project)
+        system = plan_system(project)
         if system is None:
             return []
         oz = float(system.coord.origin[2])
@@ -327,7 +329,7 @@ def plan_view(project: Any, sheet: str, index: int) -> FramingView:
     units = project.meta.units
     window = default_window(units)
     mm = _mm(units)
-    system = _plan_system(project)
+    system = plan_system(project)
 
     def local(point: tuple[float, float, float]) -> tuple[float, float, float]:
         return system.coord.world_to_local(point) if system is not None else point
@@ -568,6 +570,7 @@ __all__ = [
     "members",
     "merge_collinear",
     "plan_levels",
+    "plan_system",
     "plan_view",
     "schedule",
 ]

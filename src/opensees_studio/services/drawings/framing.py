@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Callable
 from typing import Any
 
 from ezdxf import bbox
@@ -47,7 +48,7 @@ def _width(text: str, height: float = TEXT) -> float:
     return float(fonts.make_font(t.FONT, height).text_width(text))
 
 
-def _box(
+def text_box(
     center: tuple[float, float], angle: float, width: float, height: float
 ) -> list[tuple[float, float]]:
     c, s = math.cos(angle), math.sin(angle)
@@ -76,7 +77,7 @@ CROSSING = math.radians(30.0)
 """A label may cross a member line meeting it at more than this, when nowhere is clear."""
 
 
-class _Labels:
+class Labels:
     """Labels placed so far, and the member lines; a new label covers neither.
 
     A label is first tried where it crosses no line at all; failing that, where
@@ -112,7 +113,7 @@ class _Labels:
         height = TEXT * self.esc + 0.6 * self.esc
         for strict in (True, False):
             for center in centers:
-                box = _box(center, angle, width, height)
+                box = text_box(center, angle, width, height)
                 if self._clear(box, angle, strict):
                     self.boxes.append(box)
                     t.texto(
@@ -171,7 +172,7 @@ def _typical(bars: list[Bar]) -> tuple[list[Bar], set[int]]:
     return chosen, typical
 
 
-def _members(view: FramingView, msp: Any, labels: _Labels) -> None:
+def _members(view: FramingView, msp: Any, labels: Labels) -> None:
     esc = labels.esc
     thin = 0.4 * esc
     for bar in view.bars:
@@ -179,14 +180,14 @@ def _members(view: FramingView, msp: Any, labels: _Labels) -> None:
         (x1, y1), (x2, y2) = bar.start, bar.end
         mid = ((x1 + x2) / 2.0, (y1 + y2) / 2.0)
         angle = math.atan2(y2 - y1, x2 - x1)
-        labels.line(angle, _box(mid, angle, bar.length, thin))
+        labels.line(angle, text_box(mid, angle, bar.length, thin))
     half = 1.25 * esc
     for col in view.columns:
         x, y = col.at
         corners = [(x - half, y - half), (x + half, y - half), (x + half, y + half)]
         corners.append((x - half, y + half))
         msp.add_lwpolyline(corners, close=True, dxfattribs={"layer": "S-COLS"})
-        labels.block(_box(col.at, 0.0, 2 * half, 2 * half))
+        labels.block(text_box(col.at, 0.0, 2 * half, 2 * half))
     to_label, typical = _typical(sorted(view.bars, key=lambda b: -b.length))
     for k, bar in enumerate(to_label):
         text = bar.label + (TYPICAL_SUFFIX if k in typical else "")
@@ -259,7 +260,7 @@ def _chain(
             t.cota(msp, doc, p1, p2, dist, esc, angle)
 
 
-def _annotate(view: FramingView, doc: Any, msp: Any, esc: float, labels: _Labels) -> None:
+def annotate_view(view: FramingView, doc: Any, msp: Any, esc: float, labels: Labels) -> None:
     xmin, ymin, xmax, ymax = _model_box(view)
     plan = view.kind == "plan"
     vertical = sorted({a.at for a in view.axes if a.vertical})
@@ -274,7 +275,7 @@ def _annotate(view: FramingView, doc: Any, msp: Any, esc: float, labels: _Labels
         else:
             t.eje(msp, (xmax + 6.0 * esc, axis.at), (xmin - reach, axis.at), axis.label, esc)
             c = (xmin - reach - 5.0 * esc, axis.at)
-        labels.block(_box(c, 0.0, 10.0 * esc, 10.0 * esc))
+        labels.block(text_box(c, 0.0, 10.0 * esc, 10.0 * esc))
     if plan:
         points = [(x, top_dims) for x in vertical]
         _chain(msp, doc, points, 8.0, esc, 0)
@@ -318,10 +319,52 @@ def _annotate(view: FramingView, doc: Any, msp: Any, esc: float, labels: _Labels
 def _draw_view(view: FramingView, esc: float) -> tuple[Any, Any, int]:
     doc = t.nuevo_plano()
     msp = doc.modelspace()
-    labels = _Labels(msp, esc)
-    _annotate(view, doc, msp, esc, labels)
+    labels = Labels(msp, esc)
+    annotate_view(view, doc, msp, esc, labels)
     _members(view, msp, labels)
     return doc, msp, labels.omitted
+
+
+def free_area(size: str) -> tuple[float, float, float, float]:
+    """(x0, y0, x1, y1): the sheet inside the frame, left of the title block, mm."""
+    width, height = t.FORMATOS[size]
+    x1 = width - 10.0 - {"A1": 100, "A2": 80, "A3": 65}[size]
+    return 20.0, 10.0, x1, height - 10.0
+
+
+def place_view(
+    project: Any,
+    sheet: str,
+    size: str,
+    title: str,
+    draw: Callable[[float], tuple[Any, Any, int]],
+    scales: tuple[int, ...] = SCALES,
+) -> tuple[Any, int]:
+    """The sheet of one view: drawn by ``draw(esc)`` at the largest scale that fits.
+
+    ``draw`` returns (document, model space, labels left out). Returns the
+    document with its sheet, title block and view title, and the labels left out.
+    """
+    x0, y0, x1, y1 = free_area(size)
+    room_w = x1 - x0 - 2 * MARGIN
+    room_h = y1 - y0 - TITLE_BAND - 2 * MARGIN
+    for esc in scales:
+        doc, msp, omitted = draw(esc)
+        box = bbox.extents(msp)
+        if box.size.x / esc + 8.0 <= room_w and box.size.y / esc + 8.0 <= room_h:
+            break
+    else:
+        raise DrawingError(f"{sheet} does not fit on {size} even at 1:{scales[-1]}.")
+    data = title_block(project, sheet, title, f"1:{esc}")
+    psp, (ax0, ay0, ax1, ay1) = t.lamina(doc, sheet, size, data)
+    centre = ((ax0 + ax1) / 2.0, (ay0 + TITLE_BAND + ay1) / 2.0)
+    w, h = t.vista(psp, centre, list(msp), esc)
+    title_at = (centre[0] - w / 2.0 + 6.0, centre[1] - h / 2.0 - 10.0)
+    t.titulo_vista(psp, title_at, "1", title, esc)
+    if omitted:
+        note = f"{omitted} DESIGNACIONES OMITIDAS POR FALTA DE ESPACIO: VER CUADRO S-601"
+        t.texto(psp, note, (title_at[0] + 3.0, title_at[1] - 10.0), capa="S-ANNO-NOTE")
+    return doc, omitted
 
 
 def framing_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str]]:
@@ -329,34 +372,56 @@ def framing_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str]]:
     view = framing_view(project, sheet)
     if not view.bars and not view.columns:
         raise DrawingError(f"{sheet}: no members to draw.")
-    width, height = t.FORMATOS[size]
-    for esc in SCALES:
-        doc, msp, omitted = _draw_view(view, esc)
-        box = bbox.extents(msp)
-        x0, y0, x1, y1 = 20.0, 10.0, width - 10.0, height - 10.0
-        x1 -= {"A1": 100, "A2": 80, "A3": 65}[size]
-        room_w = x1 - x0 - 2 * MARGIN
-        room_h = y1 - y0 - TITLE_BAND - 2 * MARGIN
-        if box.size.x / esc + 8.0 <= room_w and box.size.y / esc + 8.0 <= room_h:
-            break
-    else:
-        raise DrawingError(f"{sheet} does not fit on {size} even at 1:{SCALES[-1]}.")
-    data = title_block(project, sheet, view.title, f"1:{esc}")
-    psp, (ax0, ay0, ax1, ay1) = t.lamina(doc, sheet, size, data)
-    centre = ((ax0 + ax1) / 2.0, (ay0 + TITLE_BAND + ay1) / 2.0)
-    w, h = t.vista(psp, centre, list(msp), esc)
-    title_at = (centre[0] - w / 2.0 + 6.0, centre[1] - h / 2.0 - 10.0)
-    t.titulo_vista(psp, title_at, "1", view.title, esc)
+    doc, omitted = place_view(project, sheet, size, view.title, lambda esc: _draw_view(view, esc))
     notes = []
     if omitted:
-        note = f"{omitted} DESIGNACIONES OMITIDAS POR FALTA DE ESPACIO: VER CUADRO S-601"
-        t.texto(psp, note, (title_at[0] + 3.0, title_at[1] - 10.0), capa="S-ANNO-NOTE")
         notes.append(f"{sheet}: {omitted} designaciones omitidas por falta de espacio")
     return doc, notes
 
 
 HEADERS = ("DESIGNACIÓN", "GRADO", "N.º BARRAS", "LONGITUD (m)", "PESO (kg/m)", "PESO (kg)")
 ROW = 7.0
+
+
+def table_sheet(
+    project: Any,
+    sheet: str,
+    size: str,
+    title: str,
+    cells: list[list[str]],
+    notes: list[str],
+    left_columns: int = 2,
+) -> Any:
+    """A sheet holding one table: ``cells[0]`` is the header row; ``notes`` go under it."""
+    widths = [max(_width(c[k]) for c in cells) + 6.0 for k in range(len(cells[0]))]
+    doc = t.nuevo_plano()
+    data = title_block(project, sheet, title, "SIN ESCALA")
+    psp, (x0, y0, x1, y1) = t.lamina(doc, sheet, size, data)
+    left = x0 + 10.0
+    top = y1 - 22.0
+    if left + sum(widths) > x1 - 5.0 or top - ROW * len(cells) < y0 + 20.0:
+        raise DrawingError(f"{sheet}: the table does not fit on this sheet: choose a larger size.")
+    t.texto(psp, title.upper(), (left, y1 - 12.0), h=5, capa="S-ANNO-TITL")
+    attribs = {"layer": "S-ANNO-SCHD"}
+    right = left + sum(widths)
+    for k, row_cells in enumerate(cells):
+        y = top - k * ROW
+        psp.add_line((left, y), (right, y), dxfattribs=attribs)
+        x = left
+        for j, text in enumerate(row_cells):
+            align = t.TA.MIDDLE_LEFT if j < left_columns else t.TA.MIDDLE_RIGHT
+            px = x + 3.0 if j < left_columns else x + widths[j] - 3.0
+            t.texto(psp, text, (px, y - ROW / 2.0), capa="S-ANNO-SCHD", alin=align, mayus=False)
+            x += widths[j]
+    bottom = top - len(cells) * ROW
+    psp.add_line((left, bottom), (right, bottom), dxfattribs=attribs)
+    x = left
+    for w in [*widths, 0.0]:
+        psp.add_line((x, top), (x, bottom), dxfattribs=attribs)
+        x += w
+    for k, line in enumerate(notes):
+        t.texto(psp, line, (left, bottom - 8.0 - k * 4.5), capa="S-ANNO-NOTE", mayus=False)
+    return doc
 
 
 def schedule_sheet(project: Any, size: str) -> tuple[Any, list[str]]:
@@ -374,44 +439,27 @@ def schedule_sheet(project: Any, size: str) -> tuple[Any, list[str]]:
                 "-" if row.weight is None else format_number(round(row.weight)),
             ]
         )
-    missing = any(row.unit_weight is None for row in table.rows)
     total = format_number(round(table.total_weight))
     cells.append(["TOTAL", "", str(sum(r.count for r in table.rows)), "", "", total])
-    widths = [max(_width(c[k]) for c in cells) + 6.0 for k in range(len(HEADERS))]
-    doc = t.nuevo_plano()
-    data = title_block(project, "S-601", SCHEDULE_TITLE, "SIN ESCALA")
-    psp, (x0, y0, x1, y1) = t.lamina(doc, "S-601", size, data)
-    left = x0 + 10.0
-    top = y1 - 22.0
-    if left + sum(widths) > x1 - 5.0 or top - ROW * len(cells) < y0 + 20.0:
-        raise DrawingError("The member schedule does not fit on this sheet: choose a larger size.")
-    t.texto(psp, "CUADRO DE MIEMBROS", (left, y1 - 12.0), h=5, capa="S-ANNO-TITL")
-    attribs = {"layer": "S-ANNO-SCHD"}
-    right = left + sum(widths)
-    for k, row_cells in enumerate(cells):
-        y = top - k * ROW
-        psp.add_line((left, y), (right, y), dxfattribs=attribs)
-        x = left
-        for j, text in enumerate(row_cells):
-            align = t.TA.MIDDLE_LEFT if j < 2 else t.TA.MIDDLE_RIGHT
-            px = x + 3.0 if j < 2 else x + widths[j] - 3.0
-            t.texto(psp, text, (px, y - ROW / 2.0), capa="S-ANNO-SCHD", alin=align, mayus=False)
-            x += widths[j]
-    bottom = top - len(cells) * ROW
-    psp.add_line((left, bottom), (right, bottom), dxfattribs=attribs)
-    x = left
-    for w in [*widths, 0.0]:
-        psp.add_line((x, top), (x, bottom), dxfattribs=attribs)
-        x += w
     lines = [
         "LONGITUDES ENTRE NUDOS DEL MODELO; N.º BARRAS ES EL NÚMERO DE ELEMENTOS DEL MODELO.",
         "PESO DE LA SECCIÓN SIN CONEXIONES, PLACAS NI PINTURA.",
     ]
-    if missing:
+    if any(row.unit_weight is None for row in table.rows):
         lines.append("-: LA SECCIÓN NO TIENE PESO UNITARIO EN EL MODELO.")
-    for k, line in enumerate(lines):
-        t.texto(psp, line, (left, bottom - 8.0 - k * 4.5), capa="S-ANNO-NOTE")
+    doc = table_sheet(project, "S-601", size, SCHEDULE_TITLE, cells, lines)
     return doc, list(table.undefined)
 
 
-__all__ = ["SCALES", "DrawingError", "framing_sheet", "schedule_sheet"]
+__all__ = [
+    "SCALES",
+    "DrawingError",
+    "Labels",
+    "annotate_view",
+    "framing_sheet",
+    "free_area",
+    "place_view",
+    "schedule_sheet",
+    "table_sheet",
+    "text_box",
+]

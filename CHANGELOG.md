@@ -28,6 +28,13 @@ refused instead of silently downgraded).
   labelled once and parallel ones as TÍP.; a label without room is counted
   under the view title. A title block value longer than its cell is cut with
   "...".
+- **Drawings: foundations.** With footings designed, File → Export → Drawings
+  adds the foundation plan S-100 (outlines, pedestals and marks on the grid),
+  the footing details S-5xx (plan with both bar layers and section A-A with
+  bars, pedestal, anchor rods, ground line, levels and ACI-style call-outs,
+  two types per sheet) and the footing schedule S-602. Equal footings share a
+  mark (`Z-1`…), combined footings are `ZC-1`…; the anchor rods' projection
+  reads POR DEFINIR.
 - **File → Project Information** has Client, Location and Checked by, for the
   drawings' title block.
 
