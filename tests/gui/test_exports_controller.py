@@ -28,6 +28,7 @@ COMMANDS = {
     "file.export_script": "exports.script",
     "file.export_ifc": "exports.ifc",
     "file.export_s2k": "exports.s2k",
+    "file.export_drawings": "exports.drawings",
     "file.export_report": "exports.report",
     "file.calc_memory": "exports.calc_memory",
 }
@@ -126,3 +127,20 @@ def test_every_export_needs_a_project(qtbot, monkeypatch) -> None:  # type: igno
         "Calculation memory",
     ]
     assert (log, asked) == ([], [])
+
+
+def test_drawings_are_written_and_what_is_pending_is_listed(qtbot, monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.views.dialogs.drawings_export import DrawingsExportDialog
+
+    controller, log, asked = _controller(qtbot, _project())
+    monkeypatch.setattr(DrawingsExportDialog, "exec", lambda self: int(QDialog.DialogCode.Accepted))
+    monkeypatch.setattr(DrawingsExportDialog, "folder", lambda self: tmp_path)
+    told: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "information", lambda _parent, _title, text, *a, **k: told.append(text)
+    )
+    controller.drawings()
+    assert (tmp_path / "S-001.dxf").is_file()
+    assert log and log[0].startswith("Exported drawings: S-001.dxf")
+    assert "SISMO" in told[0]
+    assert asked == []

@@ -150,6 +150,39 @@ class ExportsController(QObject):
         if report.skipped:
             QMessageBox.information(self._window, "Export SAP2000 Text", report.summary())
 
+    def drawings(self) -> None:
+        """File → Export → Drawings: the sheets as DXF and PDF (planos-estructurales-cad)."""
+        from opensees_studio.services.drawings.sheets import DrawingError, export_drawings
+        from opensees_studio.views.dialogs.drawings_export import DrawingsExportDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        start = self._vm.path.parent / f"{self._vm.path.stem}_planos" if self._vm.path else None
+        dialog = DrawingsExportDialog(start, self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            result = export_drawings(
+                project,
+                dialog.folder(),
+                sheets=dialog.sheets(),
+                size=dialog.sheet_size(),
+                pdf=dialog.pdf(),
+            )
+        except (DrawingError, OSError) as exc:
+            QMessageBox.critical(self._window, tr("Export Drawings failed"), str(exc))
+            return
+        names = ", ".join(path.name for path in result.files)
+        self._shell.log(f"Exported drawings: {names}")
+        text = tr("Wrote {files} in {folder}.").format(files=names, folder=dialog.folder())
+        if result.pdf_skipped:
+            text += "\n\n" + tr("PDF not written: PyMuPDF is not installed.")
+        if result.undefined:
+            text += "\n\n" + tr("To be defined (POR DEFINIR) on the sheets:") + "\n- "
+            text += "\n- ".join(result.undefined)
+        QMessageBox.information(self._window, tr("Export Drawings"), text)
+
     def report(self) -> None:
         """File → Export → Report: model, loads, cases and current results (PDF, Word, HTML)."""
         from opensees_studio.services.report import build_report, report_sections, running_text

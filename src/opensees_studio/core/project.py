@@ -81,7 +81,14 @@ class ProjectMeta(BaseModel):
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     # A project that never changed its display system dumps exactly as before.
     serialize_without_defaults = omit_when_default(
-        "display_units", "company", "date", "revisions", "workspace"
+        "display_units",
+        "company",
+        "date",
+        "revisions",
+        "workspace",
+        "client",
+        "location",
+        "checked_by",
     )
 
     name: str = "Untitled"
@@ -91,6 +98,11 @@ class ProjectMeta(BaseModel):
     date: str = ""
     """Free-text date of the calculation report's cover, e.g. 2026-11-05."""
     revisions: list[Revision] = Field(default_factory=list)
+    client: str = ""
+    """Title block of the drawings (File → Export → Drawings)."""
+    location: str = ""
+    checked_by: str = ""
+    """Who checks the drawings: the title block's "checked" field."""
     units: UnitSystem = UnitSystem.SI_M_N
     """The unit system the model is built in — the units of every value the
     engineer typed. Never rewritten by a display change."""

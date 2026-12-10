@@ -11,6 +11,17 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **File → Export → Drawings (DXF / PDF)**: the structural sheets after the
+  `planos-estructurales-cad` conventions (AISC, AWS, ACI, National CAD Standard
+  layers and sheet numbers, ISO A sizes, title block on the right). First
+  sheet: **S-001 general notes and symbols**, from the project's codes,
+  materials, base plates and footings; what the model does not give reads
+  **POR DEFINIR** and is listed after the export. One DXF (R2013) and one PDF
+  (full size, black and white, pen widths) per sheet; the PDF needs PyMuPDF,
+  now part of the desktop install.
+- **File → Project Information** has Client, Location and Checked by, for the
+  drawings' title block.
+
 - **Design → Girder Bridge (AASHTO LRFD)**: the interior and exterior girder
   of a girder bridge at every cross-frame, tenth point and member middle. HL-93
   on the influence line (with the 90 % dual trucks between the DC1 points of
@@ -250,6 +261,8 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **File → Project Information** no longer resets the display units and the
+  workspace (the contextual ribbon tab) when you press OK.
 - Design → Tower Members found no members in a tower built with the interface
   in Spanish (its groups are "Patas", "Diagonales", "Horizontales", "Poste").
 

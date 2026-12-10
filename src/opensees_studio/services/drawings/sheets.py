@@ -1,0 +1,226 @@
+"""File → Export → Drawings: the sheets as DXF (R2013) and PDF files.
+
+Each sheet is its own pair of files, named by its sheet number (``S-001.dxf``,
+``S-001.pdf``), as the ``planos-estructurales-cad`` skill names them. The
+content comes from :mod:`core.drawings`; the drawing primitives, layers and the
+title block are the skill's template (:mod:`services.drawings.template`).
+
+* **S-001 General notes and symbols**: the notes in columns, the symbols
+  (grid line, member, brace, hidden line, grid bubble, view title, fillet
+  weld) in the last column.
+
+No Qt. PyMuPDF only for the PDF.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from ezdxf.fonts import fonts
+
+from opensees_studio.core.drawings.general_notes import GeneralNotes, general_notes, title_block
+from opensees_studio.services.drawings import template as t
+
+#: Sheet sizes offered (ISO 5457, landscape) and the sheets there are.
+SIZES = ("A1", "A2", "A3")
+SHEETS = {"S-001": "Notas generales y simbología"}
+
+COLUMN_MIN = 150.0
+GUTTER = 10.0
+LINE = 4.5
+"""Pitch of 2.5 mm text."""
+TITLE_LINE = 6.0
+SECTION_GAP = 3.0
+
+
+class DrawingError(ValueError):
+    """A sheet that cannot be drawn as asked."""
+
+
+@dataclass
+class Sheet:
+    id: str
+    size: str
+    doc: Any
+    undefined: list[str] = field(default_factory=list)
+
+
+@dataclass
+class ExportedDrawings:
+    files: list[Path] = field(default_factory=list)
+    undefined: list[str] = field(default_factory=list)
+    """``POR DEFINIR`` items of every sheet, once each."""
+    pdf_skipped: bool = False
+    """PyMuPDF is not installed: only the DXF files were written."""
+
+
+def _wrap(text: str, width: float, height: float) -> list[str]:
+    font = fonts.make_font(t.FONT, height)
+    words = text.split()
+    lines: list[str] = []
+    current = ""
+    for word in words:
+        trial = f"{current} {word}".strip()
+        if current and font.text_width(trial) > width:
+            lines.append(current)
+            current = word
+        else:
+            current = trial
+    if current:
+        lines.append(current)
+    return lines or [""]
+
+
+def _columns(area: tuple[float, float, float, float]) -> list[tuple[float, float]]:
+    x0, _, x1, _ = area
+    usable = x1 - x0 - 2 * GUTTER
+    count = max(int((usable + GUTTER) // (COLUMN_MIN + GUTTER)), 2)
+    width = (usable - (count - 1) * GUTTER) / count
+    return [(x0 + GUTTER + k * (width + GUTTER), width) for k in range(count)]
+
+
+def _symbols(psp: Any, x: float, width: float, top: float) -> None:
+    t.texto(psp, "SIMBOLOGÍA", (x, top), h=3.5, capa="S-ANNO-TITL")
+    y = top - 12.0
+    rows = [
+        ("S-GRID", "EJE"),
+        ("S-BEAM", "VIGA O MIEMBRO PRINCIPAL"),
+        ("S-BRAC", "ARRIOSTRE"),
+        ("S-DETL-HIDD", "LÍNEA OCULTA"),
+    ]
+    sample = min(40.0, width / 3.0)
+    for layer, label in rows:
+        psp.add_line((x, y), (x + sample, y), dxfattribs={"layer": layer})
+        t.texto(psp, label, (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
+        y -= 10.0
+    # Grid line with its bubble.
+    t.eje(psp, (x, y), (x + sample - 10.0, y), "1", 1)
+    t.texto(psp, "IDENTIFICADOR DE EJE", (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
+    y -= 16.0
+    t.titulo_vista(psp, (x + 6.0, y), "1", "TÍTULO", 50)
+    t.texto(psp, "TÍTULO DE VISTA Y ESCALA", (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
+    y -= 24.0
+    t.soldadura_filete(psp, (x + 2.0, y - 6.0), (x + 10.0, y), 1, tam="6")
+    t.texto(
+        psp,
+        "FILETE AWS A2.4: TAMAÑO A LA IZQUIERDA, LADO DE LA FLECHA ABAJO",
+        (x, y - 12.0),
+        alin=t.TA.MIDDLE_LEFT,
+    )
+    y -= 20.0
+    t.texto(psp, "POR DEFINIR: DATO QUE EL MODELO NO DA", (x, y), alin=t.TA.MIDDLE_LEFT)
+
+
+def _notes(
+    psp: Any, notes: GeneralNotes, columns: list[tuple[float, float]], top: float, bottom: float
+) -> None:
+    k = 0
+    x, width = columns[k]
+    y = top
+
+    def need(height: float) -> None:
+        nonlocal k, x, width, y
+        if y - height >= bottom:
+            return
+        k += 1
+        if k >= len(columns):
+            raise DrawingError("The general notes do not fit on this sheet: choose a larger size.")
+        x, width = columns[k]
+        y = top
+
+    for section in notes.sections:
+        need(TITLE_LINE + LINE)
+        t.texto(psp, section.title, (x, y), h=3.5, capa="S-ANNO-TITL")
+        y -= TITLE_LINE
+        for line in section.lines:
+            for k_line, part in enumerate(_wrap(line, width - 4.0, 2.5)):
+                need(LINE)
+                indent = 0.0 if k_line == 0 else 4.0
+                t.texto(psp, part, (x + indent, y), capa="S-ANNO-NOTE", mayus=False)
+                y -= LINE
+        y -= SECTION_GAP
+
+
+def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
+    """Sheet S-001 of ``project`` on ``size``."""
+    if size not in SIZES:
+        raise DrawingError(f"Sheet size {size!r} is not one of {', '.join(SIZES)}.")
+    notes = general_notes(project)
+    doc = t.nuevo_plano()
+    data = title_block(project, "S-001", SHEETS["S-001"], "SIN ESCALA")
+    psp, area = t.lamina(doc, "S-001", size, data)
+    x0, y0, _x1, y1 = area
+    columns = _columns(area)
+    top = y1 - 18.0
+    t.texto(psp, "NOTAS GENERALES", (x0 + GUTTER, y1 - 10.0), h=5, capa="S-ANNO-TITL")
+    _notes(psp, notes, columns[:-1], top, y0 + 8.0)
+    sx, sw = columns[-1]
+    _symbols(psp, sx, sw, top)
+    return Sheet("S-001", size, doc, list(notes.undefined))
+
+
+def build_sheets(project: Any, sheets: Sequence[str] = ("S-001",), size: str = "A1") -> list[Sheet]:
+    out = []
+    for sheet in sheets:
+        if sheet != "S-001":
+            raise DrawingError(f"No sheet {sheet}.")
+        out.append(general_notes_sheet(project, size))
+    return out
+
+
+def pdf_available() -> bool:
+    try:
+        import pymupdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def export_drawings(
+    project: Any,
+    folder: Path,
+    *,
+    sheets: Sequence[str] = ("S-001",),
+    size: str = "A1",
+    pdf: bool = True,
+) -> ExportedDrawings:
+    """Write each sheet as ``<sheet>.dxf`` (and ``<sheet>.pdf``) in ``folder``.
+
+    Raises:
+        DrawingError: a sheet does not fit, or its DXF has audit errors.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    result = ExportedDrawings()
+    with_pdf = pdf and pdf_available()
+    result.pdf_skipped = pdf and not with_pdf
+    for sheet in build_sheets(project, sheets, size):
+        auditor = sheet.doc.audit()
+        if auditor.has_errors:
+            raise DrawingError(f"{sheet.id}: the DXF has {len(auditor.errors)} audit error(s).")
+        dxf = folder / f"{sheet.id}.dxf"
+        sheet.doc.saveas(dxf)
+        result.files.append(dxf)
+        if with_pdf:
+            pdf_path = folder / f"{sheet.id}.pdf"
+            t.a_pdf(sheet.doc, sheet.id, sheet.size, pdf_path)
+            result.files.append(pdf_path)
+        for item in sheet.undefined:
+            if item not in result.undefined:
+                result.undefined.append(item)
+    return result
+
+
+__all__ = [
+    "SHEETS",
+    "SIZES",
+    "DrawingError",
+    "ExportedDrawings",
+    "Sheet",
+    "build_sheets",
+    "export_drawings",
+    "general_notes_sheet",
+    "pdf_available",
+]
