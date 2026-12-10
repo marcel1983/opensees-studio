@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Tower member check.** Design → Tower Members (TIA-222-H) checks the legs,
+  diagonals and horizontals of a tower built with its wizard over every load
+  combination with results: `KL/r` with K = 1 for legs and tables 4-4/4-5 for
+  bracing (the half of an X, one or several bolts), `φPn` of 4.5.4, `φTn` of the
+  gross section and the slenderness limits of 4.4.2, with the governing
+  combination; the failing members can be selected. Also on the Tower tab.
+
 - **Monopole wizard.** Define → Create Monopole builds a tapered steel pole
   (round or 8, 12, 16 or 18 sides) from its shafts and slip-joint laps, cut
   into members with the section of their diameter and P-Delta

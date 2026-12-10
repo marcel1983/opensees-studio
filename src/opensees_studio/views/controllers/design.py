@@ -358,6 +358,22 @@ class DesignController(QObject):
         if settings != project.design:
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
 
+    def tower_check(self) -> None:
+        """Design → Tower Members: TIA-222-H chapter 4 over this session's results."""
+        from opensees_studio.views.dialogs.tower_check import TowerCheckDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = TowerCheckDialog(project, self._results(), self._window)
+        dialog.exec()
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(f"Tower member check (TIA-222-H): {report.summary()}")
+        if dialog.select_failing_requested:
+            failing = dialog.failing_elements()
+            self._shell.canvas().selection.set_selection(set(), failing)
+
     # ── connections ───────────────────────────────────────────────────
     def joint_connections(self) -> None:
         """Design → Connections by Joint: topology of every member end, shear tabs checked."""

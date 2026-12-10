@@ -23,6 +23,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     _design("steel_ratios", "Display Steel &Ratios on Model"),
     _design("auto_select", "Auto Select Sec&tions…"),
     _design("drift_check", "Storey &Drift Check…"),
+    _design("tower_check", "&Tower Members (TIA-222-H)…"),
     # Connections.
     _design("joint_connections", "Connections by &Joint…"),
     _design("base_plates", "Base &Plates (Column Bases)…"),
