@@ -34,6 +34,11 @@ def test_the_dialog_checks_the_example(qtbot) -> None:  # type: ignore[no-untype
     dialog.multi_bolt.setChecked(True)
     after = [m.klr for m in dialog.report().members if m.role != "leg"]  # type: ignore[union-attr]
     assert len(after) == len(before)
+    dialog.standard.setCurrentIndex(1)
+    asce = dialog.report()
+    assert asce is not None and len(asce.members) == len(project.elements)
+    assert "ASCE 10-15" in dialog.windowTitle()
+    assert [m.klr for m in asce.members] != [m.klr for m in report.members]
 
 
 def test_without_results_the_dialog_says_so(qtbot) -> None:  # type: ignore[no-untyped-def]

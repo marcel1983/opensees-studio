@@ -1,7 +1,7 @@
 ---
-title: Design → Tower Members (TIA-222-H)
+title: Design → Tower Members
 group: Design
-summary: TIA-222-H chapter 4 check of a lattice tower's legs and bracing and of a monopole's shaft.
+summary: TIA-222-H chapter 4 (or ASCE 10-15 chapter 3) check of a lattice tower's legs and bracing and of a monopole's shaft.
 see_also: define.tower, define.monopole, define.guyed, design.steel_check, define.load_combinations
 order: 512
 ---
@@ -36,6 +36,28 @@ case on its own. The table names the combination that governs.
 - **Tension** `φTn = 0.9 Fy Ag` (gross section).
 - **Slenderness limit** of 4.4.2: legs 150, other members 200 in compression,
   300 in tension only.
+
+**ASCE 10-15 (transmission towers).** Pick it in **Legs and braces checked
+to** and the legs and braces are checked to ASCE 10-15 chapter 3 instead, with
+no resistance factor (its design stresses go with the design-factored loads of
+the combinations). Only single angles and solid bars: a pipe is skipped with a
+note.
+
+- **KL/r** (3.7.4). A leg takes `L/r` (Eq. 3.7-4). Up to `L/r = 120` a brace
+  is eccentric at both ends, `60 + 0.5 L/r` (3.7-7), or at its leg end only when
+  it is half of an X, `30 + 0.75 L/r` (3.7-6). From 120 its ends are
+  unrestrained with one bolt (`L/r`, 3.7-8) and partially restrained when
+  **Brace ends with two or more bolts** is ticked: `46.2 + 0.615 L/r` (3.7-10),
+  `28.6 + 0.762 L/r` for half an X (3.7-9).
+- **Compression** `Fa A` of 3.6: `(1 - ½ (KL/r / Cc)²) Fy` up to
+  `Cc = π √(2E/Fy)`, `π²E/(KL/r)²` beyond. When an angle's `w/t` passes
+  `80/√Fy` (ksi) the leg's `Fcr` of 3.7.3 replaces `Fy`, in `Cc` too. `w` is
+  taken as `b - t`: the section table has no fillet radius, so `w/t` comes out a
+  little larger than the standard's `b - t - r`, which is safe.
+- **Tension** `Fy Ag` for a leg (bolted in both legs) and `0.9 Fy Ag` for a
+  brace bolted by one leg (3.10.2). The holes are not deducted: check the net
+  section of the connections yourself.
+- **Slenderness limit** of 3.4: legs 150, other members 200, tension-only 500.
 
 **Monopole shaft (4.8.2).** At both ends of every member and in every
 combination, `Pu/φPn + Mu/φMn + (Vu/φVn + Tu/φTn)²`, with `Pu` the compression

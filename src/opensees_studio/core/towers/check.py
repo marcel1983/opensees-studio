@@ -18,6 +18,12 @@ gyration (``rz`` of a single angle). Compression is ``φc Pn``
 ``φt Pn = 0.9 Fy Ag`` of the gross section, and ``KL/r`` is compared with the
 recommended limit of 4.4.2.
 
+With ``standard="ASCE 10-15"`` the legs and braces are checked by ASCE 10-15
+chapter 3 instead (``Fa`` of 3.6/3.7 with ``KL/r`` of 3.7.4, ``Ft`` of 3.10, the
+limits of 3.4; :mod:`opensees_studio.core.design.asce10`), with no resistance
+factor: its design stresses go with the design-factored loads. Round tubes are
+not covered by it and are refused.
+
 Not checked here: the net section of bolted ends (4.6), bending of the legs
 (4.8), the out-of-plane length of an X whose crossing does not brace it (table
 4-6) and the bracing strength a panel point must give the leg (4.4.1).
@@ -32,7 +38,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Any
 
-from opensees_studio.core.design import tia222
+from opensees_studio.core.design import asce10, tia222
 from opensees_studio.core.number_format import format_number
 
 #: Member roles, keyed by a group's name up to its first space: the wizards' groups,
@@ -47,6 +53,10 @@ ROLE_PREFIXES: dict[str, str] = {
     "Horizontals": "horizontal",
     "Horizontales": "horizontal",
 }
+
+
+#: The standards a lattice member can be checked against.
+STANDARDS = ("TIA-222-H", "ASCE 10-15")
 
 
 def group_role(name: str) -> str | None:
@@ -164,21 +174,41 @@ def check_member(
     *,
     in_x: bool = False,
     multi_bolt: bool = False,
+    standard: str = "TIA-222-H",
+    ksi: float = 1.0,
 ) -> MemberCheck:
-    """Chapter 4 check of one member of ``role`` (``leg``, ``diagonal`` or ``horizontal``)."""
+    """Axial check of one member of ``role`` (``leg``, ``diagonal`` or ``horizontal``).
+
+    ``standard`` is TIA-222-H chapter 4 or ASCE 10-15 chapter 3
+    (:func:`_asce10_strengths`); ``ksi`` is one ksi in the project's stresses,
+    which ASCE 10's ``w/t`` limits need.
+    """
     if length <= 0.0:
         raise TowerCheckError(f"Member {element_id} has no length.")
     l_over_r = length / shape.r_min
-    if role == "leg":
-        klr = l_over_r
-    else:
-        klr = tia222.bracing_klr(shape.kind, l_over_r, in_x=in_x, multi_bolt=multi_bolt)
-    phi_pn = tia222.compression_strength(shape.kind, shape.area, fy, klr, e, ratio=shape.ratio)
-    phi_tn = tia222.tension_strength(shape.area, fy)
     compressed = demand.compression > 0.0
-    limit = tia222.slenderness_limit(
-        "leg" if role == "leg" else "brace", tension=not compressed and demand.tension > 0.0
-    )
+    if standard == "ASCE 10-15":
+        klr, phi_pn, phi_tn, limit = _asce10_strengths(
+            role,
+            shape,
+            l_over_r,
+            fy,
+            e,
+            ksi,
+            in_x=in_x,
+            multi_bolt=multi_bolt,
+            tension_only=not compressed and demand.tension > 0.0,
+        )
+    else:
+        if role == "leg":
+            klr = l_over_r
+        else:
+            klr = tia222.bracing_klr(shape.kind, l_over_r, in_x=in_x, multi_bolt=multi_bolt)
+        phi_pn = tia222.compression_strength(shape.kind, shape.area, fy, klr, e, ratio=shape.ratio)
+        phi_tn = tia222.tension_strength(shape.area, fy)
+        limit = tia222.slenderness_limit(
+            "leg" if role == "leg" else "brace", tension=not compressed and demand.tension > 0.0
+        )
     governing = (
         demand.compression_by
         if demand.compression / phi_pn >= demand.tension / phi_tn
@@ -197,6 +227,58 @@ def check_member(
         tension_strength=phi_tn,
         governing=governing,
     )
+
+
+def _asce10_strengths(
+    role: str,
+    shape: MemberShape,
+    l_over_r: float,
+    fy: float,
+    e: float,
+    ksi: float,
+    *,
+    in_x: bool,
+    multi_bolt: bool,
+    tension_only: bool,
+) -> tuple[float, float, float, float]:
+    """``(KL/r, Fa A, Ft A, limit)`` of ASCE 10-15 chapter 3 for an angle or a solid bar.
+
+    A leg takes ``KL/r = L/r`` (Eq. 3.7-4). A brace is eccentric at both ends
+    (Eq. 3.7-7), or at its leg end only when it is half of an X whose crossing
+    holds it (3.7-6, Example 7); beyond ``L/r = 120`` its ends are unrestrained
+    with one bolt (3.7-8) and partially restrained with more (3.7-10, or 3.7-9
+    at the leg end only for half an X). An angle's ``w/t`` is ``(b - t)/t``: the
+    section table has no fillet radius, so the flat width is taken a fillet too
+    wide, which is safe. Tension is ``Fy`` on the gross area for a leg (bolted in
+    both legs) and ``0.9 Fy`` for a brace bolted by one leg (3.10.2); the holes
+    are not deducted.
+    """
+    if shape.kind == "tube":
+        raise TowerCheckError(
+            "ASCE 10-15 has no local buckling rule for round tubes: check them with TIA-222-H."
+        )
+    if role == "leg":
+        klr = l_over_r
+    elif in_x:
+        klr = asce10.bracing_klr(
+            l_over_r, eccentricity="one_end", restraint="one_end" if multi_bolt else "none"
+        )
+    else:
+        klr = asce10.bracing_klr(
+            l_over_r, eccentricity="both_ends", restraint="both_ends" if multi_bolt else "none"
+        )
+    if shape.kind == "angle":
+        wt = asce10.angle_flat_width_ratio(shape.size, shape.thickness)
+        fa = asce10.angle_compression_stress(klr, wt, fy, e, ksi=ksi)
+    else:
+        fa = asce10.column_stress(klr, fy, e)
+    one_leg = shape.kind == "angle" and role != "leg"
+    ft = asce10.tension_stress(fy, one_leg=one_leg)
+    if tension_only:
+        limit = asce10.slenderness_limit("tension_only")
+    else:
+        limit = asce10.slenderness_limit("leg" if role == "leg" else "other")
+    return klr, fa * shape.area, ft * shape.area, limit
 
 
 @dataclass(frozen=True)

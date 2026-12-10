@@ -160,3 +160,95 @@ def test_the_governing_end_of_a_pole_member() -> None:
         10 / strength.axial + 2000 / strength.flexure + (5 / strength.shear) ** 2
     )
     assert check_pole(1, "P", shape, 65.0, 29000.0, 1200.0, []) is None
+
+
+def test_asce10_leg_and_brace_strengths() -> None:
+    from opensees_studio.core.design import asce10
+
+    shape = _angle()
+    wt = (4.0 - 0.375) / 0.375  # 9.67 < (w/t)lim 13.3: Fa from Fy
+    leg = check_member(
+        5,
+        "leg",
+        "L",
+        shape,
+        76.0 * shape.r_min,
+        FY,
+        E,
+        MemberDemand(30.0, "C"),
+        standard="ASCE 10-15",
+    )
+    assert leg.klr == pytest.approx(76.0)
+    assert leg.compression_strength == pytest.approx(
+        asce10.angle_compression_stress(76.0, wt, FY, E) * 2.86
+    )
+    assert leg.tension_strength == pytest.approx(FY * 2.86)
+    assert leg.limit == 150.0
+    demand = MemberDemand(1.0, "C", 0.5, "T")
+    brace = check_member(
+        6, "diagonal", "L", shape, 100.0 * shape.r_min, FY, E, demand, standard="ASCE 10-15"
+    )
+    assert brace.klr == pytest.approx(110.0)  # Eq. 3.7-7
+    assert brace.tension_strength == pytest.approx(0.9 * FY * 2.86)  # one leg bolted
+    assert brace.limit == 200.0
+    in_x = check_member(
+        6,
+        "diagonal",
+        "L",
+        shape,
+        100.0 * shape.r_min,
+        FY,
+        E,
+        demand,
+        standard="ASCE 10-15",
+        in_x=True,
+    )
+    assert in_x.klr == pytest.approx(105.0)  # Eq. 3.7-6
+    long = 200.0 * shape.r_min
+    one = check_member(7, "diagonal", "L", shape, long, FY, E, demand, standard="ASCE 10-15")
+    two = check_member(
+        7, "diagonal", "L", shape, long, FY, E, demand, standard="ASCE 10-15", multi_bolt=True
+    )
+    assert one.klr == pytest.approx(200.0) and two.klr == pytest.approx(169.2)
+    # Example 2 of Appendix B: Fa 7.2 and 10.0 ksi at L/r = 200.
+    assert one.compression_strength / 2.86 == pytest.approx(7.2, abs=0.05)
+    assert two.compression_strength / 2.86 == pytest.approx(10.0, abs=0.05)
+    tension_only = check_member(
+        8,
+        "diagonal",
+        "L",
+        shape,
+        350.0 * shape.r_min,
+        FY,
+        E,
+        MemberDemand(0.0, "", 5.0, "T"),
+        standard="ASCE 10-15",
+    )
+    assert tension_only.limit == 500.0 and not tension_only.slender
+
+
+def test_asce10_slender_angle_leg_uses_fcr_and_refuses_pipes() -> None:
+    from opensees_studio.core.design import asce10
+
+    shape = MemberShape("angle", 6.0, 0.3125, 3.65, 1.20)
+    check = check_member(
+        9,
+        "leg",
+        "L6X6X5/16",
+        shape,
+        180.0,
+        FY,
+        E,
+        MemberDemand(10.0, "C"),
+        standard="ASCE 10-15",
+    )
+    wt = (6.0 - 0.3125) / 0.3125
+    assert wt > asce10.limiting_wt(FY)
+    assert check.compression_strength == pytest.approx(
+        asce10.angle_compression_stress(150.0, wt, FY, E) * 3.65
+    )
+    pipe = MemberShape("tube", 4.5, 0.237, 3.17, 1.51)
+    with pytest.raises(TowerCheckError, match="round tubes"):
+        check_member(
+            10, "leg", "P4", pipe, 100.0, FY, E, MemberDemand(1.0, "C"), standard="ASCE 10-15"
+        )

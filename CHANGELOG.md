@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **ASCE 10-15 for lattice members** (transmission towers): Design → Tower
+  Members (renamed from "Tower Members (TIA-222-H)") has **Legs and braces
+  checked to** TIA-222-H or ASCE 10-15. ASCE 10-15 takes `Fa` of 3.6 with the
+  local buckling `Fcr` of 3.7.3, `KL/r` of 3.7.4 (Eqs. 3.7-4 to 3.7-10), `Ft`
+  of 3.10 (0.9 `Fy` for a brace bolted by one leg) and the limits of 3.4, with
+  no resistance factor. `core.design.asce10` also has the beam, interaction,
+  redundant-member and bolt rules of chapters 3 and 4, pinned by the examples
+  of Appendix B.
 - **A truss bridge wizard** (Define → Create Truss Bridge, AASHTO LRFD 9th
   edition, 2020): a simply supported steel through-truss road bridge, Pratt or
   Warren, from the span, panels, depth, width between trusses, roadway and

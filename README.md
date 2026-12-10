@@ -250,7 +250,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   lattice tower on three or four legs with its bracing, antennas and feed
   lines, the TIA-222-H wind on every panel and appurtenance in each direction,
   and the TIA-222-H combinations. Design → Tower Members checks its legs,
-  diagonals and horizontals axially to TIA-222-H chapter 4.
+  diagonals and horizontals axially to TIA-222-H chapter 4, or to ASCE 10-15
+  chapter 3 (transmission towers).
 - **A monopole wizard** (Define → Create Monopole): a tapered round or
   polygonal steel pole from its shafts and laps, antennas and feed lines, the
   TIA-222-H wind on a pole, and every combination solved with P-Delta.

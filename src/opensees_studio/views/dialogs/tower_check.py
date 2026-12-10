@@ -1,4 +1,4 @@
-"""Design → Tower Members (TIA-222-H): chapter 4 ratios of a lattice tower's members."""
+"""Design → Tower Members: TIA-222-H chapter 4 (or ASCE 10-15) ratios of a tower's members."""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QCheckBox,
+    QComboBox,
     QDialog,
     QDialogButtonBox,
+    QHBoxLayout,
     QLabel,
     QPushButton,
     QTableWidget,
@@ -22,7 +24,7 @@ from PySide6.QtWidgets import (
 from opensees_studio.core import Project
 from opensees_studio.core.labels import label_of
 from opensees_studio.core.number_format import format_number
-from opensees_studio.core.towers.check import TowerCheckReport
+from opensees_studio.core.towers.check import STANDARDS, TowerCheckReport
 from opensees_studio.services.tower_check import tower_check
 from opensees_studio.views.i18n import tr
 
@@ -71,7 +73,7 @@ class TowerCheckDialog(QDialog):
         self, project: Project, case_results: Mapping[int, Any], parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(tr("Tower Members (TIA-222-H)"))
+        self.setWindowTitle(tr("Tower Members ({standard})").format(standard=STANDARDS[0]))
         self.resize(980, 560)
         self._project = project
         self._results = case_results
@@ -88,6 +90,21 @@ class TowerCheckDialog(QDialog):
         )
         intro.setWordWrap(True)
         layout.addWidget(intro)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(tr("Legs and braces checked to")))
+        self.standard = QComboBox()
+        self.standard.addItems(STANDARDS)
+        self.standard.setToolTip(
+            tr(
+                "ASCE 10-15 (transmission towers): design stresses of chapter 3 for the "
+                "design-factored loads, angles and solid bars only. A monopole's shaft and "
+                "the guys stay TIA-222-H."
+            )
+        )
+        self.standard.currentIndexChanged.connect(self._check)
+        row.addWidget(self.standard)
+        row.addStretch(1)
+        layout.addLayout(row)
         self.multi_bolt = QCheckBox(tr("Brace ends with two or more bolts"))
         self.multi_bolt.toggled.connect(self._check)
         layout.addWidget(self.multi_bolt)
@@ -124,7 +141,14 @@ class TowerCheckDialog(QDialog):
         self.accept()
 
     def _check(self) -> None:
-        report = tower_check(self._project, self._results, multi_bolt=self.multi_bolt.isChecked())
+        standard = STANDARDS[self.standard.currentIndex()]
+        self.setWindowTitle(tr("Tower Members ({standard})").format(standard=standard))
+        report = tower_check(
+            self._project,
+            self._results,
+            multi_bolt=self.multi_bolt.isChecked(),
+            standard=standard,
+        )
         self._report = report
         self.summary.setText(
             tr("{n} members checked, {failing} failing, largest ratio {ratio}.").format(
