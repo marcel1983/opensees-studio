@@ -65,6 +65,11 @@ WORKSPACES: dict[str, Workspace] = {
             "Tower",
             "Telecom towers: the Telecom Tower Wizard, TIA-222-H wind, the steel checks.",
         ),
+        Workspace(
+            "tank",
+            "Tank",
+            "Steel water tanks: the Elevated Tank Wizard, AWWA D100-21 wind and earthquake.",
+        ),
     )
 }
 """Every workspace, in the order the picker lists them."""

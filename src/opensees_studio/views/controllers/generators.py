@@ -691,6 +691,52 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_elevated_tank(self) -> None:
+        """Define → Create Elevated Tank: a cross-braced AWWA D100 water tank, one undo step."""
+        from opensees_studio.core.tanks.elevated import TANK_GROUPS, plan_elevated_tank
+        from opensees_studio.views.dialogs.tank_wizard import ElevatedTankWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Elevated Tank",
+                tr("An elevated tank needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in TANK_GROUPS.items()}
+
+        def planner(spec: Any, sections: Any, rod: float, loads: Any) -> Any:
+            return plan_elevated_tank(
+                project, spec, sections=sections, rod_diameter=rod, loads=loads, group_names=names
+            )
+
+        wizard = ElevatedTankWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(
+                wizard.spec(), wizard.section_choice(), wizard.rod_diameter(), wizard.loads()
+            )
+            insert_generated(self._vm, plan.model, text="Create elevated tank")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the elevated tank", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Elevated tank: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

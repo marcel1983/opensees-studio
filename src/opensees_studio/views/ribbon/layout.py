@@ -133,6 +133,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_tower_wizard",
                     "_act_monopole_wizard",
                     "_act_guyed_wizard",
+                    "_act_elevated_tank_wizard",
                 ),
             ),
             (
@@ -552,6 +553,26 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
                 "Steel Check",
                 (
                     "*_act_tower_check",
+                    "*_act_design_basis",
+                    "*_act_steel_check",
+                    "_act_steel_ratios",
+                    "_act_auto_select",
+                ),
+            ),
+            ("Report", ("*_act_calc_memory", "_act_export_report")),
+        ),
+    ),
+    (
+        "tank",
+        "ws_tank",
+        "Tank",
+        (
+            ("Tank", ("*_act_elevated_tank_wizard",)),
+            ("Cases", ("*_act_case_manager", "_act_load_combinations")),
+            ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
+            (
+                "Steel Check",
+                (
                     "*_act_design_basis",
                     "*_act_steel_check",
                     "_act_steel_ratios",
