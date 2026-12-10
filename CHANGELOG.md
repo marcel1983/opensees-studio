@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Sag and tension of the wires (ASCE MOP 74 Sec. 4.4).** Wire Loads From
+  Conductors has **Tension From Sag-Tension…**: the horizontal tension of a
+  wire in the hypothesis's weather and temperature from a known state (ruling
+  span, EA, α, the bare wire's tension at a temperature), by a linear elastic
+  change of state on the catenary; the sag is shown. Checked against Table 5-1
+  of the manual. `core.towers.sag_tension` also has the ruling span (Eq. 4-1)
+  and the low point of an inclined span (Eqs. 4-5, 4-6).
 - **Pedestrian Bridge wizard: orientation of the truss members.** **Truss
   members** turns the chords, end posts, verticals and diagonals with their
   wider side across the bridge (the default, as in the AASHTO Guide's Design

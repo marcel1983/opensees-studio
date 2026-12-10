@@ -93,6 +93,27 @@ def test_wire_loads_from_conductors(qtbot) -> None:  # type: ignore[no-untyped-d
         else:
             dialog.set_row(row, 29.6, 15.7, 38.0, 0.9)
     assert ok.isEnabled()
+    # The first conductor's tension from a known state (MOP 74 Sec. 4.4).
+    from opensees_studio.core.towers import sag_tension as st
+    from opensees_studio.views.dialogs.sag_tension import SagTensionDialog
+
+    row = next(r for r, n in enumerate(names) if not n.startswith("G"))
+    dialog.table.setCurrentCell(row, 0)
+    pressure, ice = dialog.wire_weather()
+    assert pressure > 0.0 and ice == 0.0
+    sag_dialog = SagTensionDialog(0.0296, 15.7, pressure, ice, dialog)
+    qtbot.addWidget(sag_dialog)
+    expected_h = st.change_of_state(
+        350.0,
+        50_000_000.0,
+        19e-6,
+        st.WireState(20_000.0, st.unit_load(15.7, 0.0296), 25.0),
+        st.unit_load(15.7, 0.0296, pressure),
+        15.0,
+    )
+    assert sag_dialog.tension() == pytest.approx(expected_h)
+    assert dialog.tension_from_sag_tension(sag_dialog)
+    assert float(dialog.table.item(row, 3).text()) == pytest.approx(expected_h / 1000.0)
     loads = dialog.loads()
     wires = dialog.wires()
     expected = mop74.attachment_loads_kn(wires, dialog.weather(), heights)

@@ -10,7 +10,9 @@ collects the numbers. SI, whatever the project's units: the load tree is in kN.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
+from typing import Any
 
 from PySide6.QtWidgets import (
     QComboBox,
@@ -19,6 +21,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QLabel,
     QLineEdit,
+    QPushButton,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -92,6 +95,15 @@ class ConductorLoadsDialog(QDialog):
             item = QTableWidgetItem(name)
             self.table.setItem(row, 0, item)
         layout.addWidget(self.table, 1)
+        self.sag_tension = QPushButton(tr("Tension From Sag-Tension…"))
+        self.sag_tension.setToolTip(
+            tr(
+                "The selected row's tension H in this weather, from a known state of the wire "
+                "(ruling span, EA, α; MOP 74 Sec. 4.4)."
+            )
+        )
+        self.sag_tension.clicked.connect(lambda: self.tension_from_sag_tension())
+        layout.addWidget(self.sag_tension)
         self._summary = QLabel()
         self._summary.setWordWrap(True)
         layout.addWidget(self._summary)
@@ -196,6 +208,42 @@ class ConductorLoadsDialog(QDialog):
                 p=format_number(p),
             )
         )
+
+    def wire_weather(self) -> tuple[float, float]:
+        """``(pressure on the wires with cos² of the yaw, Pa; ice at their height, m)``."""
+        weather = self.weather()
+        rows = [w for w in self.wires() if w.attachment in self._heights]
+        heights = [self._heights[w.attachment] for w in rows] or list(self._heights.values())
+        zh = mop74.wire_height(heights)
+        gw = mop74.gust_wire(zh, weather.wind_span, weather.exposure)
+        p = mop74.pressure(weather.speed, zh, gw, weather.exposure, kzt=weather.kzt)
+        yaw = math.cos(math.radians(weather.yaw)) ** 2
+        ice = mop74.ice_thickness(weather.ice, zh, kzt=weather.kzt) if weather.ice > 0 else 0.0
+        return p * yaw, ice
+
+    def tension_from_sag_tension(self, dialog: Any = None) -> bool:
+        """Fill the current row's tension from :class:`SagTensionDialog` (``dialog`` for tests)."""
+        from opensees_studio.views.dialogs.sag_tension import SagTensionDialog
+
+        row = max(self.table.currentRow(), 0)
+        cells = [self.table.item(row, c) for c in (1, 2)]
+        try:
+            diameter, weight = (float(c.text()) if c is not None else 0.0 for c in cells)
+            pressure, ice = self.wire_weather()
+        except ValueError:
+            self._summary.setText(check_text(tr("Give the row a diameter and a weight first.")))
+            return False
+        if diameter <= 0.0 or weight <= 0.0:
+            self._summary.setText(check_text(tr("Give the row a diameter and a weight first.")))
+            return False
+        if dialog is None:
+            dialog = SagTensionDialog(diameter / 1000.0, weight, pressure, ice, self)
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return False
+        if dialog.tension() <= 0.0:
+            return False
+        self.table.setItem(row, 3, QTableWidgetItem(format_float(dialog.tension() / 1000.0)))
+        return True
 
     def hypothesis_name(self) -> str:
         return self._name.text().strip()
