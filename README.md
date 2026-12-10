@@ -241,6 +241,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   studs, the panel's weight, and the wind on the panel and the posts by ASCE
   7-22 Chapter 29 (Cases A, B and C of Figure 29.3-1, both faces) or RNC-07
   Art. 54 (normal and 45° from each edge), with the combinations of a code.
+- **A stair wizard** (Define → Create Stair): a steel stair, straight or with a
+  U or L landing, its stringers, treads, landing beams and posts, and the stair
+  live load of ASCE 7-22 Table 4.3-1, RNC-07 Tabla 1 or NSCM Tabla 7.1.1 on the
+  plan, with the combinations of the code.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

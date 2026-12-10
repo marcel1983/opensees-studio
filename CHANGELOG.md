@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Stair wizard.** Define → Create Stair builds a steel stair, straight, U or
+  L with a landing on posts or pinned to the building: two stringers per
+  flight with a welded tread at every step, the finishes and the live load of
+  the code on the plan (ASCE 7-22 Table 4.3-1 100 psf, or 40 psf in a dwelling;
+  RNC-07 Tabla 1 and NSCM Tabla 7.1.1 500 kg/m²) and its combinations. The tread
+  and handrail loads of the code are listed for their local checks. The project
+  switches to the new **Stair** workspace. Example `examples/stair_u.osmodel`.
+
 - **Sign wizard.** Define → Create Sign builds a sign or billboard on one or
   two posts: the rails and studs of the panel, its weight, and the wind cases
   of ASCE 7-22 Chapter 29 (Cases A, B and C of Figure 29.3-1, openings under

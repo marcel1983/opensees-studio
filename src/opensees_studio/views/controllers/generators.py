@@ -484,6 +484,65 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_stair(self) -> None:
+        """Define → Create Stair: a steel stair, straight or with a landing, one undo step.
+
+        The plan is ``core.stairs.plan_stair`` and goes in through
+        ``commands.generated.insert_generated``; this only asks and reports.
+        """
+        from opensees_studio.core.stairs import plan_stair
+        from opensees_studio.core.stairs.plan import STAIR_GROUPS
+        from opensees_studio.views.dialogs.stair_wizard import StairWizard
+
+        project = self._vm.project
+        if project is None:
+            QMessageBox.information(self._window, "Stair", "Open or create a project first.")
+            return
+        if (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Stair",
+                tr(
+                    "A stair needs a 3D frame model (ndm = 3, ndf = 6); this project "
+                    "is ndm = {ndm}, ndf = {ndf}."
+                ).format(ndm=project.ndm, ndf=project.ndf),
+            )
+            return
+        group_names = {key: tr(name) for key, name in STAIR_GROUPS.items()}
+        wizard = StairWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=lambda spec, sections, loads: plan_stair(
+                project, spec, sections=sections, loads=loads, group_names=group_names
+            ),
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = plan_stair(
+                project,
+                wizard.spec(),
+                sections=wizard.section_choice(),
+                loads=wizard.loads(),
+                group_names=group_names,
+            )
+            insert_generated(self._vm, plan.model, text="Create stair")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the stair", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Stair: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        if model.sections:
+            self._shell.log("Sections created: " + ", ".join(s.name for s in model.sections) + ".")
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

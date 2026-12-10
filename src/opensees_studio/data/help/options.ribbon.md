@@ -48,6 +48,7 @@ contextual tab right after **Home**, with what one kind of structure needs:
   checks, and the report.
 - **Sign** - the Sign Wizard, cases and combinations, run, the steel design
   basis, check, ratios and auto select, and the report.
+- **Stair** - the same for the Stair Wizard.
 
 A wizard sets the workspace when it creates the model (one undo step with the
 model), and the project saves it. The general tabs and the menus never change:
