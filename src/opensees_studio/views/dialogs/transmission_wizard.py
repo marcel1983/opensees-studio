@@ -22,6 +22,7 @@ from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
     QFormLayout,
     QHBoxLayout,
     QLabel,
@@ -48,6 +49,7 @@ from opensees_studio.core.towers.transmission import (
     ARM_COLOURS,
     ARM_GROUPS,
     DEFAULT_ARM_SHAPES,
+    ENVELOPE,
     WIND_CODES,
     CrossArm,
     LoadHypothesis,
@@ -57,7 +59,7 @@ from opensees_studio.core.towers.transmission import (
     WireLoad,
     plan_transmission_tower,
 )
-from opensees_studio.core.units import UnitSystem
+from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.core.wind import ASCE7_EXPOSURES, RNC07_ROUGHNESS, RNC07_TOPOGRAPHY
 from opensees_studio.views.dialogs.parametric_wizard import (
     CompletablePage,
@@ -343,9 +345,21 @@ class TransmissionTowerWizard(ParametricWizard):
         )
         fill = QPushButton("Fill Wire Rows")
         fill.clicked.connect(self.fill_wire_rows)
+        conductors = QPushButton("From Conductors (MOP 74)…")
+        conductors.setToolTip(
+            tr(
+                "Compute one hypothesis's wire loads from the conductors, the spans and the "
+                "wind (ASCE MOP 74, factor 1.0)."
+            )
+        )
+        conductors.clicked.connect(self.open_conductor_loads)
         layout.addWidget(self._hypotheses, 1)
         layout.addWidget(self._wires, 2)
-        layout.addWidget(fill)
+        buttons = QHBoxLayout()
+        buttons.addWidget(fill)
+        buttons.addWidget(conductors)
+        buttons.addStretch(1)
+        layout.addLayout(buttons)
         self._load_summary = QLabel()
         layout.addWidget(closing_note(self._load_summary))
         self._hypotheses.changed.connect(self._refresh_loads)
@@ -356,14 +370,19 @@ class TransmissionTowerWizard(ParametricWizard):
         page = CompletablePage()
         page.complete_check = lambda: not self._plan_error
         page.setTitle("Wind on the steel")
-        page.setSubTitle("ASCE 7-22 29.4 (trussed towers) or RNC-07 Art. 54 Caso III (lattices).")
+        page.setSubTitle(
+            "ASCE 7-22 29.4 (trussed towers), ASCE MOP 74 2.1, the larger of the two, or "
+            "RNC-07 Art. 54 Caso III (lattices)."
+        )
         layout = QVBoxLayout(page)
         form = QFormLayout()
         self._code = QComboBox()
         self._code.addItems(WIND_CODES)
+        self._code.setCurrentText(ENVELOPE)
         self._speed = number_field(45.0, minimum=0.0, maximum=150.0, step=1.0, suffix="m/s")
         self._speed.setToolTip(
-            "ASCE 7-22: basic wind speed V. RNC-07: regional speed VR (Tabla 5)."
+            "ASCE 7-22: basic wind speed V. MOP 74: 3-second gust of the return period "
+            "(100 years). RNC-07: regional speed VR (Tabla 5)."
         )
         self._exposure = QComboBox()
         self._exposure.addItems(list(ASCE7_EXPOSURES))
@@ -380,8 +399,8 @@ class TransmissionTowerWizard(ParametricWizard):
         self._no_wind = QCheckBox("No wind on the steel")
         form.addRow("Code:", self._code)
         form.addRow("Wind speed:", self._speed)
-        form.addRow("Exposure (ASCE 7):", self._exposure)
-        form.addRow("Kzt (ASCE 7):", self._kzt)
+        form.addRow("Exposure (ASCE 7, MOP 74):", self._exposure)
+        form.addRow("Kzt (ASCE 7, MOP 74):", self._kzt)
         form.addRow("Site elevation (ASCE 7):", self._elevation)
         form.addRow("Roughness (RNC-07):", self._roughness)
         form.addRow("Topography (RNC-07):", self._topography)
@@ -418,10 +437,17 @@ class TransmissionTowerWizard(ParametricWizard):
             self._arm_summary.setText(check_text(self._error))
             self._preview.set_plan(None)
             self._attachments: list[str] = []
+            self._heights: dict[str, float] = {}
         else:
             self._error = ""
             self._preview.set_plan(plan)
             self._attachments = list(plan.attachments)
+            metres = length_scale(self._units, UnitSystem.SI_M_N)
+            z = {n.id: n.coords[2] for n in plan.model.nodes}
+            base = spec.origin[2]
+            self._heights = {
+                name: (z[joint] - base) * metres for name, joint in plan.attachments.items()
+            }
             levels = spec.levels()
             self._body_summary.setText(
                 tr("{nodes} joints, {elements} members; levels at {levels} {unit}.").format(
@@ -445,6 +471,27 @@ class TransmissionTowerWizard(ParametricWizard):
             for name in getattr(self, "_attachments", []):
                 if row[0] and (row[0], name) not in have:
                     self._wires.add((row[0], name, "0", "0", "0"))
+
+    def open_conductor_loads(self) -> None:
+        from opensees_studio.views.dialogs.conductor_loads import ConductorLoadsDialog
+
+        dialog = ConductorLoadsDialog(getattr(self, "_heights", {}), self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.apply_conductor_loads(dialog.hypothesis_name(), dialog.azimuth(), dialog.loads())
+
+    def apply_conductor_loads(
+        self, name: str, azimuth: str, loads: Mapping[str, tuple[float, float, float]]
+    ) -> None:
+        """Replace hypothesis ``name`` and its wire rows with ``loads`` (kN, factor 1.0)."""
+        hypotheses = [r for r in self._hypotheses.rows() if r[0] != name]
+        wires = [r for r in self._wires.rows() if r[0] != name]
+        hypotheses.append([name, azimuth, "1", "1"])
+        for attachment, (v, t, ell) in loads.items():
+            wires.append([name, attachment, format_float(v), format_float(t), format_float(ell)])
+        for table, rows in ((self._hypotheses, hypotheses), (self._wires, wires)):
+            table.clear_rows()
+            for row in rows:
+                table.add(row)
 
     def _refresh_loads(self, *_args: object) -> None:
         if not hasattr(self, "_load_summary"):
