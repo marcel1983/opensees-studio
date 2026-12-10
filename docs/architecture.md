@@ -135,7 +135,8 @@ wind of `core.towers.tia_wind`, and `core.towers.monopole.plan_monopole` for pol
 `core.towers.guyed.plan_guyed` for guyed masts;
 `core.tanks.elevated.plan_elevated_tank` for cross-braced elevated water tanks,
 with the loads and allowable stresses of AWWA D100-21 in
-`core.tanks.awwa_d100`), and what the project gains
+`core.tanks.awwa_d100`; a ground-supported flat-bottom tank is no model but
+the calculator `core.tanks.ground.ground_tank_report`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,

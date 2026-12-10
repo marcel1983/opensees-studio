@@ -2,7 +2,7 @@
 title: Design → Tank Members (AWWA D100-21)
 group: Design
 summary: AWWA D100-21 allowable stress check of the columns, struts and rods of an elevated tank.
-see_also: define.elevated_tank, design.steel_check, define.load_combinations
+see_also: define.elevated_tank, design.ground_tank, design.steel_check, define.load_combinations
 order: 513
 ---
 

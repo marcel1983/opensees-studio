@@ -265,7 +265,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **An elevated tank wizard** (Define → Create Elevated Tank): a steel water
   tank on columns braced by tension-only rods, with the water, the wind and the
   earthquake of AWWA D100-21 and its combinations, and Design → Tank Members
-  to check its columns, struts and rods.
+  to check its columns, struts and rods. Design → Ground Tank is the AWWA
+  D100-21 calculator of a flat-bottom tank on the ground (shell courses, wind,
+  earthquake of Sec. 13.5, anchorage, freeboard).
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

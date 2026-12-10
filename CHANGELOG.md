@@ -25,6 +25,13 @@ refused instead of silently downgraded).
   FL Kj`, `FL` the lesser of the structural one and the shell's by Method 1,
   the weight of a pinned strut at mid-span, `KL/r` 120 or 175) and rods (Table
   5), the one-third increase for wind and earthquake combinations.
+- **Design → Ground Tank (AWWA D100-21).** A calculator for a ground-supported
+  flat-bottom steel water tank: thickness of every shell course (Eq 3-37,
+  Table 12), wind overturning and anchor uplift, the impulsive and convective
+  earthquake of Sec. 13.5 (`Ms`, `Vf`, the overturning ratio `J` with the
+  bottom annulus, shell compression with the pressure increase, hydrodynamic
+  hoop stress per course), sliding, freeboard (Table 25) and anchors. The
+  equations are in `core.tanks.ground`.
 
 - **Pattern loads on towers (TIA-222-H 3.7).** A tick on the Wind page of the
   telecom tower and guyed mast wizards adds, per direction, wind cases with
