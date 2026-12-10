@@ -64,7 +64,22 @@ When footings were designed (Design → Footings, Design → Combined Footings):
 - **S-602 Cuadro de zapatas**: mark, count, L x B x h, pedestal, bottom and top
   bars, f'c, fy, bottom level and the allowable soil pressure of the design.
 
-Base plate and connection details come in a later version.
+When base plates (Design → Base Plates) or shear tabs (Design → Connections)
+were designed, detail sheets follow the footing details, four details each:
+
+- **Placa base PB-k**: plan (plate `N` along the column depth by `B`, the
+  column's outline when it is an AISC I-shape or HSS, the rods in the rows the
+  check uses) and section (plate, column, rods with their embedment), with
+  `PL tp x B x N` and the rods' count, diameter, grade and embedment. The
+  plate-to-column weld, the grout, the plate holes and the rods' projection are
+  not designed in the program and read POR DEFINIR.
+- **Conexión de corte PC-k**: elevation of the tab on the support face with
+  its bolts (standard holes, as the check assumes), the dimensions `Lev`, `s`,
+  `a`, `Leh` and the AWS A2.4 fillet weld symbol on both sides with its size
+  and electrode. The joint type (snug-tight or pretensioned) reads POR DEFINIR.
+
+Equal designs share a mark; the details list where each one goes (joints `N`,
+beam ends `B (i)` / `B (j)`).
 
 # POR DEFINIR
 A value the model or a calculation does not give is never invented: it reads
