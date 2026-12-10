@@ -27,6 +27,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     _design("tank_check", "Tan&k Members (AWWA D100-21)…"),
     _design("ground_tank", "&Ground Tank (AWWA D100-21)…"),
     _design("bridge_live_load", "Bridge &Live Load (AASHTO LRFD)…"),
+    _design("bridge_check", "Brid&ge Members (AASHTO LRFD)…"),
     # Connections.
     _design("joint_connections", "Connections by &Joint…"),
     _design("base_plates", "Base &Plates (Column Bases)…"),

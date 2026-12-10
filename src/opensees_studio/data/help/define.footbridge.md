@@ -2,7 +2,7 @@
 title: Define → Create Pedestrian Bridge
 group: Define
 summary: A steel half-through truss for pedestrians with the loads and wind of the AASHTO Guide Specifications for Pedestrian Bridges.
-see_also: define.truss_bridge, design.bridge_live_load, display.influence_line, options.ribbon
+see_also: define.truss_bridge, design.bridge_live_load, design.bridge_check, display.influence_line, options.ribbon
 order: 951
 ---
 

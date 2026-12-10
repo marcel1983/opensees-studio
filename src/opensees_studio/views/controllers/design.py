@@ -412,6 +412,19 @@ class DesignController(QObject):
                 f"{report.lanes} design lane(s)."
             )
 
+    def bridge_check(self) -> None:
+        """Design → Bridge Members: AASHTO LRFD 6.8 and 6.9 over this session's results."""
+        from opensees_studio.views.dialogs.bridge_check import BridgeCheckDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = BridgeCheckDialog(project, self._results(), self._window)
+        dialog.exec()
+        self._shell.log(f"Bridge member check (AASHTO LRFD): {dialog.summary_text()}.")
+        if dialog.select_failing_requested:
+            self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
     def ground_tank(self) -> None:
         """Design → Ground Tank: the AWWA D100-21 calculator of a flat-bottom tank."""
         from opensees_studio.views.dialogs.ground_tank import GroundTankDialog

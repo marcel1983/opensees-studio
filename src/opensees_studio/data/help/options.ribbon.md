@@ -54,8 +54,9 @@ contextual tab right after **Home**, with what one kind of structure needs:
 - **Tank** - the same for the Elevated Tank wizard (AWWA D100-21), plus the
   AWWA D100 tank member check and the ground tank calculator.
 - **Bridge** - the same for the Truss Bridge and Pedestrian Bridge wizards (AASHTO), plus Design →
-  Bridge Live Load (the HL-93 lanes on every member) and Display → Influence
-  Line for the HL-93 live load.
+  Bridge Live Load (the HL-93 lanes on every member), Display → Influence
+  Line for the HL-93 live load and Design → Bridge Members (AASHTO LRFD 6.8 and
+  6.9).
 
 A wizard sets the workspace when it creates the model (one undo step with the
 model), and the project saves it. The general tabs and the menus never change:
