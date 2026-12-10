@@ -68,6 +68,18 @@ refused instead of silently downgraded).
   the general tabs never change, and the choice leaves results current. First
   piece of the common base for the steel-structure wizards.
 
+### Changed
+
+- **Results changed: skewed pinned members.** A member pinned at an end
+  (M2 and M3 released, torsion kept) whose axis is skewed to the global axes
+  is released inside its element when the element can do it exactly
+  (`elasticBeamColumn`, elastic section without shear areas, only full-length
+  uniform loads), instead of hanging off a hidden node held by a penalty
+  spring. The telecom tower's sections have no shear areas now, so its braces
+  take that route: the legs' spin was held only by those springs (condition
+  number 1e11) and the tower's results differed between processors in the
+  fifth digit. `tower_lattice_30m` moves by up to 0.1 % (`docs/results-changes.md`).
+
 ## [0.0.89] - 2026-12-09
 
 ### Fixed

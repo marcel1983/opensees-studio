@@ -190,6 +190,9 @@ def _sections(
             continue
         name = DEFAULT_TOWER_SHAPES[kind]
         if name not in created:
+            # No shear areas: slender lattice members (openXtorre's frame is Euler-Bernoulli
+            # too), and the pinned braces then release their ends inside the element,
+            # exactly, instead of by penalty springs that leave the legs' spin ill-conditioned.
             section = shape_to_elastic_section(
                 get_shape(name),
                 elastic_modulus=e,
@@ -197,7 +200,7 @@ def _sections(
                 section_id=scratch.next_section_id(),
                 units=units,
                 ndm=project.ndm,
-                with_shear_areas=True,
+                with_shear_areas=False,
             )
             if material is not None:
                 section = linked(section, material, units)
