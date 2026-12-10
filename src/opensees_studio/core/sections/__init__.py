@@ -117,8 +117,28 @@ class TubeShape(BaseModel):
     t: PositiveFloat = Field(..., description="Wall thickness.")
 
 
+class PolygonShape(BaseModel):
+    """Hollow regular polygon (a monopole's shaft): ``sides`` flat faces ``d`` apart, wall ``t``.
+
+    A flat faces local +y; ``d`` is measured between the outer faces of two
+    opposite flats.
+    """
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+    kind: Literal["polygon"] = "polygon"
+    sides: int = Field(..., ge=6, le=32, description="Number of flat faces.")
+    d: PositiveFloat = Field(..., description="Outer width across the flats.")
+    t: PositiveFloat = Field(..., description="Wall thickness (< d/2).")
+
+    @property
+    def circumradius(self) -> float:
+        """Distance from the centre to an outer corner."""
+        return self.d / 2.0 / math.cos(math.pi / self.sides)
+
+
 SectionShape = Annotated[
     PipeShape
+    | PolygonShape
     | AngleShape
     | RectShape
     | WideFlangeShape

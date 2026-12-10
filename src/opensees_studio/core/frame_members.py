@@ -35,6 +35,7 @@ from opensees_studio.core.sections import (
     ElasticSection,
     FiberSection,
     PipeShape,
+    PolygonShape,
     RectangularPatch,
     RectShape,
     SectionAggregator,
@@ -102,6 +103,8 @@ def section_extents(project: Project, section_id: int) -> SectionExtents | None:
         shape = section.shape
         if isinstance(shape, PipeShape):
             return _symmetric(shape.od, shape.od)
+        if isinstance(shape, PolygonShape):
+            return _symmetric(2.0 * shape.circumradius, 2.0 * shape.circumradius)
         if shape is not None:
             # The hint stands with its depth along local z (a 3D beam); a 2D frame bends in
             # the x-y plane, so there the depth lies along local y.

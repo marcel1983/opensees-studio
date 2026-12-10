@@ -1,4 +1,9 @@
-"""TIA-222-H chapter 4 check of the members of a lattice tower.
+"""TIA-222-H chapter 4 check of the members of a lattice tower and of a monopole.
+
+A monopole's shaft (the ``Pole`` group) is checked by the interaction of 4.8.2,
+``Pu/φPn + Mu/φMn + (Vu/φVn + Tu/φTn)²``, with the strengths of
+:func:`opensees_studio.core.design.tia222.pole_strength`, at each end of each
+member, ``Mu`` and ``Vu`` the resultants of both local axes.
 
 Each member is checked axially, as the tower's members are designed: a leg with
 ``K = 1`` (``KL/r = L/r``, table 4-3), a diagonal or a horizontal with the
@@ -22,7 +27,7 @@ formulas are dimensionally consistent. Pure: no Qt, no OpenSees.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from opensees_studio.core.design import tia222
@@ -30,6 +35,7 @@ from opensees_studio.core.number_format import format_number
 
 #: Member roles, keyed by the start of a group's name (the tower wizard's groups).
 ROLE_PREFIXES: dict[str, str] = {
+    "Pole": "pole",
     "Legs": "leg",
     "Diagonals": "diagonal",
     "Horizontals": "horizontal",
@@ -181,23 +187,106 @@ def check_member(
     )
 
 
+@dataclass(frozen=True)
+class PoleShape:
+    """A monopole shaft: ``sides`` 0 for a round tube, ``d`` across the flats or outer diameter."""
+
+    sides: int
+    d: float
+    t: float
+
+
+def pole_shape(section: Any) -> PoleShape:
+    """The shaft of a pipe or regular-polygon section."""
+    shape = getattr(section, "shape", None)
+    kind = getattr(shape, "kind", None)
+    if kind == "pipe":
+        return PoleShape(0, float(shape.od), float(shape.t))  # type: ignore[union-attr]
+    if kind == "polygon":
+        return PoleShape(int(shape.sides), float(shape.d), float(shape.t))  # type: ignore[union-attr]
+    name = getattr(section, "name", "") or f"#{getattr(section, 'id', '?')}"
+    raise TowerCheckError(f"Section {name} is not a round or polygonal tube: not a pole shaft.")
+
+
+@dataclass(frozen=True)
+class PoleForces:
+    """Forces at one end of a pole member in one load set (magnitudes, compression positive)."""
+
+    axial: float
+    moment: float
+    shear: float
+    torque: float
+    load_set: str
+
+
+@dataclass(frozen=True)
+class PoleCheck:
+    """The governing interaction of 4.8.2 of one pole member."""
+
+    element_id: int
+    section: str
+    shape: PoleShape
+    strength: tia222.PoleStrength
+    forces: PoleForces
+
+    @property
+    def ratio(self) -> float:
+        f = self.forces
+        return tia222.pole_interaction(f.axial, f.moment, f.shear, f.torque, self.strength)
+
+    @property
+    def ok(self) -> bool:
+        return self.ratio <= 1.0 + 1e-9
+
+
+def check_pole(
+    element_id: int,
+    section_name: str,
+    shape: PoleShape,
+    fy: float,
+    e: float,
+    pole_height: float,
+    forces: list[PoleForces],
+) -> PoleCheck | None:
+    """The end and load set with the largest 4.8.2 interaction; None without forces."""
+    if not forces:
+        return None
+    strength = tia222.pole_strength(shape.sides, shape.d, shape.t, fy, pole_height, e)
+    worst = max(
+        forces,
+        key=lambda f: tia222.pole_interaction(f.axial, f.moment, f.shear, f.torque, strength),
+    )
+    return PoleCheck(element_id, section_name, shape, strength, worst)
+
+
 @dataclass
 class TowerCheckReport:
     members: list[MemberCheck]
     notes: list[str]
+    poles: list[PoleCheck] = field(default_factory=list)
 
     @property
-    def failing(self) -> list[MemberCheck]:
-        return [m for m in self.members if not m.ok]
+    def all_checks(self) -> list[MemberCheck | PoleCheck]:
+        checks: list[MemberCheck | PoleCheck] = [*self.members]
+        checks.extend(self.poles)
+        return checks
+
+    @property
+    def failing(self) -> list[MemberCheck | PoleCheck]:
+        return [m for m in self.all_checks if not m.ok]
 
     @property
     def max_ratio(self) -> float:
-        return max((m.ratio for m in self.members), default=0.0)
+        return max((m.ratio for m in self.all_checks), default=0.0)
+
+    @property
+    def checked(self) -> int:
+        return len(self.members) + len(self.poles)
 
     def summary(self) -> str:
-        if not self.members:
+        if not self.checked:
             return "no tower member checked"
         return (
-            f"{len(self.members)} members, {len(self.failing)} failing, "
+            f"{self.checked} members, {len(self.failing)} failing, "
             f"largest ratio {format_number(self.max_ratio)}"
         )

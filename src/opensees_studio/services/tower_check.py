@@ -1,7 +1,7 @@
 """Design → Tower Member Check: TIA-222-H chapter 4 over the combinations' results.
 
-The members are those of the groups the tower wizard writes (``Legs …``,
-``Diagonals …``, ``Horizontals …``); the demands are the largest compression and
+The members are those of the groups the tower and monopole wizards write
+(``Legs …``, ``Diagonals …``, ``Horizontals …``, ``Pole``); the demands are the largest compression and
 tension of each over every combination that the stored case results can
 evaluate (each static case on its own when the project has no combinations).
 The check itself is :mod:`opensees_studio.core.towers.check`. No Qt.
@@ -22,10 +22,14 @@ from opensees_studio.core.towers.check import (
     ROLE_PREFIXES,
     MemberCheck,
     MemberDemand,
+    PoleCheck,
+    PoleForces,
     TowerCheckError,
     TowerCheckReport,
     check_member,
+    check_pole,
     member_shape,
+    pole_shape,
 )
 from opensees_studio.services.combination import MissingCaseResultsError, combine_results
 from opensees_studio.services.member_steel import default_fy
@@ -33,7 +37,7 @@ from opensees_studio.services.results import StaticResults
 
 
 def tower_roles(project: Project) -> dict[int, str]:
-    """Element id -> ``leg``, ``diagonal`` or ``horizontal``, from the groups' names."""
+    """Element id -> ``pole``, ``leg``, ``diagonal`` or ``horizontal``, from the groups' names."""
     roles: dict[int, str] = {}
     for group in project.groups:
         role = next(
@@ -88,7 +92,10 @@ def load_sets(
     """``(name, internal element forces)`` per bound of each combination; notes."""
     sets: list[tuple[str, dict[int, np.ndarray]]] = []
     notes: list[str] = []
-    for combo in project.combinations:
+    # An envelope only repeats its members, bounding each force on its own: it is
+    # read only when it is all there is.
+    plain = [c for c in project.combinations if c.combination_type != "Envelope"]
+    for combo in plain or project.combinations:
         try:
             combined = combine_results(project, combo.id, case_results)
         except MissingCaseResultsError:
@@ -126,6 +133,59 @@ def member_demands(
     return demands
 
 
+def pole_forces(eid: int, sets: list[tuple[str, dict[int, np.ndarray]]]) -> list[PoleForces]:
+    """Forces at both ends of pole member ``eid`` in every load set."""
+    out: list[PoleForces] = []
+    for name, forces in sets:
+        if eid not in forces:
+            continue
+        arr = np.asarray(forces[eid], dtype=float)
+        row = arr[-1] if arr.ndim > 1 else arr
+        half = row.size // 2
+        if half < 6:
+            continue
+        for end in (row[:half], row[half:]):
+            n, vy, vz, t, my, mz = (float(v) for v in end[:6])
+            out.append(PoleForces(n, math.hypot(my, mz), math.hypot(vy, vz), abs(t), name))
+    return out
+
+
+def _pole_checks(
+    project: Project,
+    pole_ids: list[int],
+    sets: list[tuple[str, dict[int, np.ndarray]]],
+    fy_of: Any,
+    skipped: list[str],
+) -> list[PoleCheck]:
+    elements = {e.id: e for e in project.elements}
+    sections = {s.id: s for s in project.sections if isinstance(s, ElasticSection)}
+    nodes = {n.id: n for n in project.nodes}
+    heights = [nodes[n].coords[2] for eid in pole_ids for n in elements[eid].nodes]
+    height = max(heights) - min(heights) if heights else 0.0
+    checks: list[PoleCheck] = []
+    for eid in sorted(pole_ids):
+        section = sections.get(getattr(elements[eid], "section_id", -1))
+        if section is None:
+            continue
+        try:
+            shape = pole_shape(section)
+        except TowerCheckError as exc:
+            skipped.append(str(exc))
+            continue
+        check = check_pole(
+            eid,
+            section.name or f"#{section.id}",
+            shape,
+            fy_of(section),
+            float(section.E),
+            height,
+            pole_forces(eid, sets),
+        )
+        if check is not None:
+            checks.append(check)
+    return checks
+
+
 def tower_check(
     project: Project, case_results: Mapping[int, Any], *, multi_bolt: bool = False
 ) -> TowerCheckReport:
@@ -134,13 +194,15 @@ def tower_check(
     notes: list[str] = []
     if not roles:
         return TowerCheckReport(
-            [], ["No Legs, Diagonals or Horizontals group: create the tower with its wizard."]
+            [], ["No Pole, Legs, Diagonals or Horizontals group: create the tower with its wizard."]
         )
     sets, combo_notes = load_sets(project, case_results)
     notes.extend(combo_notes)
     if not sets:
         notes.append("No results to check: run the analysis cases first.")
         return TowerCheckReport([], notes)
+    poles = [eid for eid, role in roles.items() if role == "pole"]
+    roles = {eid: role for eid, role in roles.items() if role != "pole"}
     crossings = crossing_joints(project, roles)
     demands = member_demands(roles, sets)
     nodes = {n.id: n for n in project.nodes}
@@ -151,6 +213,11 @@ def tower_check(
     project_fy = design_fy if design_fy is not None else default_fy(project.meta.units)
     checks: list[MemberCheck] = []
     skipped: list[str] = []
+
+    def fy_of(section: Any) -> float:
+        material = materials.get(getattr(section, "material_id", -1))
+        return float(getattr(material, "Fy", None) or project_fy)
+
     for eid, role in sorted(roles.items()):
         el = elements.get(eid)
         section = sections.get(getattr(el, "section_id", -1))
@@ -161,8 +228,7 @@ def tower_check(
         except TowerCheckError as exc:
             skipped.append(str(exc))
             continue
-        material = materials.get(getattr(section, "material_id", -1))
-        fy = float(getattr(material, "Fy", None) or project_fy)
+        fy = fy_of(section)
         a, b = (nodes[n].coords for n in el.nodes)
         length = math.dist(a, b)
         checks.append(
@@ -179,5 +245,6 @@ def tower_check(
                 multi_bolt=multi_bolt,
             )
         )
+    pole_checks = _pole_checks(project, poles, sets, fy_of, skipped)
     notes.extend(dict.fromkeys(skipped))
-    return TowerCheckReport(checks, notes)
+    return TowerCheckReport(checks, notes, pole_checks)

@@ -2,7 +2,7 @@
 title: Define → Create Monopole
 group: Define
 summary: A tapered round or polygonal steel pole: shafts, antennas, TIA-222-H wind and P-Delta combinations.
-see_also: define.tower, define.load_combinations, analyze.run
+see_also: define.tower, design.tower_check, define.load_combinations, analyze.run
 order: 946
 ---
 
@@ -26,6 +26,8 @@ The wizard needs a 3D frame model (ndm = 3, ndf = 6).
   has an elastic section at its mid-height: `A = n s t`,
   `I = n t (a² s + s³/12)/2` with the mid-wall apothem `a = (d − t)/2` and side
   `s = 2a tan(π/n)`, or a tube when round, made of the project's default steel.
+  The section keeps its shape (a regular polygon or a pipe), which the 3D view
+  draws and Design → Tower Members checks.
 
 # Appurtenances
 The same table as the telecom tower: elevation, count, EPA facing the wind and
@@ -48,7 +50,8 @@ TIA-222-H 2.3.2: `1.2 D + 1.0 W` and `0.9 D + 1.0 W` per direction, `1.0 D +
 so the second-order effects TIA-222-H asks for are in every result; the
 combinations read those cases.
 
-Not generated yet: ice, the earthquake of TIA-222-H 2.7, the strength of the
-pole (TIA-222-H 4.8; the steel check does not check these sections, which are
-not AISC shapes), flanges and slip joints, and the twist limits of the
-antennas.
+The strength of the shaft (TIA-222-H 4.8.2) is Design → Tower Members; the
+steel frame check does not check these sections, which are not AISC shapes.
+
+Not generated yet: ice, the earthquake of TIA-222-H 2.7, flanges and slip
+joints, and the twist limits of the antennas.

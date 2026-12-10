@@ -51,3 +51,30 @@ def test_the_check_reads_every_combination() -> None:
         total = [t + term.factor * v for t, v in zip(total, ends, strict=True)]
     assert leg.compression == pytest.approx(-min(total), rel=1e-9)
     assert leg.compression > 0.0 and leg.compression_strength > 0.0
+
+
+def test_a_monopole_shaft_is_checked_by_4_8_2() -> None:
+    from opensees_studio.core.towers.monopole import MonopoleSpec, PoleSegment, plan_monopole
+
+    spec = MonopoleSpec(
+        segments=(
+            PoleSegment(12.0, 0.9, 0.7, 0.008, 0.0),
+            PoleSegment(10.0, 0.72, 0.5, 0.006, 1.2),
+        ),
+        sides=12,
+    )
+    project = Project()
+    plan = plan_monopole(
+        project, spec, loads=TowerLoads(wind=TowerWind(speed=45.0, service_speed=None))
+    )
+    plan.model.apply(project)
+    results = {case.id: OpenSeesRunner(project).run(case) for case in project.analyses}
+    report = tower_check(project, results)
+    assert not report.members and report.poles
+    worst = max(report.poles, key=lambda p: p.ratio)
+    # The base member governs, with a combination's own P-Delta case.
+    assert worst.element_id == min(p.element_id for p in report.poles)
+    f, s = worst.forces, worst.strength
+    assert worst.ratio == pytest.approx(
+        f.axial / s.axial + f.moment / s.flexure + (f.shear / s.shear + f.torque / s.torsion) ** 2
+    )

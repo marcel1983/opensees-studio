@@ -3004,7 +3004,6 @@
  "A tapered round or polygonal steel pole from its shafts, with antennas and feed lines, the wind of TIA-222-H and its combinations solved with P-Delta.": "Un poste de acero ahusado, redondo o poligonal, a partir de sus tramos, con antenas y líneas de alimentación, el viento de TIA-222-H y sus combinaciones resueltas con P-Delta.",
  "Monopole": "Monopolo",
  "Tower Members (TIA-222-H)": "Miembros de torre (TIA-222-H)",
- "Axial check of the legs, diagonals and horizontals of the tower's groups (TIA-222-H chapter 4) over every load combination with results.": "Verificación axial de las patas, diagonales y horizontales de los grupos de la torre (TIA-222-H capítulo 4) en cada combinación de cargas con resultados.",
  "Brace ends with two or more bolts": "Extremos de arriostramiento con dos o más pernos",
  "{n} members checked, {failing} failing, largest ratio {ratio}.": "{n} miembros verificados, {failing} no cumplen, ratio máximo {ratio}.",
  "Select Failing Members": "Seleccionar miembros que no cumplen",
@@ -3015,6 +3014,7 @@
  "Pu (compression)": "Pu (compresión)",
  "Tu (tension)": "Tu (tracción)",
  "Over the limit": "Por encima del límite",
- "No Legs, Diagonals or Horizontals group: create the tower with its wizard.": "No hay grupos Legs, Diagonals ni Horizontals: cree la torre con su asistente.",
- "No results to check: run the analysis cases first.": "No hay resultados que verificar: ejecute primero los casos de análisis."
+ "No results to check: run the analysis cases first.": "No hay resultados que verificar: ejecute primero los casos de análisis.",
+ "Axial check of the legs, diagonals and horizontals of the tower's groups, and the 4.8.2 interaction of a monopole's shaft (TIA-222-H chapter 4), over every load combination with results.": "Verificación axial de las patas, diagonales y horizontales de los grupos de la torre, y la interacción 4.8.2 del fuste de un monopolo (TIA-222-H capítulo 4), en cada combinación de cargas con resultados.",
+ "No Pole, Legs, Diagonals or Horizontals group: create the tower with its wizard.": "No hay grupos Pole, Legs, Diagonals ni Horizontals: cree la torre con su asistente."
 }

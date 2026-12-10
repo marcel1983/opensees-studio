@@ -41,6 +41,24 @@ _HEADERS = (
     "Combination",
 )
 
+_POLE_HEADERS = (
+    "Member",
+    "Section",
+    "Sides",
+    "D",
+    "t",
+    "Pu",
+    "φPn",
+    "Mu",
+    "φMn",
+    "Vu",
+    "φVn",
+    "Tu",
+    "φTn",
+    "Ratio",
+    "Combination",
+)
+
 _ROLES = {"leg": "Leg", "diagonal": "Diagonal", "horizontal": "Horizontal"}
 
 _FAIL = QColor("#f8d7da")
@@ -63,8 +81,9 @@ class TowerCheckDialog(QDialog):
         layout = QVBoxLayout(self)
         intro = QLabel(
             tr(
-                "Axial check of the legs, diagonals and horizontals of the tower's groups "
-                "(TIA-222-H chapter 4) over every load combination with results."
+                "Axial check of the legs, diagonals and horizontals of the tower's groups, "
+                "and the 4.8.2 interaction of a monopole's shaft (TIA-222-H chapter 4), "
+                "over every load combination with results."
             )
         )
         intro.setWordWrap(True)
@@ -79,6 +98,10 @@ class TowerCheckDialog(QDialog):
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSortingEnabled(False)
         layout.addWidget(self.table, 1)
+        self.poles = QTableWidget(0, len(_POLE_HEADERS))
+        self.poles.setHorizontalHeaderLabels([tr(h) for h in _POLE_HEADERS])
+        self.poles.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        layout.addWidget(self.poles, 1)
         self.notes = QLabel()
         self.notes.setWordWrap(True)
         layout.addWidget(self.notes)
@@ -105,13 +128,15 @@ class TowerCheckDialog(QDialog):
         self._report = report
         self.summary.setText(
             tr("{n} members checked, {failing} failing, largest ratio {ratio}.").format(
-                n=len(report.members),
+                n=report.checked,
                 failing=len(report.failing),
                 ratio=format_number(report.max_ratio),
             )
         )
         self.notes.setText("\n".join(tr(n) for n in report.notes))
         self.select_failing.setEnabled(bool(report.failing))
+        self._fill_poles(report)
+        self.table.setVisible(bool(report.members) or not report.poles)
         rows = sorted(report.members, key=lambda m: -m.ratio)
         self.table.setRowCount(len(rows))
         for r, m in enumerate(rows):
@@ -141,3 +166,37 @@ class TowerCheckDialog(QDialog):
                         item.setToolTip(tr("Over the limit"))
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
+
+    def _fill_poles(self, report: TowerCheckReport) -> None:
+        self.poles.setVisible(bool(report.poles))
+        rows = sorted(report.poles, key=lambda p: -p.ratio)
+        self.poles.setRowCount(len(rows))
+        for r, pole in enumerate(rows):
+            f, s = pole.forces, pole.strength
+            values = (
+                label_of(self._project, "element", pole.element_id),
+                pole.section,
+                str(pole.shape.sides) if pole.shape.sides else tr("Round"),
+                format_number(pole.shape.d),
+                format_number(pole.shape.t),
+                format_number(max(f.axial, 0.0)),
+                format_number(s.axial),
+                format_number(f.moment),
+                format_number(s.flexure),
+                format_number(f.shear),
+                format_number(s.shear),
+                format_number(f.torque),
+                format_number(s.torsion),
+                format_number(pole.ratio),
+                f.load_set,
+            )
+            for c, text in enumerate(values):
+                item = QTableWidgetItem(text)
+                if 3 <= c <= 13:
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                if not pole.ok:
+                    item.setBackground(_FAIL)
+                self.poles.setItem(r, c, item)
+        self.poles.resizeColumnsToContents()

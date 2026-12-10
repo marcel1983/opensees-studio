@@ -17,6 +17,14 @@ refused instead of silently downgraded).
   bracing (the half of an X, one or several bolts), `φPn` of 4.5.4, `φTn` of the
   gross section and the slenderness limits of 4.4.2, with the governing
   combination; the failing members can be selected. Also on the Tower tab.
+  It checks a monopole's shaft too: the interaction of 4.8.2 at both ends of
+  every member, with the round and polygonal strengths of 4.5.4.1, 4.7 and
+  table 4-8 ported from openXtorre and pinned to its results.
+
+- **Polygonal tube sections.** A section's shape can be a regular polygon
+  (`{"kind": "polygon", "sides", "d", "t"}`, `d` across the flats): the 3D view
+  draws it, and the monopole wizard gives it to its polygonal shafts
+  (`examples/monopole_30m.osmodel` regenerated; its results do not change).
 
 - **Monopole wizard.** Define → Create Monopole builds a tapered steel pole
   (round or 8, 12, 16 or 18 sides) from its shafts and slip-joint laps, cut
