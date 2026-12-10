@@ -53,6 +53,8 @@ contextual tab right after **Home**, with what one kind of structure needs:
   TIA-222-H tower member check.
 - **Tank** - the same for the Elevated Tank wizard (AWWA D100-21), plus the
   AWWA D100 tank member check and the ground tank calculator.
+- **Bridge** - the same for the Truss Bridge wizard (AASHTO LRFD), plus Display →
+  Influence Line for the HL-93 live load.
 
 A wizard sets the workspace when it creates the model (one undo step with the
 model), and the project saves it. The general tabs and the menus never change:

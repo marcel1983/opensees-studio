@@ -737,6 +737,50 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_truss_bridge(self) -> None:
+        """Define → Create Truss Bridge: a steel through-truss road bridge, one undo step."""
+        from opensees_studio.core.bridges.truss import BRIDGE_GROUPS, plan_truss_bridge
+        from opensees_studio.views.dialogs.bridge_wizard import TrussBridgeWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Truss Bridge",
+                tr("A bridge needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in BRIDGE_GROUPS.items()}
+
+        def planner(spec: Any, sections: Any, loads: Any) -> Any:
+            return plan_truss_bridge(
+                project, spec, sections=sections, loads=loads, group_names=names
+            )
+
+        wizard = TrussBridgeWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.section_choice(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create truss bridge")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the truss bridge", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Truss bridge: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

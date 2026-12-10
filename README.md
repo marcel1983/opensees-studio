@@ -268,6 +268,11 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   to check its columns, struts and rods. Design → Ground Tank is the AWWA
   D100-21 calculator of a flat-bottom tank on the ground (shell courses, wind,
   earthquake of Sec. 13.5, anchorage, freeboard).
+- **A truss bridge wizard** (Define → Create Truss Bridge, AASHTO LRFD 9th
+  edition): a simply supported steel through-truss road bridge (Pratt or
+  Warren) with floor beams, stringers, top and bottom bracing and portals, the
+  deck (DC, DW), the Strength III wind of Art. 3.8 and an influence line case
+  per line of stringers for HL-93 on Display → Influence Line.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.
