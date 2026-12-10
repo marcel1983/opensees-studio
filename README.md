@@ -631,7 +631,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   and PDF with National CAD Standard layers and the title block of File →
   Project Information (client, location and checked by included): S-001
   general notes and symbols, a framing plan per storey (S-1xx), an elevation
-  per grid line (S-2xx) and the member schedule with weights (S-601). A value
+  per grid line (S-2xx), the member schedule with weights (S-601) and, when
+  footings were designed, the foundation plan (S-100), footing details (S-5xx)
+  and footing schedule (S-602). A value
   the model does not give reads POR DEFINIR and is listed after the export.
 - **Meshing** — Edit → Mesh: split members into pieces no longer than a target
   size (their section, material and distributed loads follow them), subdivide
