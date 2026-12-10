@@ -2,19 +2,29 @@
 
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 
 import numpy as np
 import pytest
 
+from opensees_studio.core.design import tia222
+from opensees_studio.core.section_outline import hint_regions
+from opensees_studio.core.sections import PolygonShape
+from opensees_studio.core.sections.geometry import section_properties
 from opensees_studio.core.towers.check import (
     MemberDemand,
     MemberShape,
+    PoleForces,
+    PoleShape,
     TowerCheckError,
     check_member,
+    check_pole,
     equal_angle_rz,
     member_shape,
 )
+from opensees_studio.core.towers.monopole import pole_properties
 from opensees_studio.services.tower_check import _axial_tension, member_demands
 
 E = 29000.0  # ksi, inches
@@ -103,3 +113,50 @@ def test_axial_force_signs() -> None:
     demand = member_demands([7], sets)[7]
     assert (demand.compression, demand.compression_by) == (5.0, "A")
     assert (demand.tension, demand.tension_by) == (3.0, "B")
+
+
+# ──────────────────────────── poles ────────────────────────────
+GOLDEN = Path(__file__).resolve().parents[1] / "data" / "tia222_pole_openxtorre.json"
+
+
+def test_pole_strengths_match_openxtorre() -> None:
+    # Written by openXtorre's own resistencias_poste_h (E = 29000 ksi, inches).
+    rows = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert len(rows) == 100
+    for sides, d, t, fy, height, *expected in rows:
+        s = tia222.pole_strength(sides, d, t, fy, height, 29000.0)
+        got = (s.axial, s.flexure, s.shear, s.torsion, s.flexural_yield)
+        assert got == pytest.approx(expected, rel=1e-12), (sides, d, t, fy, height)
+
+
+def test_pole_interaction_of_4_8_2() -> None:
+    s = tia222.PoleStrength(100.0, 200.0, 50.0, 80.0, 1.0)
+    assert tia222.pole_interaction(10.0, -40.0, 5.0, 8.0, s) == pytest.approx(
+        0.1 + 0.2 + (0.1 + 0.1) ** 2
+    )
+    # Tension does not add to the axial term.
+    assert tia222.pole_interaction(-10.0, 0.0, 0.0, 0.0, s) == 0.0
+
+
+def test_a_polygon_outline_has_the_area_of_the_pole() -> None:
+    shape = PolygonShape(sides=12, d=0.9, t=0.008)
+    props = section_properties(hint_regions(shape, 3), plastic=False)
+    area, inertia, _j = pole_properties(12, 0.9, 0.008)
+    assert pytest.approx(area, rel=1e-12) == props.A
+    assert props.Iz == pytest.approx(inertia, rel=1e-3)
+    assert shape.circumradius == pytest.approx(0.45 / math.cos(math.pi / 12))
+
+
+def test_the_governing_end_of_a_pole_member() -> None:
+    shape = PoleShape(12, 30.0, 0.25)
+    forces = [
+        PoleForces(10.0, 500.0, 5.0, 0.0, "A"),
+        PoleForces(10.0, 2000.0, 5.0, 0.0, "B"),
+    ]
+    check = check_pole(1, "P", shape, 65.0, 29000.0, 1200.0, forces)
+    assert check is not None and check.forces.load_set == "B"
+    strength = tia222.pole_strength(12, 30.0, 0.25, 65.0, 1200.0, 29000.0)
+    assert check.ratio == pytest.approx(
+        10 / strength.axial + 2000 / strength.flexure + (5 / strength.shear) ** 2
+    )
+    assert check_pole(1, "P", shape, 65.0, 29000.0, 1200.0, []) is None

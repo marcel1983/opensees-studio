@@ -163,7 +163,7 @@ def build_monopole(
     """Joints, members and their sections (made of the project's default steel)."""
     from opensees_studio.core.default_materials import find_default_material
     from opensees_studio.core.section_materials import linked
-    from opensees_studio.core.sections import ElasticSection, PipeShape
+    from opensees_studio.core.sections import ElasticSection, PipeShape, PolygonShape
     from opensees_studio.core.units import stress_scale
 
     spec.check()
@@ -198,7 +198,11 @@ def build_monopole(
                 Iy=portable(inertia),
                 G=e / 2.6,
                 J=portable(torsion),
-                shape=PipeShape(od=d, t=segment.thickness) if spec.sides == 0 else None,
+                shape=(
+                    PipeShape(od=d, t=segment.thickness)
+                    if spec.sides == 0
+                    else PolygonShape(sides=spec.sides, d=d, t=segment.thickness)
+                ),
             )
             if material is not None:
                 section = linked(section, material, units)

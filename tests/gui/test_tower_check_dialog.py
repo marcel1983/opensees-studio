@@ -42,3 +42,15 @@ def test_without_results_the_dialog_says_so(qtbot) -> None:  # type: ignore[no-u
     qtbot.addWidget(dialog)
     assert not dialog.report().members  # type: ignore[union-attr]
     assert not dialog.select_failing.isEnabled()
+
+
+def test_a_monopole_fills_the_pole_table(qtbot) -> None:  # type: ignore[no-untyped-def]
+    project = load_project(EXAMPLE.with_name("monopole_30m.osmodel"))
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    dialog = TowerCheckDialog(project, results)
+    qtbot.addWidget(dialog)
+    report = dialog.report()
+    assert report is not None and not report.members
+    assert dialog.poles.rowCount() == len(report.poles) == len(project.elements)
+    assert dialog.poles.item(0, 2).text() == "12"
+    assert float(dialog.poles.item(0, 13).text()) == pytest.approx(report.max_ratio, rel=1e-3)

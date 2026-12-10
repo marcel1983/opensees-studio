@@ -311,6 +311,7 @@ from opensees_studio.core.sections import (
     NonprismaticSegment,
     PipeShape,
     PlateFiberSection,
+    PolygonShape,
     RectangularPatch,
     RectShape,
     Section,
@@ -646,6 +647,7 @@ __all__ = [  # noqa: RUF022 - grouped by domain under section comments, not alph
     # Optional cosmetic section-shape hints (extruded-view drawing only)
     "SectionShape",
     "PipeShape",
+    "PolygonShape",
     "AngleShape",
     "RectShape",
     "WideFlangeShape",

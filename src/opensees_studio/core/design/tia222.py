@@ -27,6 +27,8 @@ solid round bars:
 * :func:`panel_bracing_force` is the bracing strength of 4.4.1: the strength
   ``Ps`` a panel point must provide to the leg and the force ``Pr`` it takes in
   one face (table 4-1).
+* :func:`pole_strength` and :func:`pole_interaction` are the strengths of a
+  monopole's round or polygonal shaft and the interaction of 4.8.2.
 * :func:`flexural_strength` is ``φb Mn`` (``φb = 0.9``): a solid bar ``Fy Z``,
   a tube by 4.7.2 and an angle ``1.5 My`` about a geometric axis (AISC 360 F10).
 
@@ -39,6 +41,7 @@ No Qt, no OpenSees.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Literal
 
 MemberKind = Literal["angle", "tube", "solid_round"]
@@ -212,3 +215,94 @@ def flexural_strength(kind: MemberKind, d: float, t: float, fy: float, e: float)
         _area, y, inertia = equal_angle_properties(d, t)
         mn = 1.5 * fy * inertia / (d - y)
     return PHI * mn
+
+
+# ──────────────────────────── poles (monopoles) ────────────────────────────
+@dataclass(frozen=True)
+class PoleStrength:
+    """Design strengths of a pole section (TIA-222-H 4.5.4.1, 4.7, 4.8.2)."""
+
+    axial: float
+    """``φPn``."""
+    flexure: float
+    """``φMn``."""
+    shear: float
+    """``φVn``."""
+    torsion: float
+    """``φTn``."""
+    flexural_yield: float
+    """``F'y`` in flexure (``Mn / S`` of a round tube)."""
+
+
+#: Table 4-8: (limit of λ, k0, k1, k2) per number of sides, from the most sides down.
+_POLYGON_TABLE = (
+    (18, 0.759, 1.27, 1.560, 0.245),
+    (16, 0.836, 1.27, 1.578, 0.233),
+    (12, 0.992, 1.26, 1.611, 0.220),
+    (0, 1.10, 1.24, 1.578, 0.194),
+)
+
+#: Torsion constant factor of a polygon, ``C = m t (D - t)²``, per number of sides.
+_POLYGON_TORSION = ((18, 1.58), (16, 1.59), (12, 1.61), (0, 1.66))
+
+
+def pole_strength(
+    sides: int, d: float, t: float, fy: float, height: float, e: float
+) -> PoleStrength:
+    """Strengths of a round (``sides`` 0, or more than 18) or polygonal tube.
+
+    ``d`` is the outer diameter of a round tube or the width across the flats
+    of a polygon, ``height`` the height of the pole (shear and torsion buckling
+    of a round tube). A port of openXtorre's ``resistencias_poste_h``: a polygon
+    takes ``F'y`` of table 4-8 with an inside bend radius of ``1.5 t``
+    (``w = tan(π/n) (D - 5 t)``), its axial strength with ``min(F'y, Fy)``, its
+    extreme fibre at a corner, and ``φVn = 0.9 · 0.6 Fy A / 2``.
+    """
+    _check_positive(d=d, t=t, fy=fy, height=height, E=e)
+    dt = d / t
+    if sides == 0 or sides > 18:
+        di = max(d - 2.0 * t, 0.0)
+        area = math.pi / 4.0 * (d * d - di * di)
+        fy_axial = effective_yield("tube", dt, fy, e)
+        base = max(math.sqrt(height / d * math.pow(dt, 1.25)), 1e-9)
+        fnv = min(max(1.60 * e / base, 0.78 * e / math.pow(dt, 1.5)), 0.6 * fy)
+        fnt = min(max(1.23 * e / base, 0.60 * e / math.pow(dt, 1.5)), 0.6 * fy)
+        ct = 1.57 * t * (d - t) ** 2
+        mn = tube_nominal_moment(d, t, fy, e)
+        s = math.pi * (d**4 - di**4) / (32.0 * d)
+        return PoleStrength(
+            PHI * fy_axial * area, PHI * mn, PHI * 0.5 * fnv * area, 0.95 * fnt * ct, mn / s
+        )
+    if sides < 3:
+        raise ValueError(f"a polygonal pole has at least 3 sides, not {sides!r}")
+    n = float(sides)
+    tg = math.tan(math.pi / n)
+    apothem = (d - t) / 2.0
+    side = 2.0 * apothem * tg
+    area = n * side * t
+    inertia = n * t * (apothem * apothem * side + side**3 / 12.0) / 2.0
+    s = inertia / (d / 2.0 / math.cos(math.pi / n))
+    w = tg * (d - 5.0 * t)
+    lam = math.sqrt(fy / e) * w / t
+    _n, lim, k0, k1, k2 = next(row for row in _POLYGON_TABLE if sides >= row[0])
+    fyp = k0 * fy if lam < lim else max(k1 * fy * (1.0 - k2 * lam), 0.1 * fy)
+    m = next(f for limit, f in _POLYGON_TORSION if sides >= limit)
+    ct = m * t * (d - t) ** 2
+    return PoleStrength(
+        PHI * min(fyp, fy) * area,
+        PHI * fyp * s,
+        PHI * 0.6 * fy * area / 2.0,
+        0.95 * 0.6 * fy * ct,
+        fyp,
+    )
+
+
+def pole_interaction(
+    axial: float, moment: float, shear: float, torque: float, strength: PoleStrength
+) -> float:
+    """``Pu/φPn + Mu/φMn + (Vu/φVn + Tu/φTn)²`` of 4.8.2 (compression only counts)."""
+    return (
+        max(axial, 0.0) / strength.axial
+        + abs(moment) / strength.flexure
+        + (abs(shear) / strength.shear + abs(torque) / strength.torsion) ** 2
+    )
