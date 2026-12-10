@@ -44,8 +44,8 @@ appurtenance adds `qz Gh Ka EPA` at the nearest joint. The wind blows along +Y
 (0°) and along +X (90°), with service cases when ticked.
 
 # Combinations
-TIA-222-H 2.3.2: `1.2 D + 1.0 W` and `0.9 D + 1.0 W` per direction, `1.0 D +
-1.0 Ws` with the service wind. Each one is a static case of its own (`Comb:
+TIA-222-H 2.3.2: `1.2 D + 1.0 W` and `0.9 D + 1.0 W` per direction,
+`1.2 D + 1.0 Di + 1.0 Wi` with ice, `1.0 D + 1.0 Ws` with the service wind. Each one is a static case of its own (`Comb:
 …`), solved by Newton iteration with the P-Delta transformation of the pole,
 so the second-order effects TIA-222-H asks for are in every result; the
 combinations read those cases.
@@ -53,5 +53,12 @@ combinations read those cases.
 The strength of the shaft (TIA-222-H 4.8.2) is Design → Tower Members; the
 steel frame check does not check these sections, which are not AISC shapes.
 
-Not generated yet: ice, the earthquake of TIA-222-H 2.7, flanges and slip
+# Ice
+With **Ice cases** ticked (as in Define → Create Telecom Tower: thickness ti
+of the map, wind speed with ice Vi, risk category) the case **ICE** carries
+the weight of the ice on the pole (`π ti (D + ti)` per length, ti growing with
+the height), the appurtenances and the feed lines, and a **WIND ICE** case per
+direction blows at Vi on the pole `2 ti` wider, with the subcritical CF.
+
+Not generated yet: the earthquake of TIA-222-H 2.7, flanges and slip
 joints, and the twist limits of the antennas.

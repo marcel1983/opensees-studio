@@ -42,6 +42,7 @@ from opensees_studio.core.towers.plan import (
     merged_nodal_loads,
     plan_tower,
 )
+from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_thickness
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -51,7 +52,6 @@ from opensees_studio.core.towers.tia_wind import (
     kz,
     kzt_method1,
     velocity_pressure,
-    wind_directions,
 )
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.core.warehouse import force_from_kn, portable
@@ -295,16 +295,50 @@ def plan_guyed(
         model.pattern_loads.append((dead_id, "nodal_loads", merged_nodal_loads(weights)))
 
     wind = loads.wind if loads is not None else None
+    ice = loads.ice if loads is not None else None
     if wind is not None:
         gh = gust_factor(spec.height * metres / FT, guyed=True)
         site = ke(wind.site_elevation / FT)
-        runs = [(az, False) for _d, az in wind_directions(spec.legs)]
-        if wind.service_speed:
-            runs += [(az, True) for _d, az in wind_directions(spec.legs)]
-        wind_cases = [c for c in model.cases if c.name.startswith("WIND")]
-        for (azimuth, is_service), case in zip(runs, wind_cases, strict=True):
-            speed = (wind.service_speed if is_service else wind.speed) or 0.0
-            w = _direction(azimuth)
+
+        def kzt_at(z_ft: float) -> float:
+            return kzt_method1(
+                z_ft, wind.exposure, wind.topographic_category, wind.crest_height / FT
+            )
+
+        def ice_on(top: tuple[float, ...], bottom: tuple[float, ...]) -> float:
+            """Design ice thickness at the guy's mid-height, m."""
+            if ice is None or mast.ice_pattern_id is None:
+                return 0.0
+            z_ft = max((top[2] + bottom[2]) / 2.0 - oz * metres, 0.0) / FT
+            return ice_thickness(ice.thickness, z_ft, ice.risk_category, kzt_at(z_ft))
+
+        if mast.ice_pattern_id is not None:
+            # Half the weight of the ice on every guy hangs on the mast too.
+            ice_items = [
+                NodalLoad(
+                    node_id=mast_node,
+                    forces=(
+                        0.0,
+                        0.0,
+                        portable(
+                            -0.5
+                            * ICE_DENSITY
+                            * ice_area(strand.diameter, ice_on(top, bottom))
+                            * math.dist(top, bottom)
+                            * newton
+                        ),
+                        0.0,
+                        0.0,
+                        0.0,
+                    ),
+                )
+                for mast_node, top, bottom, strand in chords
+            ]
+            model.pattern_loads.append(
+                (mast.ice_pattern_id, "nodal_loads", merged_nodal_loads(ice_items))
+            )
+        for run in mast.runs:
+            w = _direction(run.azimuth)
             items = []
             for mast_node, top, bottom, strand in chords:
                 length = math.dist(top, bottom)
@@ -313,21 +347,25 @@ def plan_guyed(
                 wn = (w[0] - we * e[0], w[1] - we * e[1], -we * e[2])
                 sine = math.sqrt(sum(c * c for c in wn))
                 z_ft = max((top[2] + bottom[2]) / 2.0 - oz * metres, 0.0) / FT
-                k_zt = kzt_method1(
-                    z_ft, wind.exposure, wind.topographic_category, wind.crest_height / FT
-                )
                 qz = (
                     velocity_pressure(
-                        kz(z_ft, wind.exposure), k_zt, site, speed / MPH, service=is_service
+                        kz(z_ft, wind.exposure),
+                        kzt_at(z_ft),
+                        site,
+                        run.speed / MPH,
+                        service=run.kind == "service",
                     )
                     * PSF
                 )
+                diameter = strand.diameter
+                if run.kind == "ice":
+                    diameter += 2.0 * ice_on(top, bottom)
                 along = (
                     0.5
                     * qz
                     * gh
                     * GUY_CF
-                    * strand.diameter
+                    * diameter
                     * length
                     * sine
                     * (wn[0] * w[0] + wn[1] * w[1])
@@ -339,9 +377,7 @@ def plan_guyed(
                         forces=(portable(f * w[0]), portable(f * w[1]), 0.0, 0.0, 0.0, 0.0),
                     )
                 )
-            model.pattern_loads.append(
-                (case.pattern_ids[0], "nodal_loads", merged_nodal_loads(items))
-            )
+            model.pattern_loads.append((run.pattern_id, "nodal_loads", merged_nodal_loads(items)))
 
     # The guys do not superpose: every case is a Newton analysis in steps, every
     # combination a case of its own.

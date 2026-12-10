@@ -47,5 +47,10 @@ strand (**Guys EHS 1/2**); Design → Tower Members checks their tension against
 `0.6` times the breaking strength, and the mast's members as those of a
 telecom tower.
 
-Not generated yet: ice on the guys, a guy breaking (TIA-222-H Annex E), the
-temperature change of the guys, the earthquake and the pattern loads.
+With ice (Ice cases on the Wind page) half the weight of the ice on each guy
+hangs on the mast in the case ICE, and the wind on ice blows on guys `2 ti`
+wider.
+
+Not generated yet: a guy breaking (TIA-222-H Annex E), the temperature change
+of the guys (openXtorre lowers it 50 °F with ice), the earthquake and the
+pattern loads.

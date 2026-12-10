@@ -135,3 +135,30 @@ def test_a_2d_project_is_refused(qtbot, monkeypatch) -> None:  # type: ignore[no
     monkeypatch.setattr(TowerWizard, "exec", lambda self: pytest.fail("no wizard"))
     mw.generators.create_tower()
     assert said and "3D frame model" in said[0]
+
+
+def test_the_ice_reaches_the_loads(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = TowerWizard([])
+    qtbot.addWidget(wizard)
+    assert wizard.loads().ice is None
+    assert not wizard._wind.ice_thickness.isEnabled()
+    wizard._wind.ice.setChecked(True)
+    assert wizard._wind.ice_thickness.isEnabled()
+    wizard._wind.ice_thickness.setValue(30.0)
+    wizard._wind.risk.setCurrentIndex(2)
+    ice = wizard.loads().ice
+    assert ice is not None
+    assert (ice.thickness, ice.speed, ice.risk_category) == (pytest.approx(0.03), 13.4, 3)
+    (antenna,) = wizard.loads().appurtenances
+    assert (antenna.epa_front_ice, antenna.epa_side_ice, antenna.ice_weight) == (None, None, 0.0)
+    table = wizard._items.table
+    table.setItem(0, 8, QTableWidgetItem("1.1"))
+    table.setItem(0, 10, QTableWidgetItem("0,2"))
+    (antenna,) = wizard.loads().appurtenances
+    assert (antenna.epa_front_ice, antenna.epa_side_ice, antenna.ice_weight) == (1.1, None, 0.2)
+    table.setItem(0, 9, QTableWidgetItem("x"))
+    assert wizard._items.error
+    wizard._items.line_ice_weight.setValue(0.02)
+    table.setItem(0, 9, QTableWidgetItem(""))
+    (line,) = wizard.loads().feed_lines
+    assert (line.epa_ice, line.ice_weight) == (0.15, 0.02)
