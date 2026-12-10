@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Design → Bridge Members (AASHTO LRFD)**: the axial check of a truss
+  bridge's chords, end posts, verticals, diagonals and bracing to AASHTO LRFD 9th
+  ed. 6.8 (yield and fracture, with An/Ag, Rp and U) and 6.9 (flexural buckling,
+  slender elements by the effective area of 6.9.4.2, single angles by 6.9.4.4),
+  with the slenderness limits of 6.8.4 and 6.9.3.
 - **ASCE MOP 74 in the transmission tower wizard**: the wind on the steel can
   follow MOP 74 (4th ed.) 2.1 (`Gt`, `δΨ`, round members), or the larger of
   ASCE 7-22 and MOP 74 on each panel (the new default); **From Conductors (MOP

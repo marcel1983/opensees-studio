@@ -143,7 +143,9 @@ with the loads and allowable stresses of AWWA D100-21 in
 `core.tanks.awwa_d100`; a ground-supported flat-bottom tank is no model but
 the calculator `core.tanks.ground.ground_tank_report`; the AASHTO LRFD 9th edition HL-93 live load on an influence line is
 `core.bridges.aashto_lrfd`, the lanes across a deck by the lever rule
-`core.bridges.lanes` (the service `services.bridge_live_load`), its wind
+`core.bridges.lanes` (the service `services.bridge_live_load`), its axial
+member check `core.bridges.check` on `core.design.aashto6` (Section 6.8, 6.9;
+the service `services.bridge_check`), its wind
 `core.bridges.aashto_wind`, and
 `core.bridges.truss.plan_truss_bridge` plans simply supported through-truss
 road bridges, `core.bridges.footbridge.plan_footbridge` pedestrian pony trusses

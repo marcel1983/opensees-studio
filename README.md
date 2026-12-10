@@ -259,6 +259,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   pretensioned, tension-only guys (Ernst modulus) at chosen levels, the
   TIA-222-H wind on the mast and the guys, every combination solved with
   Newton; the tower check verifies the guys too.
+- **Design → Bridge Members (AASHTO LRFD)**: AASHTO LRFD 9th ed. 6.8 and 6.9
+  on the axial members of a truss bridge or footbridge (W shapes, HSS, pipes
+  and angles, slender elements and the slenderness limits).
 - **A transmission tower wizard** (Define → Create Transmission Tower): a
   square lattice body with cross-arms, the factored wire loads of each load
   hypothesis (the load trees) at the arm tips, or computed from the conductors

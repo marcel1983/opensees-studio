@@ -2,7 +2,7 @@
 title: Define → Create Truss Bridge
 group: Define
 summary: A simply supported steel through-truss road bridge with the deck, the wind of AASHTO LRFD and influence lines for HL-93.
-see_also: design.bridge_live_load, display.influence_line, define.truss, define.load_combinations, options.ribbon
+see_also: design.bridge_live_load, design.bridge_check, display.influence_line, define.truss, define.load_combinations, options.ribbon
 order: 949
 ---
 
