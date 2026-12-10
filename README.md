@@ -629,9 +629,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   including each member's local-axis angle, and reports what it leaves out.
   File → Export → Drawings writes the structural sheets as DXF (AutoCAD 2013)
   and PDF with National CAD Standard layers and the title block of File →
-  Project Information (client, location and checked by included); for now
-  sheet S-001, the general notes and symbols. A value the model does not give
-  reads POR DEFINIR and is listed after the export.
+  Project Information (client, location and checked by included): S-001
+  general notes and symbols, a framing plan per storey (S-1xx), an elevation
+  per grid line (S-2xx) and the member schedule with weights (S-601). A value
+  the model does not give reads POR DEFINIR and is listed after the export.
 - **Meshing** — Edit → Mesh: split members into pieces no longer than a target
   size (their section, material and distributed loads follow them), subdivide
   shells `m x n` in their own natural coordinates (a general quadrilateral meshes

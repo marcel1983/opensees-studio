@@ -19,16 +19,18 @@ pytestmark = pytest.mark.gui
 
 
 def test_ok_needs_a_folder_and_a_sheet(qtbot, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    dialog = DrawingsExportDialog(None)
+    dialog = DrawingsExportDialog([("S-001", "Notas"), ("S-601", "Cuadro")], None)
     qtbot.addWidget(dialog)
     ok = dialog._buttons.button(QDialogButtonBox.StandardButton.Ok)
     assert not ok.isEnabled()
     dialog._folder.setText(str(tmp_path))
     assert ok.isEnabled()
-    assert dialog.sheets() == ["S-001"]
+    assert dialog.sheets() == ["S-001", "S-601"]
     assert dialog.sheet_size() == "A1"
     assert dialog.folder() == tmp_path
     dialog._sheets.item(0).setCheckState(Qt.CheckState.Unchecked)
+    assert dialog.sheets() == ["S-601"]
+    dialog._sheets.item(1).setCheckState(Qt.CheckState.Unchecked)
     assert not ok.isEnabled()
 
 

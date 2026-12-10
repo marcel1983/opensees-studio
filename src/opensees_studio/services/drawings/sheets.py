@@ -8,6 +8,8 @@ title block are the skill's template (:mod:`services.drawings.template`).
 * **S-001 General notes and symbols**: the notes in columns, the symbols
   (grid line, member, brace, hidden line, grid bubble, view title, fillet
   weld) in the last column.
+* **S-1xx plans, S-2xx elevations, S-601 member schedule**: those the model
+  gives (:func:`available_sheets`), drawn by :mod:`services.drawings.framing`.
 
 No Qt. PyMuPDF only for the PDF.
 """
@@ -21,8 +23,10 @@ from typing import Any
 
 from ezdxf.fonts import fonts
 
+from opensees_studio.core.drawings.framing import framing_sheets
 from opensees_studio.core.drawings.general_notes import GeneralNotes, general_notes, title_block
 from opensees_studio.services.drawings import template as t
+from opensees_studio.services.drawings.framing import DrawingError, framing_sheet, schedule_sheet
 
 #: Sheet sizes offered (ISO 5457, landscape) and the sheets there are.
 SIZES = ("A1", "A2", "A3")
@@ -36,16 +40,14 @@ TITLE_LINE = 6.0
 SECTION_GAP = 3.0
 
 
-class DrawingError(ValueError):
-    """A sheet that cannot be drawn as asked."""
-
-
 @dataclass
 class Sheet:
     id: str
     size: str
     doc: Any
     undefined: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    """What the user should know about the sheet (labels left out for room)."""
 
 
 @dataclass
@@ -55,6 +57,7 @@ class ExportedDrawings:
     """``POR DEFINIR`` items of every sheet, once each."""
     pdf_skipped: bool = False
     """PyMuPDF is not installed: only the DXF files were written."""
+    notes: list[str] = field(default_factory=list)
 
 
 def _wrap(text: str, width: float, height: float) -> list[str]:
@@ -162,13 +165,31 @@ def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
     return Sheet("S-001", size, doc, list(notes.undefined))
 
 
+def available_sheets(project: Any) -> list[tuple[str, str]]:
+    """(sheet, title) of every sheet ``project`` gives, S-001 first."""
+    return [("S-001", SHEETS["S-001"]), *framing_sheets(project)]
+
+
+def build_sheet(project: Any, sheet: str, size: str = "A1") -> Sheet:
+    """One sheet of :func:`available_sheets` on ``size``."""
+    if size not in SIZES:
+        raise DrawingError(f"Sheet size {size!r} is not one of {', '.join(SIZES)}.")
+    if sheet == "S-001":
+        return general_notes_sheet(project, size)
+    if sheet == "S-601" and any(s == "S-601" for s, _ in framing_sheets(project)):
+        doc, undefined = schedule_sheet(project, size)
+        return Sheet(sheet, size, doc, undefined)
+    try:
+        doc, notes = framing_sheet(project, sheet, size)
+    except (KeyError, ValueError) as exc:
+        if isinstance(exc, DrawingError):
+            raise
+        raise DrawingError(f"No sheet {sheet}.") from exc
+    return Sheet(sheet, size, doc, notes=notes)
+
+
 def build_sheets(project: Any, sheets: Sequence[str] = ("S-001",), size: str = "A1") -> list[Sheet]:
-    out = []
-    for sheet in sheets:
-        if sheet != "S-001":
-            raise DrawingError(f"No sheet {sheet}.")
-        out.append(general_notes_sheet(project, size))
-    return out
+    return [build_sheet(project, sheet, size) for sheet in sheets]
 
 
 def pdf_available() -> bool:
@@ -210,6 +231,7 @@ def export_drawings(
         for item in sheet.undefined:
             if item not in result.undefined:
                 result.undefined.append(item)
+        result.notes += sheet.notes
     return result
 
 
@@ -219,6 +241,8 @@ __all__ = [
     "DrawingError",
     "ExportedDrawings",
     "Sheet",
+    "available_sheets",
+    "build_sheet",
     "build_sheets",
     "export_drawings",
     "general_notes_sheet",
