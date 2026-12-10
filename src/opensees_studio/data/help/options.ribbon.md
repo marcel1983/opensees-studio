@@ -49,7 +49,7 @@ contextual tab right after **Home**, with what one kind of structure needs:
 - **Sign** - the Sign Wizard, cases and combinations, run, the steel design
   basis, check, ratios and auto select, and the report.
 - **Stair** - the same for the Stair Wizard.
-- **Tower** - the same for the Telecom Tower, Monopole and Guyed Mast wizards, plus the
+- **Tower** - the same for the Telecom Tower, Monopole, Guyed Mast and Transmission Tower wizards, plus the
   TIA-222-H tower member check.
 - **Tank** - the same for the Elevated Tank wizard (AWWA D100-21), plus the
   AWWA D100 tank member check and the ground tank calculator.

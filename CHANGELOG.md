@@ -11,6 +11,17 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **A transmission tower wizard** (Define → Create Transmission Tower): a square
+  lattice body (the line along X) with cross-arms along ±Y, each a pyramid of
+  four chords to its tip with struts, verticals and diagonals; the tips are the
+  wire attachments. The load hypotheses are the user's load trees: factored
+  vertical, transverse and longitudinal wire forces per attachment, with a wind
+  azimuth and factors for the wind on the steel and the self weight. The wind on
+  the steel is ASCE 7-22 29.4 (trussed towers, `Kd 0.85`, `G 0.85`, Note 4 on a
+  diagonal) or RNC-07 Art. 54 Caso III (`Cp 2.0` with the shielded leeward
+  face). Cases `DEAD`, `WIND <azimuth>°`, `WIRES <hypothesis>`, a combination
+  per hypothesis and their envelope. Design → Tower Members checks the cross-arm
+  members as braces.
 - **ASCE 10-15 for lattice members** (transmission towers): Design → Tower
   Members (renamed from "Tower Members (TIA-222-H)") has **Legs and braces
   checked to** TIA-222-H or ASCE 10-15. ASCE 10-15 takes `Fa` of 3.6 with the

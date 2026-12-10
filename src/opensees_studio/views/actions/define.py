@@ -186,6 +186,16 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         ),
     ),
     ActionSpec(
+        "define.transmission_wizard",
+        "Create Tra&nsmission Tower…",
+        "generators.create_transmission",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A square lattice transmission tower with cross-arms, the factored wire loads "
+            "of each load hypothesis and the wind on the steel (ASCE 7-22 or RNC-07)."
+        ),
+    ),
+    ActionSpec(
         "define.elevated_tank_wizard",
         "Create &Elevated Tank…",
         "generators.create_elevated_tank",
