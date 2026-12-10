@@ -17,8 +17,9 @@ Create Girder Bridge) makes of the bridge of the Steel Bridge Design Handbook
   (6.375 + 4.335 in.² over the 102 in. of an exterior girder, 1.31 % of the
   8 in. deck).
 - **Loads** — DC1 (steel, slab, haunch, overhang taper, 15 psf forms, 0.018
-  klf details), DC2 (two 0.520 klf barriers), DW (25 psf), an influence line
-  case per girder; Strength I and Service I with the permanent loads.
+  klf details), DC2 (two 0.520 klf barriers), DW (25 psf) per girder on one
+  girder line that stands for the four (line-girder analysis), an influence
+  line case on it; Strength I and Service I with the permanent loads.
 """
 
 from __future__ import annotations

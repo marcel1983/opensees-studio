@@ -53,7 +53,7 @@ def test_the_menu_builds_the_bridge_in_one_undo_step(qtbot, monkeypatch) -> None
     assert project.meta.workspace == "bridge"
     assert {p.name for p in project.load_patterns} >= {"DC2", "DW"}
     assert project.design is not None and project.design.girder_bridge is not None
-    assert len(project.design.girder_bridge.lines) == 4
+    assert len(project.design.girder_bridge.lines) == 1
     mw._vm.undo_stack.undo()
     assert project.model_dump() == before
 

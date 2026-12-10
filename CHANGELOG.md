@@ -14,8 +14,8 @@ refused instead of silently downgraded).
 - **A girder bridge wizard** (Define → Create Girder Bridge): continuous steel
   I-girders under a composite concrete deck, for the line-girder analysis of
   AASHTO LRFD 4.6.2.2: DC1 (steel, slab, haunch, overhang taper, forms,
-  details), DC2 (barriers) and DW per girder, an influence line case per
-  girder, and the deck, bars and cases kept in the design settings for the
+  details), DC2 (barriers) and DW per girder on one girder line that stands
+  for all of them, its influence line case, and the deck, bars and cases kept in the design settings for the
   girder check. Its live load distribution factors (Tables 4.6.2.2.2b-1 to
   4.6.2.2.3b-1 and the rigid cross-section of 4.6.2.2.2d) and the flexure and
   shear of composite I-girders (6.10, Appendices A6 and D6) are reproduced

@@ -4,9 +4,12 @@ The line-girder analysis of AASHTO LRFD 4.6.2.2 (the approximate method the
 Steel Bridge Design Handbook design examples use): every girder of the
 cross-section is a continuous beam of its own, on bearings at the abutments
 and piers, and the live load reaches it through the distribution factors of
-:mod:`core.bridges.distribution`. The girders are not joined: the
-cross-frames are joints along each line, at equal spacing in each span, and
-are the brace points of the bottom flange (``GirderBridgeDesign.bracing``).
+:mod:`core.bridges.distribution`. As the girders are equal and share the
+permanent loads equally, one girder line is modelled for all of them (at
+``y`` of the origin); the interior and exterior girders differ only in their
+distribution factors and effective deck width, which the check applies. The
+cross-frames are joints along the line, at equal spacing in each span, and are
+the brace points of the bottom flange (``GirderBridgeDesign.bracing``).
 
 Loads, each spread equally over the girders (4.6.2.2.1):
 
@@ -17,7 +20,7 @@ Loads, each spread equally over the girders (4.6.2.2.1):
   between the flanges and an allowance for cross-frames and details;
 * ``DC2`` (long-term composite): the barriers;
 * ``DW`` (long-term composite): the future wearing surface over the roadway;
-* one influence line case per girder (a unit load walking along it).
+* an influence line case on the girder (a unit load walking along it).
 
 Combinations: Strength I and Service I of Table 3.4.1-1 with the permanent
 loads only; the live load is applied by the girder check from the influence
@@ -47,8 +50,8 @@ from opensees_studio.core.warehouse import force_from_kn, portable
 if TYPE_CHECKING:
     from opensees_studio.core.project import Project
 
-GIRDER_GROUPS = {"exterior": "Exterior girders", "interior": "Interior girders"}
-GIRDER_GROUP_COLOURS = {"exterior": "#1f4e79", "interior": "#2e75b6"}
+GIRDER_GROUPS = {"girders": "Girders"}
+GIRDER_GROUP_COLOURS = {"girders": "#1f4e79"}
 DEFAULT_GIRDER_SHAPE = "W40X249"
 
 #: Table 3.5.1-1: normal-weight concrete, f'c up to 5.0 ksi (N/m³).
@@ -165,13 +168,13 @@ def _flange(section: Any, metres: float) -> tuple[float, float]:
 
 @dataclass
 class GirderLines:
-    """The joints and members of the girders."""
+    """The joints and members of the girder line."""
 
     nodes: list[Node]
     elements: list[ElasticBeamColumn]
     members: dict[str, list[int]]
     lines: list[list[int]]
-    """The members of each girder from the first bearing, exterior girders first and last."""
+    """The members of the girder line from the first bearing (one line)."""
 
 
 def build_girders(
@@ -181,12 +184,12 @@ def build_girders(
     first_node_id: int = 1,
     first_element_id: int = 1,
 ) -> GirderLines:
-    """Every girder line of ``spec``: a joint at each cross-frame, bearings at the supports."""
+    """The girder line of ``spec``: a joint at each cross-frame, bearings at the supports."""
     spec.check()
     ox, oy, oz = spec.origin
     nodes: list[Node] = []
     elements: list[ElasticBeamColumn] = []
-    members: dict[str, list[int]] = {"exterior": [], "interior": []}
+    members: dict[str, list[int]] = {"girders": []}
     lines: list[list[int]] = []
     next_node, next_element = first_node_id, first_element_id
     stations = [0.0]
@@ -196,9 +199,8 @@ def build_girders(
         for k in range(1, spec.cross_frames + 1):
             stations.append(start + span * k / spec.cross_frames)
         supports.append(len(stations) - 1)
-    offsets = spec.offsets()
-    for g, y in enumerate(offsets):
-        kind = "exterior" if g in (0, len(offsets) - 1) else "interior"
+    for y in (0.0,):
+        kind = "girders"
         line_nodes = []
         for k, x in enumerate(stations):
             restraint = _FREE
@@ -347,18 +349,14 @@ def plan_girder_bridge(
     for g, line in enumerate(lines):
         influence = InfluenceLineCase(
             id=first_case + g,
-            name=unique_names(scratch, [f"Influence girder {g + 1}"])[0],
+            name=unique_names(scratch, ["Influence girder"])[0],
             path=list(line),
             stations=max(1, min(int(loads.stations), 50)),
             load=-1.0,
         )
         scratch.analyses.append(influence)
         model.cases.append(influence)
-        girder_lines.append(
-            GirderLine(
-                elements=line, exterior=g in (0, len(lines) - 1), influence_case=influence.id
-            )
-        )
+        girder_lines.append(GirderLine(elements=line, influence_case=influence.id))
 
     _combinations(project, scratch, model, dead_cases, case_ids)
 
@@ -366,6 +364,7 @@ def plan_girder_bridge(
     deck = GirderBridgeDesign(
         lines=girder_lines,
         spans=list(spec.spans),
+        girders=nb,
         spacing=spec.spacing,
         overhang=spec.overhang,
         de=spec.de,
@@ -390,12 +389,12 @@ def plan_girder_bridge(
     settings = (project.design or DesignSettings()).model_copy(update={"girder_bridge": deck})
     model.design = settings
     model.notes.append(
-        f"{nb} girders at {format_number(spec.spacing)}, spans "
+        f"Line-girder model of {nb} girders at {format_number(spec.spacing)} (one line), spans "
         + ", ".join(format_number(s) for s in spec.spans)
         + f"; {summary.lanes} design lane(s). Per girder: DC1 {format_number(summary.dc1)} kN/m "
         f"plus the steel, DC2 {format_number(summary.dc2)} kN/m, DW "
         f"{format_number(summary.dw)} kN/m. Live load: Display → Influence Line puts HL-93 on "
-        "the 'Influence girder' cases, times the distribution factors of AASHTO 4.6.2.2."
+        "the 'Influence girder' case, times the distribution factors of AASHTO 4.6.2.2."
     )
     return GirderBridgePlan(model=model, lines=lines, summary=summary)
 

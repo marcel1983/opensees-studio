@@ -14,12 +14,12 @@ from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFlo
 
 
 class GirderLine(BaseModel):
-    """One girder of the cross-section: its members from the first bearing on."""
+    """The modelled girder: its members from the first bearing on (it stands for
+    every girder of the cross-section, interior and exterior)."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     elements: list[PositiveInt]
-    exterior: bool = False
     influence_case: PositiveInt | None = None
 
 
@@ -30,6 +30,8 @@ class GirderBridgeDesign(BaseModel):
 
     lines: list[GirderLine] = Field(default_factory=list)
     spans: list[PositiveFloat] = Field(default_factory=list)
+    girders: PositiveInt
+    """Girders in the cross-section."""
     spacing: PositiveFloat
     overhang: NonNegativeFloat
     """Deck edge beyond the centre of an exterior girder."""

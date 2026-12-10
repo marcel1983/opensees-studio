@@ -1942,17 +1942,17 @@
      0.005294011403,
      0.0
     ],
-    "disp_norm": 0.1763660474,
+    "disp_norm": 0.08818302371,
     "force_max": 1888802.589,
-    "force_norm": 8905152.963,
+    "force_norm": 4452576.481,
     "kind": "StaticResults",
     "n_steps": 1,
     "reaction_sum": [
      0.0,
      0.0,
-     4406655.208,
+     1101663.802,
      0.0,
-     -4.685716704e-09,
+     -1.171429176e-09,
      0.0
     ]
    },
@@ -1965,17 +1965,17 @@
      0.001000387051,
      0.0
     ],
-    "disp_norm": 0.03332714963,
+    "disp_norm": 0.01666357481,
     "force_max": 356919.0749,
-    "force_norm": 1682769.272,
+    "force_norm": 841384.6361,
     "kind": "StaticResults",
     "n_steps": 1,
     "reaction_sum": [
      0.0,
      0.0,
-     832707.0864,
+     208176.7716,
      0.0,
-     6.439222489e-10,
+     1.609805622e-10,
      0.0
     ]
    },
@@ -1988,93 +1988,21 @@
      0.0008176240324,
      0.0
     ],
-    "disp_norm": 0.02723853575,
+    "disp_norm": 0.01361926788,
     "force_max": 291712.7054,
-    "force_norm": 1375340.27,
+    "force_norm": 687670.1352,
     "kind": "StaticResults",
     "n_steps": 1,
     "reaction_sum": [
      0.0,
      0.0,
-     680577.9071,
+     170144.4768,
      0.0,
-     -3.892637324e-10,
+     -9.731593309e-11,
      0.0
     ]
    },
    "4": {
-    "kind": "InfluenceLineResults",
-    "line_disp_max": [
-     0.0,
-     0.0,
-     1.899673096e-07,
-     0.0,
-     2.309784338e-08,
-     0.0
-    ],
-    "line_disp_norm": 2.691773478e-06,
-    "line_force_max": 5.572125,
-    "line_force_norm": 95.24701904,
-    "line_reaction_max": [
-     0.0,
-     0.0,
-     1.0,
-     0.0,
-     1.376676551e-14,
-     0.0
-    ],
-    "line_reaction_norm": 9.666204839,
-    "n_steps": 121
-   },
-   "5": {
-    "kind": "InfluenceLineResults",
-    "line_disp_max": [
-     0.0,
-     0.0,
-     1.899673096e-07,
-     0.0,
-     2.309784338e-08,
-     0.0
-    ],
-    "line_disp_norm": 2.691773478e-06,
-    "line_force_max": 5.572125,
-    "line_force_norm": 95.24701904,
-    "line_reaction_max": [
-     0.0,
-     0.0,
-     1.0,
-     0.0,
-     1.376676551e-14,
-     0.0
-    ],
-    "line_reaction_norm": 9.666204839,
-    "n_steps": 121
-   },
-   "6": {
-    "kind": "InfluenceLineResults",
-    "line_disp_max": [
-     0.0,
-     0.0,
-     1.899673096e-07,
-     0.0,
-     2.309784338e-08,
-     0.0
-    ],
-    "line_disp_norm": 2.691773478e-06,
-    "line_force_max": 5.572125,
-    "line_force_norm": 95.24701904,
-    "line_reaction_max": [
-     0.0,
-     0.0,
-     1.0,
-     0.0,
-     1.376676551e-14,
-     0.0
-    ],
-    "line_reaction_norm": 9.666204839,
-    "n_steps": 121
-   },
-   "7": {
     "kind": "InfluenceLineResults",
     "line_disp_max": [
      0.0,

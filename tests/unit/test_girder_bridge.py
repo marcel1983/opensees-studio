@@ -52,14 +52,15 @@ def test_model_and_design_record() -> None:
     project = _project()
     plan = plan_girder_bridge(project, SPEC, LOADS)
     model = plan.model
-    assert len(plan.lines) == 4
-    assert all(len(line) == 12 for line in plan.lines)
-    assert len(model.nodes) == 4 * 13
+    # One girder line stands for the four (line-girder analysis).
+    assert len(plan.lines) == 1
+    assert len(plan.lines[0]) == 12
+    assert len(model.nodes) == 13
     pinned = [n for n in model.nodes if n.restraint[0]]
-    assert len(pinned) == 4  # one fixed bearing per girder, the others slide
-    assert sum(1 for n in model.nodes if n.restraint[2]) == 4 * 3
+    assert len(pinned) == 1  # one fixed bearing, the others slide
+    assert sum(1 for n in model.nodes if n.restraint[2]) == 3
     deck = model.design.girder_bridge
-    assert [line.exterior for line in deck.lines] == [True, False, False, True]
+    assert deck.girders == 4 and len(deck.lines) == 1
     assert deck.de == pytest.approx(2.0 * FT)
     assert deck.slab == pytest.approx(8.0 * IN)
     assert deck.haunch == pytest.approx((2.0 - 1.42) * IN, rel=1e-6)

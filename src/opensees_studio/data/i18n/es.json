@@ -3510,7 +3510,6 @@
  "The concrete deck the girders act with, DC1, DC2 and DW.": "El tablero de concreto que trabaja con las vigas, DC1, DC2 y DW.",
  "Create Girder Bridge": "Crear puente de vigas",
  "Continuous steel I-girders with a composite deck: DC1, DC2, DW and influence lines for HL-93 (AASHTO LRFD line-girder analysis).": "Vigas I de acero continuas con tablero compuesto: DC1, DC2, DW y líneas de influencia para HL-93 (análisis de viga aislada de AASHTO LRFD).",
- "Exterior girders": "Vigas exteriores",
- "Interior girders": "Vigas interiores",
- "Girder Bridge": "Puente de vigas"
+ "Girder Bridge": "Puente de vigas",
+ "Cannot create the girder bridge": "No se puede crear el puente de vigas"
 }
