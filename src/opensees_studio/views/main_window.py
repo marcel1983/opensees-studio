@@ -809,6 +809,7 @@ class MainWindow(QMainWindow):
         m_export.addAction(act("file.export_script"))
         m_export.addAction(act("file.export_ifc"))
         m_export.addAction(act("file.export_s2k"))
+        m_export.addAction(act("file.export_drawings"))
         m_export.addAction(act("file.export_report"))
         m_export.addAction(act("file.calc_memory"))
         m_file.addSeparator()

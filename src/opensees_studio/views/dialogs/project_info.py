@@ -1,4 +1,5 @@
-"""File → Project Information: the cover data of the calculation report."""
+"""File → Project Information: the cover of the calculation report and the title block of
+the drawings."""
 
 from __future__ import annotations
 
@@ -28,14 +29,15 @@ class ProjectInfoDialog(FittedDialog):
 
     def __init__(self, meta: ProjectMeta, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._units = meta.units
+        self._original = meta
         self.setWindowTitle("Project Information")
         self.setProperty(TOPIC_PROPERTY, "file.project_info")
         layout = QVBoxLayout(self)
         layout.addWidget(
             QLabel(
-                "These values are the cover of the calculation report: project, "
-                "author, company, date and the revision history."
+                "These values are the cover of the calculation report and the title "
+                "block of the drawings: project, author, company, date and the revision "
+                "history."
             )
         )
         form = QFormLayout()
@@ -45,6 +47,12 @@ class ProjectInfoDialog(FittedDialog):
         form.addRow("Author:", self._author)
         self._company = QLineEdit(meta.company)
         form.addRow("Company:", self._company)
+        self._client = QLineEdit(meta.client)
+        form.addRow("Client:", self._client)
+        self._location = QLineEdit(meta.location)
+        form.addRow("Location:", self._location)
+        self._checked_by = QLineEdit(meta.checked_by)
+        form.addRow("Checked by:", self._checked_by)
         self._date = QLineEdit(meta.date or _dt.date.today().isoformat())
         self._date.setPlaceholderText("YYYY-MM-DD")
         form.addRow("Date:", self._date)
@@ -103,7 +111,7 @@ class ProjectInfoDialog(FittedDialog):
         return item.text().strip() if item is not None else ""
 
     def meta(self) -> ProjectMeta:
-        """The metadata as the dialog shows it, with the units untouched."""
+        """The metadata as the dialog shows it, with the units and the workspace untouched."""
         revisions = []
         for row in range(self._revisions.rowCount()):
             code = self._cell(row, 0)
@@ -117,12 +125,17 @@ class ProjectInfoDialog(FittedDialog):
                     description=self._cell(row, 3),
                 )
             )
-        return ProjectMeta(
-            name=self._name.text().strip() or "Untitled",
-            description=self._description.toPlainText().strip(),
-            author=self._author.text().strip(),
-            company=self._company.text().strip(),
-            date=self._date.text().strip(),
-            revisions=revisions,
-            units=self._units,
+        # A copy keeps what the dialog does not show (units, display units, workspace).
+        return self._original.model_copy(
+            update={
+                "name": self._name.text().strip() or "Untitled",
+                "description": self._description.toPlainText().strip(),
+                "author": self._author.text().strip(),
+                "company": self._company.text().strip(),
+                "client": self._client.text().strip(),
+                "location": self._location.text().strip(),
+                "checked_by": self._checked_by.text().strip(),
+                "date": self._date.text().strip(),
+                "revisions": revisions,
+            }
         )

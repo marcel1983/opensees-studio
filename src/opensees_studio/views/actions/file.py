@@ -29,6 +29,9 @@ FILE_ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("file.export_ifc", "&IFC (.ifc)…", "exports.ifc", needs=Needs.PROJECT),
     ActionSpec("file.export_s2k", "SAP2000 &Text (.s2k)…", "exports.s2k", needs=Needs.PROJECT),
     ActionSpec(
+        "file.export_drawings", "&Drawings (DXF / PDF)…", "exports.drawings", needs=Needs.PROJECT
+    ),
+    ActionSpec(
         "file.export_report",
         "&Report (PDF / Word / HTML)…",
         "exports.report",

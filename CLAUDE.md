@@ -222,7 +222,7 @@ These are non-obvious things that are easy to break if you don't know:
   (materials, friction models, records, sections) owns the Material Tester and
   Ground Motions windows it keeps open. `ImportsController`
   (File → Import) gets `confirm_discard` and `apply_view_settings`, and
-  `ExportsController` (File → Export) `results` and `report_results`; the window
+  `ExportsController` (File → Export, Drawings included) `results` and `report_results`; the window
   passes a hook as a lambda, so a test that replaces the window's method still
   reaches it. `SelectController` (the Select menu) adds its own "By …" submenus
   to the menu the window lays out, and gets `action` (the window's
@@ -467,7 +467,8 @@ These are non-obvious things that are easy to break if you don't know:
   never detect it by importing it. See `docs/adr/ADR-0003-solver-engines.md`.
   Scripts and web backends that solve install `.[opensees]`.
 - **GUI extra** (`pip install -e ".[gui]"`): adds PySide6, pyvista, pyvistaqt,
-  vtk, pyqtgraph, imageio, ifcopenshell, and `PyNiteFEA` — the bundled second
+  vtk, pyqtgraph, imageio, ifcopenshell, `pymupdf` (the PDF of File → Export →
+  Drawings; `services/drawings` imports it only to write one), and `PyNiteFEA` — the bundled second
   engine (MIT; `services/pynite_runner.py`, linear static and P-Delta of elastic
   frames and trusses, results in OpenSees' layout and tested against it in
   `tests/integration/test_pynite_parity.py`). Required to launch the desktop app.
