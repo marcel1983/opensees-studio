@@ -393,8 +393,9 @@ def plan_girder_bridge(
         + ", ".join(format_number(s) for s in spec.spans)
         + f"; {summary.lanes} design lane(s). Per girder: DC1 {format_number(summary.dc1)} kN/m "
         f"plus the steel, DC2 {format_number(summary.dc2)} kN/m, DW "
-        f"{format_number(summary.dw)} kN/m. Live load: Display → Influence Line puts HL-93 on "
-        "the 'Influence girder' case, times the distribution factors of AASHTO 4.6.2.2."
+        f"{format_number(summary.dw)} kN/m. Run the cases, then Design → Girder Bridge puts "
+        "HL-93 on the 'Influence girder' case, times the distribution factors of AASHTO "
+        "4.6.2.2, and checks the girders."
     )
     return GirderBridgePlan(model=model, lines=lines, summary=summary)
 

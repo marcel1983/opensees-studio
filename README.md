@@ -262,6 +262,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **Design → Bridge Members (AASHTO LRFD)**: AASHTO LRFD 9th ed. 6.8 and 6.9
   on the axial members of a truss bridge or footbridge (W shapes, HSS, pipes
   and angles, slender elements and the slenderness limits).
+- **Design → Girder Bridge (AASHTO LRFD)**: the girders of a girder bridge
+  at every cross-frame, tenth point and member middle: HL-93 on the influence
+  line times the distribution factors of 4.6.2.2, Strength I flexure (6.10.7,
+  Appendix A6) and shear (6.10.9), Service II flange stresses (6.10.4.2.2).
 - **A transmission tower wizard** (Define → Create Transmission Tower): a
   square lattice body with cross-arms, the factored wire loads of each load
   hypothesis (the load trees) at the arm tips, or computed from the conductors
