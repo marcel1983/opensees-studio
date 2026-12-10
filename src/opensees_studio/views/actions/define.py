@@ -205,4 +205,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "bracing, the deck, the wind of AASHTO LRFD and influence lines for HL-93."
         ),
     ),
+    ActionSpec(
+        "define.footbridge_wizard",
+        "Create &Pedestrian Bridge…",
+        "generators.create_footbridge",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A steel half-through truss for pedestrians: U-frames, deck, the 90 psf load and "
+            "the wind of the AASHTO Guide Specifications for Pedestrian Bridges."
+        ),
+    ),
 )

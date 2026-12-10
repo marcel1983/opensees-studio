@@ -28,6 +28,22 @@ refused instead of silently downgraded).
   2.5.2.6.3-1) or the diagonals outside 40° to 60° (Steel Bridge Design
   Handbook 2022). The HL-93 envelope is pinned to Table 3 of the Handbook's
   Design Example 2B (two 90 ft spans).
+- **A pedestrian bridge wizard** (Define → Create Pedestrian Bridge, AASHTO
+  LRFD Guide Specifications for the Design of Pedestrian Bridges, 2009 with the
+  2015 interim): a steel half-through (pony) Pratt truss with vertical end
+  posts, no overhead bracing, verticals rigid with the floor beams as U-frames
+  and X bracing under the deck. Loads: DC, the 90 psf pedestrian load (Art.
+  3.1), the wind of Art. 3.4 (`Pz = 0.00256 Kz G V² Ir Cd` of AASHTO Signs,
+  Ir 1.15) with the vertical 0.020 ksf at the windward quarter point, and an
+  influence line case per stringer line; Strength I, Strength III (1.40 WS)
+  and Service I (0.30 WS) as in the Guide's example. The rules of the Guide
+  (maintenance vehicles H5/H10, L/360, vibration 3.0 / 1.3 Hz and Eqs. 6-1,
+  6-2, Table 7.1.2-1 for the top chord's K, the U-frame stiffness and the
+  lateral frame force of 7.1.1) are in `core.bridges.pedestrian`, pinned to the
+  Guide's design example (C = 2.863 kip/in, K = 1.47, Hf = 0.91 kip, Pz =
+  58.4 psf, 4.85 / 5.24 Hz); the solved truss matches its member forces within
+  1 %. Example `examples/footbridge_72ft.osmodel`. Trusses of the Truss Bridge
+  planner can also take vertical end posts.
 - **Design → Bridge Live Load (AASHTO LRFD).** The HL-93 load in design lanes
   placed across the roadway where they are worst, on the influence lines of a
   bridge's stringer lines: a wheel between two stringers goes to them by the

@@ -781,6 +781,49 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_footbridge(self) -> None:
+        """Define → Create Pedestrian Bridge: a steel half-through truss, one undo step."""
+        from opensees_studio.core.bridges.footbridge import plan_footbridge
+        from opensees_studio.core.bridges.truss import BRIDGE_GROUPS
+        from opensees_studio.views.dialogs.footbridge_wizard import FootbridgeWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Pedestrian Bridge",
+                tr("A bridge needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in BRIDGE_GROUPS.items()}
+
+        def planner(spec: Any, sections: Any, loads: Any) -> Any:
+            return plan_footbridge(project, spec, sections=sections, loads=loads, group_names=names)
+
+        wizard = FootbridgeWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.section_choice(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create pedestrian bridge")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the pedestrian bridge", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Pedestrian bridge: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

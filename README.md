@@ -274,6 +274,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   deck (DC, DW), the Strength III wind of Art. 3.8 and an influence line case
   per line of stringers; Design → Bridge Live Load places the HL-93 lanes
   across the deck and gives Strength I and Service I for every member.
+- **A pedestrian bridge wizard** (Define → Create Pedestrian Bridge): a steel
+  half-through truss with U-frames, the 90 psf load and the wind of the AASHTO
+  Guide Specifications for Pedestrian Bridges, built after the Guide's design
+  example.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.
