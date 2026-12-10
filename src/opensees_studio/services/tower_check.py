@@ -19,7 +19,7 @@ import numpy as np
 from opensees_studio.core import Project
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.towers.check import (
-    ROLE_PREFIXES,
+    GuyCheck,
     MemberCheck,
     MemberDemand,
     PoleCheck,
@@ -28,6 +28,7 @@ from opensees_studio.core.towers.check import (
     TowerCheckReport,
     check_member,
     check_pole,
+    group_role,
     member_shape,
     pole_shape,
 )
@@ -40,9 +41,7 @@ def tower_roles(project: Project) -> dict[int, str]:
     """Element id -> ``pole``, ``leg``, ``diagonal`` or ``horizontal``, from the groups' names."""
     roles: dict[int, str] = {}
     for group in project.groups:
-        role = next(
-            (r for prefix, r in ROLE_PREFIXES.items() if group.name.startswith(prefix)), None
-        )
+        role = group_role(group.name)
         if role is None:
             continue
         for element_id in group.element_ids:
@@ -186,13 +185,62 @@ def _pole_checks(
     return checks
 
 
+def guy_strands(project: Project) -> dict[int, str]:
+    """Guy element id -> strand name, from the ``Guys <strand>`` groups."""
+    from opensees_studio.core.towers.guyed import GUY_GROUP_PREFIXES, STRANDS
+
+    out: dict[int, str] = {}
+    for group in project.groups:
+        prefix, _, strand = group.name.partition(" ")
+        if prefix in GUY_GROUP_PREFIXES and strand in STRANDS:
+            for eid in group.element_ids:
+                out.setdefault(eid, strand)
+    return out
+
+
+def _guy_checks(
+    project: Project,
+    strands: Mapping[int, str],
+    sets: list[tuple[str, dict[int, np.ndarray]]],
+) -> list[GuyCheck]:
+    from opensees_studio.core.towers.guyed import PHI_GUY, STRANDS
+    from opensees_studio.core.warehouse import force_from_kn
+
+    newton = force_from_kn(1e-3, project.meta.units)
+    nodes = {n.id: n for n in project.nodes}
+    elements = {e.id: e for e in project.elements}
+    checks: list[GuyCheck] = []
+    for eid, strand in sorted(strands.items()):
+        el = elements.get(eid)
+        if el is None:
+            continue
+        a, b = (np.asarray(nodes[n].coords, dtype=float) for n in el.nodes)
+        e = (b - a) / np.linalg.norm(b - a)
+        tension, by = 0.0, ""
+        for name, forces in sets:
+            if eid not in forces:
+                continue
+            arr = np.asarray(forces[eid], dtype=float)
+            row = arr[-1] if arr.ndim > 1 else arr
+            if row.size < 6:
+                continue
+            # Force on the guy at its end i: -T e in tension.
+            value = -float(np.dot(row[:3], e))
+            if value > tension:
+                tension, by = value, name
+        strength = PHI_GUY * STRANDS[strand].breaking * newton
+        checks.append(GuyCheck(eid, strand, tension, by, strength))
+    return checks
+
+
 def tower_check(
     project: Project, case_results: Mapping[int, Any], *, multi_bolt: bool = False
 ) -> TowerCheckReport:
     """Check every member of the tower's groups against TIA-222-H chapter 4."""
     roles = tower_roles(project)
+    strands = guy_strands(project)
     notes: list[str] = []
-    if not roles:
+    if not roles and not strands:
         return TowerCheckReport(
             [], ["No Pole, Legs, Diagonals or Horizontals group: create the tower with its wizard."]
         )
@@ -247,4 +295,4 @@ def tower_check(
         )
     pole_checks = _pole_checks(project, poles, sets, fy_of, skipped)
     notes.extend(dict.fromkeys(skipped))
-    return TowerCheckReport(checks, notes, pole_checks)
+    return TowerCheckReport(checks, notes, pole_checks, _guy_checks(project, strands, sets))

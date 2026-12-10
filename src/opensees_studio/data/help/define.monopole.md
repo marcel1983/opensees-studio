@@ -2,7 +2,7 @@
 title: Define → Create Monopole
 group: Define
 summary: A tapered round or polygonal steel pole: shafts, antennas, TIA-222-H wind and P-Delta combinations.
-see_also: define.tower, design.tower_check, define.load_combinations, analyze.run
+see_also: define.tower, define.guyed, design.tower_check, define.load_combinations, analyze.run
 order: 946
 ---
 

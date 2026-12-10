@@ -254,6 +254,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **A monopole wizard** (Define → Create Monopole): a tapered round or
   polygonal steel pole from its shafts and laps, antennas and feed lines, the
   TIA-222-H wind on a pole, and every combination solved with P-Delta.
+- **A guyed mast wizard** (Define → Create Guyed Mast): a lattice mast with
+  pretensioned, tension-only guys (Ernst modulus) at chosen levels, the
+  TIA-222-H wind on the mast and the guys, every combination solved with
+  Newton; the tower check verifies the guys too.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

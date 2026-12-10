@@ -175,4 +175,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "lines, the wind of TIA-222-H and its combinations solved with P-Delta."
         ),
     ),
+    ActionSpec(
+        "define.guyed_wizard",
+        "Create &Guyed Mast…",
+        "generators.create_guyed",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A straight lattice mast held by levels of tension-only guys with their initial "
+            "tension, with antennas, feed lines and the wind of TIA-222-H."
+        ),
+    ),
 )

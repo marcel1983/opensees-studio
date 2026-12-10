@@ -2,14 +2,16 @@
 title: Design → Tower Members (TIA-222-H)
 group: Design
 summary: TIA-222-H chapter 4 check of a lattice tower's legs and bracing and of a monopole's shaft.
-see_also: define.tower, define.monopole, design.steel_check, define.load_combinations
+see_also: define.tower, define.monopole, define.guyed, design.steel_check, define.load_combinations
 order: 512
 ---
 
 Checks the members of a lattice tower built with **Define → Create Telecom
 Tower** (the elements of the groups whose name starts with **Legs**,
-**Diagonals** or **Horizontals**) and the shaft of a monopole built with
-**Define → Create Monopole** (the **Pole** group). Run the analysis cases first: the check reads
+**Diagonals** or **Horizontals**, in English or Spanish), the shaft of a
+monopole built with **Define → Create Monopole** (the **Pole** group) and the
+guys of a mast built with **Define → Create Guyed Mast** (the **Guys** groups,
+one per strand). Run the analysis cases first: the check reads
 the results in memory and runs nothing.
 
 **Demands.** For every member, the largest compression and the largest tension
@@ -52,6 +54,9 @@ results:
   corner, `φVn = 0.9 · 0.6 Fy A/2`, `φTn = 0.95 · 0.6 Fy C` with
   `C = m t (D - t)²` (`m` 1.66 to 1.58 from 8 to 18 sides). `D` is the width
   across the flats.
+
+**Guys (4.9.7).** The largest tension of each guy over the combinations
+against `φ = 0.6` times the breaking strength of its strand.
 
 `Fy` is the section's material's, or the project's (Design Basis) when the
 material has none. A member is red when its ratio passes 1 or its `KL/r` passes

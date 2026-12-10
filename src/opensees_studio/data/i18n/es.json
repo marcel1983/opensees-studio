@@ -3016,5 +3016,21 @@
  "Over the limit": "Por encima del límite",
  "No results to check: run the analysis cases first.": "No hay resultados que verificar: ejecute primero los casos de análisis.",
  "Axial check of the legs, diagonals and horizontals of the tower's groups, and the 4.8.2 interaction of a monopole's shaft (TIA-222-H chapter 4), over every load combination with results.": "Verificación axial de las patas, diagonales y horizontales de los grupos de la torre, y la interacción 4.8.2 del fuste de un monopolo (TIA-222-H capítulo 4), en cada combinación de cargas con resultados.",
- "No Pole, Legs, Diagonals or Horizontals group: create the tower with its wizard.": "No hay grupos Pole, Legs, Diagonals ni Horizontals: cree la torre con su asistente."
+ "No Pole, Legs, Diagonals or Horizontals group: create the tower with its wizard.": "No hay grupos Pole, Legs, Diagonals ni Horizontals: cree la torre con su asistente.",
+ "A guyed mast needs a 3D frame model (ndm = 3, ndf = 6).": "Un mástil atirantado necesita un modelo 3D de pórtico (ndm = 3, ndf = 6).",
+ "Guys": "Vientos",
+ "Add at least one level of guys.": "Agregue al menos un nivel de vientos.",
+ "Row {row}: {column} is not a number.": "Fila {row}: {column} no es un número.",
+ "Add Level": "Agregar nivel",
+ "Remove Level": "Quitar nivel",
+ "Guyed Mast": "Mástil atirantado",
+ "Cannot create the guyed mast": "No se puede crear el mástil atirantado",
+ "Guyed Mast Wizard": "Asistente de mástil atirantado",
+ "Create Guyed Mast": "Crear mástil atirantado",
+ "A straight lattice mast held by levels of tension-only guys with their initial tension, with antennas, feed lines and the wind of TIA-222-H.": "Un mástil de celosía recto sostenido por niveles de vientos que solo trabajan a tracción, con su tensión inicial, antenas, líneas de alimentación y el viento de TIA-222-H.",
+ "One guy per leg at each level, out to an anchor in the direction of the leg.": "Un viento por pata en cada nivel, hasta un ancla en la dirección de la pata.",
+ "Anchor radius": "Radio del ancla",
+ "Anchor elevation": "Elevación del ancla",
+ "Strand": "Cable",
+ "Initial tension (%)": "Tensión inicial (%)"
 }

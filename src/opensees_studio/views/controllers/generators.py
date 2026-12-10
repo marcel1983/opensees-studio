@@ -644,6 +644,53 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_guyed(self) -> None:
+        """Define → Create Guyed Mast: a lattice mast on tension-only guys, one undo step."""
+        from opensees_studio.core.lattice_tower import GROUPS
+        from opensees_studio.core.towers.guyed import plan_guyed
+        from opensees_studio.views.dialogs.guyed_wizard import GuyedWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Guyed Mast",
+                tr("A guyed mast needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in GROUPS.items()} | {"guys": tr("Guys")}
+        wizard: GuyedWizard | None = None
+
+        def planner(spec: Any, sections: Any, loads: Any) -> Any:
+            assert wizard is not None
+            return plan_guyed(
+                project, spec, wizard.guys(), sections=sections, loads=loads, group_names=names
+            )
+
+        wizard = GuyedWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.section_choice(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create guyed mast")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the guyed mast", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Guyed mast: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

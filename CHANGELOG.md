@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Guyed mast wizard.** Define → Create Guyed Mast builds a straight lattice
+  mast with guys at chosen levels to anchors on three or four radials: each
+  guy a corotational truss of EHS strand that works in tension only, pretensioned
+  (percent of its breaking strength) and with the equivalent modulus of Ernst
+  for its sag, half its weight on the mast, the TIA-222-H wind on the mast
+  (Gh of a guyed mast) and on every guy, and every combination solved as a
+  Newton case. Design → Tower Members checks the guys too (0.6 of the breaking
+  strength, TIA-222-H 4.9.7). Example `examples/guyed_mast_30m.osmodel`.
+
 - **Tower member check.** Design → Tower Members (TIA-222-H) checks the legs,
   diagonals and horizontals of a tower built with its wizard over every load
   combination with results: `KL/r` with K = 1 for legs and tables 4-4/4-5 for
@@ -94,6 +103,11 @@ refused instead of silently downgraded).
   take that route: the legs' spin was held only by those springs (condition
   number 1e11) and the tower's results differed between processors in the
   fifth digit. `tower_lattice_30m` moves by up to 0.1 % (`docs/results-changes.md`).
+
+### Fixed
+
+- Design → Tower Members found no members in a tower built with the interface
+  in Spanish (its groups are "Patas", "Diagonales", "Horizontales", "Poste").
 
 ## [0.0.89] - 2026-12-09
 

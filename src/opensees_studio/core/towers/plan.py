@@ -417,8 +417,12 @@ def plan_tower(
     sections: Mapping[str, int | None] | None = None,
     loads: TowerLoads | None = None,
     group_names: Mapping[str, str] | None = None,
+    guyed: bool = False,
 ) -> TowerPlan:
     """Plan ``spec`` for ``project`` without changing it.
+
+    ``guyed`` takes the gust factor of a guyed mast (``Gh = 0.85``); the guys
+    themselves are :func:`opensees_studio.core.towers.guyed.plan_guyed`'s.
 
     Raises:
         TowerError: when the project is not a 3D frame model or the numbers do
@@ -517,7 +521,7 @@ def plan_tower(
             raise TowerError("The basic wind speed must be positive.")
         faces = face_areas(tower, scratch, metres)
         height_ft = spec.height * metres / FT
-        gh = gust_factor(height_ft)
+        gh = gust_factor(height_ft, guyed=guyed)
         site = ke(wind.site_elevation / FT)
         directions = wind_directions(legs)
         runs: list[tuple[str, float, bool]] = [
