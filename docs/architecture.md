@@ -149,7 +149,10 @@ the service `services.bridge_check`), the flexure and shear of composite
 I-girders `core.design.aashto_girder` (6.10, Appendices A6 and D6), its wind
 `core.bridges.aashto_wind`, and
 `core.bridges.truss.plan_truss_bridge` plans simply supported through-truss
-road bridges, `core.bridges.footbridge.plan_footbridge` pedestrian pony trusses
+road bridges, `core.bridges.girder.plan_girder_bridge` continuous I-girder
+bridges for the line-girder analysis (its distribution factors
+`core.bridges.distribution`, its deck kept as `DesignSettings.girder_bridge`),
+`core.bridges.footbridge.plan_footbridge` pedestrian pony trusses
 with the rules of `core.bridges.pedestrian`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the

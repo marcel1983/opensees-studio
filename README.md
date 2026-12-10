@@ -288,6 +288,13 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   half-through truss with U-frames, the 90 psf load and the wind of the AASHTO
   Guide Specifications for Pedestrian Bridges, built after the Guide's design
   example.
+- **A girder bridge wizard** (Define → Create Girder Bridge, AASHTO LRFD 9th
+  edition): continuous steel I-girders under a composite concrete deck for the
+  line-girder analysis of 4.6.2.2, with DC1, DC2 and DW per girder and an
+  influence line case per girder, built after the Steel Bridge Design Handbook
+  Design Example 2B. The distribution factors (`core.bridges.distribution`) and
+  the flexure and shear of 6.10 (`core.design.aashto_girder`) are there for
+  the girder check.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

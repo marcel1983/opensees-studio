@@ -869,6 +869,48 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_girder_bridge(self) -> None:
+        """Define → Create Girder Bridge: steel I-girders under a composite deck, one undo step."""
+        from opensees_studio.core.bridges.girder import GIRDER_GROUPS, plan_girder_bridge
+        from opensees_studio.views.dialogs.girder_bridge_wizard import GirderBridgeWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Girder Bridge",
+                tr("A bridge needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in GIRDER_GROUPS.items()}
+
+        def planner(spec: Any, section: Any, loads: Any) -> Any:
+            return plan_girder_bridge(project, spec, loads, section=section, group_names=names)
+
+        wizard = GirderBridgeWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.section_choice(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create girder bridge")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the girder bridge", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Girder bridge: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

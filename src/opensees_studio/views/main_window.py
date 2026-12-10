@@ -854,7 +854,7 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.create_shell"))
         wizards = ("frame", "truss", "warehouse", "building", "sign", "stair", "tower", "monopole")
         more_wizards = ("transmission", "elevated_tank", "truss_bridge", "footbridge")
-        for kind in (*wizards, "guyed", *more_wizards):
+        for kind in (*wizards, "guyed", *more_wizards, "girder_bridge"):
             m_define.addAction(self.action(f"define.{kind}_wizard"))
         m_define.addSeparator()
         m_define.addActions(
