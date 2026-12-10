@@ -30,6 +30,7 @@ from opensees_studio.core.towers import (
     Appurtenance,
     Exposure,
     FeedLine,
+    TowerIce,
     TowerWind,
 )
 from opensees_studio.views.dialogs.parametric_wizard import check_text, number_field
@@ -46,7 +47,13 @@ APPURTENANCE_COLUMNS = (
     "Weight each [kN]",
     "Azimuth [°]",
     "Ka",
+    "EPA front with ice [m²]",
+    "EPA side with ice [m²]",
+    "Ice weight each [kN]",
 )
+
+#: The first column that may stay empty (the ice columns).
+_OPTIONAL_COLUMN = 8
 
 #: The appurtenance a new structure starts with: six panel antennas on three sectors.
 DEFAULT_APPURTENANCE = ("Panel antennas", 6, 0.85, 0.35, 0.25, 0.0, 0.8)
@@ -69,7 +76,9 @@ class AppurtenanceEditor(QWidget):
             "Elevation above the base in the project's length. EPA is the effective "
             "projected area (CA·AA) of one, facing the wind (front) and edgewise (side). "
             "Azimuth: where it faces, in degrees from the normal to face 1 (the face on the "
-            "-Y side) towards +X. Ka: 1.0 exposed, 0.8 for three or more mounts at one level."
+            "-Y side) towards +X. Ka: 1.0 exposed, 0.8 for three or more mounts at one level. "
+            "The ice columns are used only with ice: empty EPA with ice is the EPA without it, "
+            "empty ice weight is none."
         )
         self.table.itemChanged.connect(self._on_changed)
         buttons = QHBoxLayout()
@@ -89,13 +98,21 @@ class AppurtenanceEditor(QWidget):
             "metre of tower (zero: none)."
         )
         self.line_weight = number_field(0.05, minimum=0.0, maximum=10.0, step=0.01, suffix="kN/m")
+        self.line_epa_ice = number_field(0.15, minimum=0.0, maximum=10.0, step=0.01, suffix="m²/m")
+        self.line_epa_ice.setToolTip("The EPA of the feed lines per metre with ice on them.")
+        self.line_ice_weight = number_field(
+            0.0, minimum=0.0, maximum=10.0, step=0.01, suffix="kN/m"
+        )
+        self.line_ice_weight.setToolTip("The weight of the ice on the feed lines per metre.")
         form.addRow("Feed lines, EPA:", self.line_epa)
         form.addRow("Feed lines, weight:", self.line_weight)
+        form.addRow("Feed lines, EPA with ice:", self.line_epa_ice)
+        form.addRow("Feed lines, ice weight:", self.line_ice_weight)
         layout.addLayout(form)
         self.note = QLabel()
         self.note.setWordWrap(True)
         layout.addWidget(self.note)
-        for field in (self.line_epa, self.line_weight):
+        for field in (self.line_epa, self.line_weight, self.line_epa_ice, self.line_ice_weight):
             field.valueChanged.connect(self.changed)
 
     def set_default_elevation(self, elevation: float) -> None:
@@ -116,6 +133,9 @@ class AppurtenanceEditor(QWidget):
             format_float(item.weight),
             format_float(item.azimuth),
             format_float(item.ka),
+            "" if item.epa_front_ice is None else format_float(item.epa_front_ice),
+            "" if item.epa_side_ice is None else format_float(item.epa_side_ice),
+            format_float(item.ice_weight) if item.ice_weight else "",
         )
         for column, text in enumerate(values):
             self.table.setItem(row, column, QTableWidgetItem(text))
@@ -164,8 +184,30 @@ class AppurtenanceEditor(QWidget):
             elevation, count, front, side, weight, azimuth, ka = numbers
             if count < 1 or count != int(count):
                 raise ValueError(tr("Row {row}: the count is a whole number.").format(row=row + 1))
+            optional: list[float | None] = []
+            for column in range(_OPTIONAL_COLUMN, len(APPURTENANCE_COLUMNS)):
+                text = cell(column).replace(",", ".")
+                try:
+                    optional.append(float(text) if text else None)
+                except ValueError:
+                    raise ValueError(
+                        tr("Row {row}: every column but the name is a number.").format(row=row + 1)
+                    ) from None
+            front_ice, side_ice, ice_weight = optional
             out.append(
-                Appurtenance(cell(0), elevation, front, side, weight, int(count), azimuth, ka)
+                Appurtenance(
+                    cell(0),
+                    elevation,
+                    front,
+                    side,
+                    weight,
+                    int(count),
+                    azimuth,
+                    ka,
+                    front_ice,
+                    side_ice,
+                    ice_weight or 0.0,
+                )
             )
         return tuple(out)
 
@@ -177,7 +219,16 @@ class AppurtenanceEditor(QWidget):
         top = min(max((i.elevation for i in items), default=height), height)
         if top <= 0.0:
             return ()
-        return (FeedLine(0.0, top, self.line_epa.value(), self.line_weight.value()),)
+        return (
+            FeedLine(
+                0.0,
+                top,
+                self.line_epa.value(),
+                self.line_weight.value(),
+                epa_ice=self.line_epa_ice.value(),
+                ice_weight=self.line_ice_weight.value(),
+            ),
+        )
 
 
 class WindForm(QWidget):
@@ -220,6 +271,34 @@ class WindForm(QWidget):
         form.addRow("Site elevation:", self.site)
         form.addRow(self.service)
         form.addRow("Service wind speed:", self.service_speed)
+        self.ice = QCheckBox("Ice cases")
+        self.ice.setToolTip(
+            "TIA-222-H ice: a case ICE with the weight of the ice on the members, appurtenances "
+            "and feed lines, a wind on the iced structure per direction, and 1.2D + 1.0Di + 1.0Wi."
+        )
+        self.ice_thickness = number_field(25.0, minimum=0.0, maximum=200.0, step=5.0, suffix="mm")
+        self.ice_thickness.setToolTip(
+            "Design ice thickness ti of the map; it grows with height (Kiz) and topography."
+        )
+        self.ice_speed = number_field(13.4, minimum=1.0, maximum=80.0, step=1.0, suffix="m/s")
+        self.ice_speed.setToolTip("Wind speed concurrent with the ice, Vi (3-s gust at 10 m).")
+        self.risk = QComboBox()
+        for numeral, value in (("I", 1), ("II", 2), ("III", 3), ("IV", 4)):
+            self.risk.addItem(numeral, userData=value)
+        self.risk.setCurrentIndex(1)
+        self.risk.setToolTip("Risk category of the structure: the ice importance factor Ii.")
+        form.addRow(self.ice)
+        form.addRow("Ice thickness:", self.ice_thickness)
+        form.addRow("Wind speed with ice:", self.ice_speed)
+        form.addRow("Risk category:", self.risk)
+        for field in (self.ice_thickness, self.ice_speed):
+            field.valueChanged.connect(self.changed)
+            field.setEnabled(False)
+        self.risk.setEnabled(False)
+        self.risk.currentIndexChanged.connect(self.changed)
+        for widget in (self.ice_thickness, self.ice_speed, self.risk):
+            self.ice.toggled.connect(widget.setEnabled)
+        self.ice.toggled.connect(self.changed)
         for field in (self.speed, self.crest, self.site, self.service_speed):
             field.valueChanged.connect(self.changed)
         self.exposure.currentIndexChanged.connect(self.changed)
@@ -235,6 +314,16 @@ class WindForm(QWidget):
             crest_height=self.crest.value(),
             site_elevation=self.site.value(),
             service_speed=self.service_speed.value() if self.service.isChecked() else None,
+        )
+
+    def tower_ice(self) -> TowerIce | None:
+        """The ice of the site, or None when the ice cases are off."""
+        if not self.ice.isChecked():
+            return None
+        return TowerIce(
+            thickness=self.ice_thickness.value() / 1000.0,
+            speed=self.ice_speed.value(),
+            risk_category=self.risk.currentData(),
         )
 
 

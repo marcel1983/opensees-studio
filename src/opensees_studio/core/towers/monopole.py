@@ -47,6 +47,7 @@ from opensees_studio.core.towers.plan import (
     merged_nodal_loads,
     unique_names,
 )
+from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_importance, ice_thickness
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -323,19 +324,32 @@ def plan_monopole(
 
     strength: list[tuple[str, int]] = []
     service: list[tuple[str, int]] = []
+    iced: list[tuple[str, int]] = []
+    ice_case: int | None = None
     wind = loads.wind
+    ice = loads.ice
+    if ice is not None and wind is None:
+        raise TowerError("Ice needs the wind of the site (exposure and topography).")
+    if ice is not None and (ice.thickness < 0.0 or ice.speed <= 0.0):
+        raise TowerError("Give the ice a thickness and a wind speed with ice.")
+    if ice is not None and (ice.thickness == 0.0 or ice_importance(ice.risk_category) == 0.0):
+        model.notes.append("No ice: risk category I or no thickness (TIA-222-H table 2-3).")
+        ice = None
     if wind is not None:
         if wind.speed <= 0.0:
             raise TowerError("The basic wind speed must be positive.")
         gh = gust_factor(height * metres / FT, pole=True)
         site = ke(wind.site_elevation / FT)
         outside_lines = any(line.epa > 0.0 for line in loads.feed_lines)
-        runs: list[tuple[str, float, bool]] = [
-            (f"WIND {format_number(az)}°", az, False) for az in (0.0, 90.0)
+        runs: list[tuple[str, float, str]] = [
+            (f"WIND {format_number(az)}°", az, "strength") for az in (0.0, 90.0)
         ]
+        if ice is not None:
+            runs += [(f"WIND ICE {format_number(az)}°", az, "ice") for az in (0.0, 90.0)]
         if wind.service_speed:
-            runs += [(f"WIND SERVICE {format_number(az)}°", az, True) for az in (0.0, 90.0)]
-        names = unique_names(scratch, [base for base, _az, _s in runs])
+            runs += [(f"WIND SERVICE {format_number(az)}°", az, "service") for az in (0.0, 90.0)]
+        bases = [base for base, _az, _k in runs] + (["ICE"] if ice is not None else [])
+        names = unique_names(scratch, bases)
         series, patterns, cases = make_load_cases(scratch, names)
 
         def factors(z_m: float) -> tuple[float, float]:
@@ -345,12 +359,25 @@ def plan_monopole(
             )
             return kz(z_ft, wind.exposure), k_zt
 
-        for (base, azimuth, is_service), name, one_series, pattern, case in zip(
-            runs, names, series, patterns, cases, strict=True
+        def ice_at(z_m: float) -> float:
+            """Design ice thickness at ``z_m`` above the base, m."""
+            if ice is None:
+                return 0.0
+            return ice_thickness(ice.thickness, z_m / FT, ice.risk_category, factors(z_m)[1])
+
+        for (base, azimuth, kind), name, one_series, pattern, case in zip(
+            runs, names, series, patterns, cases, strict=False
         ):
             add_planned_case(scratch, model, one_series, pattern, case)
-            (service if is_service else strength).append((base, case.id))
-            v_mph = ((wind.service_speed if is_service else wind.speed) or 0.0) / MPH
+            {"strength": strength, "service": service, "ice": iced}[kind].append((base, case.id))
+            is_service = kind == "service"
+            with_ice = kind == "ice"
+            speed = {
+                "strength": wind.speed,
+                "service": wind.service_speed or 0.0,
+                "ice": ice.speed if ice is not None else 0.0,
+            }[kind]
+            v_mph = speed / MPH
             ux, uy = math.sin(math.radians(azimuth)), math.cos(math.radians(azimuth))
 
             def pressure(z_m: float, v: float = v_mph, s: bool = is_service) -> float:
@@ -363,34 +390,63 @@ def plan_monopole(
                 z0, z1 = heights[i] * metres, heights[i + 1] * metres
                 zm = (z0 + z1) / 2.0
                 d = pole.diameters[element.id] * metres
+                if with_ice:
+                    d += 2.0 * ice_at(zm)
                 k_z, k_zt = factors(zm)
                 c = math.sqrt(k_zt * k_z * site) * v_mph * d / FT
-                epa = pole_cf(spec.sides, c, with_lines=outside_lines) * d * (z1 - z0)
+                cf = pole_cf(spec.sides, c, with_lines=outside_lines, ice=with_ice)
+                epa = cf * d * (z1 - z0)
                 for line in loads.feed_lines:
                     overlap = min(z1, line.top * metres) - max(z0, line.bottom * metres)
-                    epa += line.ka * line.epa * max(overlap, 0.0)
+                    per_metre = line.epa_ice if with_ice and line.epa_ice is not None else line.epa
+                    epa += line.ka * per_metre * max(overlap, 0.0)
                 force = pressure(zm) * gh * epa
                 total += force
                 f = force_from_kn(force / 1000.0, units) / 2.0
                 items += [at(i, f * ux, f * uy, 0.0), at(i + 1, f * ux, f * uy, 0.0)]
             for item in loads.appurtenances:
+                front, side = item.epa_with_ice() if with_ice else (item.epa_front, item.epa_side)
                 epa = appurtenance_epa(
-                    item.epa_front,
-                    item.epa_side,
-                    azimuth - item.azimuth,
-                    ka=item.ka,
-                    count=item.count,
+                    front, side, azimuth - item.azimuth, ka=item.ka, count=item.count
                 )
                 f = force_from_kn(pressure(item.elevation * metres) * gh * epa / 1000.0, units)
                 items.append(at(nearest(item.elevation), f * ux, f * uy, 0.0))
             model.pattern_loads.append((pattern.id, "nodal_loads", merged_nodal_loads(items)))
             plan.wind[name] = total
+        if ice is not None:
+            add_planned_case(scratch, model, series[-1], patterns[-1], cases[-1])
+            ice_case = cases[-1].id
+            weights: list[Any] = []
+            for i, element in enumerate(pole.elements):
+                z0, z1 = heights[i] * metres, heights[i + 1] * metres
+                d = pole.diameters[element.id] * metres
+                weight = ICE_DENSITY * ice_area(d, ice_at((z0 + z1) / 2.0)) * (z1 - z0)
+                w = force_from_kn(weight / 2000.0, units)
+                weights += [at(i, 0.0, 0.0, -w), at(i + 1, 0.0, 0.0, -w)]
+            for item in loads.appurtenances:
+                weight = force_from_kn(item.ice_weight * item.count, units)
+                weights.append(at(nearest(item.elevation), 0.0, 0.0, -weight))
+            for line in loads.feed_lines:
+                for i in range(len(pole.elements)):
+                    length = max(min(heights[i + 1], line.top) - max(heights[i], line.bottom), 0.0)
+                    if length > 0.0 and line.ice_weight > 0.0:
+                        w = force_from_kn(line.ice_weight * length * metres, units) / 2.0
+                        weights += [at(i, 0.0, 0.0, -w), at(i + 1, 0.0, 0.0, -w)]
+            model.pattern_loads.append(
+                (patterns[-1].id, "nodal_loads", merged_nodal_loads(weights))
+            )
+            model.notes.append(
+                f"TIA-222-H ice: ti = {format_number(ice.thickness * 1000.0)} mm (risk category "
+                f"{ice.risk_category}), {format_number(ice_at(height * metres) * 1000.0)} mm at "
+                f"the top, Vi = {format_number(ice.speed)} m/s: the case ICE (Di) and a wind on "
+                "ice per direction, 1.2D + 1.0Di + 1.0Wi."
+            )
         model.notes.append(
             f"TIA-222-H wind on the pole: V = {format_number(wind.speed)} m/s, exposure "
             f"{wind.exposure.value}, Gh = {format_number(gh)}, along +Y (0°) and +X (90°)."
         )
 
-    add_tia_combinations(project, scratch, model, dead.id, strength, service)
+    add_tia_combinations(project, scratch, model, dead.id, strength, service, iced, ice_case)
     analysed = analysed_combinations(
         scratch.analyses + [c for c in model.cases if c not in scratch.analyses],
         model.combinations,
@@ -400,10 +456,9 @@ def plan_monopole(
     model.combinations = analysed.combinations
     model.notes.extend(analysed.notes)
     model.notes.append(
-        "Each combination is a Newton case of its own with P-Delta members. Not generated: "
-        "ice, the earthquake of TIA-222-H 2.7, the pole strength of TIA-222-H 4.8 (Design → "
-        "Steel Frame Check does not check these sections, which are not AISC shapes) and the "
-        "twist limits of the antennas."
+        "Each combination is a Newton case of its own with P-Delta members; Design → Tower "
+        "Members (TIA-222-H) checks the shaft. Not generated: the earthquake of TIA-222-H 2.7 "
+        "and the twist limits of the antennas."
     )
     return plan
 

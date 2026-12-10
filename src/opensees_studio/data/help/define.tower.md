@@ -46,10 +46,13 @@ edgewise (side), in m², its **weight** in kN, the **azimuth** it faces (degrees
 from the normal to face 1 towards +X) and **Ka** (1.0 exposed; 0.8 for three
 or more mounts at one level that do not stand out of the top). For a wind at
 angle θ to its front its EPA is `Ka (EPA_N cos²θ + EPA_T sin²θ)`. Its weight
-and its wind go to the legs of the nearest level.
+and its wind go to the legs of the nearest level. The last three columns,
+**EPA front with ice**, **EPA side with ice** and **ice weight each**, are
+used only with ice.
 
 **Feed lines** — the coax, waveguides and ladder from the base to the highest
-appurtenance: their EPA and their weight per metre of tower. Zero for none.
+appurtenance: their EPA and their weight per metre of tower, and with ice
+their EPA with ice and the weight of the ice per metre. Zero for none.
 
 # Wind (TIA-222-H)
 - **Basic wind speed** — V of TIA-222-H, the 3-second gust at 10 m for the
@@ -60,6 +63,22 @@ appurtenance: their EPA and their weight per metre of tower. Zero for none.
   26.8 m/s, unless the owner gives another), for the deflections and the
   twist of the antennas.
 
+# Ice (TIA-222-H)
+Tick **Ice cases** and give the **ice thickness** ti of the map, the **wind
+speed with ice** Vi and the **risk category** (I to IV). The design thickness
+at a height is `ti Ii Kiz Kzt^0.35`, with `Kiz = (z/33 ft)^0.10` (at most 1.4)
+and the importance factor Ii of table 2-3 (no ice in category I, 1.0 in II,
+1.15 in III, 1.25 in IV). The plan adds:
+
+- a case **ICE** (Di): the weight of the ice, 56 lb/ft³ (8.8 kN/m³), on every
+  member (`π ti (w + ti)` per length, half to each end), plus the **ice
+  weight** of each appurtenance and of the feed lines;
+- a **WIND ICE** case per direction at Vi, with every member `2 ti` wider, the
+  round members subcritical, and the **EPA with ice** of the appurtenances
+  (empty: their EPA without ice) and of the feed lines;
+- the combination `1.2 D + 1.0 Di + 1.0 Wi` per direction.
+
+# How the wind is applied
 Every panel is a section of TIA-222-H 2.6.11: its solidity ε is the projected
 area of the members of one face (both legs, its diagonals and the horizontal
 above it) over its gross area; `qz = 0.00256 Kz Kzt Ke Kd V²` (psf, V in mph)
@@ -72,10 +91,10 @@ panels they run along. The directions are 0° and 45° for a square tower, 0°,
 60° and 90° for a triangular one.
 
 The combinations are TIA-222-H 2.3.2: `1.2 D + 1.0 W` and `0.9 D + 1.0 W` for
-every direction, `1.0 D + 1.0 Ws` with the service wind, and an envelope of
-each group.
+every direction, `1.2 D + 1.0 Di + 1.0 Wi` with ice, `1.0 D + 1.0 Ws` with the
+service wind, and an envelope of each group.
 
-Not generated yet: ice, the earthquake of TIA-222-H 2.7, the pattern loads of
-3.7 and guyed masts; a monopole is Define → Create Monopole. The steel check is AISC 360; the TIA-222-H
-member strengths are in `core.design.tia222` for scripts. The wind functions
+Not generated yet: the earthquake of TIA-222-H 2.7 and the pattern loads of
+3.7; a monopole is Define → Create Monopole and a guyed mast Define → Create
+Guyed Mast. Design → Tower Members checks the members to TIA-222-H chapter 4. The wind functions
 are a port of openXtorre and are pinned against its own results.

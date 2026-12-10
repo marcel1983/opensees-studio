@@ -313,6 +313,7 @@ class MonopoleWizard(ParametricWizard):
         height = self.spec().height
         return TowerLoads(
             wind=self._wind.wind(),
+            ice=self._wind.tower_ice(),
             appurtenances=self._items.appurtenances(),
             feed_lines=self._items.feed_lines(height),
         )

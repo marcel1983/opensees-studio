@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Ice on towers (TIA-222-H).** The telecom tower, monopole and guyed mast
+  wizards take ice on their Wind page (thickness of the map, wind speed with
+  ice, risk category): a case `ICE` with the weight of the ice on every member,
+  the pole, the guys, the appurtenances and the feed lines (the design thickness
+  grows with height and topography, `ti Ii Kiz Kzt^0.35`, ported from openXtorre
+  and pinned to its results), a `WIND ICE` case per direction on the iced
+  structure, and the combination `1.2D + 1.0Di + 1.0Wi`. The appurtenance table
+  has optional columns for the EPA with ice and the ice weight.
+
 - **Guyed mast wizard.** Define → Create Guyed Mast builds a straight lattice
   mast with guys at chosen levels to anchors on three or four radials: each
   guy a corotational truss of EHS strand that works in tension only, pretensioned

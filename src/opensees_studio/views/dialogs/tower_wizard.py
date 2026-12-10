@@ -347,6 +347,7 @@ class TowerWizard(ParametricWizard):
         """The wind, the appurtenances and the feed lines."""
         return TowerLoads(
             wind=self._wind.wind(),
+            ice=self._wind.tower_ice(),
             appurtenances=self.appurtenances(),
             feed_lines=self._items.feed_lines(self._height.value()),
         )

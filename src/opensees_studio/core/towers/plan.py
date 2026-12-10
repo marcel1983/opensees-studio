@@ -24,7 +24,13 @@ The weights of appurtenances and feed lines go into the ``DEAD`` case (the
 self weight of the members is that case's own) as joint loads on the legs.
 The combinations are TIA-222-H 2.3.2: ``1.2 D + 1.0 W`` and ``0.9 D + 1.0 W``
 per direction, ``1.0 D + 1.0 Ws`` under the service wind, with an envelope of
-each. Ice, earthquake and the pattern loads of 3.7 are not generated.
+each.
+
+Ice (:class:`TowerIce`, :mod:`core.towers.tia_ice`), when given: a case
+``ICE`` (Di) with the weight of the ice on every member, appurtenance and feed
+line, a ``WIND ICE`` case per direction at the wind speed with ice on members
+``2 ti`` wider (round ones subcritical), and ``1.2 D + 1.0 Di + 1.0 Wi``.
+The earthquake and the pattern loads of 3.7 are not generated.
 
 No Qt, no OpenSees.
 """
@@ -32,7 +38,7 @@ No Qt, no OpenSees.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
@@ -46,6 +52,7 @@ from opensees_studio.core.lattice_tower import (
     build_lattice_tower,
 )
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_importance, ice_thickness
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -102,6 +109,17 @@ class Appurtenance:
     """Degrees, from the normal to face 1 (the face on the -Y side) towards +X."""
     ka: float = 1.0
     """Ka of 2.6.9.2 (1.0 exposed, 0.8 three or more mounts at one level, 1 - ε inside a face)."""
+    epa_front_ice: float | None = None
+    """EPA_N with ice, m², of one; None: as without ice."""
+    epa_side_ice: float | None = None
+    """EPA_T with ice, m², of one; None: as without ice."""
+    ice_weight: float = 0.0
+    """Weight of the ice on one, kN."""
+
+    def epa_with_ice(self) -> tuple[float, float]:
+        front = self.epa_front if self.epa_front_ice is None else self.epa_front_ice
+        side = self.epa_side if self.epa_side_ice is None else self.epa_side_ice
+        return front, side
 
 
 @dataclass(frozen=True)
@@ -116,6 +134,10 @@ class FeedLine:
     weight: float
     """kN/m."""
     ka: float = 1.0
+    epa_ice: float | None = None
+    """EPA per length with ice, m²/m; None: as without ice."""
+    ice_weight: float = 0.0
+    """Weight of the ice, kN/m."""
 
 
 @dataclass(frozen=True)
@@ -135,8 +157,21 @@ class TowerWind:
 
 
 @dataclass(frozen=True)
+class TowerIce:
+    """The TIA-222-H ice of the site (it takes the exposure and topography of the wind)."""
+
+    thickness: float
+    """Design ice thickness ti of the map, m."""
+    speed: float
+    """Wind speed with ice Vi, m/s."""
+    risk_category: int = 2
+    """I to IV as 1 to 4: the importance factor Ii (no ice in I)."""
+
+
+@dataclass(frozen=True)
 class TowerLoads:
     wind: TowerWind | None = None
+    ice: TowerIce | None = None
     appurtenances: tuple[Appurtenance, ...] = ()
     feed_lines: tuple[FeedLine, ...] = ()
 
@@ -158,12 +193,29 @@ class SectionWind:
     """N."""
 
 
+@dataclass(frozen=True)
+class WindRun:
+    """A wind case the plan made."""
+
+    case_id: int
+    pattern_id: int
+    azimuth: float
+    speed: float
+    """m/s."""
+    kind: str
+    """``"strength"``, ``"service"`` or ``"ice"``."""
+
+
 @dataclass
 class TowerPlan:
     tower: LatticeTower
     model: GeneratedModel = field(default_factory=GeneratedModel)
     wind: dict[str, list[SectionWind]] = field(default_factory=dict)
     """Case name -> its sections."""
+    runs: list[WindRun] = field(default_factory=list)
+    """The wind cases, in the order of the plan."""
+    ice_pattern_id: int | None = None
+    """The pattern of the weight of ice (Di), when there is ice."""
 
 
 def _sections(
@@ -233,10 +285,23 @@ class _Face:
     flat: float = 0.0
     rounds: list[tuple[float, float]] = field(default_factory=list)
     """(area, diameter) of each round member, m² and m."""
+    parts: list[tuple[float, float, bool]] = field(default_factory=list)
+    """(length, width, round) of each member, m."""
 
     @property
     def round_area(self) -> float:
         return sum(a for a, _d in self.rounds)
+
+    def iced(self, thickness: float) -> _Face:
+        """The face with ice of ``thickness`` (m) on every member: each ``2 ti`` wider."""
+        face = _Face()
+        for length, width, round_ in self.parts:
+            wide = width + 2.0 * thickness
+            if round_:
+                face.rounds.append((length * wide, wide))
+            else:
+                face.flat += length * wide
+        return face
 
 
 def face_areas(tower: LatticeTower, scratch: Project, metres: float) -> list[_Face]:
@@ -254,7 +319,9 @@ def face_areas(tower: LatticeTower, scratch: Project, metres: float) -> list[_Fa
         element = elements[element_id]
         width, round_ = member_width(sections[element.section_id])
         i, j = element.nodes
-        area = share * math.dist(nodes[i], nodes[j]) * width * metres * metres
+        length = share * math.dist(nodes[i], nodes[j]) * metres
+        area = length * width * metres
+        faces[panel].parts.append((length, width * metres, round_))
         if round_:
             faces[panel].rounds.append((area, width * metres))
         else:
@@ -324,10 +391,14 @@ def add_tia_combinations(
     dead_id: int,
     strength: list[tuple[str, int]],
     service: list[tuple[str, int]],
+    ice: Sequence[tuple[str, int]] = (),
+    ice_case: int | None = None,
 ) -> None:
     """TIA-222-H 2.3.2 combinations of the dead cases with each wind case, and envelopes.
 
-    ``strength`` and ``service`` are ``(name, case id)`` of the wind cases.
+    ``strength``, ``service`` and ``ice`` are ``(name, case id)`` of the wind
+    cases; ``ice_case`` is the case of the weight of ice, ``Di``, which goes
+    with each wind on ice as ``1.2 D + 1.0 Di + 1.0 Wi``.
     """
     from opensees_studio.core.combinations import CombinationTerm, LoadCombination
 
@@ -340,10 +411,14 @@ def add_tia_combinations(
     next_id = scratch.next_combination_id()
     envelopes: dict[str, list[int]] = {"TIA-222-H strength": [], "TIA-222-H service": []}
 
-    def combine(name: str, dead_factor: float, wind_id: int | None, group: str) -> None:
+    def combine(
+        name: str, dead_factor: float, wind_id: int | None, group: str, extra: int | None = None
+    ) -> None:
         if name in used:
             return
         terms = [CombinationTerm(ref_id=i, factor=dead_factor) for i in dead_cases]
+        if extra is not None:
+            terms.append(CombinationTerm(ref_id=extra, factor=1.0))
         if wind_id is not None:
             terms.append(CombinationTerm(ref_id=wind_id, factor=1.0))
         combination = LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
@@ -355,6 +430,9 @@ def add_tia_combinations(
     for base, case_id in strength:
         combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
         combine(f"0.9D + 1.0 {base}", 0.9, case_id, "TIA-222-H strength")
+    if ice_case is not None:
+        for base, case_id in ice:
+            combine(f"1.2D + 1.0Di + 1.0 {base}", 1.2, case_id, "TIA-222-H strength", ice_case)
     for base, case_id in service:
         combine(f"1.0D + 1.0 {base}", 1.0, case_id, "TIA-222-H service")
     for group, ids in envelopes.items():
@@ -513,9 +591,45 @@ def plan_tower(
     if gravity:
         model.pattern_loads.append((dead.id, "nodal_loads", merged_nodal_loads(gravity)))
 
+    def ice_weights(ice_at: Any) -> list[Any]:
+        """Joint loads of the weight of ice: on every member, appurtenance and feed line."""
+        out: list[Any] = []
+        sections = {s.id: s for s in scratch.sections}
+        coords = {n.id: n.coords for n in tower.nodes}
+        oz = spec.origin[2]
+        for element in tower.elements:
+            width, _round = member_width(sections[element.section_id])
+            i, j = element.nodes
+            length = math.dist(coords[i], coords[j]) * metres
+            zm = ((coords[i][2] + coords[j][2]) / 2.0 - oz) * metres
+            weight = ICE_DENSITY * ice_area(width * metres, ice_at(zm)) * length
+            w = force_from_kn(weight / 2000.0, units)
+            out += [NodalLoad(node_id=n, forces=(0.0, 0.0, -w, 0.0, 0.0, 0.0)) for n in (i, j)]
+        for item in loads.appurtenances:
+            weight = force_from_kn(item.ice_weight * item.count, units)
+            out += on_legs(nearest_level(item.elevation), 0.0, 0.0, -weight)
+        for line in loads.feed_lines:
+            for p in range(len(spec.panels)):
+                length = _overlap(levels[p], levels[p + 1], line.bottom, line.top)
+                if length > 0.0 and line.ice_weight > 0.0:
+                    weight = force_from_kn(line.ice_weight * length * metres, units)
+                    out += on_legs(p, 0.0, 0.0, -weight / 2.0)
+                    out += on_legs(p + 1, 0.0, 0.0, -weight / 2.0)
+        return out
+
     strength: list[tuple[str, int]] = []
     service: list[tuple[str, int]] = []
+    iced: list[tuple[str, int]] = []
+    ice_case: int | None = None
     wind = loads.wind
+    ice = loads.ice
+    if ice is not None and wind is None:
+        raise TowerError("Ice needs the wind of the site (exposure and topography).")
+    if ice is not None and (ice.thickness < 0.0 or ice.speed <= 0.0):
+        raise TowerError("Give the ice a thickness and a wind speed with ice.")
+    if ice is not None and (ice.thickness == 0.0 or ice_importance(ice.risk_category) == 0.0):
+        model.notes.append("No ice: risk category I or no thickness (TIA-222-H table 2-3).")
+        ice = None
     if wind is not None:
         if wind.speed <= 0.0:
             raise TowerError("The basic wind speed must be positive.")
@@ -524,12 +638,15 @@ def plan_tower(
         gh = gust_factor(height_ft, guyed=guyed)
         site = ke(wind.site_elevation / FT)
         directions = wind_directions(legs)
-        runs: list[tuple[str, float, bool]] = [
-            (f"WIND {format_number(az)}°", az, False) for _d, az in directions
+        runs: list[tuple[str, float, str]] = [
+            (f"WIND {format_number(az)}°", az, "strength") for _d, az in directions
         ]
+        if ice is not None:
+            runs += [(f"WIND ICE {format_number(az)}°", az, "ice") for _d, az in directions]
         if wind.service_speed:
-            runs += [(f"WIND SERVICE {format_number(az)}°", az, True) for _d, az in directions]
-        names = unique_names(scratch, [base for base, _az, _s in runs])
+            runs += [(f"WIND SERVICE {format_number(az)}°", az, "service") for _d, az in directions]
+        bases = [base for base, _az, _k in runs] + (["ICE"] if ice is not None else [])
+        names = unique_names(scratch, bases)
         series, patterns, cases = make_load_cases(scratch, names)
         kinds = {az: d for d, az in directions}
 
@@ -544,20 +661,34 @@ def plan_tower(
             k_z, k_zt, k_e = factors(z_m)
             return velocity_pressure(k_z, k_zt, k_e, v_mph, service=is_service) * PSF
 
-        for (base, azimuth, is_service), name, one_series, pattern, case in zip(
-            runs, names, series, patterns, cases, strict=True
+        def ice_at(z_m: float) -> float:
+            """Design ice thickness at ``z_m`` above the base, m."""
+            if ice is None:
+                return 0.0
+            return ice_thickness(ice.thickness, z_m / FT, ice.risk_category, factors(z_m)[1])
+
+        for (base, azimuth, kind), name, one_series, pattern, case in zip(
+            runs, names, series, patterns, cases, strict=False
         ):
             add_case(one_series, pattern, case)
-            (service if is_service else strength).append((base, case.id))
-            speed = (wind.service_speed if is_service else wind.speed) or 0.0
+            {"strength": strength, "service": service, "ice": iced}[kind].append((base, case.id))
+            is_service = kind == "service"
+            with_ice = kind == "ice"
+            speed = {
+                "strength": wind.speed,
+                "service": wind.service_speed or 0.0,
+                "ice": ice.speed if ice is not None else 0.0,
+            }[kind]
+            plan.runs.append(WindRun(case.id, pattern.id, azimuth, speed, kind))
             v_mph = speed / MPH
             direction: WindDirection = kinds[azimuth]
             ux, uy = _direction(azimuth)
             items: list[Any] = []
             records: list[SectionWind] = []
-            for p, face in enumerate(faces):
+            for p, dry in enumerate(faces):
                 z0, z1 = levels[p] * metres, levels[p + 1] * metres
                 zm = (z0 + z1) / 2.0
+                face = dry.iced(ice_at(zm)) if with_ice else dry
                 qz = pressure(zm, v_mph, is_service)
                 gross = (z1 - z0) * (spec.width_at(levels[p]) + spec.width_at(levels[p + 1]))
                 gross *= metres / 2.0
@@ -566,28 +697,36 @@ def plan_tower(
                 df, dr = direction_factors(legs, direction, e)
                 k_z, k_zt, k_e = factors(zm)
                 root = math.sqrt(k_zt * k_z * k_e) * v_mph
-                ar_rr = sum(a * min(round_reduction(e, root * d / FT), 1.0) for a, d in face.rounds)
+                ar_rr = sum(
+                    a * min(round_reduction(e, root * d / FT, ice=with_ice), 1.0)
+                    for a, d in face.rounds
+                )
                 epa = cf * (df * face.flat + dr * ar_rr)
                 for line in loads.feed_lines:
                     length = _overlap(z0, z1, line.bottom * metres, line.top * metres)
-                    epa += line.ka * line.epa * length
+                    per_metre = line.epa_ice if with_ice and line.epa_ice is not None else line.epa
+                    epa += line.ka * per_metre * length
                 force = qz * gh * epa
                 records.append(SectionWind(p, zm, qz, e, cf, epa, force))
                 f = force_from_kn(force / 1000.0, units) / 2.0
                 items += on_legs(p, f * ux, f * uy, 0.0) + on_legs(p + 1, f * ux, f * uy, 0.0)
             for item in loads.appurtenances:
+                front, side = item.epa_with_ice() if with_ice else (item.epa_front, item.epa_side)
                 epa = appurtenance_epa(
-                    item.epa_front,
-                    item.epa_side,
-                    azimuth - item.azimuth,
-                    ka=item.ka,
-                    count=item.count,
+                    front, side, azimuth - item.azimuth, ka=item.ka, count=item.count
                 )
                 force = pressure(item.elevation * metres, v_mph, is_service) * gh * epa
                 f = force_from_kn(force / 1000.0, units)
                 items += on_legs(nearest_level(item.elevation), f * ux, f * uy, 0.0)
             model.pattern_loads.append((pattern.id, "nodal_loads", merged_nodal_loads(items)))
             plan.wind[name] = records
+        if ice is not None:
+            add_case(series[-1], patterns[-1], cases[-1])
+            ice_case = cases[-1].id
+            plan.ice_pattern_id = patterns[-1].id
+            model.pattern_loads.append(
+                (patterns[-1].id, "nodal_loads", merged_nodal_loads(ice_weights(ice_at)))
+            )
         model.notes.append(
             f"TIA-222-H wind: V = {format_number(wind.speed)} m/s, exposure "
             f"{wind.exposure.value}, Gh = {format_number(gh)}, "
@@ -598,12 +737,20 @@ def plan_tower(
                 else "."
             )
         )
+        if ice is not None:
+            model.notes.append(
+                f"TIA-222-H ice: ti = {format_number(ice.thickness * 1000.0)} mm "
+                f"(risk category {ice.risk_category}, Ii = "
+                f"{format_number(ice_importance(ice.risk_category))}), "
+                f"{format_number(ice_at(spec.height * metres) * 1000.0)} mm at the top, "
+                f"Vi = {format_number(ice.speed)} m/s: the case ICE (Di) and one wind on ice "
+                "per direction, 1.2D + 1.0Di + 1.0Wi."
+            )
 
-    add_tia_combinations(project, scratch, model, dead.id, strength, service)
+    add_tia_combinations(project, scratch, model, dead.id, strength, service, iced, ice_case)
     model.notes.append(
-        "Not generated: ice, the earthquake of TIA-222-H 2.7 and the pattern loads of 3.7. "
-        "The members are checked by Design → Steel Frame Check (AISC 360); the TIA-222-H "
-        "member strengths of chapter 4 are in core.design.tia222."
+        "Not generated: the earthquake of TIA-222-H 2.7 and the pattern loads of 3.7. "
+        "Design → Tower Members (TIA-222-H) checks the members."
     )
     return plan
 
@@ -615,9 +762,11 @@ __all__ = [
     "FeedLine",
     "SectionWind",
     "TowerError",
+    "TowerIce",
     "TowerLoads",
     "TowerPlan",
     "TowerWind",
+    "WindRun",
     "face_areas",
     "member_width",
     "plan_tower",
