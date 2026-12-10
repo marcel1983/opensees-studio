@@ -259,6 +259,11 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   pretensioned, tension-only guys (Ernst modulus) at chosen levels, the
   TIA-222-H wind on the mast and the guys, every combination solved with
   Newton; the tower check verifies the guys too.
+- **A transmission tower wizard** (Define → Create Transmission Tower): a
+  square lattice body with cross-arms, the factored wire loads of each load
+  hypothesis (the load trees) at the arm tips, the wind on the steel of ASCE
+  7-22 29.4 or RNC-07 Caso III, and a combination per hypothesis; Design →
+  Tower Members checks it to ASCE 10-15.
 - **TIA-222-H ice and earthquake** in the three tower wizards: the weight of
   the ice, the wind on the iced structure and `1.2D + 1.0Di + 1.0Wi`; the
   equivalent lateral force of 2.7 with `(1.2 ± 0.2 SDS) D + 1.0 E`; the

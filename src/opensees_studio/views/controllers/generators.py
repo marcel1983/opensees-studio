@@ -691,6 +691,51 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_transmission(self) -> None:
+        """Define → Create Transmission Tower: body, cross-arms and load trees, one undo step."""
+        from opensees_studio.core.lattice_tower import GROUPS
+        from opensees_studio.core.towers.transmission import ARM_GROUPS, plan_transmission_tower
+        from opensees_studio.views.dialogs.transmission_wizard import TransmissionTowerWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Transmission Tower",
+                tr("A transmission tower needs a 3D frame model (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in {**GROUPS, **ARM_GROUPS}.items()}
+
+        def planner(spec: Any, arms: Any, sections: Any, loads: Any) -> Any:
+            return plan_transmission_tower(
+                project, spec, arms, sections=sections, loads=loads, group_names=names
+            )
+
+        wizard = TransmissionTowerWizard(
+            self._frame_sections(),
+            units=project.meta.units,
+            define_sections=self._define_sections,
+            planner=planner,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.arms(), wizard.section_choice(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create transmission tower")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the tower", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Transmission tower: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def create_elevated_tank(self) -> None:
         """Define → Create Elevated Tank: a cross-braced AWWA D100 water tank, one undo step."""
         from opensees_studio.core.tanks.elevated import TANK_GROUPS, plan_elevated_tank

@@ -52,6 +52,10 @@ ROLE_PREFIXES: dict[str, str] = {
     "Diagonales": "diagonal",
     "Horizontals": "horizontal",
     "Horizontales": "horizontal",
+    # Cross-arm chords and braces of a transmission tower are checked as braces
+    # (eccentric ends), the safe side for the continuous chords.
+    "Crossarm": "horizontal",
+    "Cruceta": "horizontal",
 }
 
 

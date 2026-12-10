@@ -84,7 +84,7 @@ handler: `"transforms.move"` is `window.transforms.move`.
 | `AreasController` | `areas` | Define → Create Shell; Assign → Shell Formulation, Area Springs, Edge Springs, Line Springs |
 | `PatternsController` | `patterns` | Define → linear, path, function and constant time series; plain load pattern, uniform excitation, multi-support excitation. Gets `new_project` as a hook (a series can be defined with no project open); `Needs.TIME_SERIES` enables the patterns |
 | `JointsController` | `joints` | Assign → restraints, masses, springs; EqualDOF, zero-length element and section, bearing, link (exactly two joints: `Needs.TWO_NODES`) |
-| `GeneratorsController` | `generators` | File → New Model (units and a template) and New 2D Frame; Define → Create Portal Frame, Create Truss, Create Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole and Create Guyed Mast: the wizard, the plan and its insertion as one undo step. Gets `confirm_discard` (a new model replaces the open one), `grid_wizard` (the grid-only template) and `front_view` (a 2D model face on). |
+| `GeneratorsController` | `generators` | File → New Model (units and a template) and New 2D Frame; Define → Create Portal Frame, Create Truss, Create Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole, Create Guyed Mast and Create Transmission Tower: the wizard, the plan and its insertion as one undo step. Gets `confirm_discard` (a new model replaces the open one), `grid_wizard` (the grid-only template) and `front_view` (a 2D model face on). |
 | `SelectController` | `select` | Select → all, invert, previous selection, the queries (joints, elements, supports, mass, self weight, loose joints, …) and the "By …" submenus, which it adds to the menu itself. Gets `action` (the window's `action(id)`): the menu enables three of its commands when it opens |
 | `PropertyEditsController` | `property_edits` | No menu: what the Properties dock calls back with. One joint's mass, an element's type, material, section or fields, and the edits of several joints or elements in one undo step |
 | `ViewportController` | `viewport` | View → Isometric, Top, Front, Right, Rotate, Spin, Parallel projection, Move Up/Down in List, Grid Line View, Hide/Isolate Selected, Invert Visible, Show All Objects. Owns the Level list of the View toolbar and the grid line being viewed (`grid_view`); gets `action` for the three commands it enables itself |
@@ -127,7 +127,8 @@ towers to come, whose members `core.design.tia222` will check: the TIA-222-H
 strengths of angles, tubes and bars ported from openXtorre and pinned against
 its Rust functions in `tests/data/tia222_openxtorre.json`, or
 `core.design.asce10` (ASCE 10-15 for transmission towers, pinned by its
-Appendix B examples); `core.signs.plan_sign`
+Appendix B examples), with `core.towers.transmission.plan_transmission_tower`
+adding cross-arms, load trees and the wind on the steel to such a body; `core.signs.plan_sign`
 for signs and billboards, with the wind of `core.wind_open` and
 `core.wind_open_asce`; `core.stairs.plan_stair` for straight, U and L steel
 stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM and the walking
