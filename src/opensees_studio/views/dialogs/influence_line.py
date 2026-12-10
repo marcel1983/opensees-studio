@@ -4,7 +4,8 @@ The case walked a load along a path; this dialog plots any joint displacement,
 reaction or member end force against the distance along that path (for a unit
 load in the sense of the case's load) and moves a vehicle — axle loads and
 their distances behind the front axle — across it in both directions, reporting
-the largest and smallest effect and where the front axle stood.
+the largest and smallest effect and where the front axle stood. **HL-93**
+puts the AASHTO LRFD design truck or tandem and the lane load on it instead.
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialogButtonBox,
     QFormLayout,
@@ -32,6 +34,7 @@ from opensees_studio.core.units import labels_for
 from opensees_studio.services.influence import (
     FORCE_COMPONENTS,
     dof_labels,
+    hl93_envelope,
     influence_line,
     vehicle_envelope,
 )
@@ -120,6 +123,38 @@ class InfluenceLineDialog(FittedDialog):
             buttons_row.addWidget(button)
         buttons_row.addStretch(1)
         layout.addLayout(buttons_row)
+        hl93_row = QHBoxLayout()
+        self._lanes = QSpinBox()
+        self._lanes.setRange(1, 12)
+        self._lanes.setToolTip(
+            "Loaded lanes, each taken to load this line alike: the one-lane effect "
+            "times the lanes and the multiple presence factor m (Table 3.6.1.1.2-1)."
+        )
+        self._im = QComboBox()
+        self._im.addItem(tr("IM 33 %"), 0.33)
+        self._im.addItem(tr("IM 75 % (deck joints)"), 0.75)
+        self._im.setToolTip(
+            "Dynamic load allowance of Table 3.6.2.1-1, on the truck and tandem only."
+        )
+        self._negative = QCheckBox("Two trucks (negative moment, pier reaction)")
+        self._negative.setToolTip(
+            "Art. 3.6.1.3.1: also 90 % of two trucks 50 ft or more apart with 90 % of "
+            "the lane load, for negative moment between points of contraflexure and "
+            "reactions at interior piers."
+        )
+        hl93 = QPushButton("HL-93 (AASHTO LRFD)")
+        hl93.setToolTip(
+            "Design truck (rear spacing 14 to 30 ft) or tandem times 1 + IM, plus the "
+            "lane load where the line has the same sign (AASHTO LRFD 9th ed. 3.6.1.3.1)."
+        )
+        hl93.clicked.connect(self.hl93)
+        hl93_row.addWidget(QLabel("Lanes:"))
+        hl93_row.addWidget(self._lanes)
+        hl93_row.addWidget(self._im)
+        hl93_row.addWidget(self._negative)
+        hl93_row.addWidget(hl93)
+        hl93_row.addStretch(1)
+        layout.addLayout(hl93_row)
         self._summary = MessageArea()
         layout.addWidget(self._summary)
         close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
@@ -219,3 +254,38 @@ class InfluenceLineDialog(FittedDialog):
             f"({way[found.reversed_at_minimum]})."
         )
         return found
+
+    def hl93(self) -> Any:
+        """The HL-93 extremes of the line on screen (AASHTO LRFD 9th ed. 3.6.1.3.1)."""
+        if self._line is None:
+            return None
+        lanes = self._lanes.value()
+        try:
+            one, factor = hl93_envelope(
+                self._project,
+                self._results,
+                self._line,
+                lanes=lanes,
+                im=self._im.currentData(),
+                negative_moment=self._negative.isChecked(),
+            )
+        except ValueError as exc:
+            self._summary.show_message(tr(str(exc)), level="warning")
+            return None
+        vehicles = {"truck": tr("truck"), "tandem": tr("tandem"), "dual trucks": tr("two trucks")}
+        self._summary.show_message(
+            tr(
+                "HL-93, one lane: maximum {high} ({vehicle_high}), minimum {low} ({vehicle_low}). "
+                "With {lanes} lane(s) and m: maximum {high_m}, minimum {low_m} (factor {factor})."
+            ).format(
+                high=format_number(one.maximum),
+                vehicle_high=vehicles[one.governs_maximum],
+                low=format_number(one.minimum),
+                vehicle_low=vehicles[one.governs_minimum],
+                lanes=lanes,
+                high_m=format_number(one.maximum * factor),
+                low_m=format_number(one.minimum * factor),
+                factor=format_number(factor),
+            )
+        )
+        return one, factor

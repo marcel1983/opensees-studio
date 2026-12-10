@@ -3220,5 +3220,19 @@
  "the water level is above the top of the shell": "el nivel del agua está sobre el borde superior de la envolvente",
  "a plate is not thicker than the corrosion allowance": "una placa no es más gruesa que el sobreespesor por corrosión",
  "the joint efficiency is between 0 and 1": "la eficiencia de junta está entre 0 y 1",
- "an anchored tank needs anchors": "un tanque anclado necesita anclajes"
+ "an anchored tank needs anchors": "un tanque anclado necesita anclajes",
+ "Loaded lanes, each taken to load this line alike: the one-lane effect times the lanes and the multiple presence factor m (Table 3.6.1.1.2-1).": "Carriles cargados, cada uno cargando esta línea por igual: el efecto de un carril por los carriles y el factor de presencia múltiple m (Tabla 3.6.1.1.2-1).",
+ "IM 33 %": "IM 33 %",
+ "IM 75 % (deck joints)": "IM 75 % (juntas del tablero)",
+ "Dynamic load allowance of Table 3.6.2.1-1, on the truck and tandem only.": "Incremento por carga dinámica de la Tabla 3.6.2.1-1, solo sobre el camión y el tándem.",
+ "Two trucks (negative moment, pier reaction)": "Dos camiones (momento negativo, reacción en pila)",
+ "Art. 3.6.1.3.1: also 90 % of two trucks 50 ft or more apart with 90 % of the lane load, for negative moment between points of contraflexure and reactions at interior piers.": "Art. 3.6.1.3.1: también el 90 % de dos camiones separados 50 ft o más con el 90 % de la carga de carril, para momento negativo entre puntos de inflexión y reacciones en pilas interiores.",
+ "HL-93 (AASHTO LRFD)": "HL-93 (AASHTO LRFD)",
+ "Design truck (rear spacing 14 to 30 ft) or tandem times 1 + IM, plus the lane load where the line has the same sign (AASHTO LRFD 9th ed. 3.6.1.3.1).": "Camión de diseño (separación trasera de 14 a 30 ft) o tándem por 1 + IM, más la carga de carril donde la línea tiene el mismo signo (AASHTO LRFD 9.ª ed. 3.6.1.3.1).",
+ "Lanes": "Carriles",
+ "tandem": "tándem",
+ "truck": "camión",
+ "two trucks": "dos camiones",
+ "HL-93, one lane: maximum {high} ({vehicle_high}), minimum {low} ({vehicle_low}). With {lanes} lane(s) and m: maximum {high_m}, minimum {low_m} (factor {factor}).": "HL-93, un carril: máximo {high} ({vehicle_high}), mínimo {low} ({vehicle_low}). Con {lanes} carril(es) y m: máximo {high_m}, mínimo {low_m} (factor {factor}).",
+ "HL-93 acts downward: the case's load must be negative along Z.": "La HL-93 actúa hacia abajo: la carga del caso debe ser negativa según Z."
 }
