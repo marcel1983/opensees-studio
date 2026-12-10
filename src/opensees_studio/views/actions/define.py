@@ -185,4 +185,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "tension, with antennas, feed lines and the wind of TIA-222-H."
         ),
     ),
+    ActionSpec(
+        "define.elevated_tank_wizard",
+        "Create &Elevated Tank…",
+        "generators.create_elevated_tank",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A cross-braced, column-supported steel water tank: columns, struts and "
+            "tension-only rods, the water, and the wind and earthquake of AWWA D100-21."
+        ),
+    ),
 )

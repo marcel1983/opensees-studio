@@ -11,6 +11,16 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **An elevated tank wizard** (Define → Create Elevated Tank, AWWA D100-21): a
+  steel water tank on columns braced by tension-only rods, from the number of
+  columns, the radii at the base and the tank, the panels and the size of the
+  tank; the water, the wind of Sec. 3.1.6 on the tank and every member, the
+  earthquake of Sec. 13 (`Ai = 0.7 Sai IE / Ri` on the full tank and the
+  vertical `Av`), and the ASD combinations, each solved as a Newton case. A
+  new **Tank** workspace. Example `examples/elevated_tank_200m3.osmodel`. The
+  rules of the standard (wind, allowable stresses, shell buckling, plate
+  thicknesses, earthquake, anchor uplift) are in `core.tanks.awwa_d100`.
+
 - **Pattern loads on towers (TIA-222-H 3.7).** A tick on the Wind page of the
   telecom tower and guyed mast wizards adds, per direction, wind cases with
   the mean pressure (0.55, 0.60 or 0.65 by exposure) above and below the change
