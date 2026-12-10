@@ -9,11 +9,13 @@ import pytest
 from opensees_studio.core import Project
 from opensees_studio.core.lattice_tower import Bracing, LatticeTowerSpec, Panel
 from opensees_studio.core.loads import NodalLoad
+from opensees_studio.core.towers import mop74
 from opensees_studio.core.towers.check import group_role
 from opensees_studio.core.towers.plan import TowerError
 from opensees_studio.core.towers.transmission import (
     ASCE7_RIGID_G,
     ASCE7_TOWER_KD,
+    ENVELOPE,
     CrossArm,
     LoadHypothesis,
     StructureWind,
@@ -125,6 +127,36 @@ def test_a_diagonal_wind_takes_note_4() -> None:
     record = plan.wind["WIND 45°"][0]
     cf = asce7_tower_cf(record.solidity, faces=4, diagonal=True)
     assert record.coefficient == pytest.approx(ASCE7_TOWER_KD * ASCE7_RIGID_G * cf)
+
+
+def test_mop74_panel_wind_by_hand() -> None:
+    plan = plan_transmission_tower(Project(), SPEC, ARMS, loads=_loads(code="MOP 74", speed=40.0))
+    record = plan.wind["WIND 0°"][1]
+    assert record.code == "MOP 74"
+    assert record.pressure == pytest.approx(0.613 * mop74.kz(record.z, "C") * 40.0**2)
+    gt = mop74.gust_structure(18.0, "C")
+    assert record.coefficient == pytest.approx(gt * mop74.lattice_cf(record.solidity))
+    diagonal = plan_transmission_tower(
+        Project(),
+        SPEC,
+        (),
+        loads=TransmissionLoads(
+            (LoadHypothesis("D", (), wind_azimuth=45.0),), StructureWind("MOP 74", 40.0)
+        ),
+    ).wind["WIND 45°"][1]
+    assert diagonal.coefficient == pytest.approx(1.2 * record.coefficient)
+
+
+def test_the_envelope_takes_the_larger_code_per_panel() -> None:
+    both = plan_transmission_tower(Project(), SPEC, ARMS, loads=_loads(code=ENVELOPE, speed=40.0))
+    asce = plan_transmission_tower(Project(), SPEC, ARMS, loads=_loads(speed=40.0))
+    mop = plan_transmission_tower(Project(), SPEC, ARMS, loads=_loads(code="MOP 74", speed=40.0))
+    for name in both.wind:
+        for e, a, m in zip(both.wind[name], asce.wind[name], mop.wind[name], strict=True):
+            assert e.force == pytest.approx(max(a.force, m.force))
+            assert e.code == (a.code if a.force > m.force else m.code)
+    # Same V: MOP 74's Gt beats ASCE 7-22's Kd G on this tower.
+    assert {r.code for r in both.wind["WIND 0°"]} == {"MOP 74"}
 
 
 def test_rnc07_lattice_wind() -> None:

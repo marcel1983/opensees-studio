@@ -11,6 +11,12 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **ASCE MOP 74 in the transmission tower wizard**: the wind on the steel can
+  follow MOP 74 (4th ed.) 2.1 (`Gt`, `δΨ`, round members), or the larger of
+  ASCE 7-22 and MOP 74 on each panel (the new default); **From Conductors (MOP
+  74)…** fills a load tree from the wires (diameter, weight, tension), the
+  spans, the line angle, the wind and glaze ice. New example
+  `transmission_mop74` (the manual's section 5.0 suspension tower).
 - **A transmission tower wizard** (Define → Create Transmission Tower): a square
   lattice body (the line along X) with cross-arms along ±Y, each a pyramid of
   four chords to its tip with struts, verticals and diagonals; the tips are the

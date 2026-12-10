@@ -41,6 +41,27 @@ job (the load trees) and gives no loads itself, so you enter them:
   wire included. **Fill Wire Rows** adds a zero row for every attachment that
   has none.
 
+**From Conductors (MOP 74)…** computes one hypothesis from the wires instead
+(ASCE Manual of Practice 74, 4th ed., chapter 2 and 4.5), in SI: the wind
+**Speed** (3-second gust at 10 m, Exposure C, of the return period, 100 years
+recommended), **Exposure**, **Kzt**, **Wind span**, **Weight span**, **Line
+angle**, radial glaze **Ice thickness** at 10 m (with the concurrent speed),
+and per attachment the wire's **Diameter**, **Weight**, horizontal **Tension
+H** in that weather (from your sag-tension calculation; it is not computed
+here) and **Hardware** weight. A row without a diameter has no wire. With the
+wires at the average height of their attachments `zh`:
+
+- pressure `Q Kz Kzt V² Gw Cf`, `Q = 0.613`, `Kz = 2.01 (zh/zg)^(2/α)` (held at
+  33 ft below), `Gw = (1 + 4.6 Iz Bw)/(1 + 6.1 Iz)`, `Bw = √(1/(1 + 0.8 S/Ls))`,
+  `Cf = 1.0`, `cos² Ψ` for the azimuth;
+- ice `tz = t (zh/10)^0.10 Kzt^0.35`, weight `0.0282 (d + tz) tz` N/m (mm);
+- **Transverse** = pressure × `(d + 2 tz)` × wind span + `2 H sin(Δ/2)`;
+  **Vertical** = (wire + ice weight) × weight span + hardware; factor 1.0.
+
+The hypothesis (with that azimuth on the steel and factors 1.0) and its rows
+replace any of the same name. The manual's suspension tower of section 5.0 is
+the example `examples/transmission_mop74.py`.
+
 The tower gets a `DEAD` case (self weight), one `WIND <azimuth>°` case per
 direction used, one `WIRES <hypothesis>` case per hypothesis, one combination
 per hypothesis (`dead factor × DEAD + wind factor × WIND + WIRES`) and their
@@ -52,6 +73,14 @@ face, at the panel's mid-height, half to the legs of each of its levels:
 - **ASCE 7-22** 29.4 (trussed towers): `F = qz Kd G Cf Af`,
   `qz = 0.613 Kz Kzt Ke V²`, `Kd = 0.85`, `G = 0.85`,
   `Cf = 4.0ε² - 5.9ε + 4.0`, times `1 + 0.75ε ≤ 1.2` along a diagonal.
+- **MOP 74** 2.1: `F = Q Kz Kzt V² Gt δΨ Cf A`, `Kz` at the panel,
+  `Gt = (1 + 4.6 Iz Bt)/(1 + 6.1 Iz)` with `Bt = √(1/(1 + 0.56 zh/Ls))` and
+  `zh` two thirds of the body's height, `Cf` as ASCE 7 times
+  `0.51ε² + 0.57 ≤ 1` on round members, `δΨ = 1 + 0.2 sin²(2Ψ)` (1.2 along a
+  diagonal). `V` is the gust of the chosen return period (100 years).
+- **ASCE 7-22 / MOP 74** (the default): the larger of the two on each panel
+  and arm, with the same speed. For the same V, MOP 74's `Gt` (0.78 to 0.87)
+  is above ASCE 7's `Kd G = 0.72`, so it usually governs.
 - **RNC-07** Art. 54 Caso III (lattices): `pz` of Ec. 30 with the design speed
   of Ec. 28 at that height, `Cp = 2.0` on the windward face plus the leeward
   face with the shielding factor `1 - 1.7 (Φ - 0.01 x)`, `x = 1`. The

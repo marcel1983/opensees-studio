@@ -128,7 +128,9 @@ strengths of angles, tubes and bars ported from openXtorre and pinned against
 its Rust functions in `tests/data/tia222_openxtorre.json`, or
 `core.design.asce10` (ASCE 10-15 for transmission towers, pinned by its
 Appendix B examples), with `core.towers.transmission.plan_transmission_tower`
-adding cross-arms, load trees and the wind on the steel to such a body; `core.signs.plan_sign`
+adding cross-arms, load trees and the wind on the steel to such a body
+(`core.towers.mop74`: ASCE MOP 74 wind, ice and attachment loads, pinned by its
+section 5.0 example); `core.signs.plan_sign`
 for signs and billboards, with the wind of `core.wind_open` and
 `core.wind_open_asce`; `core.stairs.plan_stair` for straight, U and L steel
 stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM and the walking
