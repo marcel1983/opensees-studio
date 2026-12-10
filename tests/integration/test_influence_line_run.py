@@ -161,3 +161,19 @@ def test_hl93_on_a_100_ft_simple_span() -> None:
     )
     with pytest.raises(ValueError):
         hl93_envelope(project, upward, moment)
+
+
+def test_h10_maintenance_vehicle_on_a_100_ft_simple_span() -> None:
+    # Pedestrian Guide Art. 3.2: H10 = 4 + 16 kip, 14 ft apart, no IM. Midspan
+    # moment with the rear axle at midspan: 16 · 25 + 4 · 18 = 472 kip-ft.
+    from opensees_studio.core.bridges.aashto_lrfd import FOOT, KIP
+    from opensees_studio.services.influence import maintenance_vehicle_envelope
+
+    span = 100.0 * FOOT
+    project = _beam({1: PIN, 3: ROLLER}, [0.0, span / 2, span])
+    results = _run(project, InfluenceLineCase(id=1, name="IL", path=[1, 2], stations=20))
+    moment = np.abs(influence_line(project, results, "force", 1, "M3", end="j"))
+    found = maintenance_vehicle_envelope(project, results, moment, "H10")
+    assert found.maximum == pytest.approx(472.0 * KIP * FOOT, rel=1e-6)
+    h5 = maintenance_vehicle_envelope(project, results, moment, "H5")
+    assert h5.maximum == pytest.approx(found.maximum / 2.0, rel=1e-9)

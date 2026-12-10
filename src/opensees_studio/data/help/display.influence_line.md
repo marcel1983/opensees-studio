@@ -51,3 +51,15 @@ number of **Lanes** and the multiple presence factor m (1.20, 1.00, 0.85,
 as in a line model of the whole deck. For one girder of several, apply your
 own distribution factor to the one-lane value instead. **IM** is 33 %, or 75 %
 for deck joints (Table 3.6.2.1-1); the lane load never takes it.
+
+# Maintenance vehicle (pedestrian bridges)
+**Maintenance vehicle (pedestrian Guide)** moves the design vehicle of the
+AASHTO LRFD Guide Specifications for the Design of Pedestrian Bridges
+(Art. 3.2, Table 3.2-1) across the line: **H5** (2 and 8 kip) for a clear
+deck 7 to 10 ft wide, **H10** (4 and 16 kip) over 10 ft, the axles 14 ft
+apart, in both directions. One vehicle, no dynamic load allowance; the result
+is unfactored, in the project's units. The Guide applies it only where
+vehicles are not kept off the bridge by permanent means, in Strength I only,
+and never together with the pedestrian load of 90 psf. The case's load must be
+the default downward unit load, as for HL-93.
+

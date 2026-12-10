@@ -101,15 +101,31 @@ class MaintenanceVehicle:
         return sum(a.load for a in self.axles)
 
 
+#: The names of Table 3.2-1, lightest first.
+MAINTENANCE_VEHICLES = tuple(name for _, name, _, _ in reversed(_VEHICLES))
+
+
+def vehicle_named(name: str) -> MaintenanceVehicle:
+    """The vehicle ``name`` of Table 3.2-1 (``"H5"`` or ``"H10"``), front axle first.
+
+    Raises:
+        KeyError: the Guide names no such vehicle.
+    """
+    for _, known, front, rear in _VEHICLES:
+        if known == name:
+            return MaintenanceVehicle(name, (Axle(front, 0.0), Axle(rear, VEHICLE_AXLE_SPACING)))
+    raise KeyError(f"{name} is not a vehicle of Table 3.2-1 ({', '.join(MAINTENANCE_VEHICLES)}).")
+
+
 def maintenance_vehicle(clear_width: float) -> MaintenanceVehicle | None:
     """The design vehicle of Table 3.2-1 for a clear deck ``clear_width`` m wide.
 
     ``None`` under 7 ft: the Guide names no vehicle there. The load applies
     only where vehicles are not kept off by permanent physical means.
     """
-    for least, name, front, rear in _VEHICLES:
+    for least, name, _, _ in _VEHICLES:
         if clear_width > least + 1e-9 or (name == "H5" and clear_width >= least - 1e-9):
-            return MaintenanceVehicle(name, (Axle(front, 0.0), Axle(rear, VEHICLE_AXLE_SPACING)))
+            return vehicle_named(name)
     return None
 
 

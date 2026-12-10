@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Maintenance vehicle on influence lines (pedestrian bridges).** Display →
+  Influence Line has a **Maintenance vehicle** button: the H5 or H10 truck of
+  the AASHTO Guide Specifications for Pedestrian Bridges (Art. 3.2, Table
+  3.2-1; 0.2 W and 0.8 W, 14 ft apart) crossed both ways, no IM, unfactored
+  (Strength I only, never with the pedestrian load).
 - **File → Export → Drawings (DXF / PDF)**: the structural sheets after the
   `planos-estructurales-cad` conventions (AISC, AWS, ACI, National CAD Standard
   layers and sheet numbers, ISO A sizes, title block on the right). First
