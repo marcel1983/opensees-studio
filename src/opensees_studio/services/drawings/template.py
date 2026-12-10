@@ -5,7 +5,8 @@ compared line by line), tested with ezdxf 1.4.5 and PyMuPDF. The model is at
 full size in millimetres; an annotation's height is its paper height times the
 view's scale; the sheet is in paper space. Changes from the skill: type hints,
 ``FONT`` as a constant, the title block's revision row takes a list (one line
-per revision, the latest last) and a field wider than its cell wraps.
+per revision, the latest last) and a field wider than its cell wraps (cut
+with "..." where the cell has no room for another line).
 
 Hierarchy of the rules it follows: AISC, AWS A2.4, ACI, U.S. National CAD
 Standard V7 (sheet numbers, layers, title block on the right), ISO 5457 / 3098 /
@@ -224,6 +225,15 @@ def lamina(
             # A value wider than the cell wraps on words, centred (an addition to the skill).
             lineas = _partir(str(valor).upper(), B - 4, h)
             paso = 1.4 * h
+            # Only the lines that fit under the label; the last one cut with "...".
+            caben = max(1, int((alto - 6.5 - h) / paso) + 1)
+            if len(lineas) > caben:
+                lineas = lineas[:caben]
+                fuente = fonts.make_font(FONT, h)
+                ultima = lineas[-1]
+                while ultima and fuente.text_width(ultima + "...") > B - 4:
+                    ultima = ultima[:-1]
+                lineas[-1] = ultima.rstrip() + "..."
             medio = y + (alto - 5) / 2 + 0.5
             for k, linea in enumerate(lineas):
                 texto(

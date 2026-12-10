@@ -19,6 +19,15 @@ refused instead of silently downgraded).
   **POR DEFINIR** and is listed after the export. One DXF (R2013) and one PDF
   (full size, black and white, pen widths) per sheet; the PDF needs PyMuPDF,
   now part of the desktop install.
+- **Drawings: plans, elevations and member schedule.** File → Export →
+  Drawings now lists the sheets the model gives: a framing plan per storey (or
+  Z grid line) S-1xx, an elevation per X/Y grid line with members S-2xx (one
+  for a 2D model) and the member schedule S-601 (designation, grade, count,
+  length, kg/m and kg). Each view is at the largest ISO scale that fits, with
+  grid bubbles, dimension chains, level tags and supports; collinear pieces are
+  labelled once and parallel ones as TÍP.; a label without room is counted
+  under the view title. A title block value longer than its cell is cut with
+  "...".
 - **File → Project Information** has Client, Location and Checked by, for the
   drawings' title block.
 

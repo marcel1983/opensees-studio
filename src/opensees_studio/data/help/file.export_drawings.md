@@ -22,8 +22,32 @@ left edge and 10 mm from the others, and the title block on the right.
   their `Fy` or `f'c`; anchors, soil bearing and cover come from the base
   plates and footings you designed.
 
-Plans per level, elevations per grid line, foundations and connection details
-come in later versions.
+- **S-101, S-102… Planta de estructura**: one per storey (Define → Storeys) or,
+  without storeys, one per Z grid line above the base. The members at that
+  level, the roof members sloping less than about 27° between the level below
+  and this one (rafters, roof braces) and the purlins on them, as single lines
+  with their designation (the section's name); a square at each column that
+  reaches the level; the X and Y grid lines with their bubbles and dimension
+  chains. Wall braces and girts are in the elevations. The grid and the axes
+  are those of the first Cartesian coordinate system with X and Y lines.
+- **S-201, S-202… Elevación eje**: one per X or Y grid line that has members
+  on it (those whose joints are within 50 mm of the line, as View → Grid Line
+  View shows them); a 2D model has one, its X-Z plane. Levels (the storeys, or
+  the Z grid lines) with their elevation in metres, supports (hatched fixed,
+  triangle pinned), the grid lines across and the dimension chains.
+- **S-601 Cuadro de miembros**: per designation and grade (the material's
+  name), the number of elements, the total length and the weight from the
+  section's unit weight (without connections or paint). A member without a
+  material reads POR DEFINIR in the grade.
+
+Each plan and elevation is one view at the largest ISO scale (1:20 … 1:2000)
+that fits the sheet; dimensions are in millimetres and levels in metres.
+Collinear pieces of one member are drawn and labelled once, and three or more
+parallel members of one designation and span get one label with **TÍP.**
+(typical). A label that has no room is left out and counted under the view
+title; the export lists those sheets too, and the schedule names every
+designation. Foundations, base plates and connection details come in a later
+version.
 
 # POR DEFINIR
 A value the model or a calculation does not give is never invented: it reads
@@ -39,6 +63,9 @@ without data shows `-`. The sheets carry no seal or signature: they are working
 documents that the responsible engineer reviews.
 
 # Options
-- **Sheet size**: A1, A2 or A3. If the notes do not fit, choose a larger one.
+- **Sheets**: the list has S-001 and every plan, elevation and schedule the
+  model gives; untick those you do not want.
+- **Sheet size**: A1, A2 or A3. If the notes or a view do not fit, choose a
+  larger one.
 - **Also PDF**: needs PyMuPDF (installed with the desktop application). The PDF
   is full size, black and white, with the pen widths of each layer.

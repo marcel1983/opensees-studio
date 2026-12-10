@@ -97,7 +97,7 @@ def test_unknown_size_and_sheet_are_refused(warehouse) -> None:  # type: ignore[
     with pytest.raises(sheets.DrawingError):
         sheets.general_notes_sheet(warehouse, "A4")
     with pytest.raises(sheets.DrawingError):
-        sheets.build_sheets(warehouse, ["S-101"])
+        sheets.build_sheets(warehouse, ["S-199"])
 
 
 def test_export_writes_dxf_and_pdf(warehouse, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]

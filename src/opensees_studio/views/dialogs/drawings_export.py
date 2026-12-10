@@ -23,14 +23,23 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core.help import TOPIC_PROPERTY
-from opensees_studio.services.drawings.sheets import SHEETS, SIZES, pdf_available
+from opensees_studio.services.drawings.sheets import SIZES, pdf_available
 from opensees_studio.views.i18n import tr
 
 
 class DrawingsExportDialog(QDialog):
-    """Chooses the sheets (NCS numbers), the ISO size, PDF besides DXF and the folder."""
+    """Chooses the sheets (NCS numbers), the ISO size, PDF besides DXF and the folder.
 
-    def __init__(self, folder: Path | None = None, parent: QWidget | None = None) -> None:
+    ``sheets`` are (number, title) pairs, those the model gives
+    (:func:`services.drawings.sheets.available_sheets`).
+    """
+
+    def __init__(
+        self,
+        sheets: list[tuple[str, str]],
+        folder: Path | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setWindowTitle(tr("Export Drawings"))
         self.setProperty(TOPIC_PROPERTY, "file.export_drawings")
@@ -45,13 +54,13 @@ class DrawingsExportDialog(QDialog):
         intro.setWordWrap(True)
         layout.addWidget(intro)
         self._sheets = QListWidget()
-        for sheet, title in SHEETS.items():
+        for sheet, title in sheets:
             item = QListWidgetItem(f"{sheet}  {title}")
             item.setData(Qt.ItemDataRole.UserRole, sheet)
             item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
             item.setCheckState(Qt.CheckState.Checked)
             self._sheets.addItem(item)
-        self._sheets.setMaximumHeight(90)
+        self._sheets.setMinimumHeight(120)
         layout.addWidget(self._sheets)
         form = QFormLayout()
         self._size = QComboBox()

@@ -152,14 +152,18 @@ class ExportsController(QObject):
 
     def drawings(self) -> None:
         """File → Export → Drawings: the sheets as DXF and PDF (planos-estructurales-cad)."""
-        from opensees_studio.services.drawings.sheets import DrawingError, export_drawings
+        from opensees_studio.services.drawings.sheets import (
+            DrawingError,
+            available_sheets,
+            export_drawings,
+        )
         from opensees_studio.views.dialogs.drawings_export import DrawingsExportDialog
 
         project = self._vm.project
         if project is None:
             return
         start = self._vm.path.parent / f"{self._vm.path.stem}_planos" if self._vm.path else None
-        dialog = DrawingsExportDialog(start, self._window)
+        dialog = DrawingsExportDialog(available_sheets(project), start, self._window)
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         try:
@@ -181,6 +185,8 @@ class ExportsController(QObject):
         if result.undefined:
             text += "\n\n" + tr("To be defined (POR DEFINIR) on the sheets:") + "\n- "
             text += "\n- ".join(result.undefined)
+        if result.notes:
+            text += "\n\n" + "\n".join(result.notes)
         QMessageBox.information(self._window, tr("Export Drawings"), text)
 
     def report(self) -> None:
