@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Design → U-Frames (Pedestrian Bridges).** Art. 7.1 of the AASHTO
+  pedestrian bridge Guide on a half-through truss: the U-frame stiffness C
+  (Galambos, as the Guide's example), K of every top chord member from Table
+  7.1.2-1, the lateral force Hf = 0.01/K (at least 0.003) of the average
+  factored chord compression at the top of each vertical with its moment Hf h,
+  and 1 % of the axial load on the end posts. Pinned to the Guide's Design
+  Example (C 2.863 kip/in, K 1.47, Hf 0.91 kip, end post 0.34 kip).
 - **Maintenance vehicle in Design → Bridge Live Load (pedestrian bridges).**
   **Live load** can now be the H5 or H10 truck of the AASHTO pedestrian
   bridge Guide (Art. 3.2) instead of the HL-93 lanes: one truck moved along

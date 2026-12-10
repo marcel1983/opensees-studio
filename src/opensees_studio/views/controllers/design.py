@@ -444,6 +444,17 @@ class DesignController(QObject):
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
+    def u_frames(self) -> None:
+        """Design → U-Frames: Art. 7.1 of the pedestrian bridge Guide over this session's results."""
+        from opensees_studio.views.dialogs.u_frames import UFramesDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = UFramesDialog(project, self._results(), self._window)
+        dialog.exec()
+        self._shell.log(f"U-frames (pedestrian bridge Guide 7.1): {dialog.summary_text()}")
+
     def ground_tank(self) -> None:
         """Design → Ground Tank: the AWWA D100-21 calculator of a flat-bottom tank."""
         from opensees_studio.views.dialogs.ground_tank import GroundTankDialog
