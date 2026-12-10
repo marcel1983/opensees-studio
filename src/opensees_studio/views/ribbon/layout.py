@@ -547,6 +547,7 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
             (
                 "Steel Check",
                 (
+                    "*_act_tower_check",
                     "*_act_design_basis",
                     "*_act_steel_check",
                     "_act_steel_ratios",

@@ -1,0 +1,183 @@
+"""Design → Tower Member Check: TIA-222-H chapter 4 over the combinations' results.
+
+The members are those of the groups the tower wizard writes (``Legs …``,
+``Diagonals …``, ``Horizontals …``); the demands are the largest compression and
+tension of each over every combination that the stored case results can
+evaluate (each static case on its own when the project has no combinations).
+The check itself is :mod:`opensees_studio.core.towers.check`. No Qt.
+"""
+
+from __future__ import annotations
+
+import math
+from collections import Counter
+from collections.abc import Iterable, Mapping
+from typing import Any
+
+import numpy as np
+
+from opensees_studio.core import Project
+from opensees_studio.core.sections import ElasticSection
+from opensees_studio.core.towers.check import (
+    ROLE_PREFIXES,
+    MemberCheck,
+    MemberDemand,
+    TowerCheckError,
+    TowerCheckReport,
+    check_member,
+    member_shape,
+)
+from opensees_studio.services.combination import MissingCaseResultsError, combine_results
+from opensees_studio.services.member_steel import default_fy
+from opensees_studio.services.results import StaticResults
+
+
+def tower_roles(project: Project) -> dict[int, str]:
+    """Element id -> ``leg``, ``diagonal`` or ``horizontal``, from the groups' names."""
+    roles: dict[int, str] = {}
+    for group in project.groups:
+        role = next(
+            (r for prefix, r in ROLE_PREFIXES.items() if group.name.startswith(prefix)), None
+        )
+        if role is None:
+            continue
+        for element_id in group.element_ids:
+            roles.setdefault(element_id, role)
+    return roles
+
+
+def crossing_joints(project: Project, roles: Mapping[int, str]) -> set[int]:
+    """Joints where only diagonals meet, four of them: the crossing of an X."""
+    count: Counter[int] = Counter()
+    other: set[int] = set()
+    for el in project.elements:
+        for nid in el.nodes:
+            if roles.get(el.id) == "diagonal":
+                count[nid] += 1
+            else:
+                other.add(nid)
+    return {nid for nid, n in count.items() if n == 4 and nid not in other}
+
+
+def _axial_tension(forces: np.ndarray) -> tuple[float, float]:
+    """Axial force, tension positive, at each end of a two-node frame.
+
+    ``forces`` are internal ones (``localForce`` with end j reversed, as a
+    diagram draws them), whose ``N`` is compression positive at both ends.
+    """
+    arr = np.asarray(forces, dtype=float)
+    row = arr[-1] if arr.ndim > 1 else arr
+    half = row.size // 2
+    return -float(row[0]), -float(row[half])
+
+
+def _internal(results: StaticResults) -> dict[int, np.ndarray]:
+    """``localForce`` of a case or a combination's bound with end j reversed."""
+    out: dict[int, np.ndarray] = {}
+    for eid, forces in results.element_forces.items():
+        arr = np.array(forces, dtype=float)
+        half = arr.shape[-1] // 2
+        arr[..., half:] *= -1.0
+        out[eid] = arr
+    return out
+
+
+def load_sets(
+    project: Project, case_results: Mapping[int, Any]
+) -> tuple[list[tuple[str, dict[int, np.ndarray]]], list[str]]:
+    """``(name, internal element forces)`` per bound of each combination; notes."""
+    sets: list[tuple[str, dict[int, np.ndarray]]] = []
+    notes: list[str] = []
+    for combo in project.combinations:
+        try:
+            combined = combine_results(project, combo.id, case_results)
+        except MissingCaseResultsError:
+            notes.append(f"Combination '{combo.name}' skipped: run its cases first.")
+            continue
+        except ValueError as exc:
+            notes.append(f"Combination '{combo.name}' skipped: {exc}")
+            continue
+        sets.append((combo.name, _internal(combined.max)))
+        if not combined.single_valued:
+            sets.append((combo.name, _internal(combined.min)))
+    if not project.combinations:
+        names = {c.id: c.name for c in project.analyses}
+        for case_id, results in case_results.items():
+            if isinstance(results, StaticResults):
+                sets.append((names.get(case_id, str(case_id)), _internal(results)))
+    return sets, notes
+
+
+def member_demands(
+    element_ids: Iterable[int], sets: list[tuple[str, dict[int, np.ndarray]]]
+) -> dict[int, MemberDemand]:
+    demands: dict[int, MemberDemand] = {}
+    for eid in element_ids:
+        comp, comp_by, tens, tens_by = 0.0, "", 0.0, ""
+        for name, forces in sets:
+            if eid not in forces:
+                continue
+            for value in _axial_tension(forces[eid]):
+                if -value > comp:
+                    comp, comp_by = -value, name
+                if value > tens:
+                    tens, tens_by = value, name
+        demands[eid] = MemberDemand(comp, comp_by, tens, tens_by)
+    return demands
+
+
+def tower_check(
+    project: Project, case_results: Mapping[int, Any], *, multi_bolt: bool = False
+) -> TowerCheckReport:
+    """Check every member of the tower's groups against TIA-222-H chapter 4."""
+    roles = tower_roles(project)
+    notes: list[str] = []
+    if not roles:
+        return TowerCheckReport(
+            [], ["No Legs, Diagonals or Horizontals group: create the tower with its wizard."]
+        )
+    sets, combo_notes = load_sets(project, case_results)
+    notes.extend(combo_notes)
+    if not sets:
+        notes.append("No results to check: run the analysis cases first.")
+        return TowerCheckReport([], notes)
+    crossings = crossing_joints(project, roles)
+    demands = member_demands(roles, sets)
+    nodes = {n.id: n for n in project.nodes}
+    sections = {s.id: s for s in project.sections if isinstance(s, ElasticSection)}
+    materials = {m.id: m for m in project.materials}
+    elements = {e.id: e for e in project.elements}
+    design_fy = getattr(project.design, "fy", None)
+    project_fy = design_fy if design_fy is not None else default_fy(project.meta.units)
+    checks: list[MemberCheck] = []
+    skipped: list[str] = []
+    for eid, role in sorted(roles.items()):
+        el = elements.get(eid)
+        section = sections.get(getattr(el, "section_id", -1))
+        if el is None or section is None:
+            continue
+        try:
+            shape = member_shape(section)
+        except TowerCheckError as exc:
+            skipped.append(str(exc))
+            continue
+        material = materials.get(getattr(section, "material_id", -1))
+        fy = float(getattr(material, "Fy", None) or project_fy)
+        a, b = (nodes[n].coords for n in el.nodes)
+        length = math.dist(a, b)
+        checks.append(
+            check_member(
+                eid,
+                role,
+                section.name or f"#{section.id}",
+                shape,
+                length,
+                fy,
+                float(section.E),
+                demands[eid],
+                in_x=role == "diagonal" and any(n in crossings for n in el.nodes),
+                multi_bolt=multi_bolt,
+            )
+        )
+    notes.extend(dict.fromkeys(skipped))
+    return TowerCheckReport(checks, notes)
