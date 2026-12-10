@@ -125,7 +125,9 @@ function (`core.frames.build_portal_frame`, `core.trusses.build_truss`,
 `core.building.plan_building`, `core.lattice_tower.build_lattice_tower` for the
 towers to come, whose members `core.design.tia222` will check: the TIA-222-H
 strengths of angles, tubes and bars ported from openXtorre and pinned against
-its Rust functions in `tests/data/tia222_openxtorre.json`; `core.signs.plan_sign`
+its Rust functions in `tests/data/tia222_openxtorre.json`, or
+`core.design.asce10` (ASCE 10-15 for transmission towers, pinned by its
+Appendix B examples); `core.signs.plan_sign`
 for signs and billboards, with the wind of `core.wind_open` and
 `core.wind_open_asce`; `core.stairs.plan_stair` for straight, U and L steel
 stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM and the walking

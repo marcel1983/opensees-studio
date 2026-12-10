@@ -32,6 +32,7 @@ from opensees_studio.core.towers.check import (
     member_shape,
     pole_shape,
 )
+from opensees_studio.core.units import UnitSystem, stress_scale
 from opensees_studio.services.combination import MissingCaseResultsError, combine_results
 from opensees_studio.services.member_steel import default_fy
 from opensees_studio.services.results import StaticResults
@@ -234,9 +235,17 @@ def _guy_checks(
 
 
 def tower_check(
-    project: Project, case_results: Mapping[int, Any], *, multi_bolt: bool = False
+    project: Project,
+    case_results: Mapping[int, Any],
+    *,
+    multi_bolt: bool = False,
+    standard: str = "TIA-222-H",
 ) -> TowerCheckReport:
-    """Check every member of the tower's groups against TIA-222-H chapter 4."""
+    """Check every member of the tower's groups against TIA-222-H chapter 4.
+
+    ``standard="ASCE 10-15"`` checks the legs and braces against ASCE 10-15
+    chapter 3 instead (a monopole's shaft and the guys stay TIA-222-H).
+    """
     roles = tower_roles(project)
     strands = guy_strands(project)
     notes: list[str] = []
@@ -261,6 +270,7 @@ def tower_check(
     project_fy = design_fy if design_fy is not None else default_fy(project.meta.units)
     checks: list[MemberCheck] = []
     skipped: list[str] = []
+    ksi = stress_scale(UnitSystem.US_IN_KIP, project.meta.units)
 
     def fy_of(section: Any) -> float:
         material = materials.get(getattr(section, "material_id", -1))
@@ -279,20 +289,25 @@ def tower_check(
         fy = fy_of(section)
         a, b = (nodes[n].coords for n in el.nodes)
         length = math.dist(a, b)
-        checks.append(
-            check_member(
-                eid,
-                role,
-                section.name or f"#{section.id}",
-                shape,
-                length,
-                fy,
-                float(section.E),
-                demands[eid],
-                in_x=role == "diagonal" and any(n in crossings for n in el.nodes),
-                multi_bolt=multi_bolt,
+        try:
+            checks.append(
+                check_member(
+                    eid,
+                    role,
+                    section.name or f"#{section.id}",
+                    shape,
+                    length,
+                    fy,
+                    float(section.E),
+                    demands[eid],
+                    in_x=role == "diagonal" and any(n in crossings for n in el.nodes),
+                    multi_bolt=multi_bolt,
+                    standard=standard,
+                    ksi=ksi,
+                )
             )
-        )
+        except TowerCheckError as exc:
+            skipped.append(str(exc))
     pole_checks = _pole_checks(project, poles, sets, fy_of, skipped)
     notes.extend(dict.fromkeys(skipped))
     return TowerCheckReport(checks, notes, pole_checks, _guy_checks(project, strands, sets))
