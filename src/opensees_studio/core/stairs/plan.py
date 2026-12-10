@@ -40,6 +40,12 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from opensees_studio.core.design.footfall import (
+    BARE_STAIR_DAMPING,
+    WALKER_KN,
+    StairVibration,
+    stair_vibration,
+)
 from opensees_studio.core.generated import GeneratedModel
 from opensees_studio.core.geometry.local_axes import frame_local_axes
 from opensees_studio.core.number_format import format_number
@@ -51,7 +57,7 @@ from opensees_studio.core.stairs.geometry import (
     build_stair,
 )
 from opensees_studio.core.units import UnitSystem
-from opensees_studio.core.warehouse import portable, pressure_from_kpa
+from opensees_studio.core.warehouse import force_from_kn, portable, pressure_from_kpa
 
 if TYPE_CHECKING:
     from opensees_studio.core.project import Project
@@ -132,6 +138,8 @@ class StairLoads:
     live: float | None = None
     """None takes the code's (:func:`stair_live_load`)."""
     dwelling: bool = False
+    damping: float = BARE_STAIR_DAMPING
+    """β of AISC Design Guide 11 4.3: 0.01 bare, 0.03 to 0.04 with soffit and frictional interfaces."""
 
     def live_kpa(self) -> float:
         return (
@@ -145,6 +153,8 @@ class StairPlan:
 
     stair: Stair
     model: GeneratedModel = field(default_factory=GeneratedModel)
+    vibration: StairVibration | None = None
+    """DG11 4.3 of a straight stair (a linear flight); None for the others or without loads."""
 
 
 def _sections(
@@ -217,6 +227,44 @@ def area_loads(stair: Stair, pressure: float) -> list[Any]:
         wx, wy, wz = (portable(float(np.dot(vector, a))) for a in axes)
         loads.append(UniformElementLoad(element_id=element_id, wx=wx, wy=wy, wz=wz))
     return loads
+
+
+def flight_vibration(
+    scratch: Project, stair: Stair, finish: float, damping: float
+) -> StairVibration:
+    """DG11 4.3 of a straight stair in ``scratch`` (which holds its members and sections).
+
+    ``finish`` is the dead load on the plan in the project's pressure. The two
+    stringers give the stiffness (their strong axis vertically, the weak one
+    laterally); the weight is every member's self weight plus the finish, no
+    live load (DG11 takes the actual weight).
+    """
+    from opensees_studio.core.self_weight import weight_per_length
+    from opensees_studio.core.units import gravity
+
+    spec = stair.spec
+    elements = {e.id: e for e in scratch.elements}
+    nodes = {n.id: n for n in scratch.nodes}
+    sections = {s.id: s for s in scratch.sections}
+    weight = finish * spec.plan_area()
+    for element in stair.elements:
+        pi, pj = (np.asarray(nodes[n].coords, dtype=float) for n in element.nodes)
+        weight += weight_per_length(scratch, elements[element.id]) * float(np.linalg.norm(pj - pi))
+    member: Any = elements[stair.members["stringer"][0]]
+    stringer: Any = sections[member.section_id]  # an elastic section, from the shape
+    strong, weak = stringer.Iy or stringer.Iz, stringer.Iz
+    run = spec.risers * spec.going
+    units = scratch.meta.units
+    return stair_vibration(
+        vertical_stiffness=2.0 * stringer.E * max(strong, weak),
+        lateral_stiffness=2.0 * stringer.E * min(strong, weak),
+        weight=weight,
+        length=float(np.hypot(run, spec.height)),
+        inclination=float(np.arctan2(spec.height, run)),
+        damping=damping,
+        g=gravity(units),
+        walker=force_from_kn(WALKER_KN, units),
+    )
 
 
 def plan_stair(
@@ -315,6 +363,26 @@ def plan_stair(
         f"Live load {format_number(live)} kPa on the plan of the stair. "
         + STAIR_LOCAL_LOADS[code_family(loads.code)]
     )
+    if spec.kind == "straight" and loads.damping > 0.0:
+        vib = flight_vibration(
+            scratch, stair, pressure_from_kpa(loads.finish, units), loads.damping
+        )
+        plan.vibration = vib
+        failures = vib.failures()
+        model.notes.append(
+            f"Walking vibration (AISC Design Guide 11, 4.3, β = {format_number(loads.damping)}): "
+            f"vertical {format_number(vib.vertical_hz)} Hz (≥ 5), lateral "
+            f"{format_number(vib.lateral_hz)} Hz (≥ 2.5), normal descent "
+            f"{format_number(100 * vib.normal)} %g (≤ 1.7), rapid descent "
+            f"{format_number(100 * vib.rapid)} %g (≤ 3), rapid group "
+            f"{format_number(100 * vib.group)} %g (≤ 4.5 where people stand on the stair). "
+            + ("Does not pass: " + ", ".join(failures) + "." if failures else "Passes.")
+        )
+    elif spec.kind != "straight":
+        model.notes.append(
+            "Walking vibration: AISC Design Guide 11 4.3 covers stairs that are linear "
+            "in plan; check a U or L stair with a modal analysis (DG11 chapter 7)."
+        )
 
     dead_cases = [
         c.id

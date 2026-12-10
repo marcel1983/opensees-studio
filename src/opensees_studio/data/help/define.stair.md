@@ -59,6 +59,10 @@ the steel check, then change the sections.
   already in that case.
 - **Live load** — per area of plan, in its own case `STAIR LIVE`. Change it for
   a heavier use.
+- **Damping for walking vibration** — β of AISC Design Guide 11 (2nd ed.)
+  4.3: 0.01 for a stair with no nonstructural components; 0.03 to 0.04 for one
+  with a drywall soffit and treads, risers and guardrails on frictional
+  interfaces (Davis and Avci, 2015, measured 0.038).
 
 Both loads go on the stringers, half the flight's width to each, as a vertical
 load per length of plan, and on the landing beams along the flights, each
@@ -76,5 +80,20 @@ the log after the stair is created:
 - NSCM Tabla 7.1.2: the handrails for 100 kg/m horizontal and 60 kg/m vertical
   at their top (100 and 30 in a single-family house).
 
-Handrails, the earthquake on the stair and the footfall vibration of the
-flights are not generated yet.
+# Walking vibration
+A straight stair is checked against AISC Design Guide 11 (2nd ed.) 4.3, the
+method for stairs that are linear in plan, and the result is in the log and on
+the last page:
+- the vertical and lateral natural frequencies of the flight as a simply
+  supported beam, fn = (π/2)√(g·E·I/(W·L³)) (Eq. 4-7), with the two stringers
+  (strong axis vertical, weak axis lateral), L the inclined length and W the
+  self weight of every member plus the finish (no live load); the limits are
+  5 Hz vertical and 2.5 Hz lateral;
+- the peak vertical acceleration of a person descending (Eq. 4-8, a walker of
+  168 lb), normal (limit 1.7 %g) and rapid (limit 3 %g, 4.5 %g where the
+  occupants expect a perceptible stair), and three times the rapid value for a
+  group (4.5 %g).
+
+A U or L stair is not linear in plan: the log says to check it with a modal
+analysis (DG11 chapter 7). Handrails and the earthquake on the stair are not
+generated yet.

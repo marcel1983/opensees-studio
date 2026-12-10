@@ -128,7 +128,8 @@ strengths of angles, tubes and bars ported from openXtorre and pinned against
 its Rust functions in `tests/data/tia222_openxtorre.json`; `core.signs.plan_sign`
 for signs and billboards, with the wind of `core.wind_open` and
 `core.wind_open_asce`; `core.stairs.plan_stair` for straight, U and L steel
-stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM), and what the project gains
+stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM and the walking
+vibration of AISC Design Guide 11 4.3 in `core.design.footfall`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,

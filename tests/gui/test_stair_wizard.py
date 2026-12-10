@@ -50,6 +50,9 @@ def test_the_fields_reach_the_spec_and_the_loads(qtbot) -> None:  # type: ignore
 
     loads = wizard.loads()
     assert (loads.code, loads.live, loads.finish) == ("asce7_lrfd", pytest.approx(4.79), 0.5)
+    assert loads.damping == pytest.approx(0.01)
+    wizard._damping.setValue(0.035)
+    assert wizard.loads().damping == pytest.approx(0.035)
     wizard._dwelling.setChecked(True)
     assert wizard.loads().live == pytest.approx(1.92)
     wizard._code.setCurrentIndex(wizard._code.findData("rnc07"))

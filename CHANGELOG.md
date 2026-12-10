@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Stair walking vibration.** The stair wizard checks a straight stair
+  against AISC Design Guide 11 (2nd ed.) 4.3: vertical and lateral natural
+  frequencies of the flight (≥ 5 and 2.5 Hz) and the peak acceleration of a
+  normal and a rapid descent and of a group (1.7, 3 and 4.5 %g), with the
+  damping on the Loads page (0.01 bare, 0.03 to 0.04 with soffit). A U or L
+  stair is pointed to a modal analysis. New module `core.design.footfall`.
+
 - **Stair wizard.** Define → Create Stair builds a steel stair, straight, U or
   L with a landing on posts or pinned to the building: two stringers per
   flight with a welded tread at every step, the finishes and the live load of

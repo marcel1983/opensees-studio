@@ -130,3 +130,23 @@ def test_bad_numbers_and_projects_are_refused() -> None:
         plan_stair(Project(ndm=2, ndf=3), _spec())
     with pytest.raises(StairError, match="combination code"):
         plan_stair(Project(), _spec(), loads=StairLoads(code="en1990"))
+
+
+def test_a_straight_stair_is_checked_for_walking_vibration() -> None:
+    plan = plan_stair(Project(), _spec(), loads=StairLoads(code="asce7_lrfd", finish=0.5))
+    vib = plan.vibration
+    assert vib is not None
+    assert vib.vertical_hz > 5.0 and vib.group == pytest.approx(3.0 * vib.rapid)
+    note = next(n for n in plan.model.notes if n.startswith("Walking vibration"))
+    assert "Design Guide 11" in note and ("Passes." in note or "Does not pass" in note)
+    # More damping, less acceleration; the frequencies do not change.
+    damped = plan_stair(Project(), _spec(), loads=StairLoads(code="asce7_lrfd", damping=0.04))
+    assert damped.vibration is not None
+    assert damped.vibration.rapid < vib.rapid
+    assert damped.vibration.vertical_hz == pytest.approx(vib.vertical_hz)
+
+
+def test_a_u_stair_is_sent_to_a_modal_analysis() -> None:
+    plan = plan_stair(Project(), _spec("u"), loads=StairLoads(code="asce7_lrfd"))
+    assert plan.vibration is None
+    assert any("modal analysis" in n for n in plan.model.notes)

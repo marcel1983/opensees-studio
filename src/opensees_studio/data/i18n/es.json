@@ -2910,5 +2910,9 @@
  "Pinned to the building": "Articulado al edificio",
  "Steel stairs: the Stair Wizard, the live load of the code, the steel checks.": "Escaleras de acero: el asistente de escaleras, la carga viva de la norma, las verificaciones de acero.",
  "A steel stair from a few numbers: straight, U or L with a landing, its stringers and treads, the live load of the code and its combinations.": "Una escalera de acero a partir de unos pocos números: recta, en U o en L con descanso, sus zancas y huellas, la carga viva de la norma y sus combinaciones.",
- "Stair layout": "Forma de la escalera"
+ "Stair layout": "Forma de la escalera",
+ "Damping ratio β for the walking vibration check of a straight stair (AISC Design Guide 11, 4.3): 0.01 for a bare stair, 0.03 to 0.04 with a drywall soffit and treads, risers and guardrails with frictional interfaces.": "Razón de amortiguamiento β para la verificación de vibración por caminata de una escalera recta (AISC Design Guide 11, 4.3): 0.01 para una escalera desnuda, 0.03 a 0.04 con cielo de tablaroca y huellas, contrahuellas y barandas con interfaces con fricción.",
+ "Damping for walking vibration": "Amortiguamiento para vibración por caminata",
+ "Walking vibration (DG11): vertical <b>{fv} Hz</b>, lateral <b>{fl} Hz</b>, normal descent <b>{normal} %g</b>, rapid descent <b>{rapid} %g</b>.": "Vibración por caminata (DG11): vertical <b>{fv} Hz</b>, lateral <b>{fl} Hz</b>, descenso normal <b>{normal} %g</b>, descenso rápido <b>{rapid} %g</b>.",
+ "<b>Does not pass</b>: see the log after Finish.": "<b>No cumple</b>: vea el registro después de Finalizar."
 }
