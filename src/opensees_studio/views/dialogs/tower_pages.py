@@ -237,7 +237,7 @@ class WindForm(QWidget):
 
     changed = Signal()
 
-    def __init__(self, parent: QWidget | None = None) -> None:
+    def __init__(self, parent: QWidget | None = None, *, patterns: bool = True) -> None:
         super().__init__(parent)
         form = QFormLayout(self)
         form.setContentsMargins(0, 0, 0, 0)
@@ -272,6 +272,17 @@ class WindForm(QWidget):
         form.addRow("Site elevation:", self.site)
         form.addRow(self.service)
         form.addRow("Service wind speed:", self.service_speed)
+        self.patterns = QCheckBox("Pattern loads (TIA-222-H 3.7)")
+        self.patterns.setToolTip(
+            "Extra wind cases with the mean pressure (0.55, 0.60 or 0.65 of the wind by "
+            "exposure) above and below the change of slope of a lattice tower, or in each of "
+            "the top three spans of a guyed mast when one is longer than 80 ft; each with 1.2D."
+        )
+        self.patterns.toggled.connect(self.changed)
+        if patterns:
+            form.addRow(self.patterns)
+        else:
+            self.patterns.hide()
         self.ice = QCheckBox("Ice cases")
         self.ice.setToolTip(
             "TIA-222-H ice: a case ICE with the weight of the ice on the members, appurtenances "
@@ -363,6 +374,7 @@ class WindForm(QWidget):
             crest_height=self.crest.value(),
             site_elevation=self.site.value(),
             service_speed=self.service_speed.value() if self.service.isChecked() else None,
+            patterns=self.patterns.isChecked(),
         )
 
     def _on_site_class(self, *_args: object) -> None:

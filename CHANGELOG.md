@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pattern loads on towers (TIA-222-H 3.7).** A tick on the Wind page of the
+  telecom tower and guyed mast wizards adds, per direction, wind cases with
+  the mean pressure (0.55, 0.60 or 0.65 by exposure) above and below the change
+  of slope of a lattice tower, or in each of the top three spans of a guyed mast
+  when one is longer than 80 ft, each combined with `1.2D` only; the guys keep
+  their full wind. Ported from openXtorre.
+
 - **Earthquake on towers (TIA-222-H 2.7).** The telecom tower, monopole and
   guyed mast wizards take Ss, S1, the site class, TL and optionally the period
   on their Wind page: the equivalent lateral force (Fa, Fv, SDS, SD1, Ie, Cs

@@ -191,7 +191,15 @@ def plan_guyed(
             raise TowerError("The initial tension is a percentage of the breaking strength.")
 
     names = dict(group_names or {})
-    mast = plan_tower(project, spec, sections=sections, loads=loads, group_names=names, guyed=True)
+    mast = plan_tower(
+        project,
+        spec,
+        sections=sections,
+        loads=loads,
+        group_names=names,
+        guyed=True,
+        guy_elevations=[level.elevation for level in guys],
+    )
     model = mast.model
     tower = mast.tower
     units = project.meta.units

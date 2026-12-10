@@ -3059,5 +3059,7 @@
  "Ss": "Ss",
  "S1": "S1",
  "TL": "TL",
- "Period": "Período"
+ "Period": "Período",
+ "Pattern loads (TIA-222-H 3.7)": "Cargas de patrón (TIA-222-H 3.7)",
+ "Extra wind cases with the mean pressure (0.55, 0.60 or 0.65 of the wind by exposure) above and below the change of slope of a lattice tower, or in each of the top three spans of a guyed mast when one is longer than 80 ft; each with 1.2D.": "Casos de viento adicionales con la presión media (0.55, 0.60 o 0.65 del viento según la exposición) sobre y bajo el cambio de pendiente de una torre de celosía, o en cada uno de los tres vanos superiores de un mástil atirantado cuando uno supera 80 ft; cada uno con 1.2D."
 }

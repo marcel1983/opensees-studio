@@ -94,3 +94,11 @@ def test_a_2d_project_is_refused(qtbot, monkeypatch) -> None:  # type: ignore[no
     monkeypatch.setattr(MonopoleWizard, "exec", lambda self: pytest.fail("no wizard"))
     mw.generators.create_monopole()
     assert said and "3D frame model" in said[0]
+
+
+def test_a_pole_has_no_pattern_loads(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = MonopoleWizard()
+    qtbot.addWidget(wizard)
+    wizard.show()
+    assert not wizard._wind.patterns.isVisible()
+    assert wizard.loads().wind.patterns is False

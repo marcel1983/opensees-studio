@@ -55,5 +55,10 @@ With **Earthquake cases** the weight is the mast's, its appurtenances' and
 feed lines', and half of every guy, and the period is `h^0.75 / 122` (h in ft,
 TIA-222-H 2.7.7.1.3.4) unless given.
 
-Not generated yet: a guy breaking (TIA-222-H Annex E), the temperature change
-of the guys (openXtorre lowers it 50 °F with ice) and the pattern loads.
+**Pattern loads** (on the Wind page) give a mast with three spans or more,
+one of the top three longer than 80 ft, a case per direction with the mean
+pressure in each of those spans; the guys keep their full wind.
+
+Not generated yet: a guy breaking (TIA-222-H Annex E: its dynamic force needs
+the stiffness of the mast, which openXtorre takes from its own model), and the
+temperature change of the guys (openXtorre lowers it 50 °F with ice).

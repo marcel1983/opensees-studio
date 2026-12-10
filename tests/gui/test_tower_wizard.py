@@ -190,3 +190,11 @@ def test_the_earthquake_reaches_the_loads(qtbot) -> None:  # type: ignore[no-unt
     seismic = wizard.loads().seismic
     assert seismic is not None
     assert (seismic.site_class, seismic.default_site, seismic.period) == ("C", False, 0.8)
+
+
+def test_the_pattern_loads_reach_the_wind(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = TowerWizard([])
+    qtbot.addWidget(wizard)
+    assert wizard.loads().wind.patterns is False
+    wizard._wind.patterns.setChecked(True)
+    assert wizard.loads().wind.patterns is True
