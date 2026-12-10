@@ -129,6 +129,16 @@ class FootbridgeWizard(ParametricWizard):
         form.addRow("Width between trusses:", self._width)
         form.addRow("Clear deck width:", self._deck)
         form.addRow("Stringer lines:", self._stringers)
+        self._tubes = QComboBox()
+        self._tubes.addItem(tr("Wider side across the bridge (Guide example)"), "across")
+        self._tubes.addItem(tr("Depth in the truss plane"), "in_plane")
+        self._tubes.setToolTip(
+            "How the chords, posts, verticals and diagonals stand. The Guide's Design "
+            "Example turns its tubes so the wider side runs across: the verticals bend "
+            "about their strong axis in the U-frames and the wind sees the narrow face."
+        )
+        self._tubes.currentIndexChanged.connect(self._refresh)
+        form.addRow("Truss members:", self._tubes)
         self._geometry_summary = QLabel()
         self._geometry_summary.setWordWrap(True)
         form.addRow(self._geometry_summary)
@@ -323,6 +333,7 @@ class FootbridgeWizard(ParametricWizard):
             width=self._width.value(),
             deck=self._deck.value(),
             stringers=self._stringers.value(),
+            tubes=self._tubes.currentData(),
         )
 
     def section_choice(self) -> dict[str, int | None]:

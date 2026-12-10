@@ -85,3 +85,42 @@ CHANGELOG only.
 | tower_lattice_30m | 6 | reaction_sum | [-8819.45, -5091.91, 6.08891e-12, 3.40526e-06, -9.75979e-06, -1.66598e-06] | [-8819.45, -5091.91, -4.30589e-12, 7.20805e-13, 2.40109e-11, -2.38768e-10] |
 | tower_lattice_30m | 7 | disp_max | [0.0181703, 9.70685e-05, 0.000804176, 4.56086e-05, 0.000966097, 7.95836e-05] | [0.0181702, 9.7033e-05, 0.000804173, 4.57365e-05, 0.000966097, 7.96385e-05] |
 | tower_lattice_30m | 7 | reaction_sum | [-10429.3, -2.53242e-13, -5.57066e-12, 3.05995e-06, -1.22715e-05, 1.17106e-06] | [-10429.3, -3.09318e-13, 3.35376e-12, 3.21126e-11, -1.0634e-10, 1.64234e-10] |
+
+## 2026-12-10: Pedestrian Bridge wizard: truss tubes turned with their wider side across the bridge (local axis 90°), as in the AASHTO Guide's Design Example; the verticals now bend about their strong axis in the U-frames.
+
+| Example | Case | Quantity | Before | After |
+|---|---|---|---|---|
+| footbridge_72ft | 1 | disp_max | [0.00294452, 0.00224607, 0.016919, 0.00146481, 0.00223073, 0.00154277] | [0.00293957, 0.00229097, 0.01698, 0.00147432, 0.00223397, 0.00156124] |
+| footbridge_72ft | 1 | disp_norm | 0.115557 | 0.115896 |
+| footbridge_72ft | 1 | force_max | 130925 | 131439 |
+| footbridge_72ft | 1 | force_norm | 929861 | 932554 |
+| footbridge_72ft | 2 | disp_max | [0.00579943, 0.00653046, 0.0346924, 0.00426855, 0.0044449, 0.0030391] | [0.00579001, 0.00662731, 0.0348151, 0.00429048, 0.00444099, 0.00307482] |
+| footbridge_72ft | 2 | disp_norm | 0.230808 | 0.23147 |
+| footbridge_72ft | 2 | force_max | 257975 | 258980 |
+| footbridge_72ft | 2 | force_norm | 1.83262e+06 | 1.83791e+06 |
+| footbridge_72ft | 3 | disp_max | [0.0019226, 0.0101365, 0.0122418, 0.00522757, 0.00173041, 0.00135757] | [0.00191786, 0.00918924, 0.0122531, 0.00436927, 0.00172434, 0.00137801] |
+| footbridge_72ft | 3 | disp_norm | 0.0766419 | 0.0732186 |
+| footbridge_72ft | 3 | force_max | 101604 | 100858 |
+| footbridge_72ft | 3 | force_norm | 569906 | 569770 |
+| footbridge_72ft | 4 | disp_max | [0.00192241, 0.0101367, 0.012241, 0.00522746, 0.00173085, 0.00135865] | [0.00191765, 0.00918981, 0.0122521, 0.00436941, 0.00172186, 0.00137878] |
+| footbridge_72ft | 4 | disp_norm | 0.0766391 | 0.0732151 |
+| footbridge_72ft | 4 | force_max | 101583 | 100833 |
+| footbridge_72ft | 4 | force_norm | 569881 | 569734 |
+| footbridge_72ft | 5 | line_disp_max | [4.33618e-08, 1.64318e-07, 3.02905e-07, 1.42845e-07, 3.43633e-08, 4.49832e-08] | [4.33223e-08, 1.76562e-07, 2.97681e-07, 1.34569e-07, 3.40383e-08, 5.22874e-08] |
+| footbridge_72ft | 5 | line_disp_norm | 7.16491e-06 | 7.17321e-06 |
+| footbridge_72ft | 5 | line_force_max | 2.88368 | 2.90457 |
+| footbridge_72ft | 5 | line_force_norm | 60.2943 | 60.5325 |
+| footbridge_72ft | 5 | line_reaction_max | [0.655612, 0.09561, 0.818371, 2.90848e-15, 2.04056e-16, 7.86303e-16] | [0.647775, 0.0944672, 0.818488, 2.60013e-15, 2.03354e-16, 1.09082e-15] |
+| footbridge_72ft | 5 | line_reaction_norm | 6.72639 | 6.69013 |
+| footbridge_72ft | 6 | line_disp_max | [3.12311e-08, 2.22094e-07, 3.66998e-07, 1.91833e-07, 2.95214e-08, 5.92715e-08] | [3.11921e-08, 2.37051e-07, 3.51405e-07, 1.79663e-07, 2.65683e-08, 6.8159e-08] |
+| footbridge_72ft | 6 | line_disp_norm | 7.04032e-06 | 7.01336e-06 |
+| footbridge_72ft | 6 | line_force_max | 1.78222 | 1.79536 |
+| footbridge_72ft | 6 | line_force_norm | 52.8794 | 53.0947 |
+| footbridge_72ft | 6 | line_reaction_max | [0.00043549, 0.0212347, 0.5, 2.65951e-15, 2.96809e-16, 6.52581e-16] | [0.00087505, 0.0425627, 0.5, 1.76433e-15, 2.35922e-16, 1.13212e-15] |
+| footbridge_72ft | 6 | line_reaction_norm | 4.06289 | 4.06375 |
+| footbridge_72ft | 7 | line_disp_max | [4.33653e-08, 1.64301e-07, 3.02912e-07, 1.42845e-07, 3.43621e-08, 4.49831e-08] | [4.33265e-08, 1.76533e-07, 2.97689e-07, 1.34569e-07, 3.40374e-08, 5.22874e-08] |
+| footbridge_72ft | 7 | line_disp_norm | 7.165e-06 | 7.17331e-06 |
+| footbridge_72ft | 7 | line_force_max | 2.88368 | 2.90457 |
+| footbridge_72ft | 7 | line_force_norm | 60.2963 | 60.5347 |
+| footbridge_72ft | 7 | line_reaction_max | [0.655383, 0.0955767, 0.818371, 1.8902e-15, 1.66957e-16, 7.15851e-16] | [0.647497, 0.0944267, 0.818488, 1.65059e-15, 2.31249e-16, 7.45276e-16] |
+| footbridge_72ft | 7 | line_reaction_norm | 6.72527 | 6.68884 |

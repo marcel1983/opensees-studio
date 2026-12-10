@@ -83,3 +83,25 @@ def test_only_a_half_through_pratt_with_vertical_ends() -> None:
         plan_footbridge(_project(), TrussBridgeSpec())
     with pytest.raises(BridgeError):
         TrussBridgeSpec(truss_type="warren", half_through=True).check()
+
+
+def test_the_tubes_turn_across_as_in_the_example() -> None:
+    # The Guide's example: the wider side of every truss tube across the bridge.
+    plan = plan_footbridge(_project(), footbridge_spec())
+    truss = set(plan.bridge.truss_members[0]) | set(plan.bridge.truss_members[1])
+    elements = {e.id: e for e in plan.bridge.elements}
+    assert all(elements[e].local_axis_angle == 90.0 for e in truss)
+    floor = plan.bridge.members["floor_beams"]
+    assert all(not elements[e].local_axis_angle for e in floor)
+    flat = plan_footbridge(_project(), footbridge_spec(tubes="in_plane"))
+    assert all(not e.local_axis_angle for e in flat.bridge.elements)
+    with pytest.raises(BridgeError):
+        footbridge_spec(tubes="sideways").check()
+
+
+def test_the_wind_sees_the_face_in_the_truss_plane() -> None:
+    # HSS6x3 chords: 3 in across, 6 in when their depth stands in the truss plane.
+    wind = FootbridgeLoads(wind=FootbridgeWind(speed=100.0 * ped.MPH))
+    across = plan_footbridge(_project(), footbridge_spec(), loads=wind).summary
+    flat = plan_footbridge(_project(), footbridge_spec(tubes="in_plane"), loads=wind).summary
+    assert flat.wind_shear > 1.5 * across.wind_shear

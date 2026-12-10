@@ -23,6 +23,14 @@ The defaults are the Guide's own design example (72 ft span, 12 panels of
   bracing** under the deck, joined where its diagonals cross.
 - One end on pinned bearings, the other free to slide along the bridge.
 
+**Truss members** sets how the chords, end posts, verticals and diagonals
+stand. By default their **wider side runs across the bridge**, as in the
+Guide's Design Example (local axis turned 90°): the verticals bend about their
+strong axis in the U-frames, the chords buckle sideways about it, and the wind
+sees the narrow face. **Depth in the truss plane** keeps the sections as they
+come (local axis 0°): the deep side in the truss's plane faces the wind and
+the U-frames bend the verticals about their weak axis.
+
 # The loads
 - **DEAD**: the steel (self weight), the **Deck and floor** over the width
   between trusses (the example's 25 psf) on the stringers, and the
@@ -34,7 +42,8 @@ The defaults are the Guide's own design example (72 ft span, 12 panels of
   `Pz = 0.00256 Kz G V² Ir Cd` psf (V in mph), with **Ir** 1.15 unless the
   owner says otherwise and **G** at least 1.14. `Kz` (Signs Table 3-5) and
   `Cd` (Signs Table 3-6) are yours: the example takes 1.00 and 2.0. It acts
-  on the face of every member of both trusses (the smaller side of a tube)
+  on the face of every member of both trusses (the side of a tube that stands in
+  the truss's plane)
   and on the **Deck depth**; with it the vertical 0.020 ksf on the deck width
   at its windward quarter point, upward, shared between the trusses by
   statics.

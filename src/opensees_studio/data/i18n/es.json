@@ -3574,5 +3574,9 @@
  "{n} verticals, {posts} end posts, {panels} panels, trusses {width} apart; largest Hf {largest}.": "{n} montantes, {posts} postes extremos, {panels} paneles, cerchas separadas {width}; Hf máxima {largest}.",
  "No top chord or vertical group: create the bridge with Define → Create Pedestrian Bridge.": "No hay grupo de cuerdas superiores o montantes: creá el puente con Definir → Crear puente peatonal.",
  "The top chords of both trusses are needed: the bridge runs along X.": "Hacen falta las cuerdas superiores de las dos cerchas: el puente corre según X.",
- "No results: run the analysis cases first.": "Sin resultados: corré primero los casos de análisis."
+ "No results: run the analysis cases first.": "Sin resultados: corré primero los casos de análisis.",
+ "Wider side across the bridge (Guide example)": "Lado ancho transversal al puente (ejemplo de la guía)",
+ "Depth in the truss plane": "Peralte en el plano de la cercha",
+ "How the chords, posts, verticals and diagonals stand. The Guide's Design Example turns its tubes so the wider side runs across: the verticals bend about their strong axis in the U-frames and the wind sees the narrow face.": "Cómo se orientan cuerdas, postes, montantes y diagonales. El ejemplo de diseño de la guía gira los tubos con el lado ancho transversal: los montantes flexionan según su eje fuerte en los marcos en U y el viento ve la cara angosta.",
+ "Truss members": "Barras de la cercha"
 }
