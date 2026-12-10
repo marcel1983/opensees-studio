@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Design → Girder Bridge (AASHTO LRFD)**: the interior and exterior girder
+  of a girder bridge at every cross-frame, tenth point and member middle. HL-93
+  on the influence line (with the 90 % dual trucks between the DC1 points of
+  contraflexure) times the distribution factors of 4.6.2.2 (`L` of Table
+  4.6.2.2.1-2); Strength I positive flexure (6.10.7), negative flexure
+  (Appendix A6, else 6.10.8, `Cb` from the moments at the cross-frames) and
+  shear (6.10.9); Service II flange stresses (6.10.4.2.2, the deck cracked
+  past `2 fr`, `Fcrw`). Pinned to Steel Bridge Design Handbook Design Example
+  2B (Strength I 4,253 and -5,402 kip-ft, shear 339 kip, Service II -46.42 ksi).
 - **A girder bridge wizard** (Define → Create Girder Bridge): continuous steel
   I-girders under a composite concrete deck, for the line-girder analysis of
   AASHTO LRFD 4.6.2.2: DC1 (steel, slab, haunch, overhang taper, forms,

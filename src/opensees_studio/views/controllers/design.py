@@ -425,6 +425,25 @@ class DesignController(QObject):
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
+    def girder_check(self) -> None:
+        """Design → Girder Bridge: AASHTO LRFD 6.10 of a girder bridge's girder line."""
+        from opensees_studio.views.dialogs.girder_bridge_check import GirderBridgeCheckDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        results = dict(self._results())
+        if self._all_results is not None:
+            for item in self._all_results():
+                case_id = getattr(item, "case_id", None)
+                if case_id is not None:
+                    results.setdefault(case_id, item)
+        dialog = GirderBridgeCheckDialog(project, results, self._window)
+        dialog.exec()
+        self._shell.log(f"Girder bridge check (AASHTO LRFD): {dialog.summary_text()}.")
+        if dialog.select_failing_requested:
+            self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
     def ground_tank(self) -> None:
         """Design → Ground Tank: the AWWA D100-21 calculator of a flat-bottom tank."""
         from opensees_studio.views.dialogs.ground_tank import GroundTankDialog

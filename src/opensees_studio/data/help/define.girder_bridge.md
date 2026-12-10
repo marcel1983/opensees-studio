@@ -2,7 +2,7 @@
 title: Define → Create Girder Bridge
 group: Define
 summary: Continuous steel I-girders with a composite concrete deck, its permanent loads and influence lines for HL-93 (AASHTO LRFD 9th ed.).
-see_also: define.truss_bridge, define.footbridge, display.influence_line, options.ribbon
+see_also: design.girder_check, define.truss_bridge, define.footbridge, display.influence_line, options.ribbon
 order: 953
 ---
 
@@ -46,13 +46,13 @@ surface**, with **Concrete f'c**, the **Modular ratio n** (3n for the
 long-term section) and the **Longitudinal bars** (a share of the deck area,
 two thirds on top; 6.10.1.7 asks for at least 1 % over the piers) at the
 **Top layer depth** and **Bottom layer depth**. They are kept with the
-project's design settings for the girder check.
+project's design settings for **Design → Girder Bridge**.
 
 # Combinations
 **Strength I (DC, DW)**: 1.25 DC + 1.50 DW, and **Service I (DC, DW)**,
-without the live load. The HL-93 load goes on the influence line case
-(Display → Influence Line), times the distribution factors of
-`core.bridges.distribution`.
+without the live load. **Design → Girder Bridge** puts the HL-93 load on the
+influence line case, times the distribution factors of 4.6.2.2, and checks
+the girders; Display → Influence Line shows one lane of it.
 
 # What it does not do
 Unequal spans, skew, curvature, hybrid or variable girders, the fatigue

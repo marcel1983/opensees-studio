@@ -146,7 +146,10 @@ the calculator `core.tanks.ground.ground_tank_report`; the AASHTO LRFD 9th editi
 `core.bridges.lanes` (the service `services.bridge_live_load`), its axial
 member check `core.bridges.check` on `core.design.aashto6` (Section 6.8, 6.9;
 the service `services.bridge_check`), the flexure and shear of composite
-I-girders `core.design.aashto_girder` (6.10, Appendices A6 and D6), its wind
+I-girders `core.design.aashto_girder` (6.10, Appendices A6 and D6) and their
+check along a girder line `core.bridges.girder_check` (Strength I, Service II;
+the service `services.girder_bridge_check` puts HL-93 on the influence line
+times the distribution factors), its wind
 `core.bridges.aashto_wind`, and
 `core.bridges.truss.plan_truss_bridge` plans simply supported through-truss
 road bridges, `core.bridges.girder.plan_girder_bridge` continuous I-girder
