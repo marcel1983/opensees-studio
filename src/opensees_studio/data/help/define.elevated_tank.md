@@ -2,7 +2,7 @@
 title: Define → Create Elevated Tank
 group: Define
 summary: A cross-braced, column-supported steel water tank with the water, wind and earthquake of AWWA D100-21.
-see_also: define.tower, define.load_combinations, design.steel_check, options.ribbon
+see_also: design.tank_check, define.tower, define.load_combinations, options.ribbon
 order: 948
 ---
 
@@ -71,5 +71,5 @@ earthquake combinations are one third higher (Sec. 3.3.3).
 Not generated yet: the P-delta of three times the elastic drift (13.3.3.2),
 the connections of the rods developing 4/3 of their yield (13.3.3.3), the
 foundation under the rods' yield (13.3.3.4), a riser, the balcony and roof
-loads, the wind on the roof and bottom of the tank, and the AWWA D100 check of
-the members.
+loads, and the wind on the roof and bottom of the tank. **Design → Tank
+Members** checks the columns, struts and rods against AWWA D100-21.

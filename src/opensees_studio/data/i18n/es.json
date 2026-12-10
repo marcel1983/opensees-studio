@@ -3117,5 +3117,14 @@
  "Elevated Tank Wizard": "Asistente de tanque elevado",
  "The empty tank, the water, the wind and the earthquake of the site.": "El tanque vacío, el agua, el viento y el sismo del sitio.",
  "The columns, the panels of bracing and the size of the tank.": "Las columnas, los paneles de arriostramiento y el tamaño del tanque.",
- "Cannot create the tank:": "No se puede crear el tanque:"
+ "Cannot create the tank:": "No se puede crear el tanque:",
+ "Allowable stress check of the columns, struts and rods of an elevated tank (AWWA D100-21 Sec. 3.2 to 3.4) over every load combination with results; wind and earthquake combinations take the one-third increase.": "Verificación por esfuerzos admisibles de las columnas, puntales y tensores de un tanque elevado (AWWA D100-21 Sec. 3.2 a 3.4) en cada combinación de carga con resultados; las combinaciones con viento o sismo llevan el aumento de un tercio.",
+ "Fa or Ft": "Fa o Ft",
+ "Fb": "Fb",
+ "fa": "fa",
+ "fb": "fb",
+ "No Columns, Struts or Rods group: create the tank with its wizard.": "No hay grupo Columnas, Puntales ni Tensores: creá el tanque con su asistente.",
+ "Rod": "Tensor",
+ "Strut": "Puntal",
+ "Tank Members (AWWA D100-21)": "Miembros del tanque (AWWA D100-21)"
 }

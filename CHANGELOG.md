@@ -20,6 +20,11 @@ refused instead of silently downgraded).
   new **Tank** workspace. Example `examples/elevated_tank_200m3.osmodel`. The
   rules of the standard (wind, allowable stresses, shell buckling, plate
   thicknesses, earthquake, anchor uplift) are in `core.tanks.awwa_d100`.
+- **Design → Tank Members (AWWA D100-21).** The allowable stress check of an
+  elevated tank's columns and struts (pipes: `fa/Fa + fb/Fb ≤ 1` with `Fa =
+  FL Kj`, `FL` the lesser of the structural one and the shell's by Method 1,
+  the weight of a pinned strut at mid-span, `KL/r` 120 or 175) and rods (Table
+  5), the one-third increase for wind and earthquake combinations.
 
 - **Pattern loads on towers (TIA-222-H 3.7).** A tick on the Wind page of the
   telecom tower and guyed mast wizards adds, per direction, wind cases with
