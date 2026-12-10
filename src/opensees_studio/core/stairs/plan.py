@@ -240,21 +240,28 @@ def flight_vibration(
     live load (DG11 takes the actual weight).
     """
     from opensees_studio.core.self_weight import weight_per_length
-    from opensees_studio.core.units import gravity
+    from opensees_studio.core.units import gravity, metres_per_unit, newtons_per_unit
 
     spec = stair.spec
     elements = {e.id: e for e in scratch.elements}
     nodes = {n.id: n for n in scratch.nodes}
     sections = {s.id: s for s in scratch.sections}
+    units = scratch.meta.units
+    # A section with no material behind it weighs nothing in the analysis; the
+    # frequency still needs the steel's weight (7850 kg/m³).
+    steel = 7850.0 * 9.80665 * metres_per_unit(units) ** 3 / newtons_per_unit(units)
     weight = finish * spec.plan_area()
     for element in stair.elements:
         pi, pj = (np.asarray(nodes[n].coords, dtype=float) for n in element.nodes)
-        weight += weight_per_length(scratch, elements[element.id]) * float(np.linalg.norm(pj - pi))
-    member: Any = elements[stair.members["stringer"][0]]
-    stringer: Any = sections[member.section_id]  # an elastic section, from the shape
+        member: Any = elements[element.id]
+        w = weight_per_length(scratch, member) or steel * float(
+            getattr(sections[member.section_id], "A", 0.0)
+        )
+        weight += w * float(np.linalg.norm(pj - pi))
+    first: Any = elements[stair.members["stringer"][0]]
+    stringer: Any = sections[first.section_id]  # an elastic section, from its shape
     strong, weak = stringer.Iy or stringer.Iz, stringer.Iz
     run = spec.risers * spec.going
-    units = scratch.meta.units
     return stair_vibration(
         vertical_stiffness=2.0 * stringer.E * max(strong, weak),
         lateral_stiffness=2.0 * stringer.E * min(strong, weak),

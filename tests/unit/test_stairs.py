@@ -144,6 +144,9 @@ def test_a_straight_stair_is_checked_for_walking_vibration() -> None:
     assert damped.vibration is not None
     assert damped.vibration.rapid < vib.rapid
     assert damped.vibration.vertical_hz == pytest.approx(vib.vertical_hz)
+    # With no finish and no material behind the sections the steel still weighs.
+    bare = plan_stair(Project(), _spec(), loads=StairLoads(code="asce7_lrfd", finish=0.0))
+    assert bare.vibration is not None and bare.vibration.vertical_hz > vib.vertical_hz
 
 
 def test_a_u_stair_is_sent_to_a_modal_analysis() -> None:
