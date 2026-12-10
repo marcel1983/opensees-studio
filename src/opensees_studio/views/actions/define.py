@@ -216,6 +216,16 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         ),
     ),
     ActionSpec(
+        "define.girder_bridge_wizard",
+        "Create &Girder Bridge…",
+        "generators.create_girder_bridge",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "Continuous steel I-girders with a composite deck: DC1, DC2, DW and influence "
+            "lines for HL-93 (AASHTO LRFD line-girder analysis)."
+        ),
+    ),
+    ActionSpec(
         "define.footbridge_wizard",
         "Create &Pedestrian Bridge…",
         "generators.create_footbridge",

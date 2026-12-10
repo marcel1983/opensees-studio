@@ -21,6 +21,7 @@ from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.combined_footing import CombinedFootingDesign
 from opensees_studio.core.design.double_angle_model import DoubleAngle
 from opensees_studio.core.design.footing import FootingDesign
+from opensees_studio.core.design.girder_bridge_model import GirderBridgeDesign
 from opensees_studio.core.design.shear_tab_model import ShearTabDesign
 
 #: ASCE 7-22 Table 12.12-1 and other common allowable storey drift ratios.
@@ -295,6 +296,7 @@ class DesignSettings(BaseModel):
         "auto_select_lists",
         "deflection_preset",
         "deflection_limits",
+        "girder_bridge",
     )
 
     code: Literal["AISC 360-16"] = "AISC 360-16"
@@ -442,6 +444,11 @@ class DesignSettings(BaseModel):
     def double_angles_by_name(self) -> dict[str, DoubleAngle]:
         """Double angles by upper-case name (names are matched case-blind)."""
         return {pair.name.strip().upper(): pair for pair in self.double_angles}
+
+    girder_bridge: GirderBridgeDesign | None = Field(
+        default=None,
+        description="The girder bridge Define → Create Girder Bridge made (AASHTO LRFD check).",
+    )
 
     drift_limit: PositiveFloat = Field(
         default=0.020, description="Allowable storey drift ratio (drift / storey height)."
