@@ -136,7 +136,8 @@ wind of `core.towers.tia_wind`, and `core.towers.monopole.plan_monopole` for pol
 `core.tanks.elevated.plan_elevated_tank` for cross-braced elevated water tanks,
 with the loads and allowable stresses of AWWA D100-21 in
 `core.tanks.awwa_d100`; a ground-supported flat-bottom tank is no model but
-the calculator `core.tanks.ground.ground_tank_report`), and what the project gains
+the calculator `core.tanks.ground.ground_tank_report`; the AASHTO LRFD 9th edition HL-93 live load on an influence line is
+`core.bridges.aashto_lrfd`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,
