@@ -128,6 +128,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_truss_wizard",
                     "_act_warehouse_wizard",
                     "_act_building_wizard",
+                    "_act_sign_wizard",
                 ),
             ),
             (
@@ -488,6 +489,26 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
             (
                 "Check",
                 ("*_act_steel_check", "_act_concrete_check", "_act_drift_check", "_act_footings"),
+            ),
+            ("Report", ("*_act_calc_memory", "_act_export_report")),
+        ),
+    ),
+    (
+        "sign",
+        "ws_sign",
+        "Sign",
+        (
+            ("Sign", ("*_act_sign_wizard",)),
+            ("Cases", ("*_act_case_manager", "_act_load_combinations")),
+            ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
+            (
+                "Steel Check",
+                (
+                    "*_act_design_basis",
+                    "*_act_steel_check",
+                    "_act_steel_ratios",
+                    "_act_auto_select",
+                ),
             ),
             ("Report", ("*_act_calc_memory", "_act_export_report")),
         ),

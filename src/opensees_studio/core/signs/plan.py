@@ -139,9 +139,10 @@ def panel_loads(
     panel's left edge in metres, ``breaks`` where it jumps or kinks;
     ``direction`` the global unit vector it acts along. Each rail gets one
     trapezoidal load per smooth piece of its part inside the panel, in its own
-    local axes.
+    local axes; a piece over the whole member with the same value at both
+    ends is a uniform load instead.
     """
-    from opensees_studio.core.loads import TrapezoidalElementLoad
+    from opensees_studio.core.loads import TrapezoidalElementLoad, UniformElementLoad
 
     spec = sign.spec
     nodes = {n.id: n for n in sign.nodes}
@@ -175,6 +176,10 @@ def panel_loads(
             ga, gb = vector * wa, vector * wb
             la = [float(np.dot(ga, axis)) for axis in axes]
             lb = [float(np.dot(gb, axis)) for axis in axes]
+            if start <= _EPS and end >= 1.0 - _EPS and wa == wb:
+                wx, wy, wz = (portable(c) for c in la)
+                loads.append(UniformElementLoad(element_id=element_id, wx=wx, wy=wy, wz=wz))
+                continue
             loads.append(
                 TrapezoidalElementLoad(
                     element_id=element_id,
@@ -221,6 +226,18 @@ def post_loads(
     return loads
 
 
+def _add_loads(model: GeneratedModel, pattern_id: int, loads: list[Any]) -> None:
+    """``loads`` into ``pattern_id``: uniform ones as element loads, the others as distributed."""
+    from opensees_studio.core.loads import UniformElementLoad
+
+    uniform = [load for load in loads if isinstance(load, UniformElementLoad)]
+    others = [load for load in loads if not isinstance(load, UniformElementLoad)]
+    if uniform:
+        model.pattern_loads.append((pattern_id, "element_loads", uniform))
+    if others:
+        model.pattern_loads.append((pattern_id, "distributed_loads", others))
+
+
 def plan_sign(
     project: Project,
     spec: SignSpec,
@@ -256,7 +273,9 @@ def plan_sign(
         first_node_id=project.next_node_id(),
         first_element_id=project.next_element_id(),
     )
-    model = GeneratedModel(sections=new_sections, nodes=sign.nodes, elements=sign.elements)
+    model = GeneratedModel(
+        sections=new_sections, nodes=sign.nodes, elements=sign.elements, workspace="sign"
+    )
     plan = SignPlan(sign=sign, model=model)
     scratch.nodes.extend(sign.nodes)
     scratch.elements.extend(sign.elements)
@@ -297,7 +316,7 @@ def plan_sign(
     if loads.panel_dead > 0.0:
         weight = pressure_from_kpa(loads.panel_dead, units)
         gravity = panel_loads(sign, lambda _u: weight, (), (0.0, 0.0, -1.0), metres=metres)
-        model.pattern_loads.append((dead.id, "distributed_loads", gravity))
+        _add_loads(model, dead.id, gravity)
 
     wind_ids: list[int] = []
     if loads.wind is not None:
@@ -325,7 +344,7 @@ def plan_sign(
                 direction,
                 metres=metres,
             )
-            model.pattern_loads.append((pattern.id, "distributed_loads", on_panel))
+            _add_loads(model, pattern.id, on_panel)
             if wind_case.post_pressure is not None and loads.wind.post_width > 0.0:
                 on_posts = post_loads(
                     sign,

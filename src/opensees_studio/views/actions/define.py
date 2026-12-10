@@ -135,4 +135,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "loads, rigid diaphragms, the earthquake and the combinations of a design code."
         ),
     ),
+    ActionSpec(
+        "define.sign_wizard",
+        "Create &Sign…",
+        "generators.create_sign",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A sign or billboard from a few numbers: one or two posts, the frame of the "
+            "panel, the wind of ASCE 7-22 or RNC-07 and the combinations of a design code."
+        ),
+    ),
 )

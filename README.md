@@ -236,6 +236,11 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   as `EQ X ±e` and `EQ Y ±e` (accidental eccentricity to each side), with the
   combinations of the code. The last page shows the seismic weight and the
   base shear before anything is created.
+- **A sign wizard** (Define → Create Sign): a sign or billboard on one or two
+  posts, its panel carried by horizontal rails through the posts and vertical
+  studs, the panel's weight, and the wind on the panel and the posts by ASCE
+  7-22 Chapter 29 (Cases A, B and C of Figure 29.3-1, both faces) or RNC-07
+  Art. 54 (normal and 45° from each edge), with the combinations of a code.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.
