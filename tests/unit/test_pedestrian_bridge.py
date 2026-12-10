@@ -28,6 +28,10 @@ def test_maintenance_vehicles_of_table_3_2_1() -> None:
     h10 = ped.maintenance_vehicle(12.0 * FOOT)
     assert h10 is not None and h10.name == "H10"
     assert h10.weight / KIP == pytest.approx(20.0)
+    assert ped.MAINTENANCE_VEHICLES == ("H5", "H10")
+    assert ped.vehicle_named("H10") == h10
+    with pytest.raises(KeyError):
+        ped.vehicle_named("H20")
 
 
 def test_wind_of_the_example() -> None:

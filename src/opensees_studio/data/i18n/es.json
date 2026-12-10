@@ -3547,5 +3547,10 @@
  "These values are the cover of the calculation report and the title block of the drawings: project, author, company, date and the revision history.": "Estos valores son la portada de la memoria de cálculo y el cajetín de los planos: proyecto, autor, empresa, fecha e historial de revisiones.",
  "Client": "Cliente",
  "Checked by": "Revisó",
- "Drawings (DXF / PDF)": "Planos (DXF / PDF)"
+ "Drawings (DXF / PDF)": "Planos (DXF / PDF)",
+ "Table 3.2-1: H5 for a clear deck of 7 to 10 ft, H10 over 10 ft.": "Tabla 3.2-1: H5 para un tablero libre de 7 a 10 ft, H10 para más de 10 ft.",
+ "Maintenance vehicle (pedestrian Guide)": "Vehículo de mantenimiento (guía peatonal)",
+ "AASHTO Guide Specifications for Pedestrian Bridges Art. 3.2: one H5 or H10 truck (0.2 W and 0.8 W, 14 ft apart), no IM, Strength I only and never with the pedestrian load.": "Guía AASHTO para puentes peatonales Art. 3.2: un camión H5 o H10 (0.2 W y 0.8 W, separados 14 ft), sin IM, solo Resistencia I y nunca junto con la carga peatonal.",
+ "{vehicle} maintenance vehicle, no IM: maximum {high} with the front axle at {at_high}, minimum {low} at {at_low}. Strength I only (1.75), never with the pedestrian load.": "Vehículo de mantenimiento {vehicle}, sin IM: máximo {high} con el eje delantero en {at_high}, mínimo {low} en {at_low}. Solo Resistencia I (1.75), nunca junto con la carga peatonal.",
+ "The maintenance vehicle acts downward: the case's load must be negative along Z.": "El vehículo de mantenimiento actúa hacia abajo: la carga del caso debe ser negativa según Z."
 }

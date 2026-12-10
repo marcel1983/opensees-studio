@@ -5,7 +5,9 @@ reaction or member end force against the distance along that path (for a unit
 load in the sense of the case's load) and moves a vehicle — axle loads and
 their distances behind the front axle — across it in both directions, reporting
 the largest and smallest effect and where the front axle stood. **HL-93**
-puts the AASHTO LRFD design truck or tandem and the lane load on it instead.
+puts the AASHTO LRFD design truck or tandem and the lane load on it instead,
+and **Maintenance vehicle** the H5 or H10 truck of the AASHTO pedestrian bridge
+Guide (Art. 3.2).
 """
 
 from __future__ import annotations
@@ -28,6 +30,7 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core.analysis import Axle, InfluenceLineCase
+from opensees_studio.core.bridges.pedestrian import MAINTENANCE_VEHICLES
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
@@ -36,6 +39,7 @@ from opensees_studio.services.influence import (
     dof_labels,
     hl93_envelope,
     influence_line,
+    maintenance_vehicle_envelope,
     vehicle_envelope,
 )
 from opensees_studio.services.results import InfluenceLineResults
@@ -155,6 +159,22 @@ class InfluenceLineDialog(FittedDialog):
         hl93_row.addWidget(hl93)
         hl93_row.addStretch(1)
         layout.addLayout(hl93_row)
+        vehicle_row = QHBoxLayout()
+        self._vehicle = QComboBox()
+        for name in MAINTENANCE_VEHICLES:
+            self._vehicle.addItem(name, name)
+        self._vehicle.setToolTip("Table 3.2-1: H5 for a clear deck of 7 to 10 ft, H10 over 10 ft.")
+        maintenance = QPushButton("Maintenance vehicle (pedestrian Guide)")
+        maintenance.setToolTip(
+            "AASHTO Guide Specifications for Pedestrian Bridges Art. 3.2: one H5 or H10 "
+            "truck (0.2 W and 0.8 W, 14 ft apart), no IM, Strength I only and never with "
+            "the pedestrian load."
+        )
+        maintenance.clicked.connect(self.maintenance)
+        vehicle_row.addWidget(self._vehicle)
+        vehicle_row.addWidget(maintenance)
+        vehicle_row.addStretch(1)
+        layout.addLayout(vehicle_row)
         self._summary = MessageArea()
         layout.addWidget(self._summary)
         close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
@@ -289,3 +309,28 @@ class InfluenceLineDialog(FittedDialog):
             )
         )
         return one, factor
+
+    def maintenance(self) -> Any:
+        """The H5 / H10 extremes of the line on screen (pedestrian Guide Art. 3.2)."""
+        if self._line is None:
+            return None
+        name = self._vehicle.currentData()
+        try:
+            found = maintenance_vehicle_envelope(self._project, self._results, self._line, name)
+        except ValueError as exc:
+            self._summary.show_message(tr(str(exc)), level="warning")
+            return None
+        self._summary.show_message(
+            tr(
+                "{vehicle} maintenance vehicle, no IM: maximum {high} with the front axle at "
+                "{at_high}, minimum {low} at {at_low}. Strength I only (1.75), never with the "
+                "pedestrian load."
+            ).format(
+                vehicle=name,
+                high=format_number(found.maximum),
+                at_high=format_number(found.front_at_maximum),
+                low=format_number(found.minimum),
+                at_low=format_number(found.front_at_minimum),
+            )
+        )
+        return found
