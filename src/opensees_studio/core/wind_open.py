@@ -47,6 +47,9 @@ Where the regulation is silent, the choices made here are said in each
 function: a slenderness of Tabla 13 outside 1 to 25 takes the end value, and the
 shielding factor of Caso III is kept between 0 and 1.
 
+ASCE 7 Chapter 29 (signs, walls, chimneys, open frames, trussed towers) is
+:mod:`opensees_studio.core.wind_open_asce`.
+
 This module is part of ``core``: no Qt, no openseespy.
 """
 
