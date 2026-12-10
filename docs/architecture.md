@@ -132,7 +132,9 @@ stairs with the stair live loads of ASCE 7-22, RNC-07 and NSCM and the walking
 vibration of AISC Design Guide 11 4.3 in `core.design.footfall`;
 `core.towers.plan_tower` for self-supporting telecom towers with the TIA-222-H
 wind of `core.towers.tia_wind`, and `core.towers.monopole.plan_monopole` for poles and
-`core.towers.guyed.plan_guyed` for guyed masts), and what the project gains
+`core.towers.guyed.plan_guyed` for guyed masts; the steel water tanks to come
+will take their loads and allowable stresses from `core.tanks.awwa_d100`,
+read from AWWA D100-21), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,
