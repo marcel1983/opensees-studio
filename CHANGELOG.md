@@ -25,6 +25,12 @@ refused instead of silently downgraded).
   FL Kj`, `FL` the lesser of the structural one and the shell's by Method 1,
   the weight of a pinned strut at mid-span, `KL/r` 120 or 175) and rods (Table
   5), the one-third increase for wind and earthquake combinations.
+- **HL-93 on influence lines (AASHTO LRFD 9th ed.).** Display → Influence
+  Line has an **HL-93** button: the design truck (rear spacing swept from 14 to
+  30 ft) or tandem times 1 + IM, plus the lane load where the line has the same
+  sign, optionally the two trucks of negative moment, for one lane and times
+  the lanes and the multiple presence factor. The rules of Section 3 (lanes,
+  vehicles, IM, braking, load factors) are in `core.bridges.aashto_lrfd`.
 - **Design → Ground Tank (AWWA D100-21).** A calculator for a ground-supported
   flat-bottom steel water tank: thickness of every shell course (Eq 3-37,
   Table 12), wind overturning and anchor uplift, the impulsive and convective
