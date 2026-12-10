@@ -23,7 +23,11 @@ refused instead of silently downgraded).
   button of Display → Influence Line. Strength I, Strength III and Service I
   combinations without the live load. A new **Bridge** workspace. Example
   `examples/truss_bridge_60m.osmodel`. The wind rules are in
-  `core.bridges.aashto_wind`.
+  `core.bridges.aashto_wind`. The geometry page warns when the overhead
+  bracing is under 17.5 ft (Art. 2.3.3.2), the depth under 0.100 L (Table
+  2.5.2.6.3-1) or the diagonals outside 40° to 60° (Steel Bridge Design
+  Handbook 2022). The HL-93 envelope is pinned to Table 3 of the Handbook's
+  Design Example 2B (two 90 ft spans).
 - **An elevated tank wizard** (Define → Create Elevated Tank, AWWA D100-21): a
   steel water tank on columns braced by tension-only rods, from the number of
   columns, the radii at the base and the tank, the panels and the size of the

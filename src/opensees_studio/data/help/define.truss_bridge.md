@@ -25,6 +25,13 @@ trusses stand at `y = ± width / 2`.
   page.
 - **Stringer lines** — equally spaced over the roadway.
 
+Under the fields the page warns, without refusing, when the geometry falls
+outside the usual limits: less than 17.5 ft (5.33 m) from the roadway to the
+overhead bracing (Art. 2.3.3.2, measured here to the top chord's working line,
+so the real clearance is smaller), a depth under 0.100 L (Table 2.5.2.6.3-1,
+optional), and diagonals outside 40° to 60° from the horizontal (Steel Bridge
+Design Handbook 2022, chapter 5).
+
 What it builds: continuous chords and end posts; verticals and diagonals pinned
 at both ends; a floor beam at every bottom panel point, pinned to the trusses;
 the stringers, a simple span per panel; top and bottom lateral bracing, an X

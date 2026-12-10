@@ -112,3 +112,68 @@ def test_load_combination_rows() -> None:
     assert aashto.PERMANENT_FACTORS["DW"] == (1.50, 0.65)
     with pytest.raises(aashto.AashtoError):
         aashto.limit_state("Strength IX")
+
+
+def _two_span_moment_lines(
+    span: float, fractions: tuple[float, ...], per_span: int = 90
+) -> tuple[np.ndarray, dict[float, np.ndarray]]:
+    """Influence lines of the moment at ``fractions`` of span 1 of two equal prismatic spans.
+
+    A unit downward load at every node of a beam of cubic elements (exact for
+    point loads at the nodes), one factorisation for every position.
+    """
+    n = 2 * per_span
+    h = span / per_span
+    x = np.linspace(0.0, 2.0 * span, n + 1)
+    k = (
+        np.array(
+            [
+                [12.0, 6.0 * h, -12.0, 6.0 * h],
+                [6.0 * h, 4.0 * h * h, -6.0 * h, 2.0 * h * h],
+                [-12.0, -6.0 * h, 12.0, -6.0 * h],
+                [6.0 * h, 2.0 * h * h, -6.0 * h, 4.0 * h * h],
+            ]
+        )
+        / h**3
+    )
+    size = 2 * (n + 1)
+    stiffness = np.zeros((size, size))
+    for e in range(n):
+        dofs = np.arange(2 * e, 2 * e + 4)
+        stiffness[np.ix_(dofs, dofs)] += k
+    supports = {0, 2 * per_span, 2 * n}
+    free = [i for i in range(size) if i not in supports]
+    loads = np.zeros((size, n + 1))
+    loads[2 * np.arange(n + 1), np.arange(n + 1)] = -1.0
+    u = np.zeros((size, n + 1))
+    u[free] = np.linalg.solve(stiffness[np.ix_(free, free)], loads[free])
+    lines = {}
+    for fraction in fractions:
+        node = round(fraction * per_span)
+        end = (k @ u[2 * node : 2 * node + 4])[1] if node < n else None
+        assert end is not None
+        lines[fraction] = -end  # sagging positive
+    return x, lines
+
+
+def test_hl93_matches_steel_bridge_design_handbook_example_2b() -> None:
+    """SBDH 2022 Design Example 2B (two 90 ft spans), Table 3: unfactored,
+    undistributed live load moments of one lane, kip-ft, 1.33 truck + lane."""
+    x, lines = _two_span_moment_lines(90.0 * FOOT, (0.1, 0.4, 0.8, 0.9, 1.0))
+    expected = {
+        # fraction: (positive, standard negative, special negative)
+        0.1: (847.0, -111.0, None),
+        0.4: (1935.0, -446.0, None),
+        0.8: (775.0, -891.0, None),
+        0.9: (286.0, -1092.0, -1236.0),
+        1.0: (0.0, -1438.0, -2004.0),
+    }
+    for fraction, (positive, negative, special) in expected.items():
+        line = lines[fraction]
+        standard = aashto.hl93_envelope(x, line)
+        assert standard.maximum / KIP_FT == pytest.approx(positive, abs=2.5)
+        assert standard.minimum / KIP_FT == pytest.approx(negative, abs=2.5)
+        if special is not None:
+            dual = aashto.hl93_envelope(x, line, negative_moment=True)
+            assert dual.minimum / KIP_FT == pytest.approx(special, abs=2.5)
+            assert dual.governs_minimum == "dual trucks"
