@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Sign wizard.** Define → Create Sign builds a sign or billboard on one or
+  two posts: the rails and studs of the panel, its weight, and the wind cases
+  of ASCE 7-22 Chapter 29 (Cases A, B and C of Figure 29.3-1, openings under
+  30 %, the posts as round or square chimneys of Figure 29.4-1) or RNC-07 Art. 54
+  Caso II (normal and 45° with the d/10 eccentricity), each along +Y and -Y,
+  with the combinations of ASCE 7, RNC-07 or NSCM. The project switches to the
+  new **Sign** workspace. Example `examples/sign_billboard.osmodel`.
+
 - **Unequal-leg angles in the steel check.** An L with unequal legs is no longer
   reported as not designed: compression by E3 or the E4-4 cubic of an
   unsymmetric member and E7, flexure about the principal axes by F10 (lateral-
