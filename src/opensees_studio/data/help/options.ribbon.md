@@ -53,7 +53,7 @@ contextual tab right after **Home**, with what one kind of structure needs:
   TIA-222-H tower member check.
 - **Tank** - the same for the Elevated Tank wizard (AWWA D100-21), plus the
   AWWA D100 tank member check and the ground tank calculator.
-- **Bridge** - the same for the Truss Bridge wizard (AASHTO LRFD), plus Design →
+- **Bridge** - the same for the Truss Bridge and Pedestrian Bridge wizards (AASHTO), plus Design →
   Bridge Live Load (the HL-93 lanes on every member) and Display → Influence
   Line for the HL-93 live load.
 

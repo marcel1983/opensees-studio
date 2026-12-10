@@ -11,7 +11,10 @@ The bridge runs along +X from ``origin``, the two trusses at ``y = ∓ width/2``
   point, diagonals sloping down towards mid-span, both diagonals of the middle
   panel of an odd count, not joined) or a Warren truss (no verticals, the top
   chord's joints over the middle of the panels); inclined end posts (Art.
-  6.14.2.1);
+  6.14.2.1), or vertical ones for a rectangular Pratt truss;
+* ``half_through``: a pony truss (pedestrian bridges): no overhead bracing or
+  struts, the verticals and floor beams rigid together as U-frames that hold
+  the top chords (Guide Specifications for Pedestrian Bridges, Art. 7.1);
 * continuous chords and end posts (6.14.2.2); verticals and diagonals pinned
   at both ends (torsion kept);
 * a floor beam at every bottom panel point, pinned to the trusses, and
@@ -115,6 +118,7 @@ DEFAULT_BRIDGE_SHAPES: dict[str, str] = {
 }
 
 TRUSS_TYPES = ("pratt", "warren")
+END_POSTS = ("inclined", "vertical")
 
 #: Unit weights of Table 3.5.1-1, N/m³: normal-weight concrete with f'c up to
 #: 5.0 ksi and bituminous wearing surfaces.
@@ -151,6 +155,11 @@ class TrussBridgeSpec:
     """Clear roadway between barriers, centred on the bridge."""
     stringers: int = 4
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    end_posts: str = "inclined"
+    """``inclined`` or ``vertical`` (a rectangular Pratt truss, top chord over every panel point)."""
+    half_through: bool = False
+    """No overhead bracing: the top chords are held by U-frames, verticals rigid with the
+    floor beams (a pony truss, Guide Spec. for Pedestrian Bridges Art. 7.1)."""
 
     def check(self) -> None:
         if self.truss_type not in TRUSS_TYPES:
@@ -163,6 +172,12 @@ class TrussBridgeSpec:
             raise BridgeError("The roadway must fit between the trusses.")
         if self.stringers < 2:
             raise BridgeError("The floor needs at least 2 lines of stringers.")
+        if self.end_posts not in END_POSTS:
+            raise BridgeError(f"Unknown end posts {self.end_posts!r} (inclined or vertical).")
+        if self.truss_type == "warren" and (self.end_posts == "vertical" or self.half_through):
+            raise BridgeError(
+                "Vertical end posts and half-through trusses need verticals: use a Pratt truss."
+            )
 
     @property
     def panel(self) -> float:
@@ -178,6 +193,8 @@ class TrussBridgeSpec:
         p = self.panel
         if self.truss_type == "warren":
             return [(k + 0.5) * p for k in range(self.panels)]
+        if self.end_posts == "vertical":
+            return [k * p for k in range(self.panels + 1)]
         return [k * p for k in range(1, self.panels)]
 
 
@@ -279,7 +296,7 @@ def geometry_advice(spec: TrussBridgeSpec, metres: float = 1.0) -> list[tuple[st
     """
     spec.check()
     out: list[tuple[str, dict[str, str]]] = []
-    if spec.depth * metres < MIN_BRACING_CLEARANCE:
+    if not spec.half_through and spec.depth * metres < MIN_BRACING_CLEARANCE:
         out.append(
             (
                 "The top bracing is less than 17.5 ft ({limit} m) above the roadway "
@@ -287,7 +304,7 @@ def geometry_advice(spec: TrussBridgeSpec, metres: float = 1.0) -> list[tuple[st
                 {"limit": format_number(MIN_BRACING_CLEARANCE)},
             )
         )
-    if spec.depth < MIN_DEPTH_RATIO * spec.span:
+    if not spec.half_through and spec.depth < MIN_DEPTH_RATIO * spec.span:
         out.append(
             (
                 "The depth is less than 0.100 L = {depth} (AASHTO Table 2.5.2.6.3-1, optional).",
@@ -309,7 +326,10 @@ def geometry_advice(spec: TrussBridgeSpec, metres: float = 1.0) -> list[tuple[st
 
 
 def _sections(
-    project: Project, scratch: Project, chosen: Mapping[str, int | None]
+    project: Project,
+    scratch: Project,
+    chosen: Mapping[str, int | None],
+    defaults: Mapping[str, str] = DEFAULT_BRIDGE_SHAPES,
 ) -> tuple[dict[str, int], list[Any]]:
     from opensees_studio.core.aisc import get_shape, shape_to_elastic_section
     from opensees_studio.core.default_materials import find_default_material
@@ -323,14 +343,14 @@ def _sections(
     ids: dict[str, int] = {}
     new: list[Any] = []
     made: dict[str, int] = {}
-    for kind in BRIDGE_GROUPS:
+    for kind in defaults:
         section_id = chosen.get(kind)
         if section_id is not None:
             if section_id not in existing:
                 raise BridgeError(f"Section {section_id} ({kind}) is not in the project.")
             ids[kind] = int(section_id)
             continue
-        name = DEFAULT_BRIDGE_SHAPES[kind]
+        name = defaults[kind]
         if name in made:
             ids[kind] = made[name]
             continue
@@ -417,8 +437,13 @@ def build_truss_bridge(
     def truss(t: int, group: str, i: int, j: int, **pins: bool) -> None:
         trusses[t].append(add_element(group, i, j, **pins))
 
+    vertical_ends = spec.end_posts == "vertical"
+    # A half-through truss's verticals are the legs of its U-frames.
+    pin_verticals = not spec.half_through
     for t in range(2):
         b, u = bottom[t], top[t]
+        # Top joint over bottom panel point k (Pratt).
+        shift = 0 if vertical_ends else 1
         for k in range(n):
             truss(t, "bottom_chords", b[k], b[k + 1])
         for a, c in itertools.pairwise(u):
@@ -427,13 +452,13 @@ def build_truss_bridge(
         truss(t, "end_posts", u[-1], b[n])
         if spec.truss_type == "pratt":
             for k in range(1, n):
-                truss(t, "verticals", b[k], u[k - 1], pin_i=True, pin_j=True)
-            for k in range(1, n - 1):
+                truss(t, "verticals", b[k], u[k - shift], pin_i=pin_verticals, pin_j=pin_verticals)
+            for k in range(shift, n - shift):
                 centre = k + 0.5
                 if centre < n / 2.0 or centre == n / 2.0:
-                    truss(t, "diagonals", u[k - 1], b[k + 1], pin_i=True, pin_j=True)
+                    truss(t, "diagonals", u[k - shift], b[k + 1], pin_i=True, pin_j=True)
                 if centre > n / 2.0 or centre == n / 2.0:
-                    truss(t, "diagonals", u[k], b[k], pin_i=True, pin_j=True)
+                    truss(t, "diagonals", u[k + 1 - shift], b[k], pin_i=True, pin_j=True)
         else:
             for k in range(n):
                 if k > 0:
@@ -445,7 +470,9 @@ def build_truss_bridge(
         line = [bottom[0][k], *floor[k], bottom[1][k]]
         last = len(line) - 2
         for s, (a, c) in enumerate(itertools.pairwise(line)):
-            add_element("floor_beams", a, c, pin_i=s == 0, pin_j=s == last)
+            # Rigid with the verticals in a half-through truss: the U-frame.
+            pinned = not spec.half_through
+            add_element("floor_beams", a, c, pin_i=pinned and s == 0, pin_j=pinned and s == last)
     stringer_lines: list[list[int]] = []
     for s in range(len(offsets)):
         stringer_lines.append(
@@ -463,11 +490,12 @@ def build_truss_bridge(
                 add_element(group, middle, j, pin_j=True)
 
     x_bracing("bottom_bracing", bottom[0], bottom[1], [k * p for k in range(n + 1)], 0.0)
-    x_bracing("top_bracing", top[0], top[1], stations, spec.depth)
-    last = len(stations) - 1
-    for k in range(len(stations)):
-        portal = k in (0, last)
-        add_element("struts", top[0][k], top[1][k], pin_i=not portal, pin_j=not portal)
+    if not spec.half_through:
+        x_bracing("top_bracing", top[0], top[1], stations, spec.depth)
+        last = len(stations) - 1
+        for k in range(len(stations)):
+            portal = k in (0, last)
+            add_element("struts", top[0][k], top[1][k], pin_i=not portal, pin_j=not portal)
     return TrussBridge(
         nodes=nodes,
         elements=elements,
@@ -830,6 +858,7 @@ __all__ = [
     "BRIDGE_GROUPS",
     "CONCRETE_UNIT_WEIGHT",
     "DEFAULT_BRIDGE_SHAPES",
+    "END_POSTS",
     "MIN_BRACING_CLEARANCE",
     "TRUSS_TYPES",
     "BridgeError",

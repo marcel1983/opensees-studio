@@ -261,7 +261,7 @@ These are non-obvious things that are easy to break if you don't know:
   `store_view`/`restore_view` for the viewport a project carries; only Quit
   stays in the window (`closeEvent`). `GeneratorsController` (File → New Model
   and New 2D Frame; Define → Create Portal Frame, Create Truss, Create
-  Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole, Create Guyed Mast, Create Elevated Tank, Create Truss Bridge) gets `confirm_discard`, `grid_wizard` and
+  Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole, Create Guyed Mast, Create Elevated Tank, Create Truss Bridge, Create Pedestrian Bridge) gets `confirm_discard`, `grid_wizard` and
   `front_view`.
   `VisibilityController` (View → Visibility, Color By, Colors; Display →
   Display Options, Show Load Assigns; the viewport a project carries) does not

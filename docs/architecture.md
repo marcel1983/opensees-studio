@@ -141,7 +141,8 @@ the calculator `core.tanks.ground.ground_tank_report`; the AASHTO LRFD 9th editi
 `core.bridges.lanes` (the service `services.bridge_live_load`), its wind
 `core.bridges.aashto_wind`, and
 `core.bridges.truss.plan_truss_bridge` plans simply supported through-truss
-road bridges), and what the project gains
+road bridges, `core.bridges.footbridge.plan_footbridge` pedestrian pony trusses
+with the rules of `core.bridges.pedestrian`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
 members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
 mass source and the design settings. One function inserts it,
