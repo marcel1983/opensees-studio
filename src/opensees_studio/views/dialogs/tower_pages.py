@@ -33,6 +33,7 @@ from opensees_studio.core.towers import (
     TowerIce,
     TowerWind,
 )
+from opensees_studio.core.towers.tia_seismic import SITE_CLASSES, TowerSeismic
 from opensees_studio.views.dialogs.parametric_wizard import check_text, number_field
 from opensees_studio.views.float_field import format_float
 from opensees_studio.views.i18n import tr
@@ -286,7 +287,10 @@ class WindForm(QWidget):
         for numeral, value in (("I", 1), ("II", 2), ("III", 3), ("IV", 4)):
             self.risk.addItem(numeral, userData=value)
         self.risk.setCurrentIndex(1)
-        self.risk.setToolTip("Risk category of the structure: the ice importance factor Ii.")
+        self.risk.setToolTip(
+            "Risk category of the structure: the importance factors of ice (Ii) and "
+            "earthquake (Ie)."
+        )
         form.addRow(self.ice)
         form.addRow("Ice thickness:", self.ice_thickness)
         form.addRow("Wind speed with ice:", self.ice_speed)
@@ -294,11 +298,56 @@ class WindForm(QWidget):
         for field in (self.ice_thickness, self.ice_speed):
             field.valueChanged.connect(self.changed)
             field.setEnabled(False)
-        self.risk.setEnabled(False)
+            self.ice.toggled.connect(field.setEnabled)
         self.risk.currentIndexChanged.connect(self.changed)
-        for widget in (self.ice_thickness, self.ice_speed, self.risk):
-            self.ice.toggled.connect(widget.setEnabled)
         self.ice.toggled.connect(self.changed)
+
+        self.seismic = QCheckBox("Earthquake cases")
+        self.seismic.setToolTip(
+            "TIA-222-H 2.7, equivalent lateral force: one case EQ per wind direction from the "
+            "weight of the structure, and (1.2 + 0.2 SDS) D + 1.0 E, (0.9 - 0.2 SDS) D + 1.0 E."
+        )
+        self.ss = number_field(1.0, minimum=0.0, maximum=4.0, step=0.05, suffix="g")
+        self.ss.setToolTip("Ss: mapped spectral acceleration at short periods.")
+        self.s1 = number_field(0.4, minimum=0.0, maximum=2.0, step=0.05, suffix="g")
+        self.s1.setToolTip("S1: mapped spectral acceleration at 1 s.")
+        self.site_class = QComboBox()
+        for name in SITE_CLASSES:
+            self.site_class.addItem(name, userData=name)
+        self.site_class.setCurrentIndex(SITE_CLASSES.index("D"))
+        self.default_site = QCheckBox("Site class D by default (no soil data)")
+        self.default_site.setChecked(True)
+        self.default_site.setToolTip("Fa is then at least 1.2 (TIA-222-H 2.7.4).")
+        self.tl = number_field(8.0, minimum=0.5, maximum=20.0, step=1.0, suffix="s")
+        self.tl.setToolTip("TL: long-period transition period of the site.")
+        self.period = number_field(0.0, minimum=0.0, maximum=20.0, step=0.1, suffix="s")
+        self.period.setToolTip(
+            "Fundamental period; zero lets the plan compute it (TIA-222-H 2.7.7.1.3: the "
+            "lattice formula, the guyed mast formula, or Rayleigh on a pole)."
+        )
+        form.addRow(self.seismic)
+        form.addRow("Ss:", self.ss)
+        form.addRow("S1:", self.s1)
+        form.addRow("Site class:", self.site_class)
+        form.addRow(self.default_site)
+        form.addRow("TL:", self.tl)
+        form.addRow("Period:", self.period)
+        seismic_widgets = (
+            self.ss,
+            self.s1,
+            self.site_class,
+            self.default_site,
+            self.tl,
+            self.period,
+        )
+        for widget in seismic_widgets:
+            widget.setEnabled(False)
+            self.seismic.toggled.connect(widget.setEnabled)
+        for field in (self.ss, self.s1, self.tl, self.period):
+            field.valueChanged.connect(self.changed)
+        self.site_class.currentIndexChanged.connect(self._on_site_class)
+        self.default_site.toggled.connect(self.changed)
+        self.seismic.toggled.connect(self._on_site_class)
         for field in (self.speed, self.crest, self.site, self.service_speed):
             field.valueChanged.connect(self.changed)
         self.exposure.currentIndexChanged.connect(self.changed)
@@ -314,6 +363,27 @@ class WindForm(QWidget):
             crest_height=self.crest.value(),
             site_elevation=self.site.value(),
             service_speed=self.service_speed.value() if self.service.isChecked() else None,
+        )
+
+    def _on_site_class(self, *_args: object) -> None:
+        self.default_site.setEnabled(
+            self.seismic.isChecked() and self.site_class.currentData() == "D"
+        )
+        self.changed.emit()
+
+    def tower_seismic(self) -> TowerSeismic | None:
+        """The earthquake of the site, or None when the earthquake cases are off."""
+        if not self.seismic.isChecked():
+            return None
+        site = self.site_class.currentData()
+        return TowerSeismic(
+            ss=self.ss.value(),
+            s1=self.s1.value(),
+            site_class=site,
+            default_site=site == "D" and self.default_site.isChecked(),
+            risk_category=self.risk.currentData(),
+            tl=self.tl.value(),
+            period=self.period.value() or None,
         )
 
     def tower_ice(self) -> TowerIce | None:

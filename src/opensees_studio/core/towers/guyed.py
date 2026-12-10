@@ -42,7 +42,9 @@ from opensees_studio.core.towers.plan import (
     merged_nodal_loads,
     plan_tower,
 )
+from opensees_studio.core.towers.seismic_plan import add_tia_seismic, joint_weights
 from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_thickness
+from opensees_studio.core.towers.tia_seismic import guyed_period
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -52,6 +54,7 @@ from opensees_studio.core.towers.tia_wind import (
     kz,
     kzt_method1,
     velocity_pressure,
+    wind_directions,
 )
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.core.warehouse import force_from_kn, portable
@@ -378,6 +381,34 @@ def plan_guyed(
                     )
                 )
             model.pattern_loads.append((run.pattern_id, "nodal_loads", merged_nodal_loads(items)))
+
+    seismic = loads.seismic if loads is not None else None
+    if seismic is not None and dead_id is not None:
+        import copy
+
+        scratch = project.model_copy(deep=True)
+        copy.deepcopy(model).apply(scratch)
+        joint_loads = joint_weights(scratch, model, [e.id for e in tower.elements], dead_id)
+
+        def period(_weights: dict[int, float]) -> tuple[float, str]:
+            return guyed_period(spec.height * metres / FT), "TIA-222-H 2.7.7.1.3.4"
+
+        try:
+            seismic_summary = add_tia_seismic(
+                project,
+                scratch,
+                model,
+                seismic=seismic,
+                weights=joint_loads,
+                base_elevation=oz,
+                azimuths=[az for _d, az in wind_directions(spec.legs)],
+                period=period,
+                pole=False,
+                dead_id=dead_id,
+            )
+        except ValueError as exc:
+            raise TowerError(str(exc)) from exc
+        mast.seismic = seismic_summary
 
     # The guys do not superpose: every case is a Newton analysis in steps, every
     # combination a case of its own.

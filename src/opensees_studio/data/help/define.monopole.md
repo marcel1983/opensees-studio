@@ -60,5 +60,11 @@ the weight of the ice on the pole (`π ti (D + ti)` per length, ti growing with
 the height), the appurtenances and the feed lines, and a **WIND ICE** case per
 direction blows at Vi on the pole `2 ti` wider, with the subcritical CF.
 
-Not generated yet: the earthquake of TIA-222-H 2.7, flanges and slip
-joints, and the twist limits of the antennas.
+# Earthquake
+With **Earthquake cases** ticked (as in Define → Create Telecom Tower) the
+pole gets the equivalent lateral force of TIA-222-H 2.7 with R = 1.5, along +Y
+(EQ 0°) and +X (EQ 90°); its period is Rayleigh's quotient of the pole as a
+cantilever (bending only) under its weights applied sideways, unless given.
+
+Not generated yet: flanges and slip joints, and the twist limits of the
+antennas.

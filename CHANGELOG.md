@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Earthquake on towers (TIA-222-H 2.7).** The telecom tower, monopole and
+  guyed mast wizards take Ss, S1, the site class, TL and optionally the period
+  on their Wind page: the equivalent lateral force (Fa, Fv, SDS, SD1, Ie, Cs
+  with R = 3.0 or 1.5 and ke, ported from openXtorre and pinned to its
+  results) from the weight of the members, appurtenances, feed lines and half
+  of every guy, one case `EQ` per direction, and the combinations
+  `(1.2 + 0.2 SDS) D + 1.0 E` and `(0.9 - 0.2 SDS) D + 1.0 E`. The period is
+  the lattice formula, the guyed mast formula, or Rayleigh on the pole.
+
 - **Ice on towers (TIA-222-H).** The telecom tower, monopole and guyed mast
   wizards take ice on their Wind page (thickness of the map, wind speed with
   ice, risk category): a case `ICE` with the weight of the ice on every member,
