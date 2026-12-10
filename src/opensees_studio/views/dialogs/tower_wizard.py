@@ -348,6 +348,7 @@ class TowerWizard(ParametricWizard):
         return TowerLoads(
             wind=self._wind.wind(),
             ice=self._wind.tower_ice(),
+            seismic=self._wind.tower_seismic(),
             appurtenances=self.appurtenances(),
             feed_lines=self._items.feed_lines(self._height.value()),
         )

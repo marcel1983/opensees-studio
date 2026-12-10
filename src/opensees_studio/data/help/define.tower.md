@@ -78,6 +78,22 @@ and the importance factor Ii of table 2-3 (no ice in category I, 1.0 in II,
   (empty: their EPA without ice) and of the feed lines;
 - the combination `1.2 D + 1.0 Di + 1.0 Wi` per direction.
 
+# Earthquake (TIA-222-H 2.7)
+Tick **Earthquake cases** and give **Ss** and **S1** of the map, the **site
+class** (A to E; class D taken without soil data has Fa at least 1.2), **TL**
+and, if known, the **period** (zero: the plan computes it). The **risk
+category** gives Ie (1.0, 1.25 in III, 1.5 in IV). The equivalent lateral
+force of 2.7.7.1: `SDS = 2/3 Fa Ss`, `SD1 = 2/3 Fv S1`,
+`Cs = SDS Ie / R` (R = 3.0 for a lattice, 1.5 for a pole) bounded by
+`SD1 Ie / (T R)` and at least `0.044 SDS Ie` and 0.03, `Vs = Cs W` with W the
+weight of the members, appurtenances, feed lines and half of every guy, shared
+as `W z^ke / Σ W z^ke` (ke from 1 at 0.5 s to 2 at 2.5 s). One case **EQ**
+per wind direction; the combinations are `(1.2 + 0.2 SDS) D + 1.0 E` and
+`(0.9 - 0.2 SDS) D + 1.0 E`. The period is the formula of 2.7.7.1.3.2 for a
+self-supporting lattice, `h^0.75 / 122` (h in ft) for a guyed mast, and
+Rayleigh's quotient of the pole as a cantilever for a monopole. The
+coefficients are a port of openXtorre, pinned against its own results.
+
 # How the wind is applied
 Every panel is a section of TIA-222-H 2.6.11: its solidity ε is the projected
 area of the members of one face (both legs, its diagonals and the horizontal
@@ -91,10 +107,10 @@ panels they run along. The directions are 0° and 45° for a square tower, 0°,
 60° and 90° for a triangular one.
 
 The combinations are TIA-222-H 2.3.2: `1.2 D + 1.0 W` and `0.9 D + 1.0 W` for
-every direction, `1.2 D + 1.0 Di + 1.0 Wi` with ice, `1.0 D + 1.0 Ws` with the
-service wind, and an envelope of each group.
+every direction, `1.2 D + 1.0 Di + 1.0 Wi` with ice, `(1.2 ± 0.2 SDS) D +
+1.0 E` with the earthquake, `1.0 D + 1.0 Ws` with the service wind, and an
+envelope of each group.
 
-Not generated yet: the earthquake of TIA-222-H 2.7 and the pattern loads of
-3.7; a monopole is Define → Create Monopole and a guyed mast Define → Create
+Not generated yet: the pattern loads of 3.7; a monopole is Define → Create Monopole and a guyed mast Define → Create
 Guyed Mast. Design → Tower Members checks the members to TIA-222-H chapter 4. The wind functions
 are a port of openXtorre and are pinned against its own results.

@@ -162,3 +162,31 @@ def test_the_ice_reaches_the_loads(qtbot) -> None:  # type: ignore[no-untyped-de
     table.setItem(0, 9, QTableWidgetItem(""))
     (line,) = wizard.loads().feed_lines
     assert (line.epa_ice, line.ice_weight) == (0.15, 0.02)
+
+
+def test_the_earthquake_reaches_the_loads(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = TowerWizard([])
+    qtbot.addWidget(wizard)
+    form = wizard._wind
+    assert wizard.loads().seismic is None
+    assert not form.ss.isEnabled()
+    form.seismic.setChecked(True)
+    assert form.ss.isEnabled() and form.default_site.isEnabled()
+    form.ss.setValue(1.2)
+    form.s1.setValue(0.5)
+    form.risk.setCurrentIndex(3)
+    seismic = wizard.loads().seismic
+    assert seismic is not None
+    assert (seismic.ss, seismic.s1, seismic.site_class, seismic.default_site) == (
+        1.2,
+        0.5,
+        "D",
+        True,
+    )
+    assert (seismic.risk_category, seismic.period) == (4, None)
+    form.site_class.setCurrentIndex(2)
+    assert not form.default_site.isEnabled()
+    form.period.setValue(0.8)
+    seismic = wizard.loads().seismic
+    assert seismic is not None
+    assert (seismic.site_class, seismic.default_site, seismic.period) == ("C", False, 0.8)

@@ -258,8 +258,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   pretensioned, tension-only guys (Ernst modulus) at chosen levels, the
   TIA-222-H wind on the mast and the guys, every combination solved with
   Newton; the tower check verifies the guys too.
-- **TIA-222-H ice** in the three tower wizards: the weight of the ice, the wind
-  on the iced structure and `1.2D + 1.0Di + 1.0Wi`.
+- **TIA-222-H ice and earthquake** in the three tower wizards: the weight of
+  the ice, the wind on the iced structure and `1.2D + 1.0Di + 1.0Wi`; the
+  equivalent lateral force of 2.7 with `(1.2 ± 0.2 SDS) D + 1.0 E`.
 - **Materials** — `Steel01`, `Steel02`, `Concrete01`, `Concrete02`,
   `Concrete04` (Popovics), `ElasticPP`, `Hardening`, `Hysteretic`,
   `HystereticSM`, elastic uniaxial and `ElasticIsotropic`.

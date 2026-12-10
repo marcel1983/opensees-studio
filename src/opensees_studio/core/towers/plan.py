@@ -30,7 +30,10 @@ Ice (:class:`TowerIce`, :mod:`core.towers.tia_ice`), when given: a case
 ``ICE`` (Di) with the weight of the ice on every member, appurtenance and feed
 line, a ``WIND ICE`` case per direction at the wind speed with ice on members
 ``2 ti`` wider (round ones subcritical), and ``1.2 D + 1.0 Di + 1.0 Wi``.
-The earthquake and the pattern loads of 3.7 are not generated.
+Earthquake (:class:`TowerSeismic`, :mod:`core.towers.seismic_plan`), when
+given: one case ``EQ <azimuth>°`` per wind direction with the equivalent
+lateral forces of 2.7.7.1, and ``(1.2 ± 0.2 SDS) D + 1.0 E``. The pattern
+loads of 3.7 are not generated.
 
 No Qt, no OpenSees.
 """
@@ -52,7 +55,9 @@ from opensees_studio.core.lattice_tower import (
     build_lattice_tower,
 )
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.towers.seismic_plan import SeismicSummary, add_tia_seismic, joint_weights
 from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_importance, ice_thickness
+from opensees_studio.core.towers.tia_seismic import TowerSeismic, lattice_period
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -172,6 +177,7 @@ class TowerIce:
 class TowerLoads:
     wind: TowerWind | None = None
     ice: TowerIce | None = None
+    seismic: TowerSeismic | None = None
     appurtenances: tuple[Appurtenance, ...] = ()
     feed_lines: tuple[FeedLine, ...] = ()
 
@@ -216,6 +222,8 @@ class TowerPlan:
     """The wind cases, in the order of the plan."""
     ice_pattern_id: int | None = None
     """The pattern of the weight of ice (Di), when there is ice."""
+    seismic: SeismicSummary | None = None
+    """What the earthquake of TIA-222-H 2.7 came to, when asked for."""
 
 
 def _sections(
@@ -748,8 +756,48 @@ def plan_tower(
             )
 
     add_tia_combinations(project, scratch, model, dead.id, strength, service, iced, ice_case)
+    if loads.seismic is not None and not guyed:
+        # A guyed mast's earthquake waits for its guys (plan_guyed).
+        weights = joint_weights(scratch, model, [e.id for e in tower.elements], dead.id)
+
+        def period(weights: dict[int, float]) -> tuple[float, str]:
+            coords = {n.id: n.coords for n in tower.nodes}
+            ft = metres / FT
+            height = spec.height
+            mean = (
+                sum(
+                    (spec.width_at(levels[p]) + spec.width_at(levels[p + 1]))
+                    / 2.0
+                    * (levels[p + 1] - levels[p])
+                    for p in range(len(spec.panels))
+                )
+                / height
+            )
+            top = sum(
+                w for n, w in weights.items() if coords[n][2] - spec.origin[2] >= 0.95 * height
+            )
+            t = lattice_period(
+                height * ft, mean * ft, spec.width_at(0.0) * ft, sum(weights.values()), top
+            )
+            return t, "TIA-222-H 2.7.7.1.3.2"
+
+        try:
+            plan.seismic = add_tia_seismic(
+                project,
+                scratch,
+                model,
+                seismic=loads.seismic,
+                weights=weights,
+                base_elevation=spec.origin[2],
+                azimuths=[az for _d, az in wind_directions(legs)],
+                period=period,
+                pole=False,
+                dead_id=dead.id,
+            )
+        except ValueError as exc:
+            raise TowerError(str(exc)) from exc
     model.notes.append(
-        "Not generated: the earthquake of TIA-222-H 2.7 and the pattern loads of 3.7. "
+        "Not generated: the pattern loads of TIA-222-H 3.7. "
         "Design → Tower Members (TIA-222-H) checks the members."
     )
     return plan

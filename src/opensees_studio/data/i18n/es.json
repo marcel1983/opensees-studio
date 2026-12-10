@@ -3044,8 +3044,20 @@
  "TIA-222-H ice: a case ICE with the weight of the ice on the members, appurtenances and feed lines, a wind on the iced structure per direction, and 1.2D + 1.0Di + 1.0Wi.": "Hielo TIA-222-H: un caso ICE con el peso del hielo sobre las barras, los accesorios y las líneas de alimentación, un viento sobre la estructura con hielo por dirección, y 1.2D + 1.0Di + 1.0Wi.",
  "Design ice thickness ti of the map; it grows with height (Kiz) and topography.": "Espesor de hielo de diseño ti del mapa; crece con la altura (Kiz) y la topografía.",
  "Wind speed concurrent with the ice, Vi (3-s gust at 10 m).": "Velocidad del viento simultáneo con el hielo, Vi (ráfaga de 3 s a 10 m).",
- "Risk category of the structure: the ice importance factor Ii.": "Categoría de riesgo de la estructura: el factor de importancia del hielo Ii.",
  "Ice thickness": "Espesor de hielo",
  "Wind speed with ice": "Velocidad del viento con hielo",
- "Risk category": "Categoría de riesgo"
+ "Risk category": "Categoría de riesgo",
+ "Risk category of the structure: the importance factors of ice (Ii) and earthquake (Ie).": "Categoría de riesgo de la estructura: los factores de importancia del hielo (Ii) y del sismo (Ie).",
+ "Earthquake cases": "Casos de sismo",
+ "TIA-222-H 2.7, equivalent lateral force: one case EQ per wind direction from the weight of the structure, and (1.2 + 0.2 SDS) D + 1.0 E, (0.9 - 0.2 SDS) D + 1.0 E.": "TIA-222-H 2.7, fuerza lateral equivalente: un caso EQ por dirección de viento a partir del peso de la estructura, y (1.2 + 0.2 SDS) D + 1.0 E, (0.9 - 0.2 SDS) D + 1.0 E.",
+ "Ss: mapped spectral acceleration at short periods.": "Ss: aceleración espectral del mapa para períodos cortos.",
+ "S1: mapped spectral acceleration at 1 s.": "S1: aceleración espectral del mapa a 1 s.",
+ "Site class D by default (no soil data)": "Clase de sitio D por omisión (sin datos del suelo)",
+ "Fa is then at least 1.2 (TIA-222-H 2.7.4).": "Fa es entonces al menos 1.2 (TIA-222-H 2.7.4).",
+ "TL: long-period transition period of the site.": "TL: período de transición de períodos largos del sitio.",
+ "Fundamental period; zero lets the plan compute it (TIA-222-H 2.7.7.1.3: the lattice formula, the guyed mast formula, or Rayleigh on a pole).": "Período fundamental; con cero lo calcula el plan (TIA-222-H 2.7.7.1.3: la fórmula de celosías, la de mástiles atirantados o Rayleigh en un poste).",
+ "Ss": "Ss",
+ "S1": "S1",
+ "TL": "TL",
+ "Period": "Período"
 }

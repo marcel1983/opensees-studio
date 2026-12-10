@@ -51,6 +51,9 @@ With ice (Ice cases on the Wind page) half the weight of the ice on each guy
 hangs on the mast in the case ICE, and the wind on ice blows on guys `2 ti`
 wider.
 
+With **Earthquake cases** the weight is the mast's, its appurtenances' and
+feed lines', and half of every guy, and the period is `h^0.75 / 122` (h in ft,
+TIA-222-H 2.7.7.1.3.4) unless given.
+
 Not generated yet: a guy breaking (TIA-222-H Annex E), the temperature change
-of the guys (openXtorre lowers it 50 °F with ice), the earthquake and the
-pattern loads.
+of the guys (openXtorre lowers it 50 °F with ice) and the pattern loads.

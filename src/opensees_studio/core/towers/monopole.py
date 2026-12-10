@@ -47,7 +47,9 @@ from opensees_studio.core.towers.plan import (
     merged_nodal_loads,
     unique_names,
 )
+from opensees_studio.core.towers.seismic_plan import SeismicSummary, add_tia_seismic, joint_weights
 from opensees_studio.core.towers.tia_ice import ICE_DENSITY, ice_area, ice_importance, ice_thickness
+from opensees_studio.core.towers.tia_seismic import cantilever_deflections, rayleigh_period
 from opensees_studio.core.towers.tia_wind import (
     FT,
     MPH,
@@ -229,6 +231,7 @@ class MonopolePlan:
     model: GeneratedModel = field(default_factory=GeneratedModel)
     wind: dict[str, float] = field(default_factory=dict)
     """Case name -> wind on the pole and its feed lines, N."""
+    seismic: SeismicSummary | None = None
 
 
 def plan_monopole(
@@ -447,6 +450,35 @@ def plan_monopole(
         )
 
     add_tia_combinations(project, scratch, model, dead.id, strength, service, iced, ice_case)
+    if loads.seismic is not None:
+        joint_loads = joint_weights(scratch, model, [e.id for e in pole.elements], dead.id)
+        sections = {s.id: s for s in pole.sections}
+
+        def period(weights: dict[int, float]) -> tuple[float, str]:
+            levels = [n.coords[2] for n in pole.nodes]
+            stiffness = [
+                sections[e.section_id].E * sections[e.section_id].Iz for e in pole.elements
+            ]
+            forces = [weights.get(n.id, 0.0) for n in pole.nodes]
+            deflections = cantilever_deflections(levels, stiffness, forces)
+            t = rayleigh_period(forces, deflections, 9.80665 / metres)
+            return t, "Rayleigh, the pole as a cantilever"
+
+        try:
+            plan.seismic = add_tia_seismic(
+                project,
+                scratch,
+                model,
+                seismic=loads.seismic,
+                weights=joint_loads,
+                base_elevation=oz,
+                azimuths=[0.0, 90.0],
+                period=period,
+                pole=True,
+                dead_id=dead.id,
+            )
+        except ValueError as exc:
+            raise TowerError(str(exc)) from exc
     analysed = analysed_combinations(
         scratch.analyses + [c for c in model.cases if c not in scratch.analyses],
         model.combinations,
@@ -457,8 +489,8 @@ def plan_monopole(
     model.notes.extend(analysed.notes)
     model.notes.append(
         "Each combination is a Newton case of its own with P-Delta members; Design → Tower "
-        "Members (TIA-222-H) checks the shaft. Not generated: the earthquake of TIA-222-H 2.7 "
-        "and the twist limits of the antennas."
+        "Members (TIA-222-H) checks the shaft. Not generated: the twist limits of the "
+        "antennas."
     )
     return plan
 
