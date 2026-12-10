@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Monopole wizard.** Define → Create Monopole builds a tapered steel pole
+  (round or 8, 12, 16 or 18 sides) from its shafts and slip-joint laps, cut
+  into members with the section of their diameter and P-Delta
+  transformations, its antennas and feed lines, the TIA-222-H wind on a pole
+  (Kd 0.95, Gh 1.10, CF of tables 2-8a/2-8b) along +Y and +X, and the TIA-222-H
+  combinations, each solved as a Newton case of its own. Example
+  `examples/monopole_30m.osmodel`.
+
 - **Telecom tower wizard.** Define → Create Telecom Tower builds a
   self-supporting lattice tower (3 or 4 legs, taper, X, single, K or diamond
   bracing), its antennas, dishes and feed lines, and the TIA-222-H wind: per
@@ -59,6 +67,18 @@ refused instead of silently downgraded).
   (`meta.workspace`, left out of the file while it is `general`). The menus and
   the general tabs never change, and the choice leaves results current. First
   piece of the common base for the steel-structure wizards.
+
+### Changed
+
+- **Results changed: skewed pinned members.** A member pinned at an end
+  (M2 and M3 released, torsion kept) whose axis is skewed to the global axes
+  is released inside its element when the element can do it exactly
+  (`elasticBeamColumn`, elastic section without shear areas, only full-length
+  uniform loads), instead of hanging off a hidden node held by a penalty
+  spring. The telecom tower's sections have no shear areas now, so its braces
+  take that route: the legs' spin was held only by those springs (condition
+  number 1e11) and the tower's results differed between processors in the
+  fifth digit. `tower_lattice_30m` moves by up to 0.1 % (`docs/results-changes.md`).
 
 ## [0.0.89] - 2026-12-09
 

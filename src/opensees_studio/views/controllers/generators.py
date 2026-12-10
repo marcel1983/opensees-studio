@@ -602,6 +602,48 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_monopole(self) -> None:
+        """Define → Create Monopole: a tapered steel pole with TIA-222-H wind, one undo step."""
+        from opensees_studio.core.towers.monopole import plan_monopole
+        from opensees_studio.views.dialogs.monopole_wizard import MonopoleWizard
+
+        project = self._vm.project
+        if project is None:
+            QMessageBox.information(self._window, "Monopole", "Open or create a project first.")
+            return
+        if (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Monopole",
+                tr(
+                    "A tower needs a 3D frame model (ndm = 3, ndf = 6); this project "
+                    "is ndm = {ndm}, ndf = {ndf}."
+                ).format(ndm=project.ndm, ndf=project.ndf),
+            )
+            return
+        group = tr("Pole")
+        wizard = MonopoleWizard(
+            units=project.meta.units,
+            planner=lambda spec, loads: plan_monopole(project, spec, loads=loads, group_name=group),
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = plan_monopole(project, wizard.spec(), loads=wizard.loads(), group_name=group)
+            insert_generated(self._vm, plan.model, text="Create monopole")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the monopole", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Monopole: {len(model.nodes)} joints, {len(model.elements)} members, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def _frame_sections(self) -> list[Any]:
         """The sections a wizard offers for its members: the project's elastic ones."""
         project = self._vm.project

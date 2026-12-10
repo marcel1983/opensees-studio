@@ -851,13 +851,9 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.seismic_loads"))
         m_define.addAction(self._act_add_node)
         m_define.addAction(self.action("define.create_shell"))
-        m_define.addAction(self.action("define.frame_wizard"))
-        m_define.addAction(self.action("define.truss_wizard"))
-        m_define.addAction(self.action("define.warehouse_wizard"))
-        m_define.addAction(self.action("define.building_wizard"))
-        m_define.addAction(self.action("define.sign_wizard"))
-        m_define.addAction(self.action("define.stair_wizard"))
-        m_define.addAction(self.action("define.tower_wizard"))
+        wizards = ("frame", "truss", "warehouse", "building", "sign", "stair", "tower")
+        for kind in (*wizards, "monopole"):
+            m_define.addAction(self.action(f"define.{kind}_wizard"))
         m_define.addSeparator()
         m_define.addActions(
             [

@@ -190,6 +190,9 @@ def _sections(
             continue
         name = DEFAULT_TOWER_SHAPES[kind]
         if name not in created:
+            # No shear areas: slender lattice members (openXtorre's frame is Euler-Bernoulli
+            # too), and the pinned braces then release their ends inside the element,
+            # exactly, instead of by penalty springs that leave the legs' spin ill-conditioned.
             section = shape_to_elastic_section(
                 get_shape(name),
                 elastic_modulus=e,
@@ -197,7 +200,7 @@ def _sections(
                 section_id=scratch.next_section_id(),
                 units=units,
                 ndm=project.ndm,
-                with_shear_areas=True,
+                with_shear_areas=False,
             )
             if material is not None:
                 section = linked(section, material, units)
@@ -287,6 +290,126 @@ def _overlap(lo: float, hi: float, a: float, b: float) -> float:
     return max(min(hi, b) - max(lo, a), 0.0)
 
 
+def add_planned_case(scratch: Project, model: GeneratedModel, *items: Any) -> None:
+    """A (time series, pattern, case) into the scratch project and into the plan."""
+    series, pattern, case = items
+    for target, planned, item in (
+        (scratch.time_series, model.time_series, series),
+        (scratch.load_patterns, model.patterns, pattern),
+        (scratch.analyses, model.cases, case),
+    ):
+        target.append(item)
+        planned.append(item)
+
+
+def dead_pattern(project: Project, scratch: Project, model: GeneratedModel) -> Any:
+    """The project's self-weight pattern, or a new ``DEAD`` case planned in ``model``."""
+    from opensees_studio.core.defaults import make_dead_load_case
+    from opensees_studio.core.loads import PlainLoadPattern
+
+    dead = next(
+        (p for p in project.load_patterns if isinstance(p, PlainLoadPattern) and p.self_weight),
+        None,
+    )
+    if dead is None:
+        add_planned_case(scratch, model, *make_dead_load_case(scratch))
+        dead = model.patterns[-1]
+    return dead
+
+
+def add_tia_combinations(
+    project: Project,
+    scratch: Project,
+    model: GeneratedModel,
+    dead_id: int,
+    strength: list[tuple[str, int]],
+    service: list[tuple[str, int]],
+) -> None:
+    """TIA-222-H 2.3.2 combinations of the dead cases with each wind case, and envelopes.
+
+    ``strength`` and ``service`` are ``(name, case id)`` of the wind cases.
+    """
+    from opensees_studio.core.combinations import CombinationTerm, LoadCombination
+
+    dead_cases = [
+        c.id
+        for c in scratch.analyses
+        if c.type == "Static" and dead_id in getattr(c, "pattern_ids", ())
+    ]
+    used = {c.name for c in project.combinations}
+    next_id = scratch.next_combination_id()
+    envelopes: dict[str, list[int]] = {"TIA-222-H strength": [], "TIA-222-H service": []}
+
+    def combine(name: str, dead_factor: float, wind_id: int | None, group: str) -> None:
+        if name in used:
+            return
+        terms = [CombinationTerm(ref_id=i, factor=dead_factor) for i in dead_cases]
+        if wind_id is not None:
+            terms.append(CombinationTerm(ref_id=wind_id, factor=1.0))
+        combination = LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
+        model.combinations.append(combination)
+        envelopes[group].append(combination.id)
+
+    if not strength:
+        combine("1.2D", 1.2, None, "TIA-222-H strength")
+    for base, case_id in strength:
+        combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
+        combine(f"0.9D + 1.0 {base}", 0.9, case_id, "TIA-222-H strength")
+    for base, case_id in service:
+        combine(f"1.0D + 1.0 {base}", 1.0, case_id, "TIA-222-H service")
+    for group, ids in envelopes.items():
+        name = f"{group} envelope"
+        if len(ids) > 1 and name not in used:
+            model.combinations.append(
+                LoadCombination(
+                    id=next_id + len(model.combinations),
+                    name=name,
+                    combination_type="Envelope",
+                    terms=[CombinationTerm(source="combination", ref_id=i) for i in ids],
+                )
+            )
+
+
+def unique_names(scratch: Project, bases: list[str]) -> list[str]:
+    """``bases`` made unique against the project's patterns and cases."""
+    taken = {p.name for p in scratch.load_patterns} | {c.name for c in scratch.analyses}
+    names: list[str] = []
+    for base in bases:
+        name, k = base, 2
+        while name in taken:
+            name, k = f"{base} ({k})", k + 1
+        taken.add(name)
+        names.append(name)
+    return names
+
+
+def merged_nodal_loads(items: list[Any]) -> list[Any]:
+    """Joint loads summed per joint (12 significant digits)."""
+    from opensees_studio.core.loads import NodalLoad
+
+    totals: dict[int, list[float]] = {}
+    for load in items:
+        total = totals.setdefault(load.node_id, [0.0] * 6)
+        for k, value in enumerate(load.forces):
+            total[k] += value
+    return [
+        NodalLoad(node_id=node_id, forces=tuple(portable(v) for v in values))  # type: ignore[arg-type]
+        for node_id, values in totals.items()
+    ]
+
+
+def check_loads(loads: TowerLoads, height: float) -> None:
+    """Refuse appurtenances off the structure and feed lines that run backwards."""
+    for item in loads.appurtenances:
+        if not 0.0 <= item.elevation <= height + 1e-9:
+            raise TowerError(f"{item.name or 'An appurtenance'} is not on the tower.")
+        if item.count < 1 or item.epa_front < 0.0 or item.epa_side < 0.0 or item.weight < 0.0:
+            raise TowerError(f"{item.name or 'An appurtenance'}: give positive numbers.")
+    for line in loads.feed_lines:
+        if line.top <= line.bottom or line.bottom < 0.0 or line.epa < 0.0 or line.weight < 0.0:
+            raise TowerError("A feed line runs from a lower to a higher point with positive loads.")
+
+
 def plan_tower(
     project: Project,
     spec: LatticeTowerSpec,
@@ -301,9 +424,8 @@ def plan_tower(
         TowerError: when the project is not a 3D frame model or the numbers do
             not describe a tower.
     """
-    from opensees_studio.core.combinations import CombinationTerm, LoadCombination
-    from opensees_studio.core.defaults import make_dead_load_case, make_load_cases
-    from opensees_studio.core.loads import NodalLoad, PlainLoadPattern
+    from opensees_studio.core.defaults import make_load_cases
+    from opensees_studio.core.loads import NodalLoad
     from opensees_studio.core.member_groups import section_groups
 
     if (project.ndm, project.ndf) != (3, 6):
@@ -347,14 +469,7 @@ def plan_tower(
     metres = length_scale(units, UnitSystem.SI_M_N)
     levels = spec.levels()
     legs = spec.legs
-    for item in loads.appurtenances:
-        if not 0.0 <= item.elevation <= spec.height + 1e-9:
-            raise TowerError(f"{item.name or 'An appurtenance'} is not on the tower.")
-        if item.count < 1 or item.epa_front < 0.0 or item.epa_side < 0.0 or item.weight < 0.0:
-            raise TowerError(f"{item.name or 'An appurtenance'}: give positive numbers.")
-    for line in loads.feed_lines:
-        if line.top <= line.bottom or line.bottom < 0.0 or line.epa < 0.0 or line.weight < 0.0:
-            raise TowerError("A feed line runs from a lower to a higher point with positive loads.")
+    check_loads(loads, spec.height)
 
     def nearest_level(elevation: float) -> int:
         return min(range(len(levels)), key=lambda k: abs(levels[k] - elevation))
@@ -376,33 +491,10 @@ def plan_tower(
             for node_id in tower.leg_nodes[level]
         ]
 
-    def merged(items: list[Any]) -> list[Any]:
-        totals: dict[int, list[float]] = {}
-        for load in items:
-            total = totals.setdefault(load.node_id, [0.0] * 6)
-            for k, value in enumerate(load.forces):
-                total[k] += value
-        return [
-            NodalLoad(node_id=node_id, forces=tuple(portable(v) for v in values))  # type: ignore[arg-type]
-            for node_id, values in totals.items()
-        ]
-
     def add_case(series: Any, pattern: Any, case: Any) -> None:
-        for target, planned, item in (
-            (scratch.time_series, model.time_series, series),
-            (scratch.load_patterns, model.patterns, pattern),
-            (scratch.analyses, model.cases, case),
-        ):
-            target.append(item)
-            planned.append(item)
+        add_planned_case(scratch, model, series, pattern, case)
 
-    dead = next(
-        (p for p in project.load_patterns if isinstance(p, PlainLoadPattern) and p.self_weight),
-        None,
-    )
-    if dead is None:
-        add_case(*make_dead_load_case(scratch))
-        dead = model.patterns[-1]
+    dead = dead_pattern(project, scratch, model)
     gravity: list[Any] = []
     for item in loads.appurtenances:
         weight = force_from_kn(item.weight * item.count, units)
@@ -415,7 +507,7 @@ def plan_tower(
                 gravity += on_legs(p, 0.0, 0.0, -weight / 2.0)
                 gravity += on_legs(p + 1, 0.0, 0.0, -weight / 2.0)
     if gravity:
-        model.pattern_loads.append((dead.id, "nodal_loads", merged(gravity)))
+        model.pattern_loads.append((dead.id, "nodal_loads", merged_nodal_loads(gravity)))
 
     strength: list[tuple[str, int]] = []
     service: list[tuple[str, int]] = []
@@ -433,14 +525,7 @@ def plan_tower(
         ]
         if wind.service_speed:
             runs += [(f"WIND SERVICE {format_number(az)}°", az, True) for _d, az in directions]
-        taken = {p.name for p in scratch.load_patterns} | {c.name for c in scratch.analyses}
-        names: list[str] = []
-        for base, _az, _s in runs:
-            name, k = base, 2
-            while name in taken:
-                name, k = f"{base} ({k})", k + 1
-            taken.add(name)
-            names.append(name)
+        names = unique_names(scratch, [base for base, _az, _s in runs])
         series, patterns, cases = make_load_cases(scratch, names)
         kinds = {az: d for d, az in directions}
 
@@ -497,7 +582,7 @@ def plan_tower(
                 force = pressure(item.elevation * metres, v_mph, is_service) * gh * epa
                 f = force_from_kn(force / 1000.0, units)
                 items += on_legs(nearest_level(item.elevation), f * ux, f * uy, 0.0)
-            model.pattern_loads.append((pattern.id, "nodal_loads", merged(items)))
+            model.pattern_loads.append((pattern.id, "nodal_loads", merged_nodal_loads(items)))
             plan.wind[name] = records
         model.notes.append(
             f"TIA-222-H wind: V = {format_number(wind.speed)} m/s, exposure "
@@ -510,43 +595,7 @@ def plan_tower(
             )
         )
 
-    dead_cases = [
-        c.id
-        for c in scratch.analyses
-        if c.type == "Static" and dead.id in getattr(c, "pattern_ids", ())
-    ]
-    used = {c.name for c in project.combinations}
-    next_id = scratch.next_combination_id()
-    envelopes: dict[str, list[int]] = {"TIA-222-H strength": [], "TIA-222-H service": []}
-
-    def combine(name: str, dead_factor: float, wind_id: int | None, group: str) -> None:
-        if name in used:
-            return
-        terms = [CombinationTerm(ref_id=i, factor=dead_factor) for i in dead_cases]
-        if wind_id is not None:
-            terms.append(CombinationTerm(ref_id=wind_id, factor=1.0))
-        combination = LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
-        model.combinations.append(combination)
-        envelopes[group].append(combination.id)
-
-    if not strength:
-        combine("1.2D", 1.2, None, "TIA-222-H strength")
-    for base, case_id in strength:
-        combine(f"1.2D + 1.0 {base}", 1.2, case_id, "TIA-222-H strength")
-        combine(f"0.9D + 1.0 {base}", 0.9, case_id, "TIA-222-H strength")
-    for base, case_id in service:
-        combine(f"1.0D + 1.0 {base}", 1.0, case_id, "TIA-222-H service")
-    for group, ids in envelopes.items():
-        name = f"{group} envelope"
-        if len(ids) > 1 and name not in used:
-            model.combinations.append(
-                LoadCombination(
-                    id=next_id + len(model.combinations),
-                    name=name,
-                    combination_type="Envelope",
-                    terms=[CombinationTerm(source="combination", ref_id=i) for i in ids],
-                )
-            )
+    add_tia_combinations(project, scratch, model, dead.id, strength, service)
     model.notes.append(
         "Not generated: ice, the earthquake of TIA-222-H 2.7 and the pattern loads of 3.7. "
         "The members are checked by Design → Steel Frame Check (AISC 360); the TIA-222-H "

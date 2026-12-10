@@ -53,15 +53,15 @@ def test_the_fields_reach_the_spec_and_the_loads(qtbot) -> None:  # type: ignore
     assert (antenna.count, antenna.elevation, antenna.ka) == (6, 29.5, 0.8)
     (line,) = loads.feed_lines
     assert (line.bottom, line.top, line.epa) == (0.0, 29.5, 0.15)
-    wizard._service.setChecked(False)
+    wizard._wind.service.setChecked(False)
     assert wizard.loads().wind.service_speed is None
 
     wizard.add_appurtenance(Appurtenance("Dish", 25.0, 1.2, 0.5, 0.4, azimuth=30.0))
     assert len(wizard.loads().appurtenances) == 2
-    wizard._table.setItem(1, 2, QTableWidgetItem("two"))
+    wizard._items.table.setItem(1, 2, QTableWidgetItem("two"))
     assert not wizard._page_items.isComplete()
-    assert "Row 2" in wizard._items_note.text()
-    wizard._table.setItem(1, 2, QTableWidgetItem("2"))
+    assert "Row 2" in wizard._items.note.text()
+    wizard._items.table.setItem(1, 2, QTableWidgetItem("2"))
     assert wizard._page_items.isComplete()
 
     imperial = TowerWizard([], units=UnitSystem.US_FT_KIP)

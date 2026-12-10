@@ -2,7 +2,7 @@
 title: Define → Create Telecom Tower
 group: Define
 summary: A self-supporting lattice telecom tower: legs, bracing, antennas, TIA-222-H wind and combinations.
-see_also: define.section_library, define.sign, define.load_combinations, design.steel_check
+see_also: define.monopole, define.section_library, define.sign, define.load_combinations, design.steel_check
 order: 944
 ---
 
@@ -76,6 +76,6 @@ every direction, `1.0 D + 1.0 Ws` with the service wind, and an envelope of
 each group.
 
 Not generated yet: ice, the earthquake of TIA-222-H 2.7, the pattern loads of
-3.7, guyed masts and monopoles. The steel check is AISC 360; the TIA-222-H
+3.7 and guyed masts; a monopole is Define → Create Monopole. The steel check is AISC 360; the TIA-222-H
 member strengths are in `core.design.tia222` for scripts. The wind functions
 are a port of openXtorre and are pinned against its own results.
