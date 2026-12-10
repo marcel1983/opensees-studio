@@ -387,6 +387,12 @@ class DesignController(QObject):
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
+    def ground_tank(self) -> None:
+        """Design → Ground Tank: the AWWA D100-21 calculator of a flat-bottom tank."""
+        from opensees_studio.views.dialogs.ground_tank import GroundTankDialog
+
+        GroundTankDialog(self._window).exec()
+
     # ── connections ───────────────────────────────────────────────────
     def joint_connections(self) -> None:
         """Design → Connections by Joint: topology of every member end, shear tabs checked."""
