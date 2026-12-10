@@ -3558,5 +3558,21 @@
  "A pedestrian bridge open to vehicles takes one H5 (clear deck 7 to 10 ft) or H10 (over 10 ft) truck, no IM, in Strength I only.": "Un puente peatonal con acceso vehicular lleva un camión H5 (tablero libre de 7 a 10 ft) o H10 (más de 10 ft), sin IM, solo en Resistencia I.",
  "{n} members, one {vehicle} truck anywhere on a clear deck from {left} to {right}, {lines} stringer lines.": "{n} barras, un camión {vehicle} en cualquier lugar de un tablero libre de {left} a {right}, {lines} líneas de largueros.",
  "Maintenance vehicle (pedestrian Guide Art. 3.2): one truck, no IM, no m; Strength I only, never with the pedestrian load, so Service I is DC + DW.": "Vehículo de mantenimiento (guía peatonal Art. 3.2): un camión, sin IM ni m; solo Resistencia I, nunca con la carga peatonal, así que Servicio I es DC + DW.",
- "the deck is narrower than the vehicle's wheels (6 ft)": "el tablero es más angosto que la trocha del vehículo (6 ft)"
+ "the deck is narrower than the vehicle's wheels (6 ft)": "el tablero es más angosto que la trocha del vehículo (6 ft)",
+ "U-Frames (Pedestrian Bridges)": "Marcos en U (puentes peatonales)",
+ "AASHTO Guide Specifications for Pedestrian Bridges, Art. 7.1: K of each top chord member from Table 7.1.2-1 with the U-frame stiffness C, then the lateral force Hf = 0.01/K (at least 0.003) times the average factored compression of the two chord members beside each vertical, at its top; end posts take 1 % of their axial load. Apply Hf with the loads that give that compression.": "Guía AASHTO para puentes peatonales, Art. 7.1: K de cada tramo de cuerda superior según la Tabla 7.1.2-1 con la rigidez C del marco en U; luego la fuerza lateral Hf = 0.01/K (al menos 0.003) por la compresión factorizada media de los dos tramos de cuerda junto a cada montante, en su extremo superior; los postes extremos llevan el 1 % de su carga axial. Aplicá Hf junto con las cargas que dan esa compresión.",
+ "Effective height of the verticals": "Altura efectiva de los montantes",
+ "From the floor beam to the chord's centre; unticked, each vertical's length joint to joint.": "Desde la viga de piso hasta el centro de la cuerda; sin marcar, la longitud de cada montante de nudo a nudo.",
+ "Number of panels n of Table 7.1.2-1 (4 to 16).": "Número de paneles n de la Tabla 7.1.2-1 (4 a 16).",
+ "Panels n": "Paneles n",
+ "Pavg": "Pmed",
+ "Hf h": "Hf h",
+ "End post": "Poste extremo",
+ "0.01 Pu": "0.01 Pu",
+ "Moment": "Momento",
+ "No U-frames.": "Sin marcos en U.",
+ "{n} verticals, {posts} end posts, {panels} panels, trusses {width} apart; largest Hf {largest}.": "{n} montantes, {posts} postes extremos, {panels} paneles, cerchas separadas {width}; Hf máxima {largest}.",
+ "No top chord or vertical group: create the bridge with Define → Create Pedestrian Bridge.": "No hay grupo de cuerdas superiores o montantes: creá el puente con Definir → Crear puente peatonal.",
+ "The top chords of both trusses are needed: the bridge runs along X.": "Hacen falta las cuerdas superiores de las dos cerchas: el puente corre según X.",
+ "No results: run the analysis cases first.": "Sin resultados: corré primero los casos de análisis."
 }

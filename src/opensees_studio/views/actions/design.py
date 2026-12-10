@@ -29,6 +29,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     _design("bridge_live_load", "Bridge &Live Load (AASHTO LRFD)…"),
     _design("bridge_check", "Brid&ge Members (AASHTO LRFD)…"),
     _design("girder_check", "G&irder Bridge (AASHTO LRFD)…"),
+    _design("u_frames", "&U-Frames (Pedestrian Bridges)…"),
     # Connections.
     _design("joint_connections", "Connections by &Joint…"),
     _design("base_plates", "Base &Plates (Column Bases)…"),
