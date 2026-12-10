@@ -145,4 +145,14 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "panel, the wind of ASCE 7-22 or RNC-07 and the combinations of a design code."
         ),
     ),
+    ActionSpec(
+        "define.stair_wizard",
+        "Create S&tair…",
+        "generators.create_stair",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A steel stair from a few numbers: straight, U or L with a landing, its "
+            "stringers and treads, the live load of the code and its combinations."
+        ),
+    ),
 )
