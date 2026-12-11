@@ -183,8 +183,11 @@ def _direction_label(shell: _Shell, direction: int) -> str:
     return f"along {names[int(np.argmax(np.abs(axis)))]}"
 
 
-def _face_label(shell: _Shell, face: int, low: np.ndarray, high: np.ndarray) -> str:
-    """``outer``/``inner`` on the perimeter walls, ``top``/``bottom`` on slabs."""
+def _face_label(
+    shell: _Shell, face: int, low: np.ndarray, high: np.ndarray, rim: float = 0.0
+) -> str:
+    """``outer``/``inner`` on the perimeter walls (straight or circular), ``top``/``bottom``
+    on slabs."""
     n = shell.normal * face
     if not shell.wall:
         return "top" if n[2] > 0.0 else "bottom"
@@ -195,6 +198,15 @@ def _face_label(shell: _Shell, face: int, low: np.ndarray, high: np.ndarray) -> 
         return "outer" if n[axis] < 0.0 else "inner"
     if abs(c - high[axis]) < tol:
         return "outer" if n[axis] > 0.0 else "inner"
+    # The wall of a circular tank: as far from the plan's centre as the farthest
+    # wall shell (``rim``), its normal along the radius.
+    centre = (low[:2] + high[:2]) / 2.0
+    radial = shell.centroid[:2] - centre
+    r = float(np.linalg.norm(radial))
+    if r > 0.0 and abs(r - rim) < 1e-6 * max(rim, 1.0):
+        along = float(np.dot(n[:2], radial)) / r
+        if abs(along) > 0.99:
+            return "outer" if along > 0.0 else "inner"
     return ("+" if n[axis] > 0.0 else "-") + "XY"[axis] + " face"
 
 
@@ -268,6 +280,8 @@ def tank_reinforcement(
     if joints is None:
         joints = float(max(high[0] - low[0], high[1] - low[1]))
     walls = [s for s in shells if s.wall]
+    middle = (low[:2] + high[:2]) / 2.0
+    rim = max((float(np.linalg.norm(s.centroid[:2] - middle)) for s in walls), default=0.0)
     base = min((s.lowest for s in walls), default=0.0)
     wall_height = max((s.highest for s in walls), default=base) - base
     provided = math.pi * settings.bar_diameter**2 / 4.0 / settings.spacing
@@ -312,7 +326,7 @@ def tank_reinforcement(
             for direction in (1, 2):
                 best[(sign, direction)] = FaceDesign(
                     shell.element_id,
-                    _face_label(shell, sign, low, high),
+                    _face_label(shell, sign, low, high, rim),
                     _direction_label(shell, direction),
                     minimum[direction],
                     "minimum",

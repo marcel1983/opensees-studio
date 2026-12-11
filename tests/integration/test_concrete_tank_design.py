@@ -51,3 +51,22 @@ def test_the_walls_and_slabs_of_a_solved_tank_get_their_steel() -> None:
     assert horizontal.required >= 0.01 * 0.3 / 2 - 1e-12
     assert any("15.7.2" in note for note in report.notes)
     assert report.failing and np.isfinite(report.max_ratio)
+
+
+def test_the_wall_of_a_circular_tank_has_an_inner_and_an_outer_face() -> None:
+    from opensees_studio.core.tanks.circular import CircularTankSpec
+
+    project = Project(ndm=3, ndf=6)
+    spec = CircularTankSpec(diameter=30.0, mesh_size=1.5)
+    plan_concrete_tank(project, spec).model.apply(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    report = tank_reinforcement(project, results)
+    rows = {(r.section, r.face, r.direction): r.worst for r in report.rows}
+    assert {(f, d) for s, f, d in rows if s == "Walls 300 mm"} == {
+        (face, direction) for face in ("inner", "outer") for direction in ("horizontal", "vertical")
+    }
+    # 30 m across, the ring tension (about 9.81 x 3.5 x 15 kN/m low in the wall)
+    # needs more than the shrinkage minimum, with the cracking limit of a
+    # service combination.
+    hoop = rows[("Walls 300 mm", "inner", "horizontal")]
+    assert hoop.governs == "durability" and hoop.combination.endswith("(service)")

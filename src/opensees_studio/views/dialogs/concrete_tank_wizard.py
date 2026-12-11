@@ -1,6 +1,6 @@
-"""Concrete Tank Wizard: a rectangular reinforced concrete tank on the ground (ACI 350-20).
+"""Concrete Tank Wizard: a rectangular or circular reinforced concrete tank on the ground (ACI 350-20).
 
-Three pages: the tank (plan, cells, walls, slabs and mesh), the materials, the
+Three pages: the tank (rectangular or circular: plan, cells, walls, slabs and mesh), the materials, the
 ground and the loads, and the earthquake of ACI 350.3-20 (optional). A
 wireframe preview on the side follows every field.
 
@@ -26,6 +26,7 @@ from opensees_studio.core.tanks.aci350_3 import (
     MIN_VERTICAL_RATIO,
     RESPONSE_MODIFICATION,
 )
+from opensees_studio.core.tanks.circular import CircularTankSpec
 from opensees_studio.core.tanks.concrete import (
     CONCRETE_TANK_GROUP_COLOURS,
     ConcreteTankError,
@@ -47,13 +48,13 @@ from opensees_studio.views.dialogs.wireframe_preview import WireframePreview
 from opensees_studio.views.i18n import tr
 
 #: What plans the tank the fields describe.
-Planner = Callable[[ConcreteTankSpec, ConcreteTankLoads], ConcreteTankPlan]
+Planner = Callable[[ConcreteTankSpec | CircularTankSpec, ConcreteTankLoads], ConcreteTankPlan]
 
 
 class ConcreteTankPreview(WireframePreview):
     """An isometric wireframe of the walls and slabs of the tank."""
 
-    def set_tank(self, spec: ConcreteTankSpec | None) -> None:
+    def set_tank(self, spec: ConcreteTankSpec | CircularTankSpec | None) -> None:
         """Draw the outline of ``spec``; None clears the preview."""
         if spec is None:
             self.clear()
@@ -107,6 +108,15 @@ class ConcreteTankWizard(ParametricWizard):
         page.setTitle("Tank")
         page.setSubTitle("The plan, the cells, the walls, the slabs and the mesh.")
         form = QFormLayout(page)
+        self._geometry_form = form
+        self._shape = QComboBox()
+        self._shape.addItem(tr("Rectangular"), "rectangular")
+        self._shape.addItem(tr("Circular"), "circular")
+        self._shape.setToolTip(
+            "A rectangular tank (one cell or several) or a circular one (one cell)."
+        )
+        self._diameter = self.length_field(12.0)
+        self._diameter.setToolTip("Between the centre lines of the wall.")
         self._length = self.length_field(12.0)
         self._length.setToolTip("Along X, between the centre lines of the outer walls.")
         self._width = self.length_field(8.0)
@@ -149,6 +159,8 @@ class ConcreteTankWizard(ParametricWizard):
             "always fall on element edges; a finer mesh gives sharper moments at the corners "
             "and where the walls meet the slabs."
         )
+        form.addRow("Shape:", self._shape)
+        form.addRow("Diameter:", self._diameter)
         form.addRow("Length (X):", self._length)
         form.addRow("Width (Y):", self._width)
         form.addRow("Wall height:", self._height)
@@ -165,7 +177,9 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Mesh size:", self._mesh)
         self._geometry_summary = QLabel()
         form.addRow(closing_note(self._geometry_summary))
+        self._shape.currentIndexChanged.connect(self._refresh)
         for field in (
+            self._diameter,
             self._length,
             self._width,
             self._height,
@@ -325,9 +339,24 @@ class ConcreteTankWizard(ParametricWizard):
         self._page_seismic = page
 
     # ── behaviour ───────────────────────────────────────────────────
+    def _circular(self) -> bool:
+        return bool(self._shape.currentData() == "circular")
+
     def _refresh(self, *_args: object) -> None:
         covered = self._covered.isChecked()
         self._roof.setEnabled(covered)
+        circular = self._circular()
+        form = self._geometry_form
+        form.setRowVisible(self._diameter, circular)
+        rectangular: tuple[QWidget, ...] = (
+            self._length,
+            self._width,
+            self._cells_x,
+            self._cells_y,
+            self._partition,
+        )
+        for row in rectangular:
+            form.setRowVisible(row, not circular)
         multicell = self._cells_x.value() * self._cells_y.value() > 1
         self._partition.setEnabled(multicell)
         if hasattr(self, "_seismic"):
@@ -337,8 +366,12 @@ class ConcreteTankWizard(ParametricWizard):
             self._flotation.setEnabled(self._groundwater.value() > 0.0)
             for field in (self._gamma_s, self._gamma_sat, self._k0, self._surcharge):
                 field.setEnabled(buried)
+            # The earthquake of a circular tank comes in phase T5b.
+            self._seismic.setEnabled(not circular)
+            if circular:
+                self._seismic.setChecked(False)
             on = self._seismic.isChecked()
-            for widget in (
+            widgets: tuple[QWidget, ...] = (
                 self._sds,
                 self._sd1,
                 self._tl,
@@ -346,8 +379,9 @@ class ConcreteTankWizard(ParametricWizard):
                 self._structure,
                 self._vertical,
                 self._kh,
-            ):
-                widget.setEnabled(on)
+            )
+            for control in widgets:
+                control.setEnabled(on)
         try:
             spec = self.spec()
             spec.check()
@@ -470,8 +504,20 @@ class ConcreteTankWizard(ParametricWizard):
         return lines
 
     # ── results ─────────────────────────────────────────────────────
-    def spec(self) -> ConcreteTankSpec:
+    def spec(self) -> ConcreteTankSpec | CircularTankSpec:
         """The tank the fields describe (checked when it is built)."""
+        if self._circular():
+            return CircularTankSpec(
+                diameter=self._diameter.value(),
+                wall_height=self._height.value(),
+                water_depth=self._depth.value(),
+                wall_thickness=self._wall.value(),
+                bottom_thickness=self._bottom.value(),
+                roof_thickness=self._roof.value() if self._covered.isChecked() else 0.0,
+                mesh_size=self._mesh.value(),
+                backfill_height=self._backfill.value(),
+                groundwater_height=self._groundwater.value(),
+            )
         return ConcreteTankSpec(
             length=self._length.value(),
             width=self._width.value(),

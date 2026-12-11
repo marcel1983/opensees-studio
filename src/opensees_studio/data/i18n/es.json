@@ -3715,5 +3715,7 @@
  "ACI 350.3-20: impulsive and convective liquid, wall and roof inertia, vertical acceleration.": "ACI 350.3-20: líquido impulsivo y convectivo, inercia de muros y cubierta, aceleración vertical.",
  "Anchored flexible base": "Base flexible anclada",
  "Fixed or hinged base": "Base empotrada o articulada",
- "Unanchored": "No anclado"
+ "Unanchored": "No anclado",
+ "A rectangular tank (one cell or several) or a circular one (one cell).": "Un tanque rectangular (una celda o varias) o uno circular (una celda).",
+ "Between the centre lines of the wall.": "Entre los ejes del muro."
 }

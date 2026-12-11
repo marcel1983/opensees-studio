@@ -283,7 +283,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   D100-21 calculator of a flat-bottom tank on the ground (shell courses, wind,
   earthquake of Sec. 13.5, anchorage, freeboard).
 - **A concrete tank wizard** (Define → Create Concrete Tank): a rectangular
-  reinforced concrete tank on the ground, one cell or several, its walls,
+  reinforced concrete tank on the ground, one cell or several, or a circular
+  one, its walls,
   partitions and slabs as shells on a spring bed, the hydrostatic pressure of
   each cell, the backfill and ground water of a buried tank (at-rest earth
   pressure, water pressure, uplift and the flotation ratio) and the

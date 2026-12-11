@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Circular concrete tanks (ACI 350-20, phase T5).** The Concrete Tank wizard
+  has a Shape choice: Circular builds a cylindrical tank of one cell (diameter
+  between the wall's centre lines), its wall meshed along the hoop so the
+  shells' F11 is the ring tension, and the bottom and roof slabs as an O-grid.
+  The liquid, soil, ground water, combinations and flotation check are those
+  of the rectangular tank, and Design → Concrete Tank Reinforcement labels the
+  circular wall's faces inner and outer. Its ACI 350.3 earthquake comes next.
 - **Earthquake of concrete tanks (ACI 350.3-20, phase T4).** The Concrete
   Tank wizard has a new last page, Earthquake: SDS, SD1, TL, risk category,
   the base of the walls (Ri of Table 4.1.1b) and b. It adds the cases EQ X/Y
