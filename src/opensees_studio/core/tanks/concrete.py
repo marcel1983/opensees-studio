@@ -55,6 +55,10 @@ With several cells, each partial filling of :func:`fill_patterns` (phase T3)
 gets its own combinations: ``D + F[C1] (service)``, ``1.4(D + F[C1])``, and the
 ``Lr`` and ``H`` ones of a partly full tank.
 
+A circular tank (:class:`~opensees_studio.core.tanks.circular.CircularTankSpec`,
+phase T5) is planned by the same function: the spec answers ``build``,
+``areas``, ``plan_area``, ``outer_area`` and ``describe`` for it.
+
 ``loads.seismic`` adds the earthquake of ACI 350.3-20 (phase T4,
 :mod:`opensees_studio.core.tanks.concrete_seismic`).
 
@@ -82,6 +86,7 @@ from opensees_studio.core.warehouse import portable, pressure_from_kpa
 
 if TYPE_CHECKING:
     from opensees_studio.core.project import Project
+    from opensees_studio.core.tanks.circular import CircularTankSpec
     from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic, TankSeismicSummary
 
 #: Shell groups: key -> label (translated by the caller).
@@ -239,6 +244,48 @@ class ConcreteTankSpec:
         """Water volume between the centre lines of the walls, m³."""
         return self.length * self.width * self.water_depth * metres**3
 
+    # ── what the planner reads (a circular tank answers the same) ─────
+    def plan_area(self) -> float:
+        """Between the centre lines of the outer walls, project units²."""
+        return self.length * self.width
+
+    def outer_area(self) -> float:
+        """Inside the outer faces of the walls, project units²."""
+        return (self.length + self.wall_thickness) * (self.width + self.wall_thickness)
+
+    def areas(self) -> dict[str, float]:
+        """Area of each group (walls, partitions, bottom, roof), project units²."""
+        return {
+            "walls": 2.0 * (self.length + self.width) * self.wall_height,
+            "partitions": (
+                (self.cells_x - 1) * self.width + (self.cells_y - 1) * self.length
+            ) * self.wall_height,
+            "bottom": self.plan_area(),
+            "roof": self.plan_area() if self.covered else 0.0,
+        }  # fmt: skip
+
+    def describe(self) -> str:
+        return (
+            f"Concrete tank {format_number(self.length)} x {format_number(self.width)} x "
+            f"{format_number(self.wall_height)}, {self.cells_x} x {self.cells_y} cell(s)"
+        )
+
+    def build(
+        self,
+        sections: Mapping[str, int],
+        *,
+        first_node_id: int = 1,
+        first_element_id: int = 1,
+        hold_horizontally: bool = True,
+    ) -> ConcreteTank:
+        return build_concrete_tank(
+            self,
+            sections,
+            first_node_id=first_node_id,
+            first_element_id=first_element_id,
+            hold_horizontally=hold_horizontally,
+        )
+
 
 @dataclass(frozen=True)
 class ConcreteTankLoads:
@@ -267,10 +314,10 @@ class ConcreteTankLoads:
     groundwater_unit_weight: float = 9.81
     """γw of the ground water, kN/m³."""
     flotation_safety_factor: float = 1.25
-    seismic: ConcreteTankSeismic | None = None
-    """The ACI 350.3-20 earthquake (phase T4); ``None``: no earthquake."""
     """The least weight of the empty tank over the uplift. Not a value of ACI 350-20
     (it gives none); 1.25 is a usual one in practice."""
+    seismic: ConcreteTankSeismic | None = None
+    """The ACI 350.3-20 earthquake (phase T4); ``None``: no earthquake."""
 
 
 @dataclass
@@ -463,9 +510,13 @@ def _cell_at(spec: ConcreteTankSpec, x: float, y: float) -> int:
 
 
 def tank_outline(
-    spec: ConcreteTankSpec,
+    spec: ConcreteTankSpec | CircularTankSpec,
 ) -> list[tuple[str, tuple[float, float, float], tuple[float, float, float]]]:
     """``(group, start, end)`` of the edges of every wall and slab of ``spec``."""
+    if not isinstance(spec, ConcreteTankSpec):
+        from opensees_studio.core.tanks.circular import circular_outline
+
+        return circular_outline(spec)
     ox, oy, oz = spec.origin
     h = spec.wall_height
     lines: list[tuple[str, tuple[float, float, float], tuple[float, float, float]]] = []
@@ -510,7 +561,7 @@ def _plate_section(
 
 def plan_concrete_tank(
     project: Project,
-    spec: ConcreteTankSpec,
+    spec: ConcreteTankSpec | CircularTankSpec,
     *,
     loads: ConcreteTankLoads | None = None,
     group_names: Mapping[str, str] | None = None,
@@ -536,6 +587,8 @@ def plan_concrete_tank(
         )
     spec.check()
     loads = loads or ConcreteTankLoads()
+    if loads.seismic is not None and not isinstance(spec, ConcreteTankSpec):
+        raise ConcreteTankError("The earthquake of a circular tank is not available yet.")
     if loads.concrete_unit_weight < 0.0 or loads.water_unit_weight <= 0.0:
         raise ConcreteTankError("The unit weights must be positive.")
     if loads.flotation_safety_factor <= 0.0:
@@ -576,8 +629,7 @@ def plan_concrete_tank(
         scratch.sections.append(section)
         new_sections.append(section)
         section_ids[key] = section.id
-    tank = build_concrete_tank(
-        spec,
+    tank = spec.build(
         section_ids,
         first_node_id=project.next_node_id(),
         first_element_id=project.next_element_id(),
@@ -622,14 +674,7 @@ def plan_concrete_tank(
         shells=len(tank.elements),
     )
     summary.water_weight = summary.capacity * loads.water_unit_weight
-    area = {
-        "walls": 2.0 * (spec.length + spec.width) * spec.wall_height,
-        "partitions": (
-            (spec.cells_x - 1) * spec.width + (spec.cells_y - 1) * spec.length
-        ) * spec.wall_height,
-        "bottom": spec.length * spec.width,
-        "roof": spec.length * spec.width if spec.covered else 0.0,
-    }  # fmt: skip
+    area = spec.areas()
     summary.concrete_weight = sum(
         area[k] * thickness[k] * metres**3 * loads.concrete_unit_weight for k in wanted
     )
@@ -702,7 +747,7 @@ def plan_concrete_tank(
 
     if soil_bases:
         _add_ground_loads(spec, loads, units, tank, scratch, model, by_base, summary)
-    if loads.seismic is not None:
+    if loads.seismic is not None and isinstance(spec, ConcreteTankSpec):
         from opensees_studio.core.tanks.concrete_seismic import plan_tank_seismic
 
         by_group_thickness = {
@@ -803,17 +848,15 @@ def plan_concrete_tank(
             combine(f"0.9D + 1.2{f} + 1.6H", 0.9, [(1.2, some), (1.6, h)])
 
     model.notes.append(
-        f"Concrete tank {format_number(spec.length)} x {format_number(spec.width)} x "
-        f"{format_number(spec.wall_height)}, {spec.cells_x} x {spec.cells_y} cell(s), "
-        f"{format_number(summary.capacity)} m³: {len(tank.elements)} shells "
+        f"{spec.describe()}, {format_number(summary.capacity)} m³: {len(tank.elements)} shells "
         f"(ShellMITC4, mesh {format_number(spec.mesh_size)}), Ec = "
         f"{format_number(summary.ec)} MPa (ACI 318-19 19.2.2.1), bottom on springs of "
         f"{format_number(loads.subgrade_modulus)} kN/m³."
     )
     model.notes.append(
         "Combinations of ACI 350-20 9.2.1 (tank full and empty) and their service ones for "
-        "the durability of 9.2.6: Design → Concrete Tank Reinforcement. Not generated: "
-        "the ACI 350.3 earthquake."
+        "the durability of 9.2.6: Design → Concrete Tank Reinforcement."
+        + ("" if summary.seismic is not None else " No earthquake (ACI 350.3) was asked for.")
     )
     if summary.uplift > 0.0:
         model.notes.append(
@@ -830,7 +873,7 @@ def plan_concrete_tank(
 MAX_CELLS_ONE_BY_ONE = 12
 
 
-def fill_patterns(spec: ConcreteTankSpec) -> list[tuple[str, list[int]]]:
+def fill_patterns(spec: ConcreteTankSpec | CircularTankSpec) -> list[tuple[str, list[int]]]:
     """``(label, full cells)`` of the partial fillings of a tank of several cells.
 
     Each cell full alone, each cell empty alone (the others full), and the two
@@ -864,7 +907,10 @@ def fill_patterns(spec: ConcreteTankSpec) -> list[tuple[str, list[int]]]:
 
 
 def ground_pressures(
-    spec: ConcreteTankSpec, loads: ConcreteTankLoads, height: float, metres: float = 1.0
+    spec: ConcreteTankSpec | CircularTankSpec,
+    loads: ConcreteTankLoads,
+    height: float,
+    metres: float = 1.0,
 ) -> tuple[float, float]:
     """``(soil, water)`` horizontal pressure (kPa) on the outer walls at ``height`` (m)
     above the middle of the bottom slab; ``metres`` is one length unit of ``spec`` in m.
@@ -887,7 +933,7 @@ def ground_pressures(
 
 
 def _add_ground_loads(
-    spec: ConcreteTankSpec,
+    spec: ConcreteTankSpec | CircularTankSpec,
     loads: ConcreteTankLoads,
     units: UnitSystem,
     tank: ConcreteTank,
@@ -943,9 +989,8 @@ def _add_ground_loads(
                 )
                 for e in tank.bottom
             ]
-            outer = (spec.length + spec.wall_thickness) * (spec.width + spec.wall_thickness)
-            summary.uplift = uplift * outer * metres**2
-            roof = loads.roof_dead * spec.length * spec.width * metres**2 if spec.covered else 0.0
+            summary.uplift = uplift * spec.outer_area() * metres**2
+            roof = loads.roof_dead * spec.plan_area() * metres**2 if spec.covered else 0.0
             summary.empty_weight = summary.concrete_weight + roof
             summary.flotation_required = loads.flotation_safety_factor
         model.pattern_loads.append((by_base[base][0], "surface_loads", items))

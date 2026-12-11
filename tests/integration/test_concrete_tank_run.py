@@ -87,3 +87,37 @@ def test_the_earthquake_cases_carry_the_aci_350_3_forces() -> None:
     assert -base("EQ X IMPULSIVE")[0] * 1e-3 == pytest.approx(impulsive, rel=1e-6)
     assert -base("EQ X CONVECTIVE")[0] * 1e-3 == pytest.approx(2 * f.pc, rel=1e-6)
     assert base("EQ X CONVECTIVE")[1] == pytest.approx(0.0, abs=1e-3)
+
+
+def test_a_circular_tank_rings_the_water_with_hoop_tension() -> None:
+    from opensees_studio.core.tanks.circular import CircularTankSpec
+
+    project = Project(ndm=3, ndf=6)
+    # Open, tall enough that the base's bending dies out well below the top:
+    # beta = 1.285 / sqrt(R t) is about 1.05 / m.
+    spec = CircularTankSpec(
+        diameter=10.0, wall_height=8.0, water_depth=7.5, roof_thickness=0.0, mesh_size=1.0
+    )
+    plan = plan_concrete_tank(project, spec)
+    plan.model.apply(project)
+    project.validate_references()
+    cases = {c.name: c for c in project.analyses}
+    results = OpenSeesRunner(project).run(cases["WATER"])
+    reactions = sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+    n = spec.around()
+    polygon = n / 2.0 * 25.0 * np.sin(2.0 * np.pi / n)
+    # The liquid on the modelled slab (the polygon of the wall's joints).
+    assert reactions == pytest.approx([0.0, 0.0, 9810.0 * 7.5 * polygon], rel=1e-6, abs=1e-2)
+    coords = {nd.id: np.asarray(nd.coords) for nd in project.nodes}
+    middle = {
+        e.id: float(np.mean([coords[i][2] for i in e.nodes]))
+        for e in project.elements
+        if e.id in set(plan.tank.members["walls"])
+    }
+    z = min(set(middle.values()), key=lambda v: abs(v - 4.5))
+    ring = [e for e, v in middle.items() if v == z]
+    assert len(ring) == n
+    for element_id in ring:
+        hoop = np.asarray(results.element_stresses[element_id])[-1][0]
+        # Membrane theory: N = gamma_w (HL - z) R, within the polygon's error.
+        assert hoop == pytest.approx(9810.0 * (7.5 - z) * 5.0, rel=0.02)

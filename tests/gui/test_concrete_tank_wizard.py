@@ -43,6 +43,30 @@ def test_the_fields_describe_the_tank(qtbot) -> None:  # type: ignore[no-untyped
     assert wizard._preview.line_count() > 0
 
 
+def test_a_circular_tank(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core import Project
+    from opensees_studio.core.tanks.circular import CircularTankSpec
+    from opensees_studio.core.tanks.concrete import plan_concrete_tank
+
+    project = Project(ndm=3, ndf=6)
+    wizard = ConcreteTankWizard(planner=lambda s, ld: plan_concrete_tank(project, s, loads=ld))
+    qtbot.addWidget(wizard)
+    wizard.show()
+    assert not wizard._diameter.isVisible() and wizard._length.isVisible()
+    wizard._shape.setCurrentIndex(1)
+    assert wizard._diameter.isVisible() and not wizard._cells_x.isVisible()
+    wizard._diameter.setValue(10.0)
+    spec = wizard.spec()
+    assert isinstance(spec, CircularTankSpec) and spec.diameter == 10.0
+    assert wizard._page_geometry.isComplete() and wizard._preview.line_count() > 0
+    while wizard.currentPage() is not wizard._page_seismic:
+        wizard.next()
+    assert not wizard._seismic.isEnabled()
+    assert "shells" in wizard._loads_summary.text()
+    assert wizard._page_seismic.isComplete()
+    wizard.close()
+
+
 def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped-def]
     from opensees_studio.core import Project
     from opensees_studio.core.tanks.concrete import plan_concrete_tank

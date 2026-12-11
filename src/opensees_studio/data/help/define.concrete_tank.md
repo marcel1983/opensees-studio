@@ -1,7 +1,7 @@
 ---
 title: Define → Create Concrete Tank
 group: Define
-summary: A rectangular reinforced concrete tank on the ground, one cell or several, as shells on a spring bed with the liquid of each cell.
+summary: A rectangular (one cell or several) or circular reinforced concrete tank on the ground, as shells on a spring bed with the liquid of each cell.
 see_also: design.concrete_tank, define.elevated_tank, assign.area_springs, define.joint_patterns, define.load_combinations, options.ribbon
 order: 954
 ---
@@ -35,6 +35,24 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
 
 The model is on the centre lines: walls of different thickness meet without
 offsets, and there are no haunches, openings or interior columns.
+
+# Circular tank
+Choose **Circular** in **Shape**: one cell, a cylindrical wall of
+**Diameter** (between the centre lines of the wall) with its centre at the
+origin. The other fields are those of a rectangular tank (no cells, no
+partitions). The wall is meshed in shells along the hoop, their number a
+multiple of 8 with the arc of each at most the mesh size, so the axis 1 of a
+wall shell is the hoop: its `F11` is the ring tension. The bottom and the roof
+slab are an O-grid: a square in the middle and rings of shells out to the
+wall. The joints of the wall are on the circle, so the modelled slab is the
+polygon they make (about 0.6 % less than the circle with 32 shells around);
+the volume and the weights on the last page are those of the circle.
+
+The liquid, the soil, the ground water, the combinations and the flotation
+check are the same as for a rectangular tank. Without the earthquake the
+centre of the bottom slab is held in X and Y and the joint at `+R` on the X axis
+in Y. The earthquake of a circular tank (ACI 350.3-20 9.3) is not available
+yet: its tick is greyed out.
 
 # Materials and loads
 - **f'c** — gives the plate modulus `Ec = 4700 √f'c` MPa (ACI 318-19

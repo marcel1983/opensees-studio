@@ -57,7 +57,8 @@ designed on its own (Wood-Armer included).
 # The table
 One row per section, face and direction, with the shell that needs the most
 steel against what is provided. Faces are **outer** and **inner** on the
-perimeter walls, **top** and **bottom** on slabs, and by the global axis
+perimeter walls (straight or circular: on a circular wall the horizontal bars
+carry the ring tension), **top** and **bottom** on slabs, and by the global axis
 (**+X face** …) on partitions. Rows in red need more steel than provided;
 **Select Failing Shells** selects every shell with a face that does.
 
