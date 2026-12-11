@@ -390,6 +390,19 @@ class DesignController(QObject):
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
+    def concrete_tank(self) -> None:
+        """Design → Concrete Tank Reinforcement: ACI 350-20 over this session's results."""
+        from opensees_studio.views.dialogs.concrete_tank_design import ConcreteTankDesignDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = ConcreteTankDesignDialog(project, self._results(), self._window)
+        dialog.exec()
+        self._shell.log(f"Concrete tank reinforcement (ACI 350-20): {dialog.report().summary()}")
+        if dialog.select_failing_requested:
+            self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
     def bridge_live_load(self) -> None:
         """Design → Bridge Live Load: HL-93 lanes on the stringer lines' influence lines."""
         from opensees_studio.views.dialogs.bridge_live_load import BridgeLiveLoadDialog

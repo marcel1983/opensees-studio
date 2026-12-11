@@ -33,11 +33,12 @@ The loads (service level; each a case of its own):
   water line at each joint) times ``γw``;
 * ``LIVE ROOF``: the live load on the roof, when there is a roof and a load.
 
-The combinations are the service ones (what the cracking checks of ACI 350
-use): ``D + F`` with every cell full and ``D + F + Lr``. The factored
-combinations and the environmental durability factor ``Sd`` of ACI 350-20 come
-with the design of the walls and slabs, once the values are read from the
-code; nothing here invents them.
+The combinations (ACI 350-20 9.2.1, every cell full and the tank empty, as
+9.2.1(e) asks): ``1.4(D + F)`` and ``1.4D`` (Eq. 9-1), ``1.2(D + F) + 1.6Lr``
+and ``1.2D + 1.6Lr`` (Eq. 9-3 with no L and no W) when the roof has a live
+load, and the service combination of each (``D + F (service)`` …), all of
+whose factors are 1: the durability factor ``Sd`` of 9.2.6 is applied by
+:mod:`opensees_studio.services.concrete_tank_design` through them (R9.2.6).
 
 Not generated: soil pressure, ground water and flotation (phase T2), the
 alternate filling of the cells (T3), the earthquake of ACI 350.3 (T4), haunches,
@@ -614,18 +615,32 @@ def plan_concrete_tank(
     used = {c.name for c in project.combinations}
     next_id = scratch.next_combination_id()
 
-    def combine(name: str, parts: list[str]) -> None:
+    def combine(name: str, dead: float, parts: list[tuple[float, list[str]]]) -> None:
         if name in used:
             return
-        terms = [CombinationTerm(ref_id=i, factor=1.0) for i in dead_cases]
-        terms += [CombinationTerm(ref_id=by_base[b][1], factor=1.0) for b in parts]
+        terms = [CombinationTerm(ref_id=i, factor=dead) for i in dead_cases]
+        terms += [
+            CombinationTerm(ref_id=by_base[b][1], factor=factor)
+            for factor, names in parts
+            for b in names
+        ]
         model.combinations.append(
             LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
         )
 
-    combine("D + F (service)", water_bases)
+    # ACI 350-20 9.2.1: Eq. (9-1), and (9-3) with L = 0 and W = 0, each with the
+    # tank full and empty (9.2.1(e)); (9-2) never exceeds them when only D, F
+    # and Lr act. Each service combination is the unfactored one of a factored
+    # combination, for the durability check of 9.2.6 (R9.2.6).
+    combine("D + F (service)", 1.0, [(1.0, water_bases)])
+    combine("D (service)", 1.0, [])
+    combine("1.4(D + F)", 1.4, [(1.4, water_bases)])
+    combine("1.4D", 1.4, [])
     if "LIVE ROOF" in by_base:
-        combine("D + F + Lr (service)", [*water_bases, "LIVE ROOF"])
+        combine("D + F + Lr (service)", 1.0, [(1.0, water_bases), (1.0, ["LIVE ROOF"])])
+        combine("D + Lr (service)", 1.0, [(1.0, ["LIVE ROOF"])])
+        combine("1.2(D + F) + 1.6Lr", 1.2, [(1.2, water_bases), (1.6, ["LIVE ROOF"])])
+        combine("1.2D + 1.6Lr", 1.2, [(1.6, ["LIVE ROOF"])])
 
     model.notes.append(
         f"Concrete tank {format_number(spec.length)} x {format_number(spec.width)} x "
@@ -636,9 +651,10 @@ def plan_concrete_tank(
         f"{format_number(loads.subgrade_modulus)} kN/m³."
     )
     model.notes.append(
-        "Service combinations only: the factored combinations and the durability factor Sd "
-        "of ACI 350-20 come with the design of the walls and slabs. Not generated: soil, "
-        "ground water and flotation, alternate filling of the cells, the ACI 350.3 earthquake."
+        "Combinations of ACI 350-20 9.2.1 (Eqs. 9-1 and 9-3, tank full and empty) and their "
+        "service ones for the durability of 9.2.6: Design → Concrete Tank Reinforcement. "
+        "Not generated: soil, ground water and flotation, alternate filling of the cells, "
+        "the ACI 350.3 earthquake."
     )
     return plan
 
