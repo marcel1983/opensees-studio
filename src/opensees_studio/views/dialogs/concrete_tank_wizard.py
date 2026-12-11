@@ -228,7 +228,13 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Soil unit weight:", self._gamma_s)
         form.addRow("Saturated soil unit weight:", self._gamma_sat)
         form.addRow("Earth pressure coefficient K0:", self._k0)
+        self._flotation = number_field(1.25, minimum=1.0, maximum=5.0, step=0.05)
+        self._flotation.setToolTip(
+            "Least weight of the empty tank over the ground water uplift. ACI 350-20 gives no "
+            "factor; 1.25 is a usual one in practice."
+        )
         form.addRow("Surcharge:", self._surcharge)
+        form.addRow("Flotation safety factor:", self._flotation)
         self._loads_summary = QLabel()
         form.addRow(closing_note(self._loads_summary))
         for field in (
@@ -242,6 +248,7 @@ class ConcreteTankWizard(ParametricWizard):
             self._gamma_sat,
             self._k0,
             self._surcharge,
+            self._flotation,
         ):
             field.valueChanged.connect(self._refresh_plan)
         self._page_loads = page
@@ -256,6 +263,7 @@ class ConcreteTankWizard(ParametricWizard):
             self._roof_dead.setEnabled(covered)
             self._roof_live.setEnabled(covered)
             buried = self._backfill.value() > 0.0
+            self._flotation.setEnabled(self._groundwater.value() > 0.0)
             for field in (self._gamma_s, self._gamma_sat, self._k0, self._surcharge):
                 field.setEnabled(buried)
         try:
@@ -330,16 +338,19 @@ class ConcreteTankWizard(ParametricWizard):
         summary = plan.summary
         if summary.uplift <= 0.0:
             return []
-        return [
-            tr(
-                "Flotation, tank empty: weight {weight} kN, uplift {uplift} kN, "
-                "ratio <b>{ratio}</b>."
-            ).format(
-                weight=format_number(summary.empty_weight),
-                uplift=format_number(summary.uplift),
-                ratio=format_number(summary.flotation_ratio),
-            )
-        ]
+        line = tr(
+            "Flotation, tank empty: weight {weight} kN, uplift {uplift} kN, ratio <b>{ratio}</b>."
+        ).format(
+            weight=format_number(summary.empty_weight),
+            uplift=format_number(summary.uplift),
+            ratio=format_number(summary.flotation_ratio),
+        )
+        verdict = (
+            tr("<b>Below the flotation safety factor {factor}</b>: the empty tank floats.")
+            if summary.floats
+            else tr("At least the flotation safety factor {factor}.")
+        ).format(factor=format_number(summary.flotation_required))
+        return [f"{line} {verdict}"]
 
     # ── results ─────────────────────────────────────────────────────
     def spec(self) -> ConcreteTankSpec:
@@ -374,6 +385,7 @@ class ConcreteTankWizard(ParametricWizard):
             saturated_unit_weight=self._gamma_sat.value(),
             at_rest_coefficient=self._k0.value(),
             surcharge=self._surcharge.value(),
+            flotation_safety_factor=self._flotation.value(),
         )
 
 

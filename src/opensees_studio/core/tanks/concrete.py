@@ -261,6 +261,9 @@ class ConcreteTankLoads:
     """Uniform load on the ground around the tank, kN/m²."""
     groundwater_unit_weight: float = 9.81
     """γw of the ground water, kN/m³."""
+    flotation_safety_factor: float = 1.25
+    """The least weight of the empty tank over the uplift. Not a value of ACI 350-20
+    (it gives none); 1.25 is a usual one in practice."""
 
 
 @dataclass
@@ -299,11 +302,18 @@ class ConcreteTankSummary:
     """kN, the ground water under the bottom slab (outer plan)."""
     empty_weight: float = 0.0
     """kN, the concrete and the roof dead load: what holds the empty tank down."""
+    flotation_required: float = 1.25
+    """The safety factor the ratio is checked against."""
 
     @property
     def flotation_ratio(self) -> float:
         """Weight of the empty tank over the uplift (infinite without ground water)."""
         return self.empty_weight / self.uplift if self.uplift > 0.0 else math.inf
+
+    @property
+    def floats(self) -> bool:
+        """Whether the empty tank falls short of the flotation safety factor."""
+        return self.flotation_ratio < self.flotation_required - 1e-9
 
 
 @dataclass
@@ -520,6 +530,8 @@ def plan_concrete_tank(
     loads = loads or ConcreteTankLoads()
     if loads.concrete_unit_weight < 0.0 or loads.water_unit_weight <= 0.0:
         raise ConcreteTankError("The unit weights must be positive.")
+    if loads.flotation_safety_factor <= 0.0:
+        raise ConcreteTankError("The flotation safety factor must be positive.")
     if loads.subgrade_modulus <= 0.0:
         raise ConcreteTankError("The subgrade modulus must be positive.")
     if loads.roof_dead < 0.0 or loads.roof_live < 0.0:
@@ -754,7 +766,9 @@ def plan_concrete_tank(
         model.notes.append(
             f"Flotation, tank empty: weight {format_number(summary.empty_weight)} kN "
             f"against an uplift of {format_number(summary.uplift)} kN, ratio "
-            f"{format_number(summary.flotation_ratio)}."
+            f"{format_number(summary.flotation_ratio)}, required "
+            f"{format_number(summary.flotation_required)}: "
+            + ("NOT ENOUGH." if summary.floats else "OK.")
         )
     return plan
 
@@ -874,6 +888,7 @@ def _add_ground_loads(
             summary.uplift = uplift * outer * metres**2
             roof = loads.roof_dead * spec.length * spec.width * metres**2 if spec.covered else 0.0
             summary.empty_weight = summary.concrete_weight + roof
+            summary.flotation_required = loads.flotation_safety_factor
         model.pattern_loads.append((by_base[base][0], "surface_loads", items))
 
 

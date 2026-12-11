@@ -202,6 +202,15 @@ def test_a_buried_tank_gets_soil_ground_water_and_their_combinations() -> None:
     uplift = 9.81 * 1.675 * 12.3 * 8.3
     assert plan.summary.uplift == pytest.approx(uplift)
     assert plan.summary.flotation_ratio == pytest.approx(plan.summary.empty_weight / uplift)
+    assert plan.summary.flotation_required == 1.25
+    assert plan.summary.floats == (plan.summary.flotation_ratio < 1.25)
+    assert "required 1.25" in model.notes[-1]
+    strict = plan_concrete_tank(
+        Project(ndm=3, ndf=6),
+        spec,
+        loads=ConcreteTankLoads(roof_live=0.0, flotation_safety_factor=5.0),
+    )
+    assert strict.summary.floats and "NOT ENOUGH" in strict.model.notes[-1]
     model.apply(project)
     project.validate_references()
 
