@@ -261,7 +261,7 @@ These are non-obvious things that are easy to break if you don't know:
   `store_view`/`restore_view` for the viewport a project carries; only Quit
   stays in the window (`closeEvent`). `GeneratorsController` (File → New Model
   and New 2D Frame; Define → Create Portal Frame, Create Truss, Create
-  Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole, Create Guyed Mast, Create Transmission Tower, Create Elevated Tank, Create Truss Bridge, Create Pedestrian Bridge, Create Girder Bridge) gets `confirm_discard`, `grid_wizard` and
+  Warehouse, Create Building, Create Sign, Create Stair, Create Telecom Tower, Create Monopole, Create Guyed Mast, Create Transmission Tower, Create Elevated Tank, Create Truss Bridge, Create Pedestrian Bridge, Create Girder Bridge, Create Concrete Tank) gets `confirm_discard`, `grid_wizard` and
   `front_view`.
   `VisibilityController` (View → Visibility, Color By, Colors; Display →
   Display Options, Show Load Assigns; the viewport a project carries) does not
@@ -324,7 +324,7 @@ These are non-obvious things that are easy to break if you don't know:
 - Parametric generators plan, then insert. A wizard computes what the project
   gains without touching it and hands it over as a `core.generated.GeneratedModel`
   (materials, sections, nodes, elements, groups, storeys, diaphragms, grid,
-  cases, loads, combinations, mass source, design settings); `commands.generated.insert_generated` checks
+  joint patterns, area springs, cases, loads, combinations, mass source, design settings); `commands.generated.insert_generated` checks
   it against the project first (`model_problems`: ids taken, references to
   something that is not there) and only then pushes one macro, which it takes
   back whole if a command still refuses (an error inside `redo` is lost by

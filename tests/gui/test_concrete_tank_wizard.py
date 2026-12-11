@@ -1,0 +1,99 @@
+"""Define → Create Concrete Tank: the fields, the plan on the last page, one undo step."""
+
+from __future__ import annotations
+
+import pytest
+
+pytest.importorskip("PySide6")
+pytest.importorskip("pyvistaqt")
+
+from PySide6.QtWidgets import QDialog, QMessageBox
+
+from opensees_studio.views.dialogs.concrete_tank_wizard import ConcreteTankWizard
+
+pytestmark = pytest.mark.gui
+
+
+def _window(qtbot, *, ndm: int = 3, ndf: int = 6):  # type: ignore[no-untyped-def]
+    from opensees_studio.views.main_window import MainWindow
+
+    mw = MainWindow()
+    qtbot.addWidget(mw)
+    mw._vm.new_project(ndm=ndm, ndf=ndf, dead_case=True, default_materials=True)
+    return mw
+
+
+def test_the_fields_describe_the_tank(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    spec = wizard.spec()
+    assert (spec.cells_x, spec.cells_y, spec.covered) == (1, 1, True)
+    assert wizard._page_geometry.isComplete()
+    assert "m³" in wizard._geometry_summary.text()
+    assert not wizard._partition.isEnabled()
+    wizard._cells_x.setValue(3)
+    assert wizard._partition.isEnabled()
+    wizard._depth.setValue(9.0)
+    assert not wizard._page_geometry.isComplete()
+    wizard._depth.setValue(3.0)
+    assert wizard._page_geometry.isComplete()
+    wizard._covered.setChecked(False)
+    assert wizard.spec().roof_thickness == 0.0
+    assert wizard.loads().roof_live == 0.0
+    assert wizard._preview.line_count() > 0
+
+
+def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core import Project
+    from opensees_studio.core.tanks.concrete import plan_concrete_tank
+
+    project = Project(ndm=3, ndf=6)
+    wizard = ConcreteTankWizard(planner=lambda s, ld: plan_concrete_tank(project, s, loads=ld))
+    qtbot.addWidget(wizard)
+    wizard.show()
+    while wizard.currentPage() is not wizard._page_loads:
+        wizard.next()
+    text = wizard._loads_summary.text()
+    assert "shells" in text and "Ec" in text
+    assert wizard._page_loads.isComplete()
+    wizard.close()
+
+
+def test_the_menu_builds_the_tank_in_one_undo_step(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _window(qtbot)
+    monkeypatch.setattr(QMessageBox, "critical", lambda *a, **k: pytest.fail(str(a[2])))
+    monkeypatch.setattr(ConcreteTankWizard, "exec", lambda self: int(QDialog.DialogCode.Accepted))
+    monkeypatch.setattr(ConcreteTankWizard, "spec", lambda self: _small())
+    project = mw._vm.project
+    before = project.model_dump()
+    index = mw._vm.undo_stack.index()
+    mw._refresh_action_enablement()
+    action = mw.action("define.concrete_tank_wizard")
+    assert action.isEnabled() and action is mw._act_concrete_tank_wizard
+
+    action.trigger()
+
+    assert mw._vm.undo_stack.index() == index + 1
+    assert mw._vm.undo_stack.undoText() == "Create concrete tank"
+    assert project.meta.workspace == "tank"
+    assert any(p.name == "WATER" for p in project.load_patterns)
+    assert project.area_springs and project.joint_patterns
+    assert any(c.name == "D + F (service)" for c in project.combinations)
+    mw._vm.undo_stack.undo()
+    assert project.model_dump() == before
+    mw._vm.undo_stack.redo()
+    project.validate_references()
+
+
+def _small():  # type: ignore[no-untyped-def]
+    from opensees_studio.core.tanks.concrete import ConcreteTankSpec
+
+    return ConcreteTankSpec(length=4.0, width=3.0, wall_height=2.0, water_depth=1.5, mesh_size=1.0)
+
+
+def test_a_2d_model_is_refused(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    mw = _window(qtbot, ndm=2, ndf=3)
+    told: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: told.append(a[2]))
+    mw.generators.create_concrete_tank()
+    assert told and "3D model" in told[0]

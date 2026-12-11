@@ -1,0 +1,672 @@
+"""Rectangular reinforced concrete tanks on the ground, one cell or several (ACI 350-20).
+
+:func:`plan_concrete_tank` changes nothing; it returns a
+:class:`~opensees_studio.core.generated.GeneratedModel` that
+``commands.generated.insert_generated`` inserts as one undo step, or that a
+script applies with ``GeneratedModel.apply``.
+
+The tank (plan §9b, phase T1):
+
+* a rectangle ``length`` (along X) by ``width`` (along Y) between the centre
+  lines of the outer walls, ``wall_height`` from the middle of the bottom slab
+  to the middle of the roof (or the top of the walls when it is open);
+* ``cells_x`` by ``cells_y`` equal cells: the interior partition walls are the
+  same shells on both sides, so a cell full next to an empty one bends them;
+* walls, partitions, bottom slab and roof are ``ShellMITC4`` elements of an
+  elastic plate section (``E = 4700 √f'c`` MPa, ACI 318-19 19.2.2.1(b), and
+  ``ν = 0.2``), meshed at ``mesh_size`` or finer so that every wall, every
+  partition and the water line fall on element edges;
+* the bottom slab rests on a spring bed (Winkler, ``subgrade_modulus`` per area
+  of slab, vertical, both ways: a linear model, so the combinations add up);
+  two joints of the slab are held horizontally (one in X and Y, one in Y), the
+  least that stops the tank sliding and turning; the water and the weight
+  give no horizontal resultant, so those reactions stay zero.
+
+The loads (service level; each a case of its own):
+
+* ``DEAD``: the self weight of the shells (``unit_weight · h``) and the
+  superimposed dead load on the roof;
+* the water (role ``F``): one case per cell (``WATER`` for a single cell,
+  ``WATER C1`` … otherwise, cells numbered along X first), the hydrostatic
+  pressure ``γw (depth - z)`` on the bottom and on every wall around the cell,
+  pushing outwards, from one joint pattern ``Water depth`` (the depth below the
+  water line at each joint) times ``γw``;
+* ``LIVE ROOF``: the live load on the roof, when there is a roof and a load.
+
+The combinations are the service ones (what the cracking checks of ACI 350
+use): ``D + F`` with every cell full and ``D + F + Lr``. The factored
+combinations and the environmental durability factor ``Sd`` of ACI 350-20 come
+with the design of the walls and slabs, once the values are read from the
+code; nothing here invents them.
+
+Not generated: soil pressure, ground water and flotation (phase T2), the
+alternate filling of the cells (T3), the earthquake of ACI 350.3 (T4), haunches,
+interior columns, openings, and the eccentricity of walls of different
+thickness (the model is on the centre lines).
+
+No Qt, no OpenSees.
+"""
+
+from __future__ import annotations
+
+import itertools
+import math
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+from opensees_studio.core.generated import GeneratedModel
+from opensees_studio.core.geometry.elements import ShellMITC4Element
+from opensees_studio.core.geometry.node import Node, Restraint6
+from opensees_studio.core.number_format import format_number
+from opensees_studio.core.units import UnitSystem, length_scale
+from opensees_studio.core.warehouse import portable, pressure_from_kpa
+
+if TYPE_CHECKING:
+    from opensees_studio.core.project import Project
+
+#: Shell groups: key -> label (translated by the caller).
+CONCRETE_TANK_GROUPS: dict[str, str] = {
+    "walls": "Walls",
+    "partitions": "Partition walls",
+    "bottom": "Bottom slab",
+    "roof": "Roof slab",
+}
+CONCRETE_TANK_GROUP_COLOURS: dict[str, str] = {
+    "bottom": "#7f6000",
+    "walls": "#1f4e79",
+    "partitions": "#548235",
+    "roof": "#7f7f7f",
+}
+
+#: Poisson's ratio of the concrete.
+CONCRETE_POISSON = 0.2
+
+#: The most shells a plan makes; a finer mesh is refused.
+MAX_SHELLS = 40_000
+
+_FREE: Restraint6 = (False, False, False, False, False, False)
+_HOLD_XY: Restraint6 = (True, True, False, False, False, False)
+_HOLD_Y: Restraint6 = (False, True, False, False, False, False)
+_TOL = 1e-9
+
+
+class ConcreteTankError(ValueError):
+    """The tank or its loads cannot be planned."""
+
+
+def concrete_modulus_mpa(fc_mpa: float) -> float:
+    """``Ec = 4700 √f'c`` (MPa) of normalweight concrete, ACI 318-19 19.2.2.1(b)."""
+    if fc_mpa <= 0.0:
+        raise ConcreteTankError("f'c must be positive.")
+    return 4700.0 * math.sqrt(fc_mpa)
+
+
+@dataclass(frozen=True)
+class ConcreteTankSpec:
+    """The geometry of a rectangular tank, in project units."""
+
+    length: float = 12.0
+    """Along X, between the centre lines of the outer walls."""
+    width: float = 8.0
+    """Along Y, between the centre lines of the outer walls."""
+    wall_height: float = 4.0
+    """From the middle of the bottom slab to the middle of the roof (or the top of the walls)."""
+    water_depth: float = 3.5
+    """Depth of water at the maximum level, above the middle of the bottom slab."""
+    cells_x: int = 1
+    """Cells along X: ``cells_x - 1`` partition walls parallel to Y."""
+    cells_y: int = 1
+    """Cells along Y: ``cells_y - 1`` partition walls parallel to X."""
+    wall_thickness: float = 0.30
+    partition_thickness: float = 0.25
+    bottom_thickness: float = 0.35
+    roof_thickness: float = 0.20
+    """0 for an open tank."""
+    mesh_size: float = 0.5
+    """The longest side of a shell."""
+    origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    """The corner at the smallest X and Y, on the middle of the bottom slab."""
+
+    @property
+    def covered(self) -> bool:
+        return self.roof_thickness > 0.0
+
+    @property
+    def cells(self) -> int:
+        return self.cells_x * self.cells_y
+
+    def check(self) -> None:
+        if min(self.length, self.width, self.wall_height) <= 0.0:
+            raise ConcreteTankError("The length, the width and the wall height must be positive.")
+        if not 1 <= self.cells_x <= 20 or not 1 <= self.cells_y <= 20:
+            raise ConcreteTankError("The tank takes 1 to 20 cells in each direction.")
+        if not 0.0 < self.water_depth <= self.wall_height:
+            raise ConcreteTankError("The water depth must be positive and within the walls.")
+        if min(self.wall_thickness, self.bottom_thickness) <= 0.0:
+            raise ConcreteTankError("The walls and the bottom slab need a thickness.")
+        if self.cells > 1 and self.partition_thickness <= 0.0:
+            raise ConcreteTankError("The partition walls need a thickness.")
+        if self.roof_thickness < 0.0:
+            raise ConcreteTankError("The roof thickness cannot be negative (0 is an open tank).")
+        if self.mesh_size <= 0.0:
+            raise ConcreteTankError("The mesh size must be positive.")
+        thickest = max(self.wall_thickness, self.partition_thickness)
+        if min(self.length / self.cells_x, self.width / self.cells_y) <= thickest:
+            raise ConcreteTankError("A cell must be wider than its walls are thick.")
+        if self.shell_count() > MAX_SHELLS:
+            raise ConcreteTankError(
+                f"The mesh would make more than {MAX_SHELLS} shells: take a larger mesh size."
+            )
+
+    # ── the lines of the mesh ────────────────────────────────────────
+    def wall_lines_x(self) -> list[float]:
+        """X of the walls parallel to Y (the outer two and the partitions), from 0."""
+        return [self.length * k / self.cells_x for k in range(self.cells_x + 1)]
+
+    def wall_lines_y(self) -> list[float]:
+        """Y of the walls parallel to X, from 0."""
+        return [self.width * k / self.cells_y for k in range(self.cells_y + 1)]
+
+    def _divided(self, stops: list[float]) -> list[float]:
+        out = [stops[0]]
+        for a, b in itertools.pairwise(stops):
+            n = max(1, math.ceil((b - a) / self.mesh_size - _TOL))
+            out += [a + (b - a) * k / n for k in range(1, n + 1)]
+        out[-1] = stops[-1]
+        return out
+
+    def mesh_x(self) -> list[float]:
+        return self._divided(self.wall_lines_x())
+
+    def mesh_y(self) -> list[float]:
+        return self._divided(self.wall_lines_y())
+
+    def mesh_z(self) -> list[float]:
+        """Levels from the bottom slab to the top, the water line one of them."""
+        stops = [0.0, self.wall_height]
+        if self.water_depth < self.wall_height - _TOL:
+            stops.insert(1, self.water_depth)
+        return self._divided(stops)
+
+    def shell_count(self) -> int:
+        nx = math.ceil(self.length / self.mesh_size)
+        ny = math.ceil(self.width / self.mesh_size)
+        nz = math.ceil(self.wall_height / self.mesh_size) + 1
+        walls = nz * ((self.cells_x + 1) * ny + (self.cells_y + 1) * nx)
+        slabs = nx * ny * (2 if self.covered else 1)
+        return walls + slabs
+
+    def cell_bounds(self, cell: int) -> tuple[float, float, float, float]:
+        """``(x0, x1, y0, y1)`` of ``cell`` (from 0, along X first), from the origin."""
+        xs, ys = self.wall_lines_x(), self.wall_lines_y()
+        i, j = cell % self.cells_x, cell // self.cells_x
+        return xs[i], xs[i + 1], ys[j], ys[j + 1]
+
+    def capacity(self, metres: float) -> float:
+        """Water volume between the centre lines of the walls, m³."""
+        return self.length * self.width * self.water_depth * metres**3
+
+
+@dataclass(frozen=True)
+class ConcreteTankLoads:
+    """The materials, the ground and the loads (SI: MPa, kN/m³, kN/m², as labelled)."""
+
+    fc: float = 28.0
+    """Specified compressive strength f'c, MPa."""
+    concrete_unit_weight: float = 24.0
+    """kN/m³."""
+    water_unit_weight: float = 9.81
+    """γw of the liquid, kN/m³ (9.81 for water; more for a heavier liquid)."""
+    subgrade_modulus: float = 20_000.0
+    """Winkler modulus of the ground under the bottom slab, kN/m³."""
+    roof_dead: float = 0.0
+    """Superimposed dead load on the roof, kN/m²."""
+    roof_live: float = 1.0
+    """Live load on the roof, kN/m²."""
+
+
+@dataclass
+class ConcreteTank:
+    """The joints and shells of the tank."""
+
+    nodes: list[Node]
+    elements: list[ShellMITC4Element]
+    members: dict[str, list[int]]
+    """Group key -> shell ids."""
+    bottom: list[int]
+    """Shells of the bottom slab."""
+    cell_walls: dict[int, list[tuple[int, int]]]
+    """Cell -> ``(shell id, +1 or -1)`` of the walls around it: the sign of a
+    pressure along the shell's normal that pushes away from the cell."""
+    cell_bottom: dict[int, list[int]]
+    """Cell -> shells of the bottom slab under it."""
+    outline: list[tuple[str, tuple[float, float, float], tuple[float, float, float]]]
+    """``(group, start, end)`` of the edges of every wall and slab, for a preview."""
+
+
+@dataclass
+class ConcreteTankSummary:
+    """What the plan computed, for the wizard's last page and the notes."""
+
+    capacity: float = 0.0
+    """m³."""
+    water_weight: float = 0.0
+    """kN, every cell full."""
+    concrete_weight: float = 0.0
+    """kN, the shells' self weight."""
+    ec: float = 0.0
+    """MPa."""
+    shells: int = 0
+
+
+@dataclass
+class ConcreteTankPlan:
+    """The tank and what the project gains with it."""
+
+    tank: ConcreteTank
+    model: GeneratedModel
+    summary: ConcreteTankSummary = field(default_factory=ConcreteTankSummary)
+
+
+def build_concrete_tank(
+    spec: ConcreteTankSpec,
+    sections: Mapping[str, int],
+    *,
+    first_node_id: int = 1,
+    first_element_id: int = 1,
+) -> ConcreteTank:
+    """Joints and shells of ``spec`` (section id by :data:`CONCRETE_TANK_GROUPS` key)."""
+    spec.check()
+    ox, oy, oz = spec.origin
+    xs, ys, zs = spec.mesh_x(), spec.mesh_y(), spec.mesh_z()
+    walls_x = {_index(xs, x) for x in spec.wall_lines_x()}
+    walls_y = {_index(ys, y) for y in spec.wall_lines_y()}
+    outer_x = {0, len(xs) - 1}
+    outer_y = {0, len(ys) - 1}
+    ids: dict[tuple[int, int, int], int] = {}
+    nodes: list[Node] = []
+    elements: list[ShellMITC4Element] = []
+    members: dict[str, list[int]] = {key: [] for key in CONCRETE_TANK_GROUPS}
+    counter = {"node": first_node_id, "element": first_element_id}
+    shell_side: dict[int, tuple[str, int, int, int]] = {}
+    """Shell id -> (plane, index of its wall line, lower index, upper index along the wall)."""
+
+    def node(i: int, j: int, k: int) -> int:
+        key = (i, j, k)
+        if key not in ids:
+            ids[key] = counter["node"]
+            counter["node"] += 1
+            point = (portable(ox + xs[i]), portable(oy + ys[j]), portable(oz + zs[k]))
+            nodes.append(Node(id=ids[key], coords=point, restraint=_FREE))
+        return ids[key]
+
+    def shell(group: str, corners: tuple[int, int, int, int]) -> int:
+        element_id = counter["element"]
+        counter["element"] += 1
+        elements.append(
+            ShellMITC4Element(id=element_id, nodes=corners, section_id=int(sections[group]))
+        )
+        members[group].append(element_id)
+        return element_id
+
+    cell_bottom: dict[int, list[int]] = {c: [] for c in range(spec.cells)}
+    for j in range(len(ys) - 1):
+        for i in range(len(xs) - 1):
+            sid = shell(
+                "bottom",
+                (node(i, j, 0), node(i + 1, j, 0), node(i + 1, j + 1, 0), node(i, j + 1, 0)),
+            )
+            cell_bottom[
+                _cell_at(spec, (xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0)
+            ].append(sid)
+    top = len(zs) - 1
+    for i in sorted(walls_x):
+        group = "walls" if i in outer_x else "partitions"
+        for k in range(top):
+            for j in range(len(ys) - 1):
+                # Normal +X: Y then Z.
+                sid = shell(
+                    group,
+                    (node(i, j, k), node(i, j + 1, k), node(i, j + 1, k + 1), node(i, j, k + 1)),
+                )
+                shell_side[sid] = ("x", i, j, k)
+    for j in sorted(walls_y):
+        group = "walls" if j in outer_y else "partitions"
+        for k in range(top):
+            for i in range(len(xs) - 1):
+                # Normal +Y: Z then X.
+                sid = shell(
+                    group,
+                    (node(i, j, k), node(i, j, k + 1), node(i + 1, j, k + 1), node(i + 1, j, k)),
+                )
+                shell_side[sid] = ("y", j, i, k)
+    if spec.covered:
+        for j in range(len(ys) - 1):
+            for i in range(len(xs) - 1):
+                shell(
+                    "roof",
+                    (
+                        node(i, j, top),
+                        node(i + 1, j, top),
+                        node(i + 1, j + 1, top),
+                        node(i, j + 1, top),
+                    ),
+                )
+
+    cell_walls: dict[int, list[tuple[int, int]]] = {c: [] for c in range(spec.cells)}
+    for sid, (plane, line, along, _k) in shell_side.items():
+        if plane == "x":
+            wall, mid = xs[line], (ys[along] + ys[along + 1]) / 2.0
+        else:
+            wall, mid = ys[line], (xs[along] + xs[along + 1]) / 2.0
+        for cell in range(spec.cells):
+            x0, x1, y0, y1 = spec.cell_bounds(cell)
+            lo, hi, a, b = (x0, x1, y0, y1) if plane == "x" else (y0, y1, x0, x1)
+            if not a - _TOL < mid < b + _TOL:
+                continue
+            if abs(wall - hi) < _TOL:
+                cell_walls[cell].append((sid, 1))
+            elif abs(wall - lo) < _TOL:
+                cell_walls[cell].append((sid, -1))
+
+    held = node(0, 0, 0), node(len(xs) - 1, 0, 0)
+    for k, n in enumerate(nodes):
+        if n.id == held[0]:
+            nodes[k] = n.model_copy(update={"restraint": _HOLD_XY})
+        elif n.id == held[1]:
+            nodes[k] = n.model_copy(update={"restraint": _HOLD_Y})
+
+    return ConcreteTank(
+        nodes=nodes,
+        elements=elements,
+        members=members,
+        bottom=list(members["bottom"]),
+        cell_walls=cell_walls,
+        cell_bottom=cell_bottom,
+        outline=tank_outline(spec),
+    )
+
+
+def _index(values: list[float], value: float) -> int:
+    return min(range(len(values)), key=lambda k: abs(values[k] - value))
+
+
+def _cell_at(spec: ConcreteTankSpec, x: float, y: float) -> int:
+    i = min(int(x / (spec.length / spec.cells_x)), spec.cells_x - 1)
+    j = min(int(y / (spec.width / spec.cells_y)), spec.cells_y - 1)
+    return j * spec.cells_x + i
+
+
+def tank_outline(
+    spec: ConcreteTankSpec,
+) -> list[tuple[str, tuple[float, float, float], tuple[float, float, float]]]:
+    """``(group, start, end)`` of the edges of every wall and slab of ``spec``."""
+    ox, oy, oz = spec.origin
+    h = spec.wall_height
+    lines: list[tuple[str, tuple[float, float, float], tuple[float, float, float]]] = []
+
+    def p(x: float, y: float, z: float) -> tuple[float, float, float]:
+        return (ox + x, oy + y, oz + z)
+
+    xs, ys = spec.wall_lines_x(), spec.wall_lines_y()
+    corners = [(0.0, 0.0), (spec.length, 0.0), (spec.length, spec.width), (0.0, spec.width)]
+    for (xa, ya), (xb, yb) in zip(corners, corners[1:] + corners[:1], strict=True):
+        lines.append(("bottom", p(xa, ya, 0.0), p(xb, yb, 0.0)))
+        lines.append(("roof" if spec.covered else "walls", p(xa, ya, h), p(xb, yb, h)))
+        lines.append(("walls", p(xa, ya, 0.0), p(xa, ya, h)))
+    for x in xs[1:-1]:
+        for z in (0.0, h):
+            lines.append(("partitions", p(x, 0.0, z), p(x, spec.width, z)))
+    for y in ys[1:-1]:
+        for z in (0.0, h):
+            lines.append(("partitions", p(0.0, y, z), p(spec.length, y, z)))
+    return lines
+
+
+def _plate_section(
+    project: Project, section_id: int, name: str, thickness: float, loads: ConcreteTankLoads
+) -> Any:
+    from opensees_studio.core.sections import ElasticMembranePlateSection
+    from opensees_studio.core.units import stress_scale
+
+    units = project.meta.units
+    millimetres = thickness * length_scale(units, UnitSystem.SI_M_N) * 1000.0
+    e = concrete_modulus_mpa(loads.fc) * 1e6 * stress_scale(UnitSystem.SI_M_N, units)
+    gamma = pressure_from_kpa(loads.concrete_unit_weight, units) / length_from_metres(units)
+    return ElasticMembranePlateSection(
+        id=section_id,
+        name=f"{name} {format_number(millimetres)} mm",
+        E=portable(e),
+        nu=CONCRETE_POISSON,
+        h=portable(thickness),
+        unit_weight=portable(gamma),
+    )
+
+
+def plan_concrete_tank(
+    project: Project,
+    spec: ConcreteTankSpec,
+    *,
+    loads: ConcreteTankLoads | None = None,
+    group_names: Mapping[str, str] | None = None,
+) -> ConcreteTankPlan:
+    """Plan ``spec`` for ``project`` without changing it.
+
+    Raises:
+        ConcreteTankError: when the project is not a 3D model with six DOFs per
+            joint or the numbers do not describe a tank.
+    """
+    from opensees_studio.core.combinations import CombinationTerm, LoadCombination
+    from opensees_studio.core.defaults import make_load_cases
+    from opensees_studio.core.joint_patterns import JointPattern
+    from opensees_studio.core.loads import SurfaceLoad
+    from opensees_studio.core.member_groups import section_groups
+    from opensees_studio.core.support_springs import AreaSpring
+    from opensees_studio.core.towers.plan import add_planned_case, dead_pattern, unique_names
+
+    if (project.ndm, project.ndf) != (3, 6):
+        raise ConcreteTankError(
+            "A concrete tank needs a 3D model with shells (ndm = 3, ndf = 6); this project "
+            f"is ndm = {project.ndm}, ndf = {project.ndf}."
+        )
+    spec.check()
+    loads = loads or ConcreteTankLoads()
+    if loads.concrete_unit_weight < 0.0 or loads.water_unit_weight <= 0.0:
+        raise ConcreteTankError("The unit weights must be positive.")
+    if loads.subgrade_modulus <= 0.0:
+        raise ConcreteTankError("The subgrade modulus must be positive.")
+    if loads.roof_dead < 0.0 or loads.roof_live < 0.0:
+        raise ConcreteTankError("The roof loads cannot be negative.")
+    units = project.meta.units
+    metres = length_scale(units, UnitSystem.SI_M_N)
+    scratch = project.model_copy(deep=True)
+    thickness = {
+        "walls": spec.wall_thickness,
+        "partitions": spec.partition_thickness,
+        "bottom": spec.bottom_thickness,
+        "roof": spec.roof_thickness,
+    }
+    wanted = ["walls", "bottom"] + (["partitions"] if spec.cells > 1 else [])
+    wanted += ["roof"] if spec.covered else []
+    names = {**CONCRETE_TANK_GROUPS, **(group_names or {})}
+    section_ids: dict[str, int] = {}
+    new_sections: list[Any] = []
+    for key in CONCRETE_TANK_GROUPS:
+        if key not in wanted:
+            continue
+        section = _plate_section(
+            project, scratch.next_section_id(), names[key], thickness[key], loads
+        )
+        scratch.sections.append(section)
+        new_sections.append(section)
+        section_ids[key] = section.id
+    tank = build_concrete_tank(
+        spec,
+        section_ids,
+        first_node_id=project.next_node_id(),
+        first_element_id=project.next_element_id(),
+    )
+    model = GeneratedModel(
+        sections=new_sections, nodes=tank.nodes, elements=tank.elements, workspace="tank"
+    )
+    scratch.nodes.extend(tank.nodes)
+    scratch.elements.extend(tank.elements)
+    groups = section_groups(
+        {k: v for k, v in tank.members.items() if v},
+        elements=tank.elements,
+        sections=[],
+        names=names,
+        colours=CONCRETE_TANK_GROUP_COLOURS,
+        taken={g.name for g in project.groups},
+        first_id=scratch.next_group_id(),
+    )
+    scratch.groups.extend(groups)
+    model.groups.extend(groups)
+
+    ks = pressure_from_kpa(loads.subgrade_modulus, units) / length_from_metres(units)
+    model.area_springs = [
+        AreaSpring(element_id=e, stiffness=portable(ks), direction="Z", side="negative")
+        for e in tank.bottom
+    ]
+
+    summary = ConcreteTankSummary(
+        capacity=spec.capacity(metres),
+        ec=concrete_modulus_mpa(loads.fc),
+        shells=len(tank.elements),
+    )
+    summary.water_weight = summary.capacity * loads.water_unit_weight
+    area = {
+        "walls": 2.0 * (spec.length + spec.width) * spec.wall_height,
+        "partitions": (
+            (spec.cells_x - 1) * spec.width + (spec.cells_y - 1) * spec.length
+        ) * spec.wall_height,
+        "bottom": spec.length * spec.width,
+        "roof": spec.length * spec.width if spec.covered else 0.0,
+    }  # fmt: skip
+    summary.concrete_weight = sum(
+        area[k] * thickness[k] * metres**3 * loads.concrete_unit_weight for k in wanted
+    )
+    plan = ConcreteTankPlan(tank=tank, model=model, summary=summary)
+
+    dead = dead_pattern(project, scratch, model)
+    roof = tank.members["roof"]
+    if roof and loads.roof_dead > 0.0:
+        q = -portable(pressure_from_kpa(loads.roof_dead, units))
+        model.pattern_loads.append(
+            (
+                dead.id,
+                "surface_loads",
+                [SurfaceLoad(element_id=e, value=q, direction="Z") for e in roof],
+            )
+        )
+    water_bases = ["WATER"] if spec.cells == 1 else [f"WATER C{c + 1}" for c in range(spec.cells)]
+    bases = list(water_bases)
+    if roof and loads.roof_live > 0.0:
+        bases.append("LIVE ROOF")
+    case_names = unique_names(scratch, bases)
+    series, patterns, cases = make_load_cases(scratch, case_names)
+    by_base: dict[str, tuple[int, int]] = {}
+    for base, one_series, pattern, case in zip(bases, series, patterns, cases, strict=True):
+        add_planned_case(scratch, model, one_series, pattern, case)
+        by_base[base] = (pattern.id, case.id)
+
+    depth = JointPattern(
+        id=scratch.next_joint_pattern_id(),
+        name=_unique_pattern_name(project, "Water depth"),
+        values={
+            n.id: portable(spec.water_depth - (n.coords[2] - spec.origin[2]))
+            for n in tank.nodes
+            if n.coords[2] - spec.origin[2] < spec.water_depth - _TOL
+        },
+    )
+    model.joint_patterns.append(depth)
+    gamma_w = portable(
+        pressure_from_kpa(loads.water_unit_weight, units) / length_from_metres(units)
+    )
+    for cell, base in enumerate(water_bases):
+        items = [
+            SurfaceLoad(element_id=e, value=-gamma_w, direction="Z", joint_pattern_id=depth.id)
+            for e in tank.cell_bottom[cell]
+        ]
+        items += [
+            SurfaceLoad(
+                element_id=e, value=sign * gamma_w, direction="normal", joint_pattern_id=depth.id
+            )
+            for e, sign in tank.cell_walls[cell]
+        ]
+        model.pattern_loads.append((by_base[base][0], "surface_loads", items))
+    if "LIVE ROOF" in by_base:
+        q = -portable(pressure_from_kpa(loads.roof_live, units))
+        model.pattern_loads.append(
+            (
+                by_base["LIVE ROOF"][0],
+                "surface_loads",
+                [SurfaceLoad(element_id=e, value=q, direction="Z") for e in roof],
+            )
+        )
+
+    dead_cases = [
+        c.id
+        for c in scratch.analyses
+        if c.type == "Static" and dead.id in getattr(c, "pattern_ids", ())
+    ]
+    used = {c.name for c in project.combinations}
+    next_id = scratch.next_combination_id()
+
+    def combine(name: str, parts: list[str]) -> None:
+        if name in used:
+            return
+        terms = [CombinationTerm(ref_id=i, factor=1.0) for i in dead_cases]
+        terms += [CombinationTerm(ref_id=by_base[b][1], factor=1.0) for b in parts]
+        model.combinations.append(
+            LoadCombination(id=next_id + len(model.combinations), name=name, terms=terms)
+        )
+
+    combine("D + F (service)", water_bases)
+    if "LIVE ROOF" in by_base:
+        combine("D + F + Lr (service)", [*water_bases, "LIVE ROOF"])
+
+    model.notes.append(
+        f"Concrete tank {format_number(spec.length)} x {format_number(spec.width)} x "
+        f"{format_number(spec.wall_height)}, {spec.cells_x} x {spec.cells_y} cell(s), "
+        f"{format_number(summary.capacity)} m³: {len(tank.elements)} shells "
+        f"(ShellMITC4, mesh {format_number(spec.mesh_size)}), Ec = "
+        f"{format_number(summary.ec)} MPa (ACI 318-19 19.2.2.1), bottom on springs of "
+        f"{format_number(loads.subgrade_modulus)} kN/m³."
+    )
+    model.notes.append(
+        "Service combinations only: the factored combinations and the durability factor Sd "
+        "of ACI 350-20 come with the design of the walls and slabs. Not generated: soil, "
+        "ground water and flotation, alternate filling of the cells, the ACI 350.3 earthquake."
+    )
+    return plan
+
+
+def length_from_metres(units: UnitSystem) -> float:
+    """One metre in the length of ``units``."""
+    return length_scale(UnitSystem.SI_M_N, units)
+
+
+def _unique_pattern_name(project: Project, base: str) -> str:
+    taken = {p.name for p in project.joint_patterns}
+    name, k = base, 2
+    while name in taken:
+        name, k = f"{base} ({k})", k + 1
+    return name
+
+
+__all__ = [
+    "CONCRETE_TANK_GROUPS",
+    "CONCRETE_TANK_GROUP_COLOURS",
+    "ConcreteTank",
+    "ConcreteTankError",
+    "ConcreteTankLoads",
+    "ConcreteTankPlan",
+    "ConcreteTankSpec",
+    "ConcreteTankSummary",
+    "build_concrete_tank",
+    "concrete_modulus_mpa",
+    "plan_concrete_tank",
+    "tank_outline",
+]

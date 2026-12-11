@@ -1,0 +1,135 @@
+"""The rectangular concrete tank planner (ACI 350-20, phase T1)."""
+
+from __future__ import annotations
+
+import pytest
+
+from opensees_studio.core import Project
+from opensees_studio.core.tanks.concrete import (
+    ConcreteTankError,
+    ConcreteTankLoads,
+    ConcreteTankSpec,
+    build_concrete_tank,
+    concrete_modulus_mpa,
+    plan_concrete_tank,
+)
+
+_SECTIONS = {"walls": 1, "partitions": 2, "bottom": 3, "roof": 4}
+
+
+def _loads(model, name: str):  # type: ignore[no-untyped-def]
+    pattern = next(p for p in model.patterns if p.name == name)
+    return [
+        load for pid, _kind, items in model.pattern_loads if pid == pattern.id for load in items
+    ]
+
+
+def test_the_mesh_takes_every_wall_and_the_water_line() -> None:
+    spec = ConcreteTankSpec(length=9.0, width=6.0, wall_height=4.0, water_depth=3.3, cells_x=3)
+    assert spec.wall_lines_x() == [0.0, 3.0, 6.0, 9.0]
+    assert 3.3 in spec.mesh_z()
+    assert max(b - a for a, b in zip(spec.mesh_x(), spec.mesh_x()[1:], strict=False)) <= 0.5
+    tank = build_concrete_tank(spec, _SECTIONS)
+    counts = {key: len(ids) for key, ids in tank.members.items()}
+    nx, ny = 18, 12
+    nz = len(spec.mesh_z()) - 1
+    assert counts == {
+        "walls": nz * (2 * ny + 2 * nx),
+        "partitions": nz * 2 * ny,
+        "bottom": nx * ny,
+        "roof": nx * ny,
+    }
+    # Shared joints: every corner node is used by more than one shell.
+    assert len(tank.nodes) == len({n.coords for n in tank.nodes})
+    held = [n.restraint for n in tank.nodes if any(n.restraint)]
+    assert sorted(held) == [
+        (False, True, False, False, False, False),
+        (True, True, False, False, False, False),
+    ]
+
+
+def test_each_cell_pushes_its_own_walls_outwards() -> None:
+    spec = ConcreteTankSpec(cells_x=2, cells_y=2, mesh_size=1.0)
+    tank = build_concrete_tank(spec, _SECTIONS)
+    coords = {n.id: n.coords for n in tank.nodes}
+    shells = {e.id: e for e in tank.elements}
+    for cell in range(4):
+        x0, x1, y0, y1 = spec.cell_bounds(cell)
+        cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+        assert len(tank.cell_bottom[cell]) == 6 * 4
+        for element_id, sign in tank.cell_walls[cell]:
+            points = [coords[n] for n in shells[element_id].nodes]
+            a, b, c = points[0], points[1], points[2]
+            u = [b[k] - a[k] for k in range(3)]
+            v = [c[k] - b[k] for k in range(3)]
+            normal = (
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            )
+            mid = [sum(p[k] for p in points) / 4.0 for k in range(3)]
+            outwards = normal[0] * (mid[0] - cx) + normal[1] * (mid[1] - cy)
+            assert outwards * sign > 0.0
+    # A partition shell bounds two cells, with opposite signs.
+    partition = tank.members["partitions"][0]
+    signs = [s for walls in tank.cell_walls.values() for e, s in walls if e == partition]
+    assert sorted(signs) == [-1, 1]
+
+
+def test_the_plan_has_one_water_case_per_cell_and_service_combinations() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(cells_x=2, mesh_size=1.0)
+    plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(roof_dead=1.5))
+    model = plan.model
+    assert [c.name for c in model.cases] == ["DEAD", "WATER C1", "WATER C2", "LIVE ROOF"]
+    assert [c.name for c in model.combinations] == ["D + F (service)", "D + F + Lr (service)"]
+    assert len(model.combinations[0].terms) == 3
+    assert model.workspace == "tank"
+    assert len(model.area_springs) == len(plan.tank.bottom)
+    assert model.area_springs[0].stiffness == pytest.approx(20e6)
+    (depth,) = model.joint_patterns
+    assert max(depth.values.values()) == pytest.approx(3.5)
+    water = _loads(model, "WATER C1")
+    assert {load.joint_pattern_id for load in water} == {depth.id}
+    assert {abs(load.value) for load in water} == {9810.0}
+    dead = _loads(model, "DEAD")
+    assert {load.value for load in dead} == {-1500.0}
+    assert plan.summary.capacity == pytest.approx(12.0 * 8.0 * 3.5)
+    assert plan.summary.ec == pytest.approx(concrete_modulus_mpa(28.0))
+    names = [g.name for g in model.groups]
+    assert names == ["Walls", "Partition walls", "Bottom slab", "Roof slab"]
+    model.apply(project)
+    project.validate_references()
+
+
+def test_an_open_tank_has_no_roof_and_no_roof_live_load() -> None:
+    plan = plan_concrete_tank(
+        Project(ndm=3, ndf=6), ConcreteTankSpec(roof_thickness=0.0, mesh_size=1.0)
+    )
+    assert not plan.tank.members["roof"]
+    assert [c.name for c in plan.model.cases] == ["DEAD", "WATER"]
+    assert [c.name for c in plan.model.combinations] == ["D + F (service)"]
+
+
+@pytest.mark.parametrize(
+    "spec",
+    [
+        ConcreteTankSpec(water_depth=5.0),
+        ConcreteTankSpec(cells_x=0),
+        ConcreteTankSpec(mesh_size=0.0),
+        ConcreteTankSpec(length=0.5, cells_x=2),
+        ConcreteTankSpec(length=200.0, width=200.0, mesh_size=0.2),
+    ],
+)
+def test_the_spec_is_checked(spec: ConcreteTankSpec) -> None:
+    with pytest.raises(ConcreteTankError):
+        plan_concrete_tank(Project(ndm=3, ndf=6), spec)
+
+
+def test_a_2d_model_is_refused() -> None:
+    with pytest.raises(ConcreteTankError, match="3D"):
+        plan_concrete_tank(Project(ndm=2, ndf=3), ConcreteTankSpec())
+
+
+def test_concrete_modulus() -> None:
+    assert concrete_modulus_mpa(25.0) == pytest.approx(23500.0)

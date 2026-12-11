@@ -206,6 +206,16 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         ),
     ),
     ActionSpec(
+        "define.concrete_tank_wizard",
+        "Create &Concrete Tank…",
+        "generators.create_concrete_tank",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A rectangular reinforced concrete tank on the ground, one cell or several: "
+            "walls, partitions and slabs as shells on a spring bed, the liquid per cell."
+        ),
+    ),
+    ActionSpec(
         "define.truss_bridge_wizard",
         "Create T&russ Bridge…",
         "generators.create_truss_bridge",

@@ -55,6 +55,10 @@ class GeneratedModel:
     """Lines for the log: what the generator decided on the user's behalf."""
     workspace: str | None = None
     """The workspace (``core.workspaces``) the project switches to, or None to leave it."""
+    joint_patterns: list[Any] = field(default_factory=list)
+    """New joint patterns (``core.joint_patterns``), which surface loads may name."""
+    area_springs: list[Any] = field(default_factory=list)
+    """Spring beds under shells (``core.support_springs.AreaSpring``) to add."""
 
     def apply(self, project: Project) -> None:
         """Write the model into ``project`` (headless: scripts and tests, no undo)."""
@@ -70,6 +74,8 @@ class GeneratedModel:
                 project.coord_systems[:] = [self.grid]
             else:
                 project.coord_systems.append(self.grid)
+        project.joint_patterns.extend(self.joint_patterns)
+        project.area_springs.extend(self.area_springs)
         project.time_series.extend(self.time_series)
         project.load_patterns.extend(self.patterns)
         project.analyses.extend(self.cases)

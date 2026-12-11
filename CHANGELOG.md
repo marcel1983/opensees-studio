@@ -7,6 +7,23 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Concrete Tank wizard (ACI 350-20, first phase).** Define → Create Concrete
+  Tank builds a rectangular reinforced concrete tank on the ground: plan,
+  wall height, liquid depth, cells along X and Y (the interior partition walls
+  are shared by two cells), wall, partition, bottom and roof thicknesses (or an
+  open tank) and a mesh size. Walls and slabs are ShellMITC4 with
+  `Ec = 4700 √f'c`; the bottom slab rests on vertical springs of the subgrade
+  modulus. Each cell's liquid is its own case (the hydrostatic pressure on the
+  bottom and on every wall around it, pushing outwards, from a `Water depth`
+  joint pattern), with DEAD, LIVE ROOF and the service combinations. The
+  reinforcement of the walls and slabs (Wood-Armer, `Sd`, cracking), soil,
+  flotation, alternate filling and the ACI 350.3 earthquake come in the next
+  phases. New example `concrete_tank_2cells`.
+
 ## [0.0.90] - 2026-12-11
 
 ### Added
