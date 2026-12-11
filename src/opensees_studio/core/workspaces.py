@@ -68,7 +68,7 @@ WORKSPACES: dict[str, Workspace] = {
         Workspace(
             "tank",
             "Tank",
-            "Steel water tanks: the Elevated Tank Wizard, AWWA D100-21 wind and earthquake.",
+            "Water tanks: the Elevated Tank Wizard (AWWA D100-21) and the Concrete Tank Wizard.",
         ),
         Workspace(
             "bridge",

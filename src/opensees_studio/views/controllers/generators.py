@@ -782,6 +782,42 @@ class GeneratorsController(QObject):
             self._shell.log(note)
         self._shell.canvas().reframe()
 
+    def create_concrete_tank(self) -> None:
+        """Define → Create Concrete Tank: a rectangular concrete tank of shells, one undo step."""
+        from opensees_studio.core.tanks.concrete import CONCRETE_TANK_GROUPS, plan_concrete_tank
+        from opensees_studio.views.dialogs.concrete_tank_wizard import ConcreteTankWizard
+
+        project = self._vm.project
+        if project is None or (project.ndm, project.ndf) != (3, 6):
+            QMessageBox.information(
+                self._window,
+                "Concrete Tank",
+                tr("A concrete tank needs a 3D model with shells (ndm = 3, ndf = 6)."),
+            )
+            return
+        names = {key: tr(name) for key, name in CONCRETE_TANK_GROUPS.items()}
+
+        def planner(spec: Any, loads: Any) -> Any:
+            return plan_concrete_tank(project, spec, loads=loads, group_names=names)
+
+        wizard = ConcreteTankWizard(units=project.meta.units, planner=planner, parent=self._window)
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            plan = planner(wizard.spec(), wizard.loads())
+            insert_generated(self._vm, plan.model, text="Create concrete tank")
+        except Exception as exc:
+            QMessageBox.critical(self._window, "Cannot create the concrete tank", str(exc))
+            return
+        model = plan.model
+        self._shell.log(
+            f"Concrete tank: {len(model.nodes)} joints, {len(model.elements)} shells, "
+            f"{len(model.cases)} new load case(s), {len(model.combinations)} combination(s)."
+        )
+        for note in model.notes:
+            self._shell.log(note)
+        self._shell.canvas().reframe()
+
     def create_truss_bridge(self) -> None:
         """Define → Create Truss Bridge: a steel through-truss road bridge, one undo step."""
         from opensees_studio.core.bridges.truss import BRIDGE_GROUPS, plan_truss_bridge

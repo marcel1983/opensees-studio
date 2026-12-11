@@ -1,0 +1,63 @@
+---
+title: Define → Create Concrete Tank
+group: Define
+summary: A rectangular reinforced concrete tank on the ground, one cell or several, as shells on a spring bed with the liquid of each cell.
+see_also: define.elevated_tank, assign.area_springs, define.joint_patterns, define.load_combinations, options.ribbon
+order: 954
+---
+
+Builds a rectangular reinforced concrete tank that rests on the ground (ACI 350
+liquid-containing structures): its walls, interior partition walls, bottom slab
+and roof slab as shells, the ground under it, the liquid of every cell and the
+service combinations. Needs a 3D model with six degrees of freedom per joint.
+
+# Tank
+- **Length (X)** and **Width (Y)** — the plan between the centre lines of the
+  outer walls. The corner at the smallest X and Y is at the origin.
+- **Wall height** — from the middle of the bottom slab to the middle of the
+  roof slab, or to the top of the walls of an open tank.
+- **Liquid depth** — the highest level of the liquid, from the middle of the
+  bottom slab.
+- **Cells along X** and **Cells along Y** — equal cells. Between two cells
+  stands a partition wall, the same shells for both cells, so a full cell next
+  to an empty one bends it.
+- **Wall**, **Partition**, **Bottom slab** and **Roof slab thickness** — one
+  elastic plate section each. Untick **Roof slab** for an open tank.
+- **Mesh size** — the longest side of a shell. The walls, the partitions and
+  the liquid level always fall on element edges. The moments at the corners and
+  where the walls meet the slabs depend on the mesh: compare two sizes before
+  you trust them.
+
+The model is on the centre lines: walls of different thickness meet without
+offsets, and there are no haunches, openings or interior columns.
+
+# Materials and loads
+- **f'c** — gives the plate modulus `Ec = 4700 √f'c` MPa (ACI 318-19
+  19.2.2.1, normalweight concrete); Poisson's ratio 0.2.
+- **Concrete unit weight** — the self weight of the shells (`γc h` per area).
+- **Liquid unit weight** — `γw`, 9.81 kN/m³ for water.
+- **Subgrade modulus** — the bottom slab rests on vertical springs of this
+  stiffness per area (Assign → Area → Area Springs). They work both ways, so the
+  model stays linear and the combinations add up; check the reactions for
+  uplift. Two joints of the slab are held horizontally, the least that keeps the
+  tank from sliding and turning: the liquid and the weight give them no load.
+- **Roof dead load** and **Roof live load** — per area of roof.
+
+The cases, all at service level:
+
+- **DEAD** — the self weight and the roof dead load.
+- **WATER** (one cell) or **WATER C1**, **WATER C2**… (cells numbered along X
+  first) — the hydrostatic pressure `γw (depth − z)` on the bottom slab and on
+  every wall around the cell, pushing outwards. It is one joint pattern,
+  **Water depth** (the depth below the liquid level at each joint), times
+  `γw` (Define → Joint Patterns).
+- **LIVE ROOF** — the roof live load.
+
+# Combinations
+`D + F (service)` with every cell full and `D + F + Lr (service)`: the service
+combinations the cracking checks use. The factored combinations and the
+environmental durability factor `Sd` of ACI 350-20 come with the design of the
+walls and slabs.
+
+Not generated yet: the soil against the walls, ground water and flotation, the
+alternate filling of the cells, and the earthquake of ACI 350.3.

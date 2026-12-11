@@ -282,6 +282,11 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   to check its columns, struts and rods. Design → Ground Tank is the AWWA
   D100-21 calculator of a flat-bottom tank on the ground (shell courses, wind,
   earthquake of Sec. 13.5, anchorage, freeboard).
+- **A concrete tank wizard** (Define → Create Concrete Tank): a rectangular
+  reinforced concrete tank on the ground, one cell or several, its walls,
+  partitions and slabs as shells on a spring bed, the hydrostatic pressure of
+  each cell and the service combinations (ACI 350-20, first phase; the
+  reinforcement design comes next).
 - **A truss bridge wizard** (Define → Create Truss Bridge, AASHTO LRFD 9th
   edition): a simply supported steel through-truss road bridge (Pratt or
   Warren) with floor beams, stringers, top and bottom bracing and portals, the

@@ -141,7 +141,10 @@ wind of `core.towers.tia_wind`, and `core.towers.monopole.plan_monopole` for pol
 `core.tanks.elevated.plan_elevated_tank` for cross-braced elevated water tanks,
 with the loads and allowable stresses of AWWA D100-21 in
 `core.tanks.awwa_d100`; a ground-supported flat-bottom tank is no model but
-the calculator `core.tanks.ground.ground_tank_report`; the AASHTO LRFD 9th edition HL-93 live load on an influence line is
+the calculator `core.tanks.ground.ground_tank_report`;
+`core.tanks.concrete.plan_concrete_tank` plans rectangular reinforced concrete
+tanks on the ground (shells on area springs, the liquid of each cell as a
+surface load on the `Water depth` joint pattern); the AASHTO LRFD 9th edition HL-93 live load on an influence line is
 `core.bridges.aashto_lrfd`, the lanes across a deck by the lever rule
 `core.bridges.lanes` (the service `services.bridge_live_load`), its axial
 member check `core.bridges.check` on `core.design.aashto6` (Section 6.8, 6.9;
@@ -158,8 +161,8 @@ bridges for the line-girder analysis (its distribution factors
 `core.bridges.footbridge.plan_footbridge` pedestrian pony trusses
 with the rules of `core.bridges.pedestrian`), and what the project gains
 is collected in a `core.generated.GeneratedModel`: materials, sections, joints,
-members, groups, storeys, diaphragms, a grid, cases, loads, combinations, the
-mass source and the design settings. One function inserts it,
+members, groups, storeys, diaphragms, a grid, joint patterns, area springs,
+cases, loads, combinations, the mass source and the design settings. One function inserts it,
 `commands.generated.insert_generated(vm, model, text=...)`:
 
 1. `model_problems` checks the model against the project (ids already taken,

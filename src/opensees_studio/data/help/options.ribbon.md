@@ -51,7 +51,7 @@ contextual tab right after **Home**, with what one kind of structure needs:
 - **Stair** - the same for the Stair Wizard.
 - **Tower** - the same for the Telecom Tower, Monopole, Guyed Mast and Transmission Tower wizards, plus the
   TIA-222-H tower member check.
-- **Tank** - the same for the Elevated Tank wizard (AWWA D100-21), plus the
+- **Tank** - the same for the Elevated Tank (AWWA D100-21) and Concrete Tank wizards, plus the
   AWWA D100 tank member check and the ground tank calculator.
 - **Bridge** - the same for the Truss Bridge, Pedestrian Bridge and Girder Bridge wizards (AASHTO), plus Design →
   Bridge Live Load (the HL-93 lanes on every member), Display → Influence
