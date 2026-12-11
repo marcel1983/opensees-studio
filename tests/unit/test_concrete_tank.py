@@ -170,7 +170,9 @@ def test_soil_and_ground_water_pressures_by_hand() -> None:
     soil, water = ground_pressures(spec, loads, 0.0)
     assert soil == pytest.approx(0.5 * (18.0 * 1.5 + (20.0 - 9.81) * 1.5 + 10.0))
     assert water == pytest.approx(9.81 * 1.5)
-    assert ground_pressures(spec, loads, 3.0) == (0.0, 0.0)
+    # The surcharge acts down to the backfill line itself, nothing above it.
+    assert ground_pressures(spec, loads, 3.0) == pytest.approx((0.5 * 10.0, 0.0))
+    assert ground_pressures(spec, loads, 3.5) == (0.0, 0.0)
 
 
 def test_a_buried_tank_gets_soil_ground_water_and_their_combinations() -> None:
@@ -193,8 +195,17 @@ def test_a_buried_tank_gets_soil_ground_water_and_their_combinations() -> None:
     factors = {c.name: sorted(t.factor for t in c.terms) for c in model.combinations}
     assert factors["0.9D + 1.2F + 1.6H"] == [0.9, 1.2, 1.6, 1.6]
     soil = _loads(model, "SOIL")
+    # Only the wall shells below the backfill line: a pressure that stops at a
+    # shared row of nodes would leak into the shell above through its pattern.
     walls = set(plan.tank.members["walls"])
-    assert {load.element_id for load in soil} == walls
+    tops = {
+        e.id: max(n.coords[2] for n in model.nodes if n.id in e.nodes)
+        for e in model.elements
+        if e.id in walls
+    }
+    wet = {e for e, top in tops.items() if top <= 3.0 + 1e-9}
+    assert wet and wet != walls
+    assert {load.element_id for load in soil} == wet
     water = _loads(model, "GROUND WATER")
     up = [load for load in water if load.direction == "Z"]
     assert len(up) == len(plan.tank.bottom)
@@ -237,3 +248,39 @@ def test_partial_fillings_of_the_cells() -> None:
     assert len(two_by_two) == 10
     big = fill_patterns(ConcreteTankSpec(length=40.0, width=40.0, cells_x=4, cells_y=4))
     assert len(big) == 2
+
+
+def test_the_earthquake_adds_its_cases_springs_and_combinations() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import SEISMIC_CASES, ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.6, importance=1.25)
+    loads = ConcreteTankLoads(roof_live=0.0, seismic=seismic)
+    plan = plan_concrete_tank(project, ConcreteTankSpec(mesh_size=1.0), loads=loads)
+    model = plan.model
+    assert [c.name for c in model.cases][-4:] == list(SEISMIC_CASES)
+    # No held joint: the base shear goes into horizontal springs under the slab.
+    assert all(not any(n.restraint) for n in model.nodes)
+    directions = sorted({s.direction for s in model.area_springs})
+    assert directions == ["X", "Y", "normal"] or directions == ["X", "Y", "Z"]
+    combos = {c.name: c for c in model.combinations}
+    assert combos["EQ X"].combination_type == "SRSS"
+    assert [t.source for t in combos["EQ X"].terms][-1] == "combination"
+    assert combos["EQ V"].terms[0].factor == pytest.approx(
+        plan.summary.seismic.forces["X"].vertical_acceleration  # type: ignore[union-attr]
+    )
+    for name in ("1.2(D + F) + 1.0EX", "0.9D + 1.2F + 1.0EX", "1.2(D + F) + 1.0EY"):
+        assert name in combos
+    assert len({c.id for c in model.combinations}) == len(model.combinations)
+    # Fixed or hinged base on grade: Ri 2.25, Rc 1.0 (Table 4.1.1b).
+    assert (plan.summary.seismic.ri, plan.summary.seismic.rc) == (2.25, 1.0)  # type: ignore[union-attr]
+    # The impulsive pressure loads only the walls across X, all below the water.
+    impulsive = _loads(model, "EQ X IMPULSIVE")
+    assert {load.direction for load in impulsive} == {"X"}
+    model.apply(project)
+    project.validate_references()
+
+
+def test_without_an_earthquake_two_joints_are_held() -> None:
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), ConcreteTankSpec(mesh_size=1.0))
+    assert sum(1 for n in plan.model.nodes if any(n.restraint)) == 2

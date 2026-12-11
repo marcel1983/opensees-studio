@@ -36,7 +36,11 @@ of what the Nielsen rule gives for the in-plane forces.
 
 The combinations Define → Create Concrete Tank writes are those of 9.2.1
 (Eq. 9-1, and 9-3 with no L and no W) with the tank full and empty, each with
-its service combination.
+its service combination. Those with the earthquake (`1.2(D + F) + 1.0EX`…) are
+strength only: 9.2.7 takes `Sd = 1` with E, and a square-root-of-the-sum-of-
+the-squares combination (`EQ X`) is never a service one; its ± bound is added
+to the other terms as the largest and the smallest of each shell resultant, and each bound is
+designed on its own (Wood-Armer included).
 
 # The fields
 - **f'c** (taken from the plate section's `E = 4700 √f'c` when it can),

@@ -51,11 +51,13 @@ def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped
     wizard = ConcreteTankWizard(planner=lambda s, ld: plan_concrete_tank(project, s, loads=ld))
     qtbot.addWidget(wizard)
     wizard.show()
-    while wizard.currentPage() is not wizard._page_loads:
+    while wizard.currentPage() is not wizard._page_seismic:
         wizard.next()
     text = wizard._loads_summary.text()
     assert "shells" in text and "Ec" in text
-    assert wizard._page_loads.isComplete()
+    assert wizard._page_seismic.isComplete()
+    assert "EQ X" not in text and wizard.loads().seismic is None
+    assert not wizard._sds.isEnabled()
     assert "Flotation" not in text
     assert not wizard._k0.isEnabled()
     wizard._backfill.setValue(3.0)
@@ -73,6 +75,17 @@ def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped
     wizard._flotation.setValue(5.0)
     assert wizard.loads().flotation_safety_factor == 5.0
     assert "floats" in wizard._loads_summary.text()
+    wizard._seismic.setChecked(True)
+    assert wizard._sds.isEnabled()
+    wizard._category.setCurrentIndex(3)
+    wizard._structure.setCurrentIndex(2)
+    seismic = wizard.loads().seismic
+    assert seismic is not None
+    assert (seismic.importance, seismic.structure) == (1.5, "unanchored")
+    assert seismic.horizontal_subgrade_modulus is None
+    text = wizard._loads_summary.text()
+    assert "EQ X, one cell" in text and "EQ Y, one cell" in text and "Ri = " in text
+    assert wizard._page_seismic.isComplete()
     wizard.close()
 
 

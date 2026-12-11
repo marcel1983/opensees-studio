@@ -20,7 +20,8 @@ The tank (plan §9b, phase T1):
   of slab, vertical, both ways: a linear model, so the combinations add up);
   two joints of the slab are held horizontally (one in X and Y, one in Y), the
   least that stops the tank sliding and turning; the water and the weight
-  give no horizontal resultant, so those reactions stay zero.
+  give no horizontal resultant, so those reactions stay zero. With the
+  earthquake (``loads.seismic``) the slab rests on horizontal springs instead.
 
 The loads (service level; each a case of its own):
 
@@ -54,7 +55,10 @@ With several cells, each partial filling of :func:`fill_patterns` (phase T3)
 gets its own combinations: ``D + F[C1] (service)``, ``1.4(D + F[C1])``, and the
 ``Lr`` and ``H`` ones of a partly full tank.
 
-Not generated: the earthquake of ACI 350.3 (T4), haunches,
+``loads.seismic`` adds the earthquake of ACI 350.3-20 (phase T4,
+:mod:`opensees_studio.core.tanks.concrete_seismic`).
+
+Not generated: haunches,
 interior columns, openings, and the eccentricity of walls of different
 thickness (the model is on the centre lines).
 
@@ -78,6 +82,7 @@ from opensees_studio.core.warehouse import portable, pressure_from_kpa
 
 if TYPE_CHECKING:
     from opensees_studio.core.project import Project
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic, TankSeismicSummary
 
 #: Shell groups: key -> label (translated by the caller).
 CONCRETE_TANK_GROUPS: dict[str, str] = {
@@ -262,6 +267,8 @@ class ConcreteTankLoads:
     groundwater_unit_weight: float = 9.81
     """γw of the ground water, kN/m³."""
     flotation_safety_factor: float = 1.25
+    seismic: ConcreteTankSeismic | None = None
+    """The ACI 350.3-20 earthquake (phase T4); ``None``: no earthquake."""
     """The least weight of the empty tank over the uplift. Not a value of ACI 350-20
     (it gives none); 1.25 is a usual one in practice."""
 
@@ -298,6 +305,7 @@ class ConcreteTankSummary:
     ec: float = 0.0
     """MPa."""
     shells: int = 0
+    seismic: TankSeismicSummary | None = None
     uplift: float = 0.0
     """kN, the ground water under the bottom slab (outer plan)."""
     empty_weight: float = 0.0
@@ -331,6 +339,7 @@ def build_concrete_tank(
     *,
     first_node_id: int = 1,
     first_element_id: int = 1,
+    hold_horizontally: bool = True,
 ) -> ConcreteTank:
     """Joints and shells of ``spec`` (section id by :data:`CONCRETE_TANK_GROUPS` key)."""
     spec.check()
@@ -426,12 +435,11 @@ def build_concrete_tank(
             elif abs(wall - lo) < _TOL:
                 cell_walls[cell].append((sid, -1))
 
-    held = node(0, 0, 0), node(len(xs) - 1, 0, 0)
+    # Without them (an earthquake), horizontal springs under the slab hold the tank.
+    held = {node(0, 0, 0): _HOLD_XY, node(len(xs) - 1, 0, 0): _HOLD_Y}
     for k, n in enumerate(nodes):
-        if n.id == held[0]:
-            nodes[k] = n.model_copy(update={"restraint": _HOLD_XY})
-        elif n.id == held[1]:
-            nodes[k] = n.model_copy(update={"restraint": _HOLD_Y})
+        if hold_horizontally and n.id in held:
+            nodes[k] = n.model_copy(update={"restraint": held[n.id]})
 
     return ConcreteTank(
         nodes=nodes,
@@ -573,6 +581,7 @@ def plan_concrete_tank(
         section_ids,
         first_node_id=project.next_node_id(),
         first_element_id=project.next_element_id(),
+        hold_horizontally=loads.seismic is None,
     )
     model = GeneratedModel(
         sections=new_sections, nodes=tank.nodes, elements=tank.elements, workspace="tank"
@@ -596,6 +605,16 @@ def plan_concrete_tank(
         AreaSpring(element_id=e, stiffness=portable(ks), direction="Z", side="negative")
         for e in tank.bottom
     ]
+    if loads.seismic is not None:
+        kh = loads.seismic.horizontal_subgrade_modulus or loads.subgrade_modulus
+        if kh <= 0.0:
+            raise ConcreteTankError("The horizontal subgrade modulus must be positive.")
+        kh_model = portable(pressure_from_kpa(kh, units) / length_from_metres(units))
+        model.area_springs += [
+            AreaSpring(element_id=e, stiffness=kh_model, direction=axis, side="negative")
+            for axis in ("X", "Y")
+            for e in tank.bottom
+        ]
 
     summary = ConcreteTankSummary(
         capacity=spec.capacity(metres),
@@ -635,6 +654,10 @@ def plan_concrete_tank(
         ["GROUND WATER"] if spec.groundwater_height > 0.0 else []
     )
     bases += soil_bases
+    if loads.seismic is not None:
+        from opensees_studio.core.tanks.concrete_seismic import SEISMIC_CASES
+
+        bases += list(SEISMIC_CASES)
     case_names = unique_names(scratch, bases)
     series, patterns, cases = make_load_cases(scratch, case_names)
     by_base: dict[str, tuple[int, int]] = {}
@@ -679,6 +702,23 @@ def plan_concrete_tank(
 
     if soil_bases:
         _add_ground_loads(spec, loads, units, tank, scratch, model, by_base, summary)
+    if loads.seismic is not None:
+        from opensees_studio.core.tanks.concrete_seismic import plan_tank_seismic
+
+        by_group_thickness = {
+            e: thickness[key] for key, members in tank.members.items() for e in members
+        }
+        summary.seismic = plan_tank_seismic(
+            spec,
+            loads,
+            loads.seismic,
+            units,
+            tank,
+            scratch,
+            model,
+            {name: by_base[name][0] for name in by_base},
+            by_group_thickness,
+        )
 
     dead_cases = [
         c.id
@@ -732,6 +772,19 @@ def plan_concrete_tank(
             combine("1.2(D + F) + 1.6H + 0.5Lr", 1.2, [(1.2, full), (1.6, h), (0.5, lr)])
             combine("1.2(D + F) + 0.6H + 0.5Lr", 1.2, [(1.2, full), (0.6, h), (0.5, lr)])
             combine("1.2D + 1.6H + 0.5Lr", 1.2, [(1.6, h), (0.5, lr)])
+    if summary.seismic is not None:
+        from opensees_studio.core.tanks.concrete_seismic import seismic_combinations
+
+        seismic_combinations(
+            model,
+            next_id,
+            used,
+            dead=dead_cases,
+            water=[by_base[b][1] for b in water_bases],
+            cases={name: by_base[name][1] for name in by_base},
+            soil=[by_base[b][1] for b in soil_bases],
+            vertical_acceleration=summary.seismic.forces["X"].vertical_acceleration,
+        )
     # Phase T3: some cells full and the others empty (the partitions bend).
     for label, cells in fill_patterns(spec):
         some = [water_bases[c] for c in cells]
@@ -821,7 +874,7 @@ def ground_pressures(
     ``γw`` times the depth below the ground water level.
     """
     hb, hw = spec.backfill_height * metres, spec.groundwater_height * metres
-    if height >= hb:
+    if height > hb + 1e-9:
         return 0.0, 0.0
     above = hb - max(height, hw)
     below = max(hw - height, 0.0)
@@ -851,9 +904,12 @@ def _add_ground_loads(
     metres = length_scale(units, UnitSystem.SI_M_N)
     perimeter = set(tank.members["walls"])
     outward = {e: sign for walls in tank.cell_walls.values() for e, sign in walls if e in perimeter}
+    elevation = {n.id: n.coords[2] for n in tank.nodes}
+    tops = {e.id: max(elevation[n] for n in e.nodes) for e in tank.elements if e.id in outward}
     for index, base in enumerate(("SOIL", "GROUND WATER")):
         if base not in by_base:
             continue
+        level = spec.backfill_height if base == "SOIL" else spec.groundwater_height
         values: dict[int, float] = {}
         for n in tank.nodes:
             z = (n.coords[2] - spec.origin[2]) * metres
@@ -873,6 +929,9 @@ def _add_ground_loads(
                 element_id=e, value=-float(sign), direction="normal", joint_pattern_id=pattern.id
             )
             for e, sign in sorted(outward.items())
+            # Only below the ground (or the water): a surcharge's pressure stops
+            # there, and a joint on that line would carry it into the shell above.
+            if tops[e] <= (spec.origin[2] + level) + 1e-9
         ]
         if base == "GROUND WATER":
             # At the underside of the slab, half its thickness below its middle.

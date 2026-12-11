@@ -1,7 +1,8 @@
 """Concrete Tank Wizard: a rectangular reinforced concrete tank on the ground (ACI 350-20).
 
-Two pages: the tank (plan, cells, walls, slabs and mesh), and the materials,
-the ground and the loads. A wireframe preview on the side follows every field.
+Three pages: the tank (plan, cells, walls, slabs and mesh), the materials, the
+ground and the loads, and the earthquake of ACI 350.3-20 (optional). A
+wireframe preview on the side follows every field.
 
 Everything it builds comes from :mod:`opensees_studio.core.tanks.concrete`; the
 wizard is fields, the preview and their translation into a
@@ -17,9 +18,14 @@ from __future__ import annotations
 from collections.abc import Callable
 from types import SimpleNamespace
 
-from PySide6.QtWidgets import QCheckBox, QFormLayout, QLabel, QSpinBox, QWidget
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFormLayout, QLabel, QSpinBox, QWidget
 
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.tanks.aci350_3 import (
+    IMPORTANCE,
+    MIN_VERTICAL_RATIO,
+    RESPONSE_MODIFICATION,
+)
 from opensees_studio.core.tanks.concrete import (
     CONCRETE_TANK_GROUP_COLOURS,
     ConcreteTankError,
@@ -28,6 +34,7 @@ from opensees_studio.core.tanks.concrete import (
     ConcreteTankSpec,
     tank_outline,
 )
+from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.views.dialogs.parametric_wizard import (
     CompletablePage,
@@ -87,7 +94,8 @@ class ConcreteTankWizard(ParametricWizard):
         self._metres = length_scale(units, UnitSystem.SI_M_N)
         self._build_geometry_page()
         self._build_loads_page()
-        self.add_pages((self._page_geometry, self._page_loads))
+        self._build_seismic_page()
+        self.add_pages((self._page_geometry, self._page_loads, self._page_seismic))
         self._refresh()
         self.currentIdChanged.connect(lambda _id: self._refresh_plan())
         self.resize(880, 660)
@@ -178,7 +186,6 @@ class ConcreteTankWizard(ParametricWizard):
 
     def _build_loads_page(self) -> None:
         page = CompletablePage()
-        page.complete_check = lambda: not self._plan_error
         page.setTitle("Materials and loads")
         page.setSubTitle("The concrete, the liquid, the ground, the backfill and the roof.")
         form = QFormLayout(page)
@@ -235,8 +242,6 @@ class ConcreteTankWizard(ParametricWizard):
         )
         form.addRow("Surcharge:", self._surcharge)
         form.addRow("Flotation safety factor:", self._flotation)
-        self._loads_summary = QLabel()
-        form.addRow(closing_note(self._loads_summary))
         for field in (
             self._fc,
             self._gamma_c,
@@ -253,19 +258,96 @@ class ConcreteTankWizard(ParametricWizard):
             field.valueChanged.connect(self._refresh_plan)
         self._page_loads = page
 
+    def _build_seismic_page(self) -> None:
+        page = CompletablePage()
+        page.complete_check = lambda: not self._plan_error
+        page.setTitle("Earthquake")
+        page.setSubTitle(
+            "ACI 350.3-20: impulsive and convective liquid, wall and roof inertia, "
+            "vertical acceleration."
+        )
+        form = QFormLayout(page)
+        self._seismic = QCheckBox("Earthquake (ACI 350.3-20)")
+        self._seismic.setToolTip(
+            "Adds the cases EQ X/Y IMPULSIVE and CONVECTIVE, the combinations EQ V, EQ X and "
+            "EQ Y (square root of the sum of the squares, 5.3.2) and the strength "
+            "combinations of ACI 350-20 9.2.1 with E."
+        )
+        self._sds = number_field(1.0, minimum=0.01, maximum=5.0, step=0.05, suffix="g")
+        self._sds.setToolTip(
+            "Design spectral acceleration at short periods SDS (ASCE 7-16 11.4.5)."
+        )
+        self._sd1 = number_field(0.6, minimum=0.01, maximum=5.0, step=0.05, suffix="g")
+        self._sd1.setToolTip("Design spectral acceleration at 1 s SD1 (ASCE 7-16 11.4.5).")
+        self._tl = number_field(8.0, minimum=1.0, maximum=20.0, step=1.0, suffix="s")
+        self._tl.setToolTip("Long-period transition period TL (ASCE 7-16 Figs. 22-14 to 22-17).")
+        self._category = QComboBox()
+        for category, factor in IMPORTANCE.items():
+            self._category.addItem(f"{category}  (I = {format_number(factor)})", category)
+        self._category.setCurrentIndex(2)
+        self._category.setToolTip("Risk category; the importance factor I of Table 4.1.1a.")
+        self._structure = QComboBox()
+        for key, (on_grade, buried, _rc) in RESPONSE_MODIFICATION.items():
+            self._structure.addItem(
+                tr(key.capitalize())
+                + f"  (Ri = {format_number(on_grade)} / {format_number(buried)})",
+                key,
+            )
+        self._structure.setCurrentIndex(1)
+        self._structure.setToolTip(
+            "Base of the walls, for Ri of Table 4.1.1b (on grade / buried); Rc = 1.0."
+        )
+        self._vertical = number_field(
+            MIN_VERTICAL_RATIO, minimum=MIN_VERTICAL_RATIO, maximum=2.0, step=0.05
+        )
+        self._vertical.setToolTip(
+            "Ratio b of the vertical to the horizontal acceleration, at least 2/3 (4.1.4)."
+        )
+        self._kh = number_field(0.0, minimum=0.0, maximum=1e9, step=1000.0, suffix="kN/m³")
+        self._kh.setToolTip(
+            "Horizontal subgrade modulus under the bottom slab (X and Y); 0 takes the vertical one."
+        )
+        form.addRow(self._seismic)
+        form.addRow("SDS:", self._sds)
+        form.addRow("SD1:", self._sd1)
+        form.addRow("TL:", self._tl)
+        form.addRow("Risk category:", self._category)
+        form.addRow("Structure:", self._structure)
+        form.addRow("Vertical acceleration ratio b:", self._vertical)
+        form.addRow("Horizontal subgrade modulus:", self._kh)
+        self._loads_summary = QLabel()
+        form.addRow(closing_note(self._loads_summary))
+        self._seismic.toggled.connect(self._refresh)
+        for field in (self._sds, self._sd1, self._tl, self._vertical, self._kh):
+            field.valueChanged.connect(self._refresh_plan)
+        for combo in (self._category, self._structure):
+            combo.currentIndexChanged.connect(self._refresh_plan)
+        self._page_seismic = page
+
     # ── behaviour ───────────────────────────────────────────────────
     def _refresh(self, *_args: object) -> None:
         covered = self._covered.isChecked()
         self._roof.setEnabled(covered)
         multicell = self._cells_x.value() * self._cells_y.value() > 1
         self._partition.setEnabled(multicell)
-        if hasattr(self, "_roof_dead"):
+        if hasattr(self, "_seismic"):
             self._roof_dead.setEnabled(covered)
             self._roof_live.setEnabled(covered)
             buried = self._backfill.value() > 0.0
             self._flotation.setEnabled(self._groundwater.value() > 0.0)
             for field in (self._gamma_s, self._gamma_sat, self._k0, self._surcharge):
                 field.setEnabled(buried)
+            on = self._seismic.isChecked()
+            for widget in (
+                self._sds,
+                self._sd1,
+                self._tl,
+                self._category,
+                self._structure,
+                self._vertical,
+                self._kh,
+            ):
+                widget.setEnabled(on)
         try:
             spec = self.spec()
             spec.check()
@@ -290,11 +372,15 @@ class ConcreteTankWizard(ParametricWizard):
 
     def _refresh_plan(self, *_args: object) -> None:
         """Plan the tank as the fields stand, when the last page is the one in sight."""
-        if not hasattr(self, "_page_loads"):
+        if not hasattr(self, "_page_seismic"):
             return
         self._plan_error = ""
         text = ""
-        if self._planner is not None and not self._error and self.currentPage() is self._page_loads:
+        if (
+            self._planner is not None
+            and not self._error
+            and self.currentPage() is self._page_seismic
+        ):
             planner = self._planner
             text, self._plan_error = self.dry_run(
                 lambda: planner(self.spec(), self.loads()),
@@ -302,7 +388,7 @@ class ConcreteTankWizard(ParametricWizard):
                 cannot="Cannot create the tank:",
             )
         self._loads_summary.setText(text)
-        self._page_loads.completeChanged.emit()
+        self._page_seismic.completeChanged.emit()
 
     def _plan_summary(self, plan: ConcreteTankPlan) -> str:
         model = plan.model
@@ -324,6 +410,7 @@ class ConcreteTankWizard(ParametricWizard):
                 ),
                 tr("Ec = {ec} MPa.").format(ec=format_number(summary.ec)),
                 *self._flotation_lines(plan),
+                *self._seismic_lines(plan),
                 "<i>"
                 + tr(
                     "Combinations of ACI 350-20 9.2.1, tank full and empty, with their "
@@ -351,6 +438,36 @@ class ConcreteTankWizard(ParametricWizard):
             else tr("At least the flotation safety factor {factor}.")
         ).format(factor=format_number(summary.flotation_required))
         return [f"{line} {verdict}"]
+
+    @staticmethod
+    def _seismic_lines(plan: ConcreteTankPlan) -> list[str]:
+        seismic = plan.summary.seismic
+        if seismic is None:
+            return []
+        lines = []
+        for direction, f in seismic.forces.items():
+            lines.append(
+                tr(
+                    "EQ {direction}, one cell: Ci = {ci}, Tc = {tc} s, Cc = {cc}, "
+                    "Pi = {pi} kN, Pc = {pc} kN, base shear {v} kN."
+                ).format(
+                    direction=direction,
+                    ci=format_number(f.ci),
+                    tc=format_number(f.tc),
+                    cc=format_number(f.cc),
+                    pi=format_number(f.pi),
+                    pc=format_number(f.pc),
+                    v=format_number(f.base_shear),
+                )
+            )
+        lines.append(
+            tr("Ri = {ri}, Rc = {rc}, vertical acceleration üv = {uv} g.").format(
+                ri=format_number(seismic.ri),
+                rc=format_number(seismic.rc),
+                uv=format_number(seismic.forces["X"].vertical_acceleration),
+            )
+        )
+        return lines
 
     # ── results ─────────────────────────────────────────────────────
     def spec(self) -> ConcreteTankSpec:
@@ -386,6 +503,21 @@ class ConcreteTankWizard(ParametricWizard):
             at_rest_coefficient=self._k0.value(),
             surcharge=self._surcharge.value(),
             flotation_safety_factor=self._flotation.value(),
+            seismic=self.seismic(),
+        )
+
+    def seismic(self) -> ConcreteTankSeismic | None:
+        """The earthquake of ACI 350.3-20, or None when it is off."""
+        if not self._seismic.isChecked():
+            return None
+        return ConcreteTankSeismic(
+            sds=self._sds.value(),
+            sd1=self._sd1.value(),
+            tl=self._tl.value(),
+            importance=IMPORTANCE[self._category.currentData()],
+            structure=self._structure.currentData(),
+            vertical_ratio=self._vertical.value(),
+            horizontal_subgrade_modulus=self._kh.value() or None,
         )
 
 

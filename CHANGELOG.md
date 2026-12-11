@@ -11,6 +11,19 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Earthquake of concrete tanks (ACI 350.3-20, phase T4).** The Concrete
+  Tank wizard has a new last page, Earthquake: SDS, SD1, TL, risk category,
+  the base of the walls (Ri of Table 4.1.1b) and b. It adds the cases EQ X/Y
+  IMPULSIVE (half Pi per wall across the earthquake with the linear
+  distribution of R5.3.1, plus the wall and roof inertia) and EQ X/Y
+  CONVECTIVE (half Pc), the combinations EQ V (üv of 4.1.4), EQ X and EQ Y
+  (square root of the sum of the squares, 5.3.2), and the strength
+  combinations 1.2(D + F) + 1.0E and 0.9D + 1.2F + 1.0E of ACI 350-20 9.2.1;
+  the slab then rests on horizontal springs instead of two held joints. Rigid
+  walls (Ci = SDS); no dynamic earth pressure, no sloshing height yet. Also
+  fixed: the soil and ground water pressure of a buried tank leaked into the
+  wall shell just above the backfill or ground water line, and a surcharge
+  now acts down to the backfill line itself.
 - **Partial filling of concrete tanks (ACI 350-20, phase T3).** A concrete
   tank of several cells gets combinations for each cell full alone, each cell
   empty alone and the two checkerboards (`D + F[C1] (service)`,
