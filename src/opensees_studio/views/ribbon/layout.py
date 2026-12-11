@@ -370,7 +370,15 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "menu:Design/Connection Calculators",
                 ),
             ),
-            ("Concrete", ("*_act_concrete_check", "_act_footings", "_act_footing_pressures")),
+            (
+                "Concrete",
+                (
+                    "*_act_concrete_check",
+                    "_act_concrete_tank",
+                    "_act_footings",
+                    "_act_footing_pressures",
+                ),
+            ),
         ),
     ),
     (
@@ -582,6 +590,7 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
             ),
             ("Cases", ("*_act_case_manager", "_act_load_combinations")),
             ("Analyze", ("*_act_run", "_act_run_all", "_act_check_model")),
+            ("Concrete", ("*_act_concrete_tank", "_act_shell_contours")),
             (
                 "Steel Check",
                 (

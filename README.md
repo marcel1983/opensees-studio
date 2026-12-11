@@ -285,8 +285,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **A concrete tank wizard** (Define → Create Concrete Tank): a rectangular
   reinforced concrete tank on the ground, one cell or several, its walls,
   partitions and slabs as shells on a spring bed, the hydrostatic pressure of
-  each cell and the service combinations (ACI 350-20, first phase; the
-  reinforcement design comes next).
+  each cell and the combinations of ACI 350-20 9.2.1 with their service ones;
+  Design → Concrete Tank Reinforcement sizes the steel of each face of every
+  wall and slab (Wood-Armer moments, strength, the durability of 9.2.6 with
+  `fs,max` of 10.6.4, and the shrinkage minimum of Table 12.13.2.1).
 - **A truss bridge wizard** (Define → Create Truss Bridge, AASHTO LRFD 9th
   edition): a simply supported steel through-truss road bridge (Pratt or
   Warren) with floor beams, stringers, top and bottom bracing and portals, the

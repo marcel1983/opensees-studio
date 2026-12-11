@@ -11,6 +11,19 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Concrete Tank Reinforcement (ACI 350-20).** Design → Concrete Tank
+  Reinforcement gives the steel each face of every wall and slab needs, in
+  each bar direction, against the bars you give: the largest of strength
+  (factored combinations, φ = 0.90), durability (service combinations,
+  `Mn ≥ (fy / fs,max) Ms` with `fs,max` of 10.6.4 and 20 ksi in direct tension,
+  the equivalent of `Sd` in R9.2.6) and the shrinkage and temperature minimum of
+  Table 12.13.2.1 (reduced restraint for wall vertical bars, maximum in the
+  first 6 ft of long walls). Wood-Armer moments and half the Nielsen membrane
+  tension per face. The Concrete Tank wizard now also writes the factored
+  combinations of 9.2.1 (`1.4(D + F)`, `1.4D`, `1.2(D + F) + 1.6Lr`,
+  `1.2D + 1.6Lr`) and the service ones of the empty tank; the example
+  `concrete_tank_2cells` gained them. Shear is not checked yet.
+
 - **Wood-Armer design moments of shells.** Display → Shell Contours has a
   **Design** group: `M1*` and `M2*` of the +3 and -3 faces, the moments per
   unit length the bars along the element's local 1 and 2 axes must resist

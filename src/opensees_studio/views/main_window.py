@@ -1029,9 +1029,8 @@ class MainWindow(QMainWindow):
         m_calculators = m_design.addMenu("Connection Calc&ulators")
         m_calculators.addActions([self.action("design.base_plate"), self.action("design.bolted")])
         m_design.addSeparator()
-        m_design.addAction(self.action("design.concrete_check"))
-        m_design.addAction(self.action("design.footings"))
-        m_design.addAction(self.action("design.footing_pressures"))
+        concrete = ("concrete_check", "concrete_tank", "footings", "footing_pressures")
+        m_design.addActions([self.action(f"design.{name}") for name in concrete])
         for menu, topic_id in (
             (m_connections, "design.joint_connections"),
             (m_calculators, "design.base_plate"),

@@ -2,7 +2,7 @@
 title: Define → Create Concrete Tank
 group: Define
 summary: A rectangular reinforced concrete tank on the ground, one cell or several, as shells on a spring bed with the liquid of each cell.
-see_also: define.elevated_tank, assign.area_springs, define.joint_patterns, define.load_combinations, options.ribbon
+see_also: design.concrete_tank, define.elevated_tank, assign.area_springs, define.joint_patterns, define.load_combinations, options.ribbon
 order: 954
 ---
 
@@ -54,10 +54,14 @@ The cases, all at service level:
 - **LIVE ROOF** — the roof live load.
 
 # Combinations
-`D + F (service)` with every cell full and `D + F + Lr (service)`: the service
-combinations the cracking checks use. The factored combinations and the
-environmental durability factor `Sd` of ACI 350-20 come with the design of the
-walls and slabs.
+Those of ACI 350-20 9.2.1, with the tank full and empty (9.2.1(e)):
+`1.4(D + F)` and `1.4D` (Eq. 9-1) and, when the roof has a live load,
+`1.2(D + F) + 1.6Lr` and `1.2D + 1.6Lr` (Eq. 9-3 with no L and no W). Each has
+its service combination, all factors 1 (`D + F (service)`, `D (service)`,
+`D + F + Lr (service)`, `D + Lr (service)`): **Design → Concrete Tank
+Reinforcement** sizes the bars for cracking with them (the durability factor
+`Sd` of 9.2.6, through the equivalent procedure of R9.2.6) and for strength
+with the factored ones.
 
 Not generated yet: the soil against the walls, ground water and flotation, the
 alternate filling of the cells, and the earthquake of ACI 350.3.

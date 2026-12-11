@@ -82,8 +82,22 @@ def test_the_plan_has_one_water_case_per_cell_and_service_combinations() -> None
     plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(roof_dead=1.5))
     model = plan.model
     assert [c.name for c in model.cases] == ["DEAD", "WATER C1", "WATER C2", "LIVE ROOF"]
-    assert [c.name for c in model.combinations] == ["D + F (service)", "D + F + Lr (service)"]
-    assert len(model.combinations[0].terms) == 3
+    assert [c.name for c in model.combinations] == [
+        "D + F (service)",
+        "D (service)",
+        "1.4(D + F)",
+        "1.4D",
+        "D + F + Lr (service)",
+        "D + Lr (service)",
+        "1.2(D + F) + 1.6Lr",
+        "1.2D + 1.6Lr",
+    ]
+    factors = {c.name: sorted(t.factor for t in c.terms) for c in model.combinations}
+    assert factors["D + F (service)"] == [1.0, 1.0, 1.0]
+    assert factors["1.4(D + F)"] == [1.4, 1.4, 1.4]
+    assert factors["1.4D"] == [1.4]
+    assert factors["1.2(D + F) + 1.6Lr"] == [1.2, 1.2, 1.2, 1.6]
+    assert factors["1.2D + 1.6Lr"] == [1.2, 1.6]
     assert model.workspace == "tank"
     assert len(model.area_springs) == len(plan.tank.bottom)
     assert model.area_springs[0].stiffness == pytest.approx(20e6)
@@ -108,7 +122,8 @@ def test_an_open_tank_has_no_roof_and_no_roof_live_load() -> None:
     )
     assert not plan.tank.members["roof"]
     assert [c.name for c in plan.model.cases] == ["DEAD", "WATER"]
-    assert [c.name for c in plan.model.combinations] == ["D + F (service)"]
+    names = [c.name for c in plan.model.combinations]
+    assert names == ["D + F (service)", "D (service)", "1.4(D + F)", "1.4D"]
 
 
 @pytest.mark.parametrize(

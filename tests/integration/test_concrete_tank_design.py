@@ -1,0 +1,53 @@
+"""Design → Concrete Tank Reinforcement (ACI 350-20) over a solved tank."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+
+pytest.importorskip("openseespy.opensees")
+
+from opensees_studio.core import Project
+from opensees_studio.core.design.aci350 import SectionData, durability_steel
+from opensees_studio.core.design.wood_armer import orthogonal_demand, wood_armer
+from opensees_studio.core.tanks.concrete import ConcreteTankSpec, plan_concrete_tank
+from opensees_studio.services.combination import combine_results
+from opensees_studio.services.concrete_tank_design import TankDesignSettings, tank_reinforcement
+from opensees_studio.services.opensees_runner import OpenSeesRunner
+
+
+def test_the_walls_and_slabs_of_a_solved_tank_get_their_steel() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(length=12.0, width=8.0, cells_x=2, mesh_size=1.0)
+    plan_concrete_tank(project, spec).model.apply(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    settings = TankDesignSettings(joint_spacing=12.0)
+    report = tank_reinforcement(project, results, settings)
+
+    rows = {(r.section, r.face, r.direction): r.worst for r in report.rows}
+    assert {s for s, _f, _d in rows} == {
+        "Walls 300 mm",
+        "Partition walls 250 mm",
+        "Bottom slab 350 mm",
+        "Roof slab 200 mm",
+    }
+    assert {f for s, f, _d in rows if s == "Walls 300 mm"} == {"inner", "outer"}
+    assert {f for s, f, _d in rows if s == "Partition walls 250 mm"} == {"+X face", "-X face"}
+    # The water bends the walls: the vertical bars are sized by the cracking
+    # limit of a service combination (fy / fs,max exceeds 1.4 / 0.9).
+    worst = rows[("Walls 300 mm", "outer", "vertical")]
+    assert worst.governs == "durability"
+    assert worst.combination.endswith("(service)")
+    # The same number by hand from that element's resultants.
+    combo = next(c for c in project.combinations if c.name == worst.combination)
+    row = combine_results(project, combo.id, results).max.element_stresses[worst.element_id][-1]
+    moment = wood_armer(row).minus.along_2  # the -3 face is the outer one, local 2 vertical
+    tension = orthogonal_demand(row[0], row[1], row[2]).along_2 / 2.0
+    section = SectionData(thickness=0.3, fc=28e6, fy=420e6, two_way=False)
+    assert worst.required == pytest.approx(durability_steel(section, moment, tension))
+    # 12 m between movement joints (39 ft): maximum restraint (1 %, half per
+    # face) for the horizontal bars of the first 6 ft of the walls.
+    horizontal = rows[("Walls 300 mm", "inner", "horizontal")]
+    assert horizontal.required >= 0.01 * 0.3 / 2 - 1e-12
+    assert any("15.7.2" in note for note in report.notes)
+    assert report.failing and np.isfinite(report.max_ratio)
