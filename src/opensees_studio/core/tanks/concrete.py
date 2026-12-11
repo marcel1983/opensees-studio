@@ -587,8 +587,6 @@ def plan_concrete_tank(
         )
     spec.check()
     loads = loads or ConcreteTankLoads()
-    if loads.seismic is not None and not isinstance(spec, ConcreteTankSpec):
-        raise ConcreteTankError("The earthquake of a circular tank is not available yet.")
     if loads.concrete_unit_weight < 0.0 or loads.water_unit_weight <= 0.0:
         raise ConcreteTankError("The unit weights must be positive.")
     if loads.flotation_safety_factor <= 0.0:
@@ -747,14 +745,20 @@ def plan_concrete_tank(
 
     if soil_bases:
         _add_ground_loads(spec, loads, units, tank, scratch, model, by_base, summary)
-    if loads.seismic is not None and isinstance(spec, ConcreteTankSpec):
-        from opensees_studio.core.tanks.concrete_seismic import plan_tank_seismic
+    if loads.seismic is not None:
+        from opensees_studio.core.tanks.concrete_seismic import (
+            plan_circular_seismic,
+            plan_tank_seismic,
+        )
 
         by_group_thickness = {
             e: thickness[key] for key, members in tank.members.items() for e in members
         }
-        summary.seismic = plan_tank_seismic(
-            spec,
+        plan_seismic = (
+            plan_tank_seismic if isinstance(spec, ConcreteTankSpec) else plan_circular_seismic
+        )
+        summary.seismic = plan_seismic(
+            spec,  # type: ignore[arg-type]
             loads,
             loads.seismic,
             units,

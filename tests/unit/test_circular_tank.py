@@ -85,3 +85,22 @@ def test_the_plan_of_a_buried_circular_tank() -> None:
 def test_the_circular_spec_is_checked(spec: CircularTankSpec) -> None:
     with pytest.raises(ConcreteTankError):
         plan_concrete_tank(Project(ndm=3, ndf=6), spec)
+
+
+def test_the_earthquake_of_a_circular_tank_is_planned() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import SEISMIC_CASES, ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    loads = ConcreteTankLoads(seismic=ConcreteTankSeismic(structure="unanchored"))
+    plan = plan_concrete_tank(project, CircularTankSpec(mesh_size=1.0), loads=loads)
+    model = plan.model
+    assert [c.name for c in model.cases][-4:] == list(SEISMIC_CASES)
+    assert not any(any(n.restraint) for n in model.nodes)
+    seismic = plan.summary.seismic
+    assert seismic is not None and (seismic.ri, seismic.rc) == (1.5, 1.0)
+    # An unanchored base: Ti is not computed, the walls are taken as rigid.
+    assert seismic.forces["X"].ti == 0.0 and seismic.forces["X"].ci == 1.0
+    combos = {c.name: c for c in model.combinations}
+    assert combos["EQ X"].combination_type == "SRSS" and "1.2(D + F) + 1.0EY" in combos
+    model.apply(project)
+    project.validate_references()

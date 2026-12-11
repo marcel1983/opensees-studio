@@ -202,6 +202,13 @@ class RectangularTankForces:
     moment_ibp: float
     vertical_acceleration: float
     """üv, in g."""
+    ti: float = 0.0
+    """Ti of the walls with the liquid, s; 0 when the walls are taken as rigid."""
+
+
+#: The forces of a tank of either shape (a circular tank's ``wall_weight`` and
+#: ``pw`` are those of the whole wall).
+TankForces = RectangularTankForces
 
 
 def rectangular_tank_forces(tank: RectangularTankSeismic) -> RectangularTankForces:
@@ -265,6 +272,7 @@ __all__ = [
     "G",
     "RectangularTankForces",
     "RectangularTankSeismic",
+    "TankForces",
     "convective_coefficient",
     "convective_height_ebp",
     "convective_height_ibp",

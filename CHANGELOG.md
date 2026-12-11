@@ -17,7 +17,13 @@ refused instead of silently downgraded).
   shells' F11 is the ring tension, and the bottom and roof slabs as an O-grid.
   The liquid, soil, ground water, combinations and flotation check are those
   of the rectangular tank, and Design → Concrete Tank Reinforcement labels the
-  circular wall's faces inner and outer. Its ACI 350.3 earthquake comes next.
+  circular wall's faces inner and outer.
+- **Earthquake of circular concrete tanks (ACI 350.3-20 9.3).** The
+  Earthquake page now works for a circular tank too: Wi, Wc, the heights, Tc,
+  and with a fixed or hinged base the wall's period Ti (9.3.4) with Ci from the
+  spectrum; the impulsive and convective pressures as `cos θ` around the wall
+  (R5.3.3), each totalling Pi and Pc. The text's `1.034` in Cw of 9.3.4 is
+  taken as `0.1034`, which matches Fig. 9.3.4a.
 - **Earthquake of concrete tanks (ACI 350.3-20, phase T4).** The Concrete
   Tank wizard has a new last page, Earthquake: SDS, SD1, TL, risk category,
   the base of the walls (Ri of Table 4.1.1b) and b. It adds the cases EQ X/Y

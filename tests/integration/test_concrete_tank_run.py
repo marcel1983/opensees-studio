@@ -121,3 +121,42 @@ def test_a_circular_tank_rings_the_water_with_hoop_tension() -> None:
         hoop = np.asarray(results.element_stresses[element_id])[-1][0]
         # Membrane theory: N = gamma_w (HL - z) R, within the polygon's error.
         assert hoop == pytest.approx(9810.0 * (7.5 - z) * 5.0, rel=0.02)
+
+
+def test_the_earthquake_of_a_circular_tank() -> None:
+    from opensees_studio.core.tanks.circular import CircularTankSpec
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    spec = CircularTankSpec(diameter=12.0, mesh_size=1.0)
+    loads = ConcreteTankLoads(roof_dead=1.0, seismic=ConcreteTankSeismic(sds=0.9, sd1=0.5))
+    plan = plan_concrete_tank(project, spec, loads=loads)
+    plan.model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+    f = plan.summary.seismic.forces["X"]  # type: ignore[union-attr]
+    k = f.ci * 1.25 / 2.25
+    coords = {n.id: np.asarray(n.coords) for n in project.nodes}
+
+    def area(group: str) -> float:
+        total = 0.0
+        for e in plan.tank.members[group]:
+            x1, x2, x3, x4 = (
+                coords[i] for i in next(x for x in project.elements if x.id == e).nodes
+            )
+            total += 0.5 * float(np.linalg.norm(np.cross(x3 - x1, x4 - x2)))
+        return total
+
+    def base(name: str) -> np.ndarray:
+        results = OpenSeesRunner(project).run(cases[name])
+        return sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+
+    walls = area("walls") * 0.30 * 24.0 * f.epsilon * k
+    roof = area("roof") * (0.20 * 24.0 + 1.0) * k
+    # The cos(theta) pressure on the polygon of shells gives Pi within its error.
+    shear = -base("EQ X IMPULSIVE") * 1e-3
+    assert shear[0] == pytest.approx(f.pi + walls + roof, rel=0.01)
+    assert shear[1] == pytest.approx(0.0, abs=1e-6 * shear[0])
+    convective = -base("EQ Y CONVECTIVE") * 1e-3
+    assert convective[1] == pytest.approx(f.pc, rel=0.01)
+    assert convective[0] == pytest.approx(0.0, abs=1e-6 * convective[1])
