@@ -11,6 +11,7 @@ from opensees_studio.core.tanks.concrete import (
     ConcreteTankSpec,
     build_concrete_tank,
     concrete_modulus_mpa,
+    fill_patterns,
     ground_pressures,
     plan_concrete_tank,
 )
@@ -92,8 +93,17 @@ def test_the_plan_has_one_water_case_per_cell_and_service_combinations() -> None
         "D + Lr (service)",
         "1.2(D + F) + 1.6Lr",
         "1.2D + 1.6Lr",
+        "D + F[C1] (service)",
+        "1.4(D + F[C1])",
+        "D + F[C1] + Lr (service)",
+        "1.2(D + F[C1]) + 1.6Lr",
+        "D + F[C2] (service)",
+        "1.4(D + F[C2])",
+        "D + F[C2] + Lr (service)",
+        "1.2(D + F[C2]) + 1.6Lr",
     ]
     factors = {c.name: sorted(t.factor for t in c.terms) for c in model.combinations}
+    assert factors["1.4(D + F[C2])"] == [1.4, 1.4]
     assert factors["D + F (service)"] == [1.0, 1.0, 1.0]
     assert factors["1.4(D + F)"] == [1.4, 1.4, 1.4]
     assert factors["1.4D"] == [1.4]
@@ -201,3 +211,20 @@ def test_the_ground_must_fit_the_walls(backfill: float, water: float) -> None:
     spec = ConcreteTankSpec(backfill_height=backfill, groundwater_height=water)
     with pytest.raises(ConcreteTankError):
         spec.check()
+
+
+def test_partial_fillings_of_the_cells() -> None:
+    assert fill_patterns(ConcreteTankSpec()) == []
+    assert [label for label, _ in fill_patterns(ConcreteTankSpec(cells_x=3))] == [
+        "C1",
+        "C2",
+        "C3",
+        "C2+C3",
+        "C1+C3",
+        "C1+C2",
+    ]
+    two_by_two = dict(fill_patterns(ConcreteTankSpec(cells_x=2, cells_y=2)))
+    assert two_by_two["C1+C4"] == [0, 3] and two_by_two["C2+C3"] == [1, 2]
+    assert len(two_by_two) == 10
+    big = fill_patterns(ConcreteTankSpec(length=40.0, width=40.0, cells_x=4, cells_y=4))
+    assert len(big) == 2

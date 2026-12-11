@@ -19313,6 +19313,142 @@
           "factor": 1.6
         }
       ]
+    },
+    {
+      "id": 9,
+      "name": "D + F[C1] (service)",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 2,
+          "factor": 1.0
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "name": "1.4(D + F[C1])",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.4
+        },
+        {
+          "ref_id": 2,
+          "factor": 1.4
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "name": "D + F[C1] + Lr (service)",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 2,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 4,
+          "factor": 1.0
+        }
+      ]
+    },
+    {
+      "id": 12,
+      "name": "1.2(D + F[C1]) + 1.6Lr",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.2
+        },
+        {
+          "ref_id": 2,
+          "factor": 1.2
+        },
+        {
+          "ref_id": 4,
+          "factor": 1.6
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "name": "D + F[C2] (service)",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 3,
+          "factor": 1.0
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "name": "1.4(D + F[C2])",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.4
+        },
+        {
+          "ref_id": 3,
+          "factor": 1.4
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "name": "D + F[C2] + Lr (service)",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 3,
+          "factor": 1.0
+        },
+        {
+          "ref_id": 4,
+          "factor": 1.0
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "name": "1.2(D + F[C2]) + 1.6Lr",
+      "combination_type": "LinearAdd",
+      "terms": [
+        {
+          "ref_id": 1,
+          "factor": 1.2
+        },
+        {
+          "ref_id": 3,
+          "factor": 1.2
+        },
+        {
+          "ref_id": 4,
+          "factor": 1.6
+        }
+      ]
     }
   ],
   "groups": [

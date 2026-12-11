@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Partial filling of concrete tanks (ACI 350-20, phase T3).** A concrete
+  tank of several cells gets combinations for each cell full alone, each cell
+  empty alone and the two checkerboards (`D + F[C1] (service)`,
+  `1.4(D + F[C1])`, and the `Lr` and `H` ones), so the partitions are designed
+  for a full cell next to an empty one. The example `concrete_tank_2cells`
+  gained them.
+
 - **Buried concrete tanks (ACI 350-20, phase T2).** Define → Create Concrete
   Tank takes a backfill height and a ground water level: new cases SOIL (the
   at-rest pressure `K0 (σ'v + q)` on the outer walls) and GROUND WATER (the
