@@ -69,6 +69,10 @@ def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped
         0.6,
     )
     assert "Flotation" in wizard._loads_summary.text()
+    assert wizard._flotation.isEnabled()
+    wizard._flotation.setValue(5.0)
+    assert wizard.loads().flotation_safety_factor == 5.0
+    assert "floats" in wizard._loads_summary.text()
     wizard.close()
 
 

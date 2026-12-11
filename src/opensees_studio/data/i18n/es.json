@@ -3693,5 +3693,9 @@
  "Combinations of ACI 350-20 9.2.1, tank full and empty, with their service ones: Design → Concrete Tank Reinforcement.": "Combinaciones de ACI 350-20 9.2.1, tanque lleno y vacío, con sus combinaciones de servicio: Diseño → Armado de Tanque de Concreto.",
  "Flotation, tank empty: weight {weight} kN, uplift {uplift} kN, ratio <b>{ratio}</b>.": "Flotación, tanque vacío: peso {weight} kN, subpresión {uplift} kN, relación <b>{ratio}</b>.",
  "The concrete, the liquid, the ground, the backfill and the roof.": "El concreto, el líquido, el terreno, el relleno y la cubierta.",
- "Lateral earth pressure coefficient. At rest (K0 = 1 - sin φ' for a normally consolidated soil) since the walls of a tank do not yield; take it from the geotechnical report.": "Coeficiente de presión lateral del suelo. En reposo (K0 = 1 - sen φ' para un suelo normalmente consolidado), porque los muros de un tanque no ceden; tomalo del estudio geotécnico."
+ "Lateral earth pressure coefficient. At rest (K0 = 1 - sin φ' for a normally consolidated soil) since the walls of a tank do not yield; take it from the geotechnical report.": "Coeficiente de presión lateral del suelo. En reposo (K0 = 1 - sen φ' para un suelo normalmente consolidado), porque los muros de un tanque no ceden; tomalo del estudio geotécnico.",
+ "Least weight of the empty tank over the ground water uplift. ACI 350-20 gives no factor; 1.25 is a usual one in practice.": "Mínima relación entre el peso del tanque vacío y la subpresión del nivel freático. ACI 350-20 no da un factor; 1.25 es un valor usual en la práctica.",
+ "Flotation safety factor": "Factor de seguridad contra flotación",
+ "<b>Below the flotation safety factor {factor}</b>: the empty tank floats.": "<b>Por debajo del factor de seguridad contra flotación {factor}</b>: el tanque vacío flota.",
+ "At least the flotation safety factor {factor}.": "Cumple el factor de seguridad contra flotación {factor}."
 }

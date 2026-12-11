@@ -97,7 +97,11 @@ tank when they apply.
 # Flotation
 With ground water, the last page gives the weight of the empty tank (the
 concrete and the roof dead load) against the uplift on its outer plan, and
-their ratio. ACI 350-20 asks only that a slab resist the uplift or be
-relieved (21.6.1); it gives no factor of safety against flotation.
+their ratio, against the **Flotation safety factor** of the Materials and
+loads page (1.25 by default). ACI 350-20 asks only that a slab resist the
+uplift or be relieved (21.6.1) and gives no factor against flotation: 1.25 is a
+usual value in practice, not one of the code. When the ratio is lower, the page
+says the empty tank floats: make the slabs heavier, extend the bottom slab
+beyond the walls to carry soil, or relieve the uplift.
 
 Not generated yet: the earthquake of ACI 350.3.

@@ -25,7 +25,8 @@ refused instead of silently downgraded).
   a joint pattern of the pressure at every joint, the combinations of 9.2.1
   with H (Eqs. 9-2, 9-6, 9-7, and `0.6H` with the tank full per 9.2.1(d)) with
   their service ones, and the ratio of the empty tank's weight to the uplift on
-  the wizard's last page. The wizard's summary no longer says that only
+  the wizard's last page, checked against an editable flotation safety factor
+  (1.25 by default; ACI 350-20 gives none, so it is a value of practice). The wizard's summary no longer says that only
   service combinations are generated.
 
 - **Concrete Tank Reinforcement (ACI 350-20).** Design → Concrete Tank
