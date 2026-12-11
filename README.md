@@ -287,7 +287,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   partitions and slabs as shells on a spring bed, the hydrostatic pressure of
   each cell, the backfill and ground water of a buried tank (at-rest earth
   pressure, water pressure, uplift and the flotation ratio) and the
-  combinations of ACI 350-20 9.2.1 with their service ones;
+  combinations of ACI 350-20 9.2.1 with their service ones, also with some
+  cells full and the others empty;
   Design → Concrete Tank Reinforcement sizes the steel of each face of every
   wall and slab (Wood-Armer moments, strength, the durability of 9.2.6 with
   `fs,max` of 10.6.4, and the shrinkage minimum of Table 12.13.2.1).

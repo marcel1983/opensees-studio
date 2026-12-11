@@ -50,7 +50,11 @@ slab; the combinations with H (Eqs. 9-2, 9-6 and 9-7 with no L, W or E, and
 to the uplift (:attr:`ConcreteTankSummary.flotation_ratio`). The soil's weight
 on the roof or on slab projections is not modelled.
 
-Not generated: the alternate filling of the cells (T3), the earthquake of ACI 350.3 (T4), haunches,
+With several cells, each partial filling of :func:`fill_patterns` (phase T3)
+gets its own combinations: ``D + F[C1] (service)``, ``1.4(D + F[C1])``, and the
+``Lr`` and ``H`` ones of a partly full tank.
+
+Not generated: the earthquake of ACI 350.3 (T4), haunches,
 interior columns, openings, and the eccentricity of walls of different
 thickness (the model is on the centre lines).
 
@@ -716,6 +720,22 @@ def plan_concrete_tank(
             combine("1.2(D + F) + 1.6H + 0.5Lr", 1.2, [(1.2, full), (1.6, h), (0.5, lr)])
             combine("1.2(D + F) + 0.6H + 0.5Lr", 1.2, [(1.2, full), (0.6, h), (0.5, lr)])
             combine("1.2D + 1.6H + 0.5Lr", 1.2, [(1.6, h), (0.5, lr)])
+    # Phase T3: some cells full and the others empty (the partitions bend).
+    for label, cells in fill_patterns(spec):
+        some = [water_bases[c] for c in cells]
+        f = f"F[{label}]"
+        combine(f"D + {f} (service)", 1.0, [(1.0, some)])
+        combine(f"1.4(D + {f})", 1.4, [(1.4, some)])
+        if "LIVE ROOF" in by_base:
+            lr = ["LIVE ROOF"]
+            combine(f"D + {f} + Lr (service)", 1.0, [(1.0, some), (1.0, lr)])
+            combine(f"1.2(D + {f}) + 1.6Lr", 1.2, [(1.2, some), (1.6, lr)])
+        if soil_bases:
+            h = soil_bases
+            combine(f"D + {f} + H (service)", 1.0, [(1.0, some), (1.0, h)])
+            combine(f"1.2(D + {f}) + 1.6H", 1.2, [(1.2, some), (1.6, h)])
+            combine(f"1.2(D + {f}) + 0.6H", 1.2, [(1.2, some), (0.6, h)])
+            combine(f"0.9D + 1.2{f} + 1.6H", 0.9, [(1.2, some), (1.6, h)])
 
     model.notes.append(
         f"Concrete tank {format_number(spec.length)} x {format_number(spec.width)} x "
@@ -728,7 +748,7 @@ def plan_concrete_tank(
     model.notes.append(
         "Combinations of ACI 350-20 9.2.1 (tank full and empty) and their service ones for "
         "the durability of 9.2.6: Design → Concrete Tank Reinforcement. Not generated: "
-        "alternate filling of the cells, the ACI 350.3 earthquake."
+        "the ACI 350.3 earthquake."
     )
     if summary.uplift > 0.0:
         model.notes.append(
@@ -737,6 +757,43 @@ def plan_concrete_tank(
             f"{format_number(summary.flotation_ratio)}."
         )
     return plan
+
+
+#: Above this many cells only the two checkerboards are generated, not one per cell.
+MAX_CELLS_ONE_BY_ONE = 12
+
+
+def fill_patterns(spec: ConcreteTankSpec) -> list[tuple[str, list[int]]]:
+    """``(label, full cells)`` of the partial fillings of a tank of several cells.
+
+    Each cell full alone, each cell empty alone (the others full), and the two
+    checkerboards; never every cell full or every cell empty (those are the
+    plain combinations), and no filling twice. Cells count from 0, labelled
+    ``C1`` … as their cases. Up to :data:`MAX_CELLS_ONE_BY_ONE` cells; above it,
+    the checkerboards only.
+    """
+    n = spec.cells
+    if n < 2:
+        return []
+    every = set(range(n))
+    candidates: list[set[int]] = []
+    if n <= MAX_CELLS_ONE_BY_ONE:
+        candidates += [{c} for c in range(n)]
+        candidates += [every - {c} for c in range(n)]
+    for parity in (0, 1):
+        candidates.append(
+            {c for c in range(n) if (c % spec.cells_x + c // spec.cells_x) % 2 == parity}
+        )
+    out: list[tuple[str, list[int]]] = []
+    seen: set[frozenset[int]] = set()
+    for cells in candidates:
+        key = frozenset(cells)
+        if not cells or key == every or key in seen:
+            continue
+        seen.add(key)
+        ordered = sorted(cells)
+        out.append(("+".join(f"C{c + 1}" for c in ordered), ordered))
+    return out
 
 
 def ground_pressures(
@@ -844,6 +901,7 @@ __all__ = [
     "ConcreteTankSummary",
     "build_concrete_tank",
     "concrete_modulus_mpa",
+    "fill_patterns",
     "ground_pressures",
     "plan_concrete_tank",
     "tank_outline",

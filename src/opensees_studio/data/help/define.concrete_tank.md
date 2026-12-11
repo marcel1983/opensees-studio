@@ -87,11 +87,17 @@ liquid), `0.9D + 1.2F + 1.6H` and `0.9D + 1.6H` (Eqs. 9-6 and 9-7 with no W
 and no E), with `+ 0.5Lr` when the roof has a live load, and the service ones
 `D + F + H (service)` and `D + H (service)`.
 
+With several cells, the partial fillings too, since a full cell next to an
+empty one bends the partition between them: each cell full alone, each cell
+empty alone (the others full) and the two checkerboards (above 12 cells, the
+checkerboards only). Each gets `D + F[C1] (service)` and `1.4(D + F[C1])`
+(the cells full in brackets), with the `Lr` and `H` combinations of a full
+tank when they apply.
+
 # Flotation
 With ground water, the last page gives the weight of the empty tank (the
 concrete and the roof dead load) against the uplift on its outer plan, and
 their ratio. ACI 350-20 asks only that a slab resist the uplift or be
 relieved (21.6.1); it gives no factor of safety against flotation.
 
-Not generated yet: the alternate filling of the cells and the earthquake of
-ACI 350.3.
+Not generated yet: the earthquake of ACI 350.3.
