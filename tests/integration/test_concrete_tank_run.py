@@ -61,3 +61,29 @@ def test_soil_balances_itself_and_the_ground_water_lifts_the_slab() -> None:
     # (between the walls' centre lines) goes into the springs, downwards.
     uplift = 9810.0 * (1.5 + 0.175) * 8.0 * 6.0
     assert base("GROUND WATER") == pytest.approx([0.0, 0.0, -uplift], rel=1e-6, abs=1e-3)
+
+
+def test_the_earthquake_cases_carry_the_aci_350_3_forces() -> None:
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(length=12.0, width=8.0, cells_x=2, mesh_size=1.0)
+    loads = ConcreteTankLoads(roof_dead=1.0, seismic=ConcreteTankSeismic(sds=0.9, sd1=0.5))
+    plan = plan_concrete_tank(project, spec, loads=loads)
+    plan.model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+    f = plan.summary.seismic.forces["X"]  # type: ignore[union-attr]
+    k = f.ci * 1.25 / 2.25
+
+    def base(name: str) -> np.ndarray:
+        results = OpenSeesRunner(project).run(cases[name])
+        return sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+
+    walls = (2 * (12.0 + 8.0) * 4.0 * 0.30 + 8.0 * 4.0 * 0.25) * 24.0 * f.epsilon * k
+    roof = 12.0 * 8.0 * (0.20 * 24.0 + 1.0) * k
+    impulsive = 2 * f.pi + walls + roof
+    # The springs under the slab take the base shear (reactions oppose the load).
+    assert -base("EQ X IMPULSIVE")[0] * 1e-3 == pytest.approx(impulsive, rel=1e-6)
+    assert -base("EQ X CONVECTIVE")[0] * 1e-3 == pytest.approx(2 * f.pc, rel=1e-6)
+    assert base("EQ X CONVECTIVE")[1] == pytest.approx(0.0, abs=1e-3)

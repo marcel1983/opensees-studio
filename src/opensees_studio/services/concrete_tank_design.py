@@ -8,7 +8,7 @@ of a tank built with Define → Create Concrete Tank, or any other), each face
   (:func:`opensees_studio.core.design.wood_armer.wood_armer`) and half the
   membrane tension of the Nielsen rule
   (:func:`~opensees_studio.core.design.wood_armer.orthogonal_demand`);
-* a combination whose terms all have factor 1 is a service one (the
+* a plain sum (LinearAdd) whose terms all have factor 1 is a service one (the
   durability of R9.2.6, :func:`~opensees_studio.core.design.aci350.durability_steel`);
   any other a factored one (strength, ``φ = 0.90``,
   :func:`~opensees_studio.core.design.aci350.strength_steel`);
@@ -215,7 +215,10 @@ def _load_sets(
         except ValueError as exc:
             notes.append(f"Combination '{combo.name}' skipped: {exc}")
             continue
-        service = all(abs(t.factor - 1.0) < 1e-12 for t in combo.terms)
+        # A peak (SRSS, absolute sum) is never a service state (9.2.7: Sd = 1 for E).
+        service = combo.combination_type == "LinearAdd" and all(
+            abs(t.factor - 1.0) < 1e-12 for t in combo.terms
+        )
         bounds = [combined.max] if combined.single_valued else [combined.max, combined.min]
         for bound in bounds:
             sets.append((combo.name, service, dict(bound.element_stresses or {})))

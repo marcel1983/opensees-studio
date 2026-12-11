@@ -46,6 +46,8 @@ offsets, and there are no haunches, openings or interior columns.
   model stays linear and the combinations add up; check the reactions for
   uplift. Two joints of the slab are held horizontally, the least that keeps the
   tank from sliding and turning: the liquid and the weight give them no load.
+  With the earthquake on, those two joints are free and the slab rests on
+  horizontal springs too (X and Y), which take the base shear.
 - **Roof dead load** and **Roof live load** — per area of roof.
 
 The cases, all at service level:
@@ -104,4 +106,47 @@ usual value in practice, not one of the code. When the ratio is lower, the page
 says the empty tank floats: make the slabs heavier, extend the bottom slab
 beyond the walls to carry soil, or relieve the uplift.
 
-Not generated yet: the earthquake of ACI 350.3.
+# Earthquake
+Tick **Earthquake (ACI 350.3-20)** on the last page for the earthquake along
+X and along Y of a rectangular tank, each cell its own body of liquid (`L` and
+`B` its inside length and width, every cell full):
+
+- **SDS**, **SD1** and **TL** — the design spectrum of the site (ASCE 7-16).
+- **Risk category** — the importance factor `I` of Table 4.1.1a (I and II
+  1.0, III 1.25, IV 1.5).
+- **Structure** — the base of the walls, for `Ri` of Table 4.1.1b: anchored
+  flexible base (3.25 on grade, 3.5 buried), fixed or hinged base (2.25,
+  3.25) or unanchored (1.5, 2.25); `Rc = 1.0`. The tank is taken as buried
+  when the liquid's surface is at or below the backfill; a partly buried tank
+  takes the on-grade `Ri` (the code allows interpolating).
+- **Vertical acceleration ratio b** — at least 2/3 (4.1.4).
+- **Horizontal subgrade modulus** — the springs under the slab along X and Y;
+  0 takes the vertical one.
+
+The walls are taken as rigid: `Ci = SDS` (R9.2.4), `Ct = Ci`. The cases:
+
+- **EQ X IMPULSIVE** — on the walls across the earthquake of each cell, below
+  the liquid's surface, half the impulsive force `Pi` (4.1.1, 9.2.1) with the
+  linear distribution of R5.3.1 (joint pattern **EQ X impulsive pressure**);
+  the inertia of every wall `Ci I ε / Ri` times its weight (ε of 9.6.1) and of
+  the roof `Ci I / Ri` times its weight and roof dead load, all along +X. A
+  partition between two full cells gets the push of both.
+- **EQ X CONVECTIVE** — half the convective force `Pc` the same way (`Cc` of
+  9.4.2 with the sloshing period `Tc` of 9.2.4).
+- **EQ Y IMPULSIVE** and **EQ Y CONVECTIVE** — the same along Y.
+
+The combinations: **EQ V**, the vertical acceleration `üv = Ct I b / Ri`, at
+least `0.2 SDS` (4.1.4), times the liquid of every cell; **EQ X** and
+**EQ Y**, the square root of the sum of the squares of the impulsive, the
+convective and EQ V (5.3.2), a ± bound; and the strength combinations of
+9.2.1 with E: `1.2(D + F) + 1.0EX` (Eq. 9-5 with no L and no S) and
+`0.9D + 1.2F + 1.0EX` (Eq. 9-7), with `+ 1.6H` (and `+ 0.6H`) when there is
+soil. 9.2.7 takes `Sd = 1` with E, so they have no service combination.
+
+The last page shows, per direction and for one cell, `Ci`, `Tc`, `Cc`, `Pi`,
+`Pc` and the base shear of the cell's liquid and walls.
+
+Not included: the dynamic earth and ground water pressure (Chapter 8), the
+sloshing wave height and freeboard (Chapter 7), the flexibility of the walls
+(`Ti` of 9.2.4) and the earthquake of the empty tank's own weight as a separate
+case (it is in the full one).
