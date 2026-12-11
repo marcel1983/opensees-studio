@@ -51,8 +51,7 @@ the volume and the weights on the last page are those of the circle.
 The liquid, the soil, the ground water, the combinations and the flotation
 check are the same as for a rectangular tank. Without the earthquake the
 centre of the bottom slab is held in X and Y and the joint at `+R` on the X axis
-in Y. The earthquake of a circular tank (ACI 350.3-20 9.3) is not available
-yet: its tick is greyed out.
+in Y. Its earthquake is described below.
 
 # Materials and loads
 - **f'c** — gives the plate modulus `Ec = 4700 √f'c` MPa (ACI 318-19
@@ -126,7 +125,7 @@ beyond the walls to carry soil, or relieve the uplift.
 
 # Earthquake
 Tick **Earthquake (ACI 350.3-20)** on the last page for the earthquake along
-X and along Y of a rectangular tank, each cell its own body of liquid (`L` and
+X and along Y of the tank; for a rectangular tank, each cell its own body of liquid (`L` and
 `B` its inside length and width, every cell full):
 
 - **SDS**, **SD1** and **TL** — the design spectrum of the site (ASCE 7-16).
@@ -163,6 +162,21 @@ soil. 9.2.7 takes `Sd = 1` with E, so they have no service combination.
 
 The last page shows, per direction and for one cell, `Ci`, `Tc`, `Cc`, `Pi`,
 `Pc` and the base shear of the cell's liquid and walls.
+
+For a **circular tank** the forces are those of 9.3 with `D` the inside
+diameter: `Wi`, `Wc`, the heights and `Tc` of 9.3.1 to 9.3.4, `ε` of 9.6.2 and
+`Ct = SDS` (9.4.3). With a fixed or hinged base the period of the wall with
+the liquid `Ti` comes from 9.3.4 (`Ec` from f'c, the wall thickness and
+`Cw`), and `Ci` from the spectrum at `Ti` (9.4.1); the last page shows it. With
+another base, or `D/HL` at most 0.667, `Ci = SDS` (rigid walls). The text of
+9.3.4 prints `1.034 (HL/D)²` in `Cw`; the program takes `0.1034`, which gives
+the curve of Fig. 9.3.4a on the same page. On the wall below the liquid's
+surface the impulsive and the convective pressure are `(2 Piy / π r) cos θ`
+(R5.3.3, `θ` from the earthquake's direction): out on the leading half, in on
+the trailing one, so the wall takes all of `Pi` and of `Pc`, half on each half
+(5.3.3; the commentary's `16 / 9π` for the convective pressure would give
+only 89 % of `Pc`). The joint patterns hold the pressure at each joint, the
+cosine included.
 
 Not included: the dynamic earth and ground water pressure (Chapter 8), the
 sloshing wave height and freeboard (Chapter 7), the flexibility of the walls

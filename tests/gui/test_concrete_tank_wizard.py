@@ -61,8 +61,10 @@ def test_a_circular_tank(qtbot) -> None:  # type: ignore[no-untyped-def]
     assert wizard._page_geometry.isComplete() and wizard._preview.line_count() > 0
     while wizard.currentPage() is not wizard._page_seismic:
         wizard.next()
-    assert not wizard._seismic.isEnabled()
     assert "shells" in wizard._loads_summary.text()
+    wizard._seismic.setChecked(True)
+    text = wizard._loads_summary.text()
+    assert "EQ X, one cell" in text and "Ti = " in text
     assert wizard._page_seismic.isComplete()
     wizard.close()
 

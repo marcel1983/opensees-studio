@@ -17,7 +17,9 @@ depth, the thicknesses, the backfill and the ground water.
 It is planned by :func:`~opensees_studio.core.tanks.concrete.plan_concrete_tank`
 like a rectangular tank: the same cases (the liquid as the pressure normal to
 the wall and down on the slab, the soil and ground water pushing in, the
-uplift), the same combinations, the same flotation check. Without an
+uplift), the same combinations, the same flotation check, and the earthquake
+of ACI 350.3-20 9.3
+(:func:`~opensees_studio.core.tanks.concrete_seismic.plan_circular_seismic`). Without an
 earthquake the slab's centre joint is held in X and Y and the joint at
 ``+R`` on the X axis in Y, the least that stops it sliding and turning.
 

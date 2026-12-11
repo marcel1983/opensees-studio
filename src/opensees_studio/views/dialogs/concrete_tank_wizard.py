@@ -366,10 +366,6 @@ class ConcreteTankWizard(ParametricWizard):
             self._flotation.setEnabled(self._groundwater.value() > 0.0)
             for field in (self._gamma_s, self._gamma_sat, self._k0, self._surcharge):
                 field.setEnabled(buried)
-            # The earthquake of a circular tank comes in phase T5b.
-            self._seismic.setEnabled(not circular)
-            if circular:
-                self._seismic.setChecked(False)
             on = self._seismic.isChecked()
             widgets: tuple[QWidget, ...] = (
                 self._sds,
@@ -494,6 +490,9 @@ class ConcreteTankWizard(ParametricWizard):
                     v=format_number(f.base_shear),
                 )
             )
+        ti = seismic.forces["X"].ti
+        if ti > 0.0:
+            lines.append(tr("Ti = {ti} s (9.3.4).").format(ti=format_number(ti)))
         lines.append(
             tr("Ri = {ri}, Rc = {rc}, vertical acceleration üv = {uv} g.").format(
                 ri=format_number(seismic.ri),

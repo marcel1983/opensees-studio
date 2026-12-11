@@ -32,6 +32,7 @@ No Qt, no OpenSees.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -50,6 +51,7 @@ from opensees_studio.core.warehouse import portable, pressure_from_kpa
 if TYPE_CHECKING:
     from opensees_studio.core.generated import GeneratedModel
     from opensees_studio.core.project import Project
+    from opensees_studio.core.tanks.circular import CircularTankSpec
     from opensees_studio.core.tanks.concrete import (
         ConcreteTank,
         ConcreteTankLoads,
@@ -234,6 +236,123 @@ def plan_tank_seismic(
     return TankSeismicSummary(forces=forces, ri=ri, rc=rc)
 
 
+def plan_circular_seismic(
+    spec: CircularTankSpec,
+    loads: ConcreteTankLoads,
+    seismic: ConcreteTankSeismic,
+    units: UnitSystem,
+    tank: ConcreteTank,
+    scratch: Project,
+    model: GeneratedModel,
+    patterns: dict[str, int],
+    thickness: dict[int, float],
+) -> TankSeismicSummary:
+    """The earthquake of a circular tank (ACI 350.3-20 9.3 and 5.3.3).
+
+    On the wall below the liquid's surface, the impulsive and the convective
+    pressure normal to it, ``(2 Piy / π r) cos θ`` (R5.3.3, ``Piy`` the R5.3.1
+    linear distribution of half the force; ``θ`` from the earthquake's
+    direction), outwards on the leading half and inwards on the trailing one,
+    so the wall takes ``Pi`` (and ``Pc``) in all, as 5.3.3 asks. The
+    convective pressure takes the same ``cos θ`` shape and total.
+    The walls' and the roof's own inertia as for a rectangular tank.
+    """
+    from opensees_studio.core.joint_patterns import JointPattern
+    from opensees_studio.core.loads import SurfaceLoad
+    from opensees_studio.core.tanks.aci350_3_circular import (
+        CircularTankSeismic,
+        circular_tank_forces,
+    )
+    from opensees_studio.core.tanks.concrete import (
+        ConcreteTankError,
+        _unique_pattern_name,
+        concrete_modulus_mpa,
+    )
+
+    metres = length_scale(units, UnitSystem.SI_M_N)
+    buried = spec.backfill_height >= spec.water_depth > 0.0
+    ri, rc = seismic.factors(buried)
+    rigid = seismic.structure != "fixed or hinged base"
+    inside = (spec.diameter - spec.wall_thickness) * metres
+    if inside <= 0.0:
+        raise ConcreteTankError("The wall leaves no room inside the tank.")
+    f = circular_tank_forces(
+        CircularTankSeismic(
+            diameter=inside,
+            liquid_depth=spec.water_depth * metres,
+            wall_height=spec.wall_height * metres,
+            wall_thickness=spec.wall_thickness * metres,
+            sds=seismic.sds,
+            sd1=seismic.sd1,
+            tl=seismic.tl,
+            importance=seismic.importance,
+            ri=ri,
+            rc=rc,
+            vertical_ratio=seismic.vertical_ratio,
+            concrete_unit_weight=loads.concrete_unit_weight,
+            liquid_unit_weight=loads.water_unit_weight,
+            ec=None if rigid else concrete_modulus_mpa(loads.fc),
+        )
+    )
+    coords = {n.id: n.coords for n in tank.nodes}
+    elements = {e.id: e for e in tank.elements}
+    walls = sorted(tank.members["walls"])
+    roof = list(tank.members["roof"])
+    depth = spec.water_depth * metres
+    r_model = spec.radius * metres
+    ox, oy, z0 = spec.origin
+    top = z0 + spec.water_depth + 1e-9
+    wet = [e for e in walls if max(coords[n][2] for n in elements[e].nodes) <= top]
+    k = f.ci * seismic.importance / ri
+    directions: tuple[tuple[Literal["X", "Y"], int], ...] = (("X", 0), ("Y", 1))
+    for direction, axis in directions:
+        centre = (ox, oy)[axis]
+        for kind, force, height, per in (
+            ("IMPULSIVE", f.pi, f.hi, impulsive_per_height),
+            ("CONVECTIVE", f.pc, f.hc, convective_per_height),
+        ):
+            values = {}
+            for nid, c in coords.items():
+                cos = (c[axis] - centre) / spec.radius
+                y = (c[2] - z0) * metres
+                p = 2.0 * per(force, depth, height, y) / (math.pi * r_model) * cos
+                if abs(p) > 0.0:
+                    values[nid] = portable(pressure_from_kpa(p, units))
+            pattern = JointPattern(
+                id=scratch.next_joint_pattern_id() + len(model.joint_patterns),
+                name=_unique_pattern_name(scratch, f"EQ {direction} {kind.lower()} pressure"),
+                values=values,
+            )
+            model.joint_patterns.append(pattern)
+            items = [
+                SurfaceLoad(
+                    element_id=e, value=1.0, direction="normal", joint_pattern_id=pattern.id
+                )
+                for e in wet
+            ]
+            if kind == "IMPULSIVE":
+                for e in walls:
+                    w = loads.concrete_unit_weight * thickness[e] * metres * f.epsilon * k
+                    items.append(
+                        SurfaceLoad(
+                            element_id=e,
+                            value=portable(pressure_from_kpa(w, units)),
+                            direction=direction,
+                        )
+                    )
+                for e in roof:
+                    w = (loads.concrete_unit_weight * thickness[e] * metres + loads.roof_dead) * k
+                    items.append(
+                        SurfaceLoad(
+                            element_id=e,
+                            value=portable(pressure_from_kpa(w, units)),
+                            direction=direction,
+                        )
+                    )
+            model.pattern_loads.append((patterns[f"EQ {direction} {kind}"], "surface_loads", items))
+    return TankSeismicSummary(forces={"X": f, "Y": f}, ri=ri, rc=rc)
+
+
 def seismic_combinations(
     model: GeneratedModel,
     first_id: int,
@@ -299,6 +418,7 @@ __all__ = [
     "SEISMIC_CASES",
     "ConcreteTankSeismic",
     "TankSeismicSummary",
+    "plan_circular_seismic",
     "plan_tank_seismic",
     "seismic_combinations",
 ]
