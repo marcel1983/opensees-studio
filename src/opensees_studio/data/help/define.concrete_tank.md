@@ -8,8 +8,8 @@ order: 954
 
 Builds a rectangular reinforced concrete tank that rests on the ground (ACI 350
 liquid-containing structures): its walls, interior partition walls, bottom slab
-and roof slab as shells, the ground under it, the liquid of every cell and the
-service combinations. Needs a 3D model with six degrees of freedom per joint.
+and roof slab as shells, the ground under it, the liquid of every cell, the
+backfill and ground water of a buried tank, and the combinations of ACI 350-20. Needs a 3D model with six degrees of freedom per joint.
 
 # Tank
 - **Length (X)** and **Width (Y)** — the plan between the centre lines of the
@@ -23,8 +23,13 @@ service combinations. Needs a 3D model with six degrees of freedom per joint.
   to an empty one bends it.
 - **Wall**, **Partition**, **Bottom slab** and **Roof slab thickness** — one
   elastic plate section each. Untick **Roof slab** for an open tank.
-- **Mesh size** — the longest side of a shell. The walls, the partitions and
-  the liquid level always fall on element edges. The moments at the corners and
+- **Backfill height** — the soil against the outer walls, from the middle of
+  the bottom slab (0 for a tank standing free on the ground).
+- **Ground water level** — the highest ground water, from the middle of the
+  bottom slab (0 for none); at or below the top of the backfill.
+- **Mesh size** — the longest side of a shell. The walls, the partitions, the
+  liquid level, the top of the backfill and the ground water level always fall
+  on element edges. The moments at the corners and
   where the walls meet the slabs depend on the mesh: compare two sizes before
   you trust them.
 
@@ -52,6 +57,19 @@ The cases, all at service level:
   **Water depth** (the depth below the liquid level at each joint), times
   `γw` (Define → Joint Patterns).
 - **LIVE ROOF** — the roof live load.
+- **SOIL** (with a backfill) — the earth pressure on the outer walls, pushing
+  in: `K0 (σ'v + q)`, with `σ'v` from the soil unit weight above the ground
+  water and the saturated one less 9.81 below it. A joint pattern, **Soil
+  pressure**, holds the pressure at each joint.
+- **GROUND WATER** (with a ground water level) — the water pressure
+  `γw (hw − z)` on the outer walls (joint pattern **Ground water pressure**)
+  and the uplift `γw (hw + t/2)` under the bottom slab.
+
+SOIL and GROUND WATER are the load H of ACI 350-20 9.2.1. The fields of the
+backfill are on the Materials and loads page: **Soil unit weight**,
+**Saturated soil unit weight**, **Earth pressure coefficient K0** (at rest:
+the walls of a tank do not yield) and **Surcharge** (on the ground around the
+tank). The soil's weight on a buried roof is not modelled.
 
 # Combinations
 Those of ACI 350-20 9.2.1, with the tank full and empty (9.2.1(e)):
@@ -63,5 +81,17 @@ Reinforcement** sizes the bars for cracking with them (the durability factor
 `Sd` of 9.2.6, through the equivalent procedure of R9.2.6) and for strength
 with the factored ones.
 
-Not generated yet: the soil against the walls, ground water and flotation, the
-alternate filling of the cells, and the earthquake of ACI 350.3.
+With soil or ground water, also `1.2(D + F) + 1.6H`, `1.2D + 1.6H` (Eq. 9-2
+with no L), `1.2(D + F) + 0.6H` (9.2.1(d): H reduces the effect of the
+liquid), `0.9D + 1.2F + 1.6H` and `0.9D + 1.6H` (Eqs. 9-6 and 9-7 with no W
+and no E), with `+ 0.5Lr` when the roof has a live load, and the service ones
+`D + F + H (service)` and `D + H (service)`.
+
+# Flotation
+With ground water, the last page gives the weight of the empty tank (the
+concrete and the roof dead load) against the uplift on its outer plan, and
+their ratio. ACI 350-20 asks only that a slab resist the uplift or be
+relieved (21.6.1); it gives no factor of safety against flotation.
+
+Not generated yet: the alternate filling of the cells and the earthquake of
+ACI 350.3.

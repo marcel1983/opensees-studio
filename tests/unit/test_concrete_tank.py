@@ -11,6 +11,7 @@ from opensees_studio.core.tanks.concrete import (
     ConcreteTankSpec,
     build_concrete_tank,
     concrete_modulus_mpa,
+    ground_pressures,
     plan_concrete_tank,
 )
 
@@ -148,3 +149,55 @@ def test_a_2d_model_is_refused() -> None:
 
 def test_concrete_modulus() -> None:
     assert concrete_modulus_mpa(25.0) == pytest.approx(23500.0)
+
+
+def test_soil_and_ground_water_pressures_by_hand() -> None:
+    spec = ConcreteTankSpec(backfill_height=3.0, groundwater_height=1.5)
+    loads = ConcreteTankLoads(at_rest_coefficient=0.5, surcharge=10.0)
+    # Above the water: K0 (γ (3 - z) + q).
+    assert ground_pressures(spec, loads, 2.0) == pytest.approx((0.5 * (18.0 + 10.0), 0.0))
+    # Below: K0 (γ 1.5 + (γsat - γw)(1.5 - z) + q) and γw (1.5 - z).
+    soil, water = ground_pressures(spec, loads, 0.0)
+    assert soil == pytest.approx(0.5 * (18.0 * 1.5 + (20.0 - 9.81) * 1.5 + 10.0))
+    assert water == pytest.approx(9.81 * 1.5)
+    assert ground_pressures(spec, loads, 3.0) == (0.0, 0.0)
+
+
+def test_a_buried_tank_gets_soil_ground_water_and_their_combinations() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(mesh_size=1.0, backfill_height=3.0, groundwater_height=1.5)
+    plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(roof_live=0.0))
+    model = plan.model
+    assert spec.mesh_z() == [0.0, 0.75, 1.5, 2.25, 3.0, 3.5, 4.0]
+    assert [c.name for c in model.cases] == ["DEAD", "WATER", "SOIL", "GROUND WATER"]
+    names = [c.name for c in model.combinations]
+    assert names[4:] == [
+        "D + F + H (service)",
+        "D + H (service)",
+        "1.2(D + F) + 1.6H",
+        "1.2(D + F) + 0.6H",
+        "1.2D + 1.6H",
+        "0.9D + 1.2F + 1.6H",
+        "0.9D + 1.6H",
+    ]
+    factors = {c.name: sorted(t.factor for t in c.terms) for c in model.combinations}
+    assert factors["0.9D + 1.2F + 1.6H"] == [0.9, 1.2, 1.6, 1.6]
+    soil = _loads(model, "SOIL")
+    walls = set(plan.tank.members["walls"])
+    assert {load.element_id for load in soil} == walls
+    water = _loads(model, "GROUND WATER")
+    up = [load for load in water if load.direction == "Z"]
+    assert len(up) == len(plan.tank.bottom)
+    assert up[0].value == pytest.approx(9810.0 * (1.5 + 0.175))
+    uplift = 9.81 * 1.675 * 12.3 * 8.3
+    assert plan.summary.uplift == pytest.approx(uplift)
+    assert plan.summary.flotation_ratio == pytest.approx(plan.summary.empty_weight / uplift)
+    model.apply(project)
+    project.validate_references()
+
+
+@pytest.mark.parametrize(("backfill", "water"), [(5.0, 0.0), (2.0, 2.5), (-1.0, 0.0)])
+def test_the_ground_must_fit_the_walls(backfill: float, water: float) -> None:
+    spec = ConcreteTankSpec(backfill_height=backfill, groundwater_height=water)
+    with pytest.raises(ConcreteTankError):
+        spec.check()

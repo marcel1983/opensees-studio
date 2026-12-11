@@ -3678,5 +3678,20 @@
  "Face": "Cara",
  "Bars": "Barras",
  "Required": "Requerido",
- "Provided": "Provisto"
+ "Provided": "Provisto",
+ "Height of the soil against the outer walls, from the middle of the bottom slab (0: the tank stands free on the ground).": "Altura del suelo contra los muros exteriores, desde el medio de la losa de fondo (0: el tanque está apoyado libre sobre el terreno).",
+ "Height of the highest ground water level, from the middle of the bottom slab (0: none); at or below the top of the backfill.": "Altura del nivel freático más alto, desde el medio de la losa de fondo (0: sin nivel freático); a la altura del relleno o por debajo.",
+ "Backfill height": "Altura del relleno",
+ "Ground water level": "Nivel freático",
+ "Unit weight of the backfill above the ground water.": "Peso unitario del relleno por encima del nivel freático.",
+ "Saturated unit weight of the backfill below the ground water (its buoyant weight is this less 9.81).": "Peso unitario saturado del relleno por debajo del nivel freático (su peso sumergido es este menos 9.81).",
+ "Uniform load on the ground around the tank, times K0.": "Carga uniforme sobre el terreno alrededor del tanque, multiplicada por K0.",
+ "Soil unit weight": "Peso unitario del suelo",
+ "Saturated soil unit weight": "Peso unitario saturado del suelo",
+ "Earth pressure coefficient K0": "Coeficiente de empuje K0",
+ "Surcharge": "Sobrecarga",
+ "Combinations of ACI 350-20 9.2.1, tank full and empty, with their service ones: Design → Concrete Tank Reinforcement.": "Combinaciones de ACI 350-20 9.2.1, tanque lleno y vacío, con sus combinaciones de servicio: Diseño → Armado de Tanque de Concreto.",
+ "Flotation, tank empty: weight {weight} kN, uplift {uplift} kN, ratio <b>{ratio}</b>.": "Flotación, tanque vacío: peso {weight} kN, subpresión {uplift} kN, relación <b>{ratio}</b>.",
+ "The concrete, the liquid, the ground, the backfill and the roof.": "El concreto, el líquido, el terreno, el relleno y la cubierta.",
+ "Lateral earth pressure coefficient. At rest (K0 = 1 - sin φ' for a normally consolidated soil) since the walls of a tank do not yield; take it from the geotechnical report.": "Coeficiente de presión lateral del suelo. En reposo (K0 = 1 - sen φ' para un suelo normalmente consolidado), porque los muros de un tanque no ceden; tomalo del estudio geotécnico."
 }

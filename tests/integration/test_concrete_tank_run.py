@@ -41,3 +41,23 @@ def test_the_ground_takes_the_liquid_and_the_concrete() -> None:
         np.asarray(full.node_disp[at(x, 4.0, z)])[-1][0] for x in (0.0, 6.0, 12.0)
     )
     assert end < far < partition
+
+
+def test_soil_balances_itself_and_the_ground_water_lifts_the_slab() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0, width=6.0, mesh_size=1.0, backfill_height=3.0, groundwater_height=1.5
+    )
+    plan_concrete_tank(project, spec).model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+
+    def base(name: str) -> np.ndarray:
+        results = OpenSeesRunner(project).run(cases[name])
+        return sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+
+    # Earth pressure from all four sides: no resultant.
+    assert base("SOIL") == pytest.approx([0.0, 0.0, 0.0], abs=1e-3)
+    # The water on the walls balances too; the uplift on the modelled slab
+    # (between the walls' centre lines) goes into the springs, downwards.
+    uplift = 9810.0 * (1.5 + 0.175) * 8.0 * 6.0
+    assert base("GROUND WATER") == pytest.approx([0.0, 0.0, -uplift], rel=1e-6, abs=1e-3)

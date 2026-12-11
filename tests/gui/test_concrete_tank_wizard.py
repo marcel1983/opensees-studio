@@ -56,6 +56,19 @@ def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped
     text = wizard._loads_summary.text()
     assert "shells" in text and "Ec" in text
     assert wizard._page_loads.isComplete()
+    assert "Flotation" not in text
+    assert not wizard._k0.isEnabled()
+    wizard._backfill.setValue(3.0)
+    wizard._groundwater.setValue(1.5)
+    assert wizard._k0.isEnabled()
+    wizard._k0.setValue(0.6)
+    spec, loads = wizard.spec(), wizard.loads()
+    assert (spec.backfill_height, spec.groundwater_height, loads.at_rest_coefficient) == (
+        3.0,
+        1.5,
+        0.6,
+    )
+    assert "Flotation" in wizard._loads_summary.text()
     wizard.close()
 
 
