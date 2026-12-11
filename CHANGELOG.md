@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Wood-Armer design moments of shells.** Display → Shell Contours has a
+  **Design** group: `M1*` and `M2*` of the +3 and -3 faces, the moments per
+  unit length the bars along the element's local 1 and 2 axes must resist
+  (Wood 1968, Armer 1968), from the case or combination shown, with no code
+  factor. `core.design.wood_armer` also has the sandwich model (membrane and
+  bending per face over a lever arm), the start of the reinforcement design of
+  concrete tank walls and slabs (ACI 350-20).
+
 - **Concrete Tank wizard (ACI 350-20, first phase).** Define → Create Concrete
   Tank builds a rectangular reinforced concrete tank on the ground: plan,
   wall height, liquid depth, cells along X and Y (the interior partition walls
