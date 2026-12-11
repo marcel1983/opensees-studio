@@ -11,6 +11,16 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Buried concrete tanks (ACI 350-20, phase T2).** Define → Create Concrete
+  Tank takes a backfill height and a ground water level: new cases SOIL (the
+  at-rest pressure `K0 (σ'v + q)` on the outer walls) and GROUND WATER (the
+  water pressure on the walls and the uplift under the bottom slab), each from
+  a joint pattern of the pressure at every joint, the combinations of 9.2.1
+  with H (Eqs. 9-2, 9-6, 9-7, and `0.6H` with the tank full per 9.2.1(d)) with
+  their service ones, and the ratio of the empty tank's weight to the uplift on
+  the wizard's last page. The wizard's summary no longer says that only
+  service combinations are generated.
+
 - **Concrete Tank Reinforcement (ACI 350-20).** Design → Concrete Tank
   Reinforcement gives the steel each face of every wall and slab needs, in
   each bar direction, against the bars you give: the largest of strength

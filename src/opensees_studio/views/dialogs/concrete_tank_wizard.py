@@ -125,6 +125,16 @@ class ConcreteTankWizard(ParametricWizard):
         self._covered.setChecked(True)
         self._covered.setToolTip("Unticked, the tank is open at the top.")
         self._roof = self.length_field(0.20)
+        self._backfill = self.length_field(0.0)
+        self._backfill.setToolTip(
+            "Height of the soil against the outer walls, from the middle of the bottom slab "
+            "(0: the tank stands free on the ground)."
+        )
+        self._groundwater = self.length_field(0.0)
+        self._groundwater.setToolTip(
+            "Height of the highest ground water level, from the middle of the bottom slab "
+            "(0: none); at or below the top of the backfill."
+        )
         self._mesh = self.length_field(0.5)
         self._mesh.setToolTip(
             "The longest side of a shell. The walls, the partitions and the liquid level "
@@ -142,6 +152,8 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Bottom slab thickness:", self._bottom)
         form.addRow(self._covered)
         form.addRow("Roof slab thickness:", self._roof)
+        form.addRow("Backfill height:", self._backfill)
+        form.addRow("Ground water level:", self._groundwater)
         form.addRow("Mesh size:", self._mesh)
         self._geometry_summary = QLabel()
         form.addRow(closing_note(self._geometry_summary))
@@ -154,6 +166,8 @@ class ConcreteTankWizard(ParametricWizard):
             self._partition,
             self._bottom,
             self._roof,
+            self._backfill,
+            self._groundwater,
             self._mesh,
         ):
             field.valueChanged.connect(self._refresh)
@@ -166,7 +180,7 @@ class ConcreteTankWizard(ParametricWizard):
         page = CompletablePage()
         page.complete_check = lambda: not self._plan_error
         page.setTitle("Materials and loads")
-        page.setSubTitle("The concrete, the liquid, the ground under the slab and the roof.")
+        page.setSubTitle("The concrete, the liquid, the ground, the backfill and the roof.")
         form = QFormLayout(page)
         self._fc = number_field(28.0, minimum=10.0, maximum=120.0, step=1.0, suffix="MPa")
         self._fc.setToolTip(
@@ -195,7 +209,26 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Liquid unit weight:", self._gamma_w)
         form.addRow("Subgrade modulus:", self._ks)
         form.addRow("Roof dead load:", self._roof_dead)
+        self._gamma_s = number_field(18.0, minimum=0.0, maximum=100.0, step=0.5, suffix="kN/m³")
+        self._gamma_s.setToolTip("Unit weight of the backfill above the ground water.")
+        self._gamma_sat = number_field(20.0, minimum=0.0, maximum=100.0, step=0.5, suffix="kN/m³")
+        self._gamma_sat.setToolTip(
+            "Saturated unit weight of the backfill below the ground water (its buoyant weight "
+            "is this less 9.81)."
+        )
+        self._k0 = number_field(0.5, minimum=0.0, maximum=5.0, step=0.05)
+        self._k0.setToolTip(
+            "Lateral earth pressure coefficient. At rest (K0 = 1 - sin φ' for a normally "
+            "consolidated soil) since the walls of a tank do not yield; take it from the "
+            "geotechnical report."
+        )
+        self._surcharge = number_field(0.0, minimum=0.0, maximum=1e4, step=1.0, suffix="kN/m²")
+        self._surcharge.setToolTip("Uniform load on the ground around the tank, times K0.")
         form.addRow("Roof live load:", self._roof_live)
+        form.addRow("Soil unit weight:", self._gamma_s)
+        form.addRow("Saturated soil unit weight:", self._gamma_sat)
+        form.addRow("Earth pressure coefficient K0:", self._k0)
+        form.addRow("Surcharge:", self._surcharge)
         self._loads_summary = QLabel()
         form.addRow(closing_note(self._loads_summary))
         for field in (
@@ -205,6 +238,10 @@ class ConcreteTankWizard(ParametricWizard):
             self._ks,
             self._roof_dead,
             self._roof_live,
+            self._gamma_s,
+            self._gamma_sat,
+            self._k0,
+            self._surcharge,
         ):
             field.valueChanged.connect(self._refresh_plan)
         self._page_loads = page
@@ -218,6 +255,9 @@ class ConcreteTankWizard(ParametricWizard):
         if hasattr(self, "_roof_dead"):
             self._roof_dead.setEnabled(covered)
             self._roof_live.setEnabled(covered)
+            buried = self._backfill.value() > 0.0
+            for field in (self._gamma_s, self._gamma_sat, self._k0, self._surcharge):
+                field.setEnabled(buried)
         try:
             spec = self.spec()
             spec.check()
@@ -275,14 +315,31 @@ class ConcreteTankWizard(ParametricWizard):
                     liquid=format_number(summary.water_weight),
                 ),
                 tr("Ec = {ec} MPa.").format(ec=format_number(summary.ec)),
+                *self._flotation_lines(plan),
                 "<i>"
                 + tr(
-                    "Service combinations only: the factored combinations and Sd of "
-                    "ACI 350-20 come with the design of the walls and slabs."
+                    "Combinations of ACI 350-20 9.2.1, tank full and empty, with their "
+                    "service ones: Design → Concrete Tank Reinforcement."
                 )
                 + "</i>",
             ]
         )
+
+    @staticmethod
+    def _flotation_lines(plan: ConcreteTankPlan) -> list[str]:
+        summary = plan.summary
+        if summary.uplift <= 0.0:
+            return []
+        return [
+            tr(
+                "Flotation, tank empty: weight {weight} kN, uplift {uplift} kN, "
+                "ratio <b>{ratio}</b>."
+            ).format(
+                weight=format_number(summary.empty_weight),
+                uplift=format_number(summary.uplift),
+                ratio=format_number(summary.flotation_ratio),
+            )
+        ]
 
     # ── results ─────────────────────────────────────────────────────
     def spec(self) -> ConcreteTankSpec:
@@ -299,6 +356,8 @@ class ConcreteTankWizard(ParametricWizard):
             bottom_thickness=self._bottom.value(),
             roof_thickness=self._roof.value() if self._covered.isChecked() else 0.0,
             mesh_size=self._mesh.value(),
+            backfill_height=self._backfill.value(),
+            groundwater_height=self._groundwater.value(),
         )
 
     def loads(self) -> ConcreteTankLoads:
@@ -311,6 +370,10 @@ class ConcreteTankWizard(ParametricWizard):
             subgrade_modulus=self._ks.value(),
             roof_dead=self._roof_dead.value() if covered else 0.0,
             roof_live=self._roof_live.value() if covered else 0.0,
+            soil_unit_weight=self._gamma_s.value(),
+            saturated_unit_weight=self._gamma_sat.value(),
+            at_rest_coefficient=self._k0.value(),
+            surcharge=self._surcharge.value(),
         )
 
 

@@ -40,8 +40,17 @@ load, and the service combination of each (``D + F (service)`` …), all of
 whose factors are 1: the durability factor ``Sd`` of 9.2.6 is applied by
 :mod:`opensees_studio.services.concrete_tank_design` through them (R9.2.6).
 
-Not generated: soil pressure, ground water and flotation (phase T2), the
-alternate filling of the cells (T3), the earthquake of ACI 350.3 (T4), haunches,
+A buried or semi-buried tank (``backfill_height``, ``groundwater_height``;
+phase T2) also gets ``SOIL`` and ``GROUND WATER`` (role H of 9.2.1): the at-rest
+earth pressure ``K0 (s'v + q)`` and the water pressure ``γw (hw - z)`` on the
+outer walls, pushing in, each a joint pattern of the pressure at every joint
+(:func:`ground_pressures`), and the uplift ``γw (hw + t/2)`` under the bottom
+slab; the combinations with H (Eqs. 9-2, 9-6 and 9-7 with no L, W or E, and
+``0.6H`` with the tank full, 9.2.1(d)); and the ratio of the empty tank's weight
+to the uplift (:attr:`ConcreteTankSummary.flotation_ratio`). The soil's weight
+on the roof or on slab projections is not modelled.
+
+Not generated: the alternate filling of the cells (T3), the earthquake of ACI 350.3 (T4), haunches,
 interior columns, openings, and the eccentricity of walls of different
 thickness (the model is on the centre lines).
 
@@ -128,6 +137,11 @@ class ConcreteTankSpec:
     """The longest side of a shell."""
     origin: tuple[float, float, float] = (0.0, 0.0, 0.0)
     """The corner at the smallest X and Y, on the middle of the bottom slab."""
+    backfill_height: float = 0.0
+    """Height of the soil against the outer walls, above the middle of the bottom slab
+    (0: a tank standing free on the ground)."""
+    groundwater_height: float = 0.0
+    """Height of the ground water level above the middle of the bottom slab (0: none)."""
 
     @property
     def covered(self) -> bool:
@@ -148,6 +162,12 @@ class ConcreteTankSpec:
             raise ConcreteTankError("The walls and the bottom slab need a thickness.")
         if self.cells > 1 and self.partition_thickness <= 0.0:
             raise ConcreteTankError("The partition walls need a thickness.")
+        if not 0.0 <= self.backfill_height <= self.wall_height:
+            raise ConcreteTankError("The backfill must be within the height of the walls.")
+        if not 0.0 <= self.groundwater_height <= self.backfill_height:
+            raise ConcreteTankError(
+                "The ground water level must be at or below the top of the backfill."
+            )
         if self.roof_thickness < 0.0:
             raise ConcreteTankError("The roof thickness cannot be negative (0 is an open tank).")
         if self.mesh_size <= 0.0:
@@ -184,16 +204,18 @@ class ConcreteTankSpec:
         return self._divided(self.wall_lines_y())
 
     def mesh_z(self) -> list[float]:
-        """Levels from the bottom slab to the top, the water line one of them."""
+        """Levels from the bottom slab to the top: the liquid, backfill and ground water lines
+        are among them."""
         stops = [0.0, self.wall_height]
-        if self.water_depth < self.wall_height - _TOL:
-            stops.insert(1, self.water_depth)
-        return self._divided(stops)
+        for level in (self.water_depth, self.backfill_height, self.groundwater_height):
+            if _TOL < level < self.wall_height - _TOL and all(abs(level - s) > _TOL for s in stops):
+                stops.append(level)
+        return self._divided(sorted(stops))
 
     def shell_count(self) -> int:
         nx = math.ceil(self.length / self.mesh_size)
         ny = math.ceil(self.width / self.mesh_size)
-        nz = math.ceil(self.wall_height / self.mesh_size) + 1
+        nz = len(self.mesh_z()) - 1
         walls = nz * ((self.cells_x + 1) * ny + (self.cells_y + 1) * nx)
         slabs = nx * ny * (2 if self.covered else 1)
         return walls + slabs
@@ -225,6 +247,16 @@ class ConcreteTankLoads:
     """Superimposed dead load on the roof, kN/m²."""
     roof_live: float = 1.0
     """Live load on the roof, kN/m²."""
+    soil_unit_weight: float = 18.0
+    """γ of the backfill above the ground water, kN/m³."""
+    saturated_unit_weight: float = 20.0
+    """γsat of the backfill below the ground water, kN/m³."""
+    at_rest_coefficient: float = 0.5
+    """K0, the lateral earth pressure coefficient (at rest: the walls do not yield)."""
+    surcharge: float = 0.0
+    """Uniform load on the ground around the tank, kN/m²."""
+    groundwater_unit_weight: float = 9.81
+    """γw of the ground water, kN/m³."""
 
 
 @dataclass
@@ -259,6 +291,15 @@ class ConcreteTankSummary:
     ec: float = 0.0
     """MPa."""
     shells: int = 0
+    uplift: float = 0.0
+    """kN, the ground water under the bottom slab (outer plan)."""
+    empty_weight: float = 0.0
+    """kN, the concrete and the roof dead load: what holds the empty tank down."""
+
+    @property
+    def flotation_ratio(self) -> float:
+        """Weight of the empty tank over the uplift (infinite without ground water)."""
+        return self.empty_weight / self.uplift if self.uplift > 0.0 else math.inf
 
 
 @dataclass
@@ -479,6 +520,15 @@ def plan_concrete_tank(
         raise ConcreteTankError("The subgrade modulus must be positive.")
     if loads.roof_dead < 0.0 or loads.roof_live < 0.0:
         raise ConcreteTankError("The roof loads cannot be negative.")
+    if spec.backfill_height > 0.0 and (
+        min(loads.soil_unit_weight, loads.at_rest_coefficient, loads.surcharge) < 0.0
+        or loads.saturated_unit_weight < loads.groundwater_unit_weight
+        or loads.groundwater_unit_weight <= 0.0
+    ):
+        raise ConcreteTankError(
+            "The soil needs non-negative unit weight, K0 and surcharge, and a saturated unit "
+            "weight no less than that of the ground water."
+        )
     units = project.meta.units
     metres = length_scale(units, UnitSystem.SI_M_N)
     scratch = project.model_copy(deep=True)
@@ -565,6 +615,10 @@ def plan_concrete_tank(
     bases = list(water_bases)
     if roof and loads.roof_live > 0.0:
         bases.append("LIVE ROOF")
+    soil_bases = (["SOIL"] if spec.backfill_height > 0.0 else []) + (
+        ["GROUND WATER"] if spec.groundwater_height > 0.0 else []
+    )
+    bases += soil_bases
     case_names = unique_names(scratch, bases)
     series, patterns, cases = make_load_cases(scratch, case_names)
     by_base: dict[str, tuple[int, int]] = {}
@@ -607,6 +661,9 @@ def plan_concrete_tank(
             )
         )
 
+    if soil_bases:
+        _add_ground_loads(spec, loads, units, tank, scratch, model, by_base, summary)
+
     dead_cases = [
         c.id
         for c in scratch.analyses
@@ -641,6 +698,24 @@ def plan_concrete_tank(
         combine("D + Lr (service)", 1.0, [(1.0, ["LIVE ROOF"])])
         combine("1.2(D + F) + 1.6Lr", 1.2, [(1.2, water_bases), (1.6, ["LIVE ROOF"])])
         combine("1.2D + 1.6Lr", 1.2, [(1.6, ["LIVE ROOF"])])
+    if soil_bases:
+        # Eq. (9-2) with L = 0, (9-6) and (9-7) with W = 0 and E = 0, the tank full
+        # and empty; 9.2.1(d): 0.6H where H reduces the effect of F (the full tank).
+        full, h = water_bases, soil_bases
+        combine("D + F + H (service)", 1.0, [(1.0, full), (1.0, h)])
+        combine("D + H (service)", 1.0, [(1.0, h)])
+        combine("1.2(D + F) + 1.6H", 1.2, [(1.2, full), (1.6, h)])
+        combine("1.2(D + F) + 0.6H", 1.2, [(1.2, full), (0.6, h)])
+        combine("1.2D + 1.6H", 1.2, [(1.6, h)])
+        combine("0.9D + 1.2F + 1.6H", 0.9, [(1.2, full), (1.6, h)])
+        combine("0.9D + 1.6H", 0.9, [(1.6, h)])
+        if "LIVE ROOF" in by_base:
+            lr = ["LIVE ROOF"]
+            combine("D + F + H + Lr (service)", 1.0, [(1.0, full), (1.0, h), (1.0, lr)])
+            combine("D + H + Lr (service)", 1.0, [(1.0, h), (1.0, lr)])
+            combine("1.2(D + F) + 1.6H + 0.5Lr", 1.2, [(1.2, full), (1.6, h), (0.5, lr)])
+            combine("1.2(D + F) + 0.6H + 0.5Lr", 1.2, [(1.2, full), (0.6, h), (0.5, lr)])
+            combine("1.2D + 1.6H + 0.5Lr", 1.2, [(1.6, h), (0.5, lr)])
 
     model.notes.append(
         f"Concrete tank {format_number(spec.length)} x {format_number(spec.width)} x "
@@ -651,12 +726,98 @@ def plan_concrete_tank(
         f"{format_number(loads.subgrade_modulus)} kN/m³."
     )
     model.notes.append(
-        "Combinations of ACI 350-20 9.2.1 (Eqs. 9-1 and 9-3, tank full and empty) and their "
-        "service ones for the durability of 9.2.6: Design → Concrete Tank Reinforcement. "
-        "Not generated: soil, ground water and flotation, alternate filling of the cells, "
-        "the ACI 350.3 earthquake."
+        "Combinations of ACI 350-20 9.2.1 (tank full and empty) and their service ones for "
+        "the durability of 9.2.6: Design → Concrete Tank Reinforcement. Not generated: "
+        "alternate filling of the cells, the ACI 350.3 earthquake."
     )
+    if summary.uplift > 0.0:
+        model.notes.append(
+            f"Flotation, tank empty: weight {format_number(summary.empty_weight)} kN "
+            f"against an uplift of {format_number(summary.uplift)} kN, ratio "
+            f"{format_number(summary.flotation_ratio)}."
+        )
     return plan
+
+
+def ground_pressures(
+    spec: ConcreteTankSpec, loads: ConcreteTankLoads, height: float, metres: float = 1.0
+) -> tuple[float, float]:
+    """``(soil, water)`` horizontal pressure (kPa) on the outer walls at ``height`` (m)
+    above the middle of the bottom slab; ``metres`` is one length unit of ``spec`` in m.
+
+    The soil: ``K0`` times the effective vertical stress plus the surcharge
+    (``γ`` above the ground water, ``γsat - γw`` below it); the water:
+    ``γw`` times the depth below the ground water level.
+    """
+    hb, hw = spec.backfill_height * metres, spec.groundwater_height * metres
+    if height >= hb:
+        return 0.0, 0.0
+    above = hb - max(height, hw)
+    below = max(hw - height, 0.0)
+    effective = (
+        loads.soil_unit_weight * above
+        + (loads.saturated_unit_weight - loads.groundwater_unit_weight) * below
+    )
+    soil = loads.at_rest_coefficient * (effective + loads.surcharge)
+    return soil, loads.groundwater_unit_weight * below
+
+
+def _add_ground_loads(
+    spec: ConcreteTankSpec,
+    loads: ConcreteTankLoads,
+    units: UnitSystem,
+    tank: ConcreteTank,
+    scratch: Project,
+    model: GeneratedModel,
+    by_base: dict[str, tuple[int, int]],
+    summary: ConcreteTankSummary,
+) -> None:
+    """``SOIL`` and ``GROUND WATER`` (role H): pressures on the outer walls pushing in,
+    each a joint pattern of the pressure at every joint, and the uplift on the slab."""
+    from opensees_studio.core.joint_patterns import JointPattern
+    from opensees_studio.core.loads import SurfaceLoad
+
+    metres = length_scale(units, UnitSystem.SI_M_N)
+    perimeter = set(tank.members["walls"])
+    outward = {e: sign for walls in tank.cell_walls.values() for e, sign in walls if e in perimeter}
+    for index, base in enumerate(("SOIL", "GROUND WATER")):
+        if base not in by_base:
+            continue
+        values: dict[int, float] = {}
+        for n in tank.nodes:
+            z = (n.coords[2] - spec.origin[2]) * metres
+            p = ground_pressures(spec, loads, z, metres)[index]
+            if p > 0.0:
+                values[n.id] = portable(pressure_from_kpa(p, units))
+        pattern = JointPattern(
+            id=scratch.next_joint_pattern_id() + len(model.joint_patterns),
+            name=_unique_pattern_name(
+                scratch, "Soil pressure" if base == "SOIL" else "Ground water pressure"
+            ),
+            values=values,
+        )
+        model.joint_patterns.append(pattern)
+        items = [
+            SurfaceLoad(
+                element_id=e, value=-float(sign), direction="normal", joint_pattern_id=pattern.id
+            )
+            for e, sign in sorted(outward.items())
+        ]
+        if base == "GROUND WATER":
+            # At the underside of the slab, half its thickness below its middle.
+            head = (spec.groundwater_height + spec.bottom_thickness / 2.0) * metres
+            uplift = loads.groundwater_unit_weight * head
+            items += [
+                SurfaceLoad(
+                    element_id=e, value=portable(pressure_from_kpa(uplift, units)), direction="Z"
+                )
+                for e in tank.bottom
+            ]
+            outer = (spec.length + spec.wall_thickness) * (spec.width + spec.wall_thickness)
+            summary.uplift = uplift * outer * metres**2
+            roof = loads.roof_dead * spec.length * spec.width * metres**2 if spec.covered else 0.0
+            summary.empty_weight = summary.concrete_weight + roof
+        model.pattern_loads.append((by_base[base][0], "surface_loads", items))
 
 
 def length_from_metres(units: UnitSystem) -> float:
@@ -683,6 +844,7 @@ __all__ = [
     "ConcreteTankSummary",
     "build_concrete_tank",
     "concrete_modulus_mpa",
+    "ground_pressures",
     "plan_concrete_tank",
     "tank_outline",
 ]
