@@ -404,6 +404,13 @@ class ConcreteTankLoads:
     """γw of the liquid, kN/m³ (9.81 for water; more for a heavier liquid)."""
     subgrade_modulus: float = 20_000.0
     """Winkler modulus of the ground under the bottom slab, kN/m³."""
+    allowable_bearing: float = 0.0
+    """qa, kPa: when positive the modulus is Bowles' ``40 FS qa`` instead (:attr:`vertical_modulus`)."""
+    bearing_safety_factor: float = 3.0
+    """FS of ``qa`` in Bowles' estimate (the factor that took qa from the ultimate)."""
+    compression_only: bool = False
+    """The springs under the slab let go where it lifts: each combination becomes a
+    Newton case of its own. Not with the earthquake (its SRSS does not superpose)."""
     roof_dead: float = 0.0
     """Superimposed dead load on the roof, kN/m²."""
     roof_live: float = 1.0
@@ -423,6 +430,20 @@ class ConcreteTankLoads:
     (it gives none); 1.25 is a usual one in practice."""
     seismic: ConcreteTankSeismic | None = None
     """The ACI 350.3-20 earthquake (phase T4); ``None``: no earthquake."""
+
+    @property
+    def vertical_modulus(self) -> float:
+        """kN/m³: ``subgrade_modulus``, or from ``allowable_bearing`` when it is given."""
+        if self.allowable_bearing > 0.0:
+            return bowles_subgrade_modulus(self.allowable_bearing, self.bearing_safety_factor)
+        return self.subgrade_modulus
+
+
+def bowles_subgrade_modulus(qa: float, safety_factor: float = 3.0) -> float:
+    """Bowles' estimate ``ks = 40 FS qa`` (kN/m³ for ``qa`` in kPa): the pressure
+    ``FS qa`` (the ultimate) at a settlement of 25 mm. An estimate for when the
+    geotechnical report gives no modulus."""
+    return 40.0 * safety_factor * qa
 
 
 @dataclass
@@ -747,7 +768,15 @@ def plan_concrete_tank(
         raise ConcreteTankError("The unit weights must be positive.")
     if loads.flotation_safety_factor <= 0.0:
         raise ConcreteTankError("The flotation safety factor must be positive.")
-    if loads.subgrade_modulus <= 0.0:
+    if loads.compression_only and loads.seismic is not None:
+        raise ConcreteTankError(
+            "Compression-only springs make every combination a nonlinear case of its own, "
+            "which the earthquake's square-root combinations cannot be: use linear springs "
+            "and the soil check of Design → Concrete Tank Reinforcement."
+        )
+    if loads.allowable_bearing < 0.0 or loads.bearing_safety_factor <= 0.0:
+        raise ConcreteTankError("qa cannot be negative and its safety factor must be positive.")
+    if loads.vertical_modulus <= 0.0:
         raise ConcreteTankError("The subgrade modulus must be positive.")
     if loads.roof_dead < 0.0 or loads.roof_live < 0.0:
         raise ConcreteTankError("The roof loads cannot be negative.")
@@ -808,13 +837,19 @@ def plan_concrete_tank(
     scratch.groups.extend(groups)
     model.groups.extend(groups)
 
-    ks = pressure_from_kpa(loads.subgrade_modulus, units) / length_from_metres(units)
+    ks = pressure_from_kpa(loads.vertical_modulus, units) / length_from_metres(units)
     model.area_springs = [
-        AreaSpring(element_id=e, stiffness=portable(ks), direction="Z", side="negative")
+        AreaSpring(
+            element_id=e,
+            stiffness=portable(ks),
+            direction="Z",
+            side="negative",
+            behaviour="compression" if loads.compression_only else "both",
+        )
         for e in tank.bottom
     ]
     if loads.seismic is not None:
-        kh = loads.seismic.horizontal_subgrade_modulus or loads.subgrade_modulus
+        kh = loads.seismic.horizontal_subgrade_modulus or loads.vertical_modulus
         if kh <= 0.0:
             raise ConcreteTankError("The horizontal subgrade modulus must be positive.")
         kh_model = portable(pressure_from_kpa(kh, units) / length_from_metres(units))
@@ -1026,13 +1061,21 @@ def plan_concrete_tank(
         f"{spec.describe()}, {format_number(summary.capacity)} m³: {len(tank.elements)} shells "
         f"(ShellMITC4, mesh {format_number(spec.mesh_size)}), Ec = "
         f"{format_number(summary.ec)} MPa (ACI 318-19 19.2.2.1), bottom on springs of "
-        f"{format_number(loads.subgrade_modulus)} kN/m³."
+        f"{format_number(loads.vertical_modulus)} kN/m³"
+        + (
+            f" (Bowles: 40 x {format_number(loads.bearing_safety_factor)} x qa "
+            f"{format_number(loads.allowable_bearing)} kPa)."
+            if loads.allowable_bearing > 0.0
+            else "."
+        )
     )
     model.notes.append(
         "Combinations of ACI 350-20 9.2.1 (tank full and empty) and their service ones for "
         "the durability of 9.2.6: Design → Concrete Tank Reinforcement."
         + ("" if summary.seismic is not None else " No earthquake (ACI 350.3) was asked for.")
     )
+    if loads.compression_only:
+        _analyse_each_combination(scratch, model, by_base, summary, dead_cases, spec.cells)
     if summary.uplift > 0.0:
         model.notes.append(
             f"Flotation, tank empty: weight {format_number(summary.empty_weight)} kN "
@@ -1171,6 +1214,62 @@ def _add_ground_loads(
         model.pattern_loads.append((by_base[base][0], "surface_loads", items))
 
 
+def _analyse_each_combination(
+    scratch: Project,
+    model: GeneratedModel,
+    by_base: dict[str, tuple[int, int]],
+    summary: ConcreteTankSummary,
+    dead_cases: list[int],
+    cells: int,
+) -> None:
+    """Compression-only springs: each combination a Newton case of its own.
+
+    SOIL and GROUND WATER alone push nothing down, so the slab would float off
+    its springs: their cases go (their patterns stay, in the combinations'
+    cases). A combination whose factored uplift exceeds its factored weight has
+    no equilibrium on such springs either: it is left out and named.
+    """
+    from opensees_studio.core.combination_cases import analysed_combinations
+
+    water = {by_base[b][1] for b in by_base if b.startswith("WATER")}
+    uplift_case = by_base.get("GROUND WATER", (0, 0))[1]
+    dead = set(dead_cases)
+    roof = summary.empty_weight - summary.concrete_weight - summary.toe_soil_weight
+    weight = summary.concrete_weight + summary.toe_soil_weight + max(roof, 0.0)
+    kept: list[Any] = []
+    floating: list[Any] = []
+    for combo in model.combinations:
+        down = sum(t.factor for t in combo.terms if t.ref_id in dead) * weight
+        down += sum(t.factor for t in combo.terms if t.ref_id in water) * (
+            summary.water_weight / cells
+        )
+        up = sum(t.factor for t in combo.terms if t.ref_id == uplift_case) * summary.uplift
+        (floating if up > down else kept).append(combo)
+    analysed = analysed_combinations(
+        scratch.analyses, kept, first_case_id=scratch.next_analysis_id()
+    )
+    model.cases.extend(analysed.cases)
+    model.combinations = analysed.combinations
+    model.notes.extend(analysed.notes)
+    alone = {by_base[b][1] for b in ("SOIL", "GROUND WATER") if b in by_base}
+    model.cases = [c for c in model.cases if c.id not in alone]
+    model.notes.append(
+        "Compression-only springs under the slab: each combination is a Newton case of its "
+        "own (Comb: …), so the slab may lift where the load does."
+        + (
+            " SOIL and GROUND WATER have no case alone (they would float the slab); their "
+            "patterns act in the combinations."
+            if alone
+            else ""
+        )
+    )
+    if floating:
+        model.notes.append(
+            "Left out, the factored uplift exceeds the factored weight (the tank floats, no "
+            "equilibrium on compression-only springs): " + ", ".join(c.name for c in floating) + "."
+        )
+
+
 def _toe_soil(
     spec: ConcreteTankSpec | CircularTankSpec,
     loads: ConcreteTankLoads,
@@ -1230,6 +1329,7 @@ __all__ = [
     "ConcreteTankPlan",
     "ConcreteTankSpec",
     "ConcreteTankSummary",
+    "bowles_subgrade_modulus",
     "build_concrete_tank",
     "concrete_modulus_mpa",
     "fill_patterns",

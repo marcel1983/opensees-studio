@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Soil support of concrete tanks.** The Concrete Tank wizard takes the
+  **Allowable bearing qa** for Bowles' subgrade modulus `40 FS qa`, and
+  **Compression-only springs** under the slab (each combination a Newton case
+  of its own; combinations under which the tank floats are left out and
+  named). Design → Concrete Tank Reinforcement has a **Soil under the slab**
+  tab: the largest bearing pressure of each combination against `qa` and the
+  area of slab that lifts off.
+
 - **A ribbon you arrange.** The ribbon has a row of its own above the View
   toolbar (it used to share one and was squeezed with a scroll bar), and four
   display modes from the button beside **Menús** or a right click: Full (as

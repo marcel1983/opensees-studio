@@ -53,6 +53,8 @@ designed on its own (Wood-Armer included).
   (10.6.2); it raises the lowest `fs,max` from 20 to 24 ksi (17 to 20 severe).
 - **Distance between movement joints**: the section length of Table
   12.13.2.1; it starts as the tank's longest side.
+- **Allowable bearing qa**: compared with the pressure of the service
+  combinations on the **Soil under the slab** tab (0 does not compare).
 
 # The table
 One row per section, face and direction, with the shell that needs the most
@@ -64,6 +66,16 @@ carry the ring tension), **top** and **bottom** on slabs, and by the global axis
 
 The notes also flag walls in contact with liquid at least 10 ft high that are
 thinner than 12 in (15.7.2), and bars farther apart than 12 in (12.13.2.5).
+
+# Soil under the slab
+For every combination, over the shells on vertical area springs (the bottom
+slab of the tank): the largest pressure on the soil, `ks` times the
+settlement at a joint (for a ± combination, of its downward bound), and the
+area of the shells whose joints move up on average (of its upward bound). On
+linear springs that area is held down by the soil in tension, which it
+cannot do: the results there are not real; make the tank heavier, give the
+slab a projection, or use compression-only springs. Rows in red lift off or
+exceed `qa`.
 
 # Not checked
 Shear (`Vu − φVc` and the stresses of 9.2.6.4), the maximum restraint of
