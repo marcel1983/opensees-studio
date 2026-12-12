@@ -7,6 +7,24 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **A ribbon you arrange.** The ribbon has a row of its own above the View
+  toolbar (it used to share one and was squeezed with a scroll bar), and four
+  display modes from the button beside **Menús** or a right click: Full (as
+  before), Compact (one row of small icons with their text), Icons Only, and
+  Tabs Only, where a click on a tab shows its groups over the view and a double
+  click on a tab switches between Tabs Only and the mode before. A Quick Access
+  bar left of the tabs (Save, Undo, Redo, Run by default) takes any command
+  with a right click, **Hide the Group** takes a group out of its tab, and
+  **Restore Default Ribbon** puts everything back. The choice is kept per user,
+  never in the project; the menus keep every command.
+- **An icon for every entry of the ribbon's drop-down lists**: the recent
+  files and Clear List, Language, Autosave Recovery Copy, Keyboard Shortcuts,
+  View → Panels and the Select → By … lists.
+
 ## [0.0.91] - 2026-12-11
 
 ### Added

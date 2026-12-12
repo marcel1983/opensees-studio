@@ -19,6 +19,7 @@ from opensees_studio.services import (
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import ProjectInfoDialog
 from opensees_studio.views.dialogs.batch_run import BatchRunDialog
+from opensees_studio.views.ribbon.icons import icon_for
 from opensees_studio.views.start_page import RecentFiles
 
 
@@ -108,14 +109,14 @@ class FilesController(QObject):
         menu.clear()
         paths = self.recent.paths()
         for number, path in enumerate(paths, 1):
-            action = menu.addAction(f"&{number % 10} {path.name}")
+            action = menu.addAction(icon_for("recent_file"), f"&{number % 10} {path.name}")
             action.setToolTip(str(path))
             action.setStatusTip(str(path))
             action.triggered.connect(lambda _checked=False, p=str(path): self.open_recent(p))
         if not paths:
-            menu.addAction("No recent projects").setEnabled(False)
+            menu.addAction(icon_for("recent_empty"), "No recent projects").setEnabled(False)
         menu.addSeparator()
-        clear = menu.addAction("&Clear List")
+        clear = menu.addAction(icon_for("clear_recent"), "&Clear List")
         clear.setEnabled(bool(paths))
         clear.triggered.connect(self.clear_recent)
 

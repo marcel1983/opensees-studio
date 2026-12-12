@@ -10,6 +10,11 @@ commands in columns of three small rows (icon beside the label), as Office and
 SAP2000 do; a whole submenu becomes one drop-down button. The menus stay
 available: *Options → Use Ribbon* toggles the ribbon, and its **Menus** button
 shows the menu bar without leaving it.
+
+The user arranges it (:mod:`.prefs`): four display modes (full, compact, icons
+only, tabs only), a Quick Access bar left of the tabs, groups they hide, and
+**Restore Default Ribbon**. A right click on a button, a group or the tab strip,
+or the options button beside **Menus**, offers those choices.
 """
 
 from __future__ import annotations
@@ -17,15 +22,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (
+    QFrame,
     QGridLayout,
     QHBoxLayout,
     QLabel,
+    QMainWindow,
+    QMenu,
     QScrollArea,
     QSizePolicy,
     QStackedWidget,
     QTabBar,
+    QToolBar,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -33,6 +43,7 @@ from PySide6.QtWidgets import (
 from shiboken6 import isValid
 
 from opensees_studio.views.i18n import tr
+from opensees_studio.views.ribbon import prefs as ribbon_prefs
 from opensees_studio.views.ribbon.icons import command_icon_name, icon_for, menu_icon_name
 from opensees_studio.views.ribbon.layout import CONTEXTUAL_TABS, RIBBON_LAYOUT
 
@@ -42,6 +53,9 @@ SMALL_ICON = 16
 
 #: Small buttons stacked per column.
 ROWS = 3
+
+#: Icon size of the **Icons Only** mode, between the small and the large one.
+ICONS_ONLY = 20
 
 #: Title of the group that collects menu commands the layout forgot.
 OTHER = "Unplaced"
@@ -55,6 +69,8 @@ class RibbonItem:
     menu: Any = None
     icon: str = ""
     primary: bool = False
+    key: str = ""
+    """The layout entry without its ``*`` (``"_act_save"``, ``"menu:File/Import"``)."""
 
     @property
     def label(self) -> str:
@@ -66,6 +82,8 @@ class RibbonItem:
 class RibbonGroup:
     title: str
     items: list[RibbonItem] = field(default_factory=list)
+    key: str = ""
+    """``"<tab id>/<title>"``: what the user's hidden groups name."""
 
 
 @dataclass
@@ -148,7 +166,7 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
 
     def build(tab: RibbonTab, groups: tuple[tuple[str, tuple[str, ...]], ...]) -> RibbonTab:
         for title, entries in groups:
-            group = RibbonGroup(title=title)
+            group = RibbonGroup(title=title, key=ribbon_prefs.group_key(tab.id, title))
             for entry in entries:
                 name = entry.lstrip("*")
                 if name.startswith("menu:"):
@@ -160,6 +178,7 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
                     placed.add(id(action))
                     item = RibbonItem(action=action, icon=command_icon_name(name))
                 item.primary = entry.startswith("*")
+                item.key = name
                 group.items.append(item)
             tab.groups.append(group)
         return tab
@@ -171,7 +190,7 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
         for key, i, label, groups in CONTEXTUAL_TABS
     ]
 
-    other = RibbonGroup(title=OTHER)
+    other = RibbonGroup(title=OTHER, key=ribbon_prefs.group_key(tabs[0].id, OTHER))
     for menu_action in menu_bar.actions():
         if menu_action.menu() is None:
             continue
@@ -179,15 +198,41 @@ def build_ribbon_tabs(window: Any) -> list[RibbonTab]:
             if id(action) not in placed:
                 placed.add(id(action))
                 name = attribute_of.get(id(action), "")
-                other.items.append(RibbonItem(action=action, icon=command_icon_name(name)))
+                other.items.append(
+                    RibbonItem(action=action, icon=command_icon_name(name), key=name)
+                )
     if other.items:
         tabs[0].groups.append(other)
     return tabs
 
 
 # ── the widget ───────────────────────────────────────────────────
+def keep_on_top(window: QMainWindow, bar: QToolBar) -> None:
+    """Put the ribbon toolbar on a row of its own above the **View** toolbar.
+
+    Called when the ribbon is built and again after a stored window layout is
+    restored, since a layout saved by an older version has both on one row,
+    which squeezes the ribbon into what the View toolbar leaves.
+    """
+    if window.toolBarArea(bar) != Qt.ToolBarArea.TopToolBarArea:
+        window.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+    below = window.findChild(QToolBar, "viewToolbar")
+    if (
+        below is None
+        or below.isFloating()
+        or window.toolBarArea(below) != Qt.ToolBarArea.TopToolBarArea
+    ):
+        return
+    hidden = bar.isHidden()
+    window.removeToolBar(bar)
+    window.insertToolBar(below, bar)
+    if not window.toolBarBreak(below):
+        window.insertToolBarBreak(below)
+    bar.setHidden(hidden)
+
+
 class RibbonBar(QWidget):
-    """The tab strip plus the groups of the selected tab."""
+    """The Quick Access bar and the tab strip, plus the groups of the selected tab."""
 
     tabChanged = Signal(str)
     """The id of the tab the user selected (``home``, ``design``, …)."""
@@ -195,11 +240,27 @@ class RibbonBar(QWidget):
     menusRequested = Signal()
     """The **Menus** button: show the classic menu bar."""
 
-    def __init__(self, tabs: list[RibbonTab], parent: QWidget | None = None) -> None:
+    prefsChanged = Signal()
+    """The display mode, the Quick Access bar or the hidden groups changed."""
+
+    def __init__(
+        self,
+        tabs: list[RibbonTab],
+        parent: QWidget | None = None,
+        prefs: ribbon_prefs.RibbonPrefs | None = None,
+    ) -> None:
         super().__init__(parent)
         self._tabs = tabs
+        self._prefs = ribbon_prefs.load() if prefs is None else prefs
+        self._items: dict[str, RibbonItem] = {}
+        for tab in tabs:
+            for group in tab.groups:
+                for item in group.items:
+                    self._items.setdefault(item.key, item)
         self._group_labels: list[tuple[QLabel, str]] = []
         self._menu_buttons: list[tuple[QToolButton, RibbonItem]] = []
+        self._syncs: list[tuple[Any, Any]] = []
+        self._closing_menus: set[int] = set()
         self._menus_button: QToolButton | None = None
         self._workspace = ""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
@@ -227,14 +288,78 @@ class RibbonBar(QWidget):
                             out.append(action)
         return out
 
+    # ── the user's arrangement ────────────────────────────────────
+    def prefs(self) -> ribbon_prefs.RibbonPrefs:
+        return self._prefs
+
+    def mode(self) -> str:
+        return self._prefs.mode
+
+    def set_prefs(self, prefs: ribbon_prefs.RibbonPrefs) -> None:
+        """Show ``prefs`` and remember them for the next session."""
+        if prefs == self._prefs:
+            return
+        self._prefs = prefs
+        ribbon_prefs.save(prefs)
+        self._popup.hide()
+        self._build_quick()
+        self._build_pages()
+        self._place_pages()
+        self.prefsChanged.emit()
+
+    def set_mode(self, mode: str) -> None:
+        """One of :data:`prefs.MODE_KEYS`; ``tabs`` keeps the mode to come back to."""
+        if mode not in ribbon_prefs.MODE_KEYS:
+            raise ValueError(f"unknown ribbon mode {mode!r}")
+        expanded = self._prefs.expanded if mode == "tabs" else mode
+        self.set_prefs(self._prefs.with_(mode=mode, expanded=expanded))
+
+    def toggle_collapsed(self) -> None:
+        """A double click on a tab: tabs only, or back to the mode before."""
+        self.set_mode(self._prefs.expanded if self._prefs.mode == "tabs" else "tabs")
+
+    def add_to_quick(self, key: str) -> None:
+        if key in self._items and key not in self._prefs.quick:
+            self.set_prefs(self._prefs.with_(quick=(*self._prefs.quick, key)))
+
+    def remove_from_quick(self, key: str) -> None:
+        quick = tuple(k for k in self._prefs.quick if k != key)
+        self.set_prefs(self._prefs.with_(quick=quick))
+
+    def hide_group(self, key: str) -> None:
+        if key not in self._prefs.hidden:
+            self.set_prefs(self._prefs.with_(hidden=(*self._prefs.hidden, key)))
+
+    def show_hidden_groups(self) -> None:
+        self.set_prefs(self._prefs.with_(hidden=()))
+
+    def restore_defaults(self) -> None:
+        """**Restore Default Ribbon**: full mode, the default Quick Access bar, every group."""
+        self.set_prefs(ribbon_prefs.DEFAULT)
+
+    def quick_buttons(self) -> list[QToolButton]:
+        """The buttons of the Quick Access bar, left to right."""
+        return [
+            w
+            for w in self._quick.findChildren(QToolButton)
+            if w.parent() is self._quick and not w.isHidden()
+        ]
+
+    # ── building ──────────────────────────────────────────────────
     def _build(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        self._layout = layout
 
         row = QHBoxLayout()
         row.setContentsMargins(6, 2, 6, 0)
         row.setSpacing(6)
+        self._quick = QWidget(self)
+        self._quick_layout = QHBoxLayout(self._quick)
+        self._quick_layout.setContentsMargins(0, 0, 0, 0)
+        self._quick_layout.setSpacing(0)
+        row.addWidget(self._quick)
         self._tabbar = QTabBar(self)
         self._tabbar.setExpanding(False)
         self._tabbar.setDrawBase(False)
@@ -242,7 +367,27 @@ class RibbonBar(QWidget):
             self._tabbar.addTab(tr(tab.label))
             self._tabbar.setTabVisible(index, not tab.workspace)
         self._tabbar.currentChanged.connect(self._on_tab_changed)
+        self._tabbar.tabBarClicked.connect(self._on_tab_clicked)
+        self._tabbar.tabBarDoubleClicked.connect(lambda _index: self.toggle_collapsed())
+        self._tabbar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self._tabbar.customContextMenuRequested.connect(
+            lambda pos: self._popup_menu(self._tabbar.mapToGlobal(pos))
+        )
         row.addWidget(self._tabbar, 1)
+
+        options = QToolButton(self)
+        options.setToolTip(tr("Ribbon Display Options"))
+        options.setAutoRaise(True)
+        options.setIcon(icon_for("ribbon_options"))
+        options.setIconSize(QSize(SMALL_ICON, SMALL_ICON))
+        options.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        options.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        options_menu = QMenu(options)
+        options_menu.aboutToShow.connect(lambda: self._fill_menu(options_menu, "", ""))
+        options.setMenu(options_menu)
+        row.addWidget(options)
+        self._options_button = options
+
         menus = QToolButton(self)
         menus.setText(tr("Menus"))
         menus.setToolTip(tr("Menus"))
@@ -258,10 +403,79 @@ class RibbonBar(QWidget):
 
         self._stack = QStackedWidget(self)
         self._pages: dict[str, QWidget] = {}
+        # Tabs Only shows the groups of a tab in this pop-up, over the view.
+        self._popup = QFrame(self, Qt.WindowType.Popup)
+        self._popup.setFrameShape(QFrame.Shape.StyledPanel)
+        self._popup_layout = QVBoxLayout(self._popup)
+        self._popup_layout.setContentsMargins(1, 1, 1, 1)
+        self._build_quick()
+        self._build_pages()
+        self._place_pages()
+
+    def _build_quick(self) -> None:
+        """The Quick Access bar: the user's commands, icons only, in every mode."""
+        box = self._quick_layout
+        while box.count():
+            taken = box.takeAt(0)
+            widget = taken.widget() if taken is not None else None
+            if widget is not None:
+                widget.setParent(None)
+                widget.deleteLater()
+        keys = [k for k in self._prefs.quick if k in self._items]
+        for key in keys:
+            item = self._items[key]
+            button = QToolButton(self._quick)
+            button.setAutoRaise(True)
+            if item.menu is not None:
+                button.setIcon(icon_for(item.icon))
+                button.setMenu(item.menu)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+                button.setToolTip(tr(item.label))
+            else:
+                if item.action.icon().isNull():
+                    item.action.setIcon(icon_for(item.icon))
+                button.setDefaultAction(item.action)
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            button.setIconSize(QSize(SMALL_ICON, SMALL_ICON))
+            button.setAccessibleName(item.label)
+            self._menu_on(button, key, "")
+            box.addWidget(button)
+        if keys:
+            line = QFrame(self._quick)
+            line.setFrameShape(QFrame.Shape.VLine)
+            line.setFrameShadow(QFrame.Shadow.Sunken)
+            box.addWidget(line)
+        self._quick.setVisible(bool(keys))
+
+    def _build_pages(self) -> None:
+        """One page per tab in the current mode, without the hidden groups."""
+        for action, sync in self._syncs:
+            if isValid(action):
+                action.changed.disconnect(sync)
+        self._syncs.clear()
+        self._group_labels.clear()
+        self._menu_buttons.clear()
+        current = self._stack.currentIndex()
+        for page in self._pages.values():
+            self._stack.removeWidget(page)
+            page.setParent(None)
+            page.deleteLater()
+        self._pages = {}
         for tab in self._tabs:
             self._pages[tab.id] = self._build_page(tab)
             self._stack.addWidget(self._pages[tab.id])
-        layout.addWidget(self._stack, 1)
+        if current >= 0:
+            self._stack.setCurrentIndex(current)
+
+    def _place_pages(self) -> None:
+        """The groups under the tabs, or in the pop-up of **Tabs Only**."""
+        in_popup = self._stack.parentWidget() is self._popup
+        if self._prefs.mode == "tabs" and not in_popup:
+            self._popup_layout.addWidget(self._stack)
+        elif self._prefs.mode != "tabs" and (in_popup or self._layout.indexOf(self._stack) < 0):
+            self._layout.addWidget(self._stack, 1)
+        self._stack.show()
+        self.updateGeometry()
 
     def _build_page(self, tab: RibbonTab) -> QWidget:
         scroll = QScrollArea(self)
@@ -273,7 +487,8 @@ class RibbonBar(QWidget):
         row = QHBoxLayout(holder)
         row.setContentsMargins(4, 2, 4, 0)
         row.setSpacing(0)
-        for index, group in enumerate(tab.groups):
+        shown = [g for g in tab.groups if g.key not in self._prefs.hidden]
+        for index, group in enumerate(shown):
             if index:
                 line = QWidget(holder)
                 line.setFixedWidth(1)
@@ -281,6 +496,10 @@ class RibbonBar(QWidget):
                 row.addWidget(line)
             row.addWidget(self._build_group(group, holder))
         row.addStretch(1)
+        holder.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        holder.customContextMenuRequested.connect(
+            lambda pos: self._popup_menu(holder.mapToGlobal(pos))
+        )
         scroll.setWidget(holder)
         # Room for the groups and, on a narrow window, the scroll bar under them.
         bar = scroll.horizontalScrollBar().sizeHint().height()
@@ -289,16 +508,25 @@ class RibbonBar(QWidget):
 
     def _build_group(self, group: RibbonGroup, parent: QWidget) -> QWidget:
         box = QWidget(parent)
+        self._menu_on(box, "", group.key)
         outer = QVBoxLayout(box)
         outer.setContentsMargins(4, 0, 4, 0)
         outer.setSpacing(0)
 
         body = QHBoxLayout()
         body.setSpacing(2)
+        if self._prefs.mode != "full":
+            # Compact and Icons Only: one row of small buttons, no group title.
+            outer.setContentsMargins(2, 0, 2, 0)
+            body.setSpacing(1)
+            for item in group.items:
+                body.addWidget(self._button(item, group, large=False))
+            outer.addLayout(body)
+            return box
         small: list[RibbonItem] = []
         for item in group.items:
             if item.primary:
-                body.addWidget(self._button(item, large=True))
+                body.addWidget(self._button(item, group, large=True))
             else:
                 small.append(item)
         if small:
@@ -307,7 +535,7 @@ class RibbonBar(QWidget):
             grid.setVerticalSpacing(0)
             for index, item in enumerate(small):
                 grid.addWidget(
-                    self._button(item, large=False),
+                    self._button(item, group, large=False),
                     index % ROWS,
                     index // ROWS,
                     Qt.AlignmentFlag.AlignLeft,
@@ -326,10 +554,11 @@ class RibbonBar(QWidget):
         self._group_labels.append((title, group.title))
         return box
 
-    def _button(self, item: RibbonItem, *, large: bool) -> QToolButton:
+    def _button(self, item: RibbonItem, group: RibbonGroup, *, large: bool) -> QToolButton:
         button = QToolButton(self)
         button.setAutoRaise(True)
-        size = LARGE_ICON if large else SMALL_ICON
+        icons_only = self._prefs.mode == "icons"
+        size = LARGE_ICON if large else ICONS_ONLY if icons_only else SMALL_ICON
         icon = icon_for(item.icon)
         if item.menu is not None:
             button.setText(tr(item.label))
@@ -338,6 +567,9 @@ class RibbonBar(QWidget):
             button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             button.setToolTip(tr(item.label))
             self._menu_buttons.append((button, item))
+            if id(item.menu) not in self._closing_menus:
+                self._closing_menus.add(id(item.menu))
+                item.menu.triggered.connect(self._close_popup)
         else:
             if item.action.icon().isNull():
                 item.action.setIcon(icon)
@@ -346,17 +578,101 @@ class RibbonBar(QWidget):
             # button breaks it over two lines instead of eliding it.
             sync = _label_sync(button, item.action, large)
             item.action.changed.connect(sync)
+            self._syncs.append((item.action, sync))
             sync()
+            button.clicked.connect(self._close_popup)
         button.setAccessibleName(item.label)
         button.setIconSize(QSize(size, size))
+        self._menu_on(button, item.key, group.key)
         if large:
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        elif icons_only:
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+            button.setFixedSize(size + 8, size + 8)
         else:
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             button.setFixedHeight(SMALL_ICON + 8)
             button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
         return button
+
+    # ── the right-click menu ──────────────────────────────────────
+    def _menu_on(self, widget: QWidget, key: str, group: str) -> None:
+        widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        widget.customContextMenuRequested.connect(
+            lambda pos: self._popup_menu(widget.mapToGlobal(pos), key, group)
+        )
+
+    def _popup_menu(self, at: QPoint, key: str = "", group: str = "") -> None:
+        menu = QMenu(self)
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        self._fill_menu(menu, key, group)
+        menu.popup(at)
+
+    def _fill_menu(self, menu: QMenu, key: str, group: str) -> None:
+        """The command's, the group's and the ribbon's choices.
+
+        A choice rebuilds the ribbon, so it runs once the menu has closed: the
+        button that opened it must not be deleted under its own signal.
+        """
+
+        def later(slot: Any) -> Any:
+            return lambda _checked=False: QTimer.singleShot(0, slot)
+
+        menu.clear()
+        if key in self._prefs.quick:
+            menu.addAction(
+                icon_for("quick_access_remove"), tr("Remove from Quick Access Toolbar")
+            ).triggered.connect(later(lambda: self.remove_from_quick(key)))
+        elif key:
+            menu.addAction(
+                icon_for("quick_access_add"), tr("Add to Quick Access Toolbar")
+            ).triggered.connect(later(lambda: self.add_to_quick(key)))
+        if group:
+            title = tr(group.split("/", 1)[1])
+            menu.addAction(
+                icon_for("hide_group"), tr("Hide the Group {name}").format(name=title)
+            ).triggered.connect(later(lambda: self.hide_group(group)))
+        if key or group:
+            menu.addSeparator()
+        display = menu.addMenu(icon_for("ribbon_options"), tr("Ribbon Display"))
+        choices = QActionGroup(display)
+        for mode, label, icon in ribbon_prefs.MODES:
+            action = display.addAction(icon_for(icon), tr(label))
+            action.setCheckable(True)
+            action.setChecked(mode == self._prefs.mode)
+            choices.addAction(action)
+            action.triggered.connect(later(lambda m=mode: self.set_mode(m)))
+        show = menu.addAction(icon_for("show_groups"), tr("Show Hidden Groups"))
+        show.setEnabled(bool(self._prefs.hidden))
+        show.triggered.connect(later(self.show_hidden_groups))
+        menu.addSeparator()
+        menu.addAction(icon_for("ribbon_restore"), tr("Restore Default Ribbon")).triggered.connect(
+            later(self.restore_defaults)
+        )
+
+    # ── Tabs Only ─────────────────────────────────────────────────
+    def _on_tab_clicked(self, index: int) -> None:
+        if self._prefs.mode == "tabs" and index >= 0:
+            # After ``currentChanged``, so the pop-up shows the clicked tab.
+            QTimer.singleShot(0, self.show_popup)
+
+    def show_popup(self) -> None:
+        """Tabs Only: the groups of the current tab over the view, under the strip."""
+        if self._prefs.mode != "tabs":
+            return
+        page = self._stack.currentWidget()
+        height = page.minimumHeight() if page is not None else 0
+        self._popup.setFixedSize(self.width(), height + 2)
+        self._popup.move(self.mapToGlobal(QPoint(0, self.height())))
+        self._popup.show()
+
+    def popup_visible(self) -> bool:
+        return self._popup.isVisible()
+
+    def _close_popup(self, *_args: Any) -> None:
+        if isValid(self._popup):
+            self._popup.hide()
 
     # ── navigation ────────────────────────────────────────────────
     def _on_tab_changed(self, index: int) -> None:
@@ -378,9 +694,11 @@ class RibbonBar(QWidget):
         for button, item in self._menu_buttons:
             button.setText(tr(item.label))
             button.setToolTip(tr(item.label))
+        self._options_button.setToolTip(tr("Ribbon Display Options"))
         if self._menus_button is not None:
             self._menus_button.setText(tr("Menus"))
             self._menus_button.setToolTip(tr("Menus"))
+        self._build_quick()
 
     def set_menus_visible(self, visible: bool) -> None:
         """Reflect the menu bar state on the **Menus** button."""

@@ -30,10 +30,38 @@ enabled state, same dialog, same help page.
 - **Design** - the steel design basis and checks, connections, concrete check.
 - **View** - zoom, standard views, rotation, visibility and colours, windows.
 
-Each group shows its main command as a **large button** and the others as small
-ones, all with their label. A submenu (Import, Export, Open Recent, Time Series,
+In the Full mode each group shows its main command as a **large button** and the
+others as small ones, all with their label and icon. A submenu (Import, Export, Open Recent, Time Series,
 Color By, Language…) is one drop-down button. Every menu command has exactly one
 place in the ribbon.
+
+# Arrange the ribbon
+
+The ribbon has a row of its own above the View toolbar. The button beside
+**Menús** (or a right click on a button, a group or the tabs) chooses how it
+shows:
+
+- **Full: Large Icons and Text** - the default: large buttons for the main
+  commands and three rows of small ones, with the group titles.
+- **Compact: One Row with Text** - one row of small icons with their label,
+  about half the height.
+- **Icons Only** - one row of icons; the name is in the tool tip.
+- **Tabs Only** - only the tab strip. A click on a tab shows its groups over the
+  view; they close once a command runs or you click elsewhere. A **double
+  click** on any tab switches between Tabs Only and the mode you had before.
+
+Left of the tabs, the **Quick Access** bar keeps a few commands in sight in
+every mode (Save, Undo, Redo and Run to start with). A right click on any
+ribbon button offers **Add to Quick Access Toolbar**, and on a Quick Access
+button **Remove from Quick Access Toolbar**.
+
+**Hide the Group** (right click on a button or a group) takes a group out of
+its tab; **Show Hidden Groups** brings every hidden group back. A hidden group's
+commands stay in the menus.
+
+**Restore Default Ribbon** goes back to Full, the default Quick Access bar and
+every group. These choices are yours, not the project's: they are kept on this
+computer for your user and are the same for every project you open.
 
 # Workspaces: a tab for the kind of structure
 

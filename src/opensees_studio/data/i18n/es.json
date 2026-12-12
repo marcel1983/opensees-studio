@@ -3718,5 +3718,16 @@
  "Unanchored": "No anclado",
  "A rectangular tank (one cell or several) or a circular one (one cell).": "Un tanque rectangular (una celda o varias) o uno circular (una celda).",
  "Between the centre lines of the wall.": "Entre los ejes del muro.",
- "Ti = {ti} s (9.3.4).": "Ti = {ti} s (9.3.4)."
+ "Ti = {ti} s (9.3.4).": "Ti = {ti} s (9.3.4).",
+ "Ribbon Display Options": "Opciones de presentación de la cinta",
+ "Ribbon Display": "Presentación de la cinta",
+ "Full: Large Icons and Text": "Completa: iconos grandes y texto",
+ "Compact: One Row with Text": "Compacta: una fila con texto",
+ "Icons Only": "Solo iconos",
+ "Tabs Only": "Solo pestañas",
+ "Add to Quick Access Toolbar": "Agregar a la barra de acceso rápido",
+ "Remove from Quick Access Toolbar": "Quitar de la barra de acceso rápido",
+ "Hide the Group {name}": "Ocultar el grupo {name}",
+ "Show Hidden Groups": "Mostrar los grupos ocultos",
+ "Restore Default Ribbon": "Restaurar la cinta predeterminada"
 }
