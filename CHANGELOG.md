@@ -11,6 +11,11 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Partial partitions in concrete tanks.** The Concrete Tank wizard takes
+  partitions that stop short (`x=4: 0-5; y=3: 2-8`): the same shells as a
+  partition, full height, with no liquid load (the liquid passes round them,
+  so they do not make cells) and their own earthquake inertia.
+
 - **Roof beams of concrete tanks.** The Concrete Tank wizard puts beams under
   the roof slab, parallel to X or Y, equally spaced within each cell at no
   more than a spacing, with their width and whole depth: elastic frames on the

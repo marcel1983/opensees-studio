@@ -277,3 +277,33 @@ def test_roof_beams_carry_the_roof_and_weigh_once() -> None:
     stems = 3 * 8.0 * 0.30 * 0.40 * 24.0
     plain_weight = solve("")[1].summary.concrete_weight
     assert plan.summary.concrete_weight - plain_weight == pytest.approx(stems)
+
+
+def test_partial_partitions_weigh_and_balance() -> None:
+    from opensees_studio.core.tanks.partial_partitions import parse_partial_partitions
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=12.0,
+        width=8.0,
+        mesh_size=1.0,
+        partial_partitions=parse_partial_partitions("x=4: 0-5; y=6.5: 6-12"),
+    )
+    plan = plan_concrete_tank(project, spec)
+    plan.model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+
+    def base(name: str) -> np.ndarray:
+        results = OpenSeesRunner(project).run(cases[name])
+        return sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+
+    # 11 m of 250 mm partition, 4 m high, in the concrete weight; the water still all there.
+    assert plan.summary.concrete_weight == pytest.approx(
+        plan_concrete_tank(
+            Project(ndm=3, ndf=6), ConcreteTankSpec(length=12.0, width=8.0)
+        ).summary.concrete_weight
+        + 11.0 * 4.0 * 0.25 * 24.0
+    )
+    assert base("DEAD")[2] == pytest.approx(plan.summary.concrete_weight * 1000.0, rel=1e-6)
+    water = plan.summary.water_weight * 1000.0
+    assert base("WATER") == pytest.approx([0.0, 0.0, water], rel=1e-6, abs=1e-3)

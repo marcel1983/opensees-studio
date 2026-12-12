@@ -547,3 +547,55 @@ def test_roof_beams_take_their_own_inertia() -> None:
     assert all(load.wx == pytest.approx(w) and load.wy == 0.0 for load in x)
     # ... and across it (local y is +Y for a beam along +X).
     assert all(load.wx == 0.0 and load.wy == pytest.approx(w) for load in y)
+
+
+def test_partial_partitions_stand_in_the_liquid_of_their_cell() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+    from opensees_studio.core.tanks.partial_partitions import (
+        PartialPartition,
+        parse_partial_partitions,
+    )
+
+    parts = parse_partial_partitions("x=4: 0-5; y = 6,5 : 6-12;")
+    assert parts == (PartialPartition("x", 4.0, 0.0, 5.0), PartialPartition("y", 6.5, 6.0, 12.0))
+    spec = ConcreteTankSpec(length=12.0, width=8.0, mesh_size=1.0, partial_partitions=parts)
+    assert spec.cells == 1 and {5.0, 6.5} <= set(spec.mesh_y())
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.6)
+    loads = ConcreteTankLoads(roof_live=0.0, seismic=seismic)
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), spec, loads=loads)
+    partial = set(plan.tank.members["partitions"])
+    nz = len(spec.mesh_z()) - 1
+    assert len(partial) == (5 + 6) * nz
+    assert "Partition walls" in {g.name for g in plan.model.groups}
+    # No liquid on them: the water and the hydrodynamic pressure stay on the outer walls.
+    assert not partial & {load.element_id for load in _loads(plan.model, "WATER")}
+    impulsive = [
+        load for load in _loads(plan.model, "EQ X IMPULSIVE") if load.element_id in partial
+    ]
+    # ... only their own inertia, uniform, along X.
+    assert impulsive and all(getattr(load, "joint_pattern_id", None) is None for load in impulsive)
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("x=4 0-5", "not a partial partition"),
+        ("z=4: 0-5", "not a partial partition"),
+        ("x=13: 0-5", "inside the tank"),
+        ("x=4: 5-2", "smaller to a larger"),
+        ("x=4: 0-9", "smaller to a larger"),
+        ("x=6: 0-5", "full-length partition"),
+        ("x=4: 0-5; x=4: 3-7", "overlap"),
+    ],
+)
+def test_partial_partitions_are_checked(text: str, message: str) -> None:
+    from opensees_studio.core.tanks.partial_partitions import parse_partial_partitions
+
+    with pytest.raises(ConcreteTankError, match=message):
+        ConcreteTankSpec(
+            length=12.0,
+            width=8.0,
+            cells_x=2,
+            mesh_size=1.0,
+            partial_partitions=parse_partial_partitions(text),
+        ).check()
