@@ -28,6 +28,17 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
   the same). Filled in, it sets the number of cells along that axis; empty,
   the cells are equal. Every partition runs the whole length or width of the
   tank.
+- **Partial partitions** — partitions that stop short (baffles, walls that
+  guide the flow): each written as its plane and its extent along it,
+  `x=4: 0-5` for a wall on x = 4 from y = 0 to y = 5, entries separated by
+  `;`, all from the centre lines of the outer walls at the origin (a comma is
+  the decimal point). The full height of the walls, **Partition thickness**
+  thick, sharing the joints of the walls, slabs and partitions they meet.
+  The liquid passes round them, so they do not make cells: no liquid case of
+  their own and no hydrostatic load (the same level on both faces cancels),
+  and with the earthquake only their own inertia, not the hydrodynamic
+  pressure of a cell's wall. One may not lie on a full-length partition or
+  overlap another.
 - **Wall**, **Partition**, **Bottom slab** and **Roof slab thickness** — one
   elastic plate section each. Untick **Roof slab** for an open tank.
 - **Backfill height** — the soil against the outer walls, from the middle of

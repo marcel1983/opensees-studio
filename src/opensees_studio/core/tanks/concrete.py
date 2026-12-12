@@ -90,6 +90,12 @@ from opensees_studio.core.generated import GeneratedModel
 from opensees_studio.core.geometry.elements import ShellMITC4Element
 from opensees_studio.core.geometry.node import Node, Restraint6
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.tanks.partial_partitions import (
+    PartialPartition,
+    check_partial_partitions,
+    partial_area,
+    partial_lines,
+)
 from opensees_studio.core.tanks.roof_beams import (
     check_roof_beams,
     roof_beam_element,
@@ -168,6 +174,9 @@ class ConcreteTankSpec:
     origin, ascending (``cells_x - 1`` of them); empty: equal cells."""
     partitions_y: tuple[float, ...] = ()
     """Y of the partitions parallel to X, as ``partitions_x``; empty: equal cells."""
+    partial_partitions: tuple[PartialPartition, ...] = ()
+    """Partitions that do not run the whole way across: they do not divide the
+    liquid (:mod:`opensees_studio.core.tanks.partial_partitions`)."""
     wall_thickness: float = 0.30
     partition_thickness: float = 0.25
     bottom_thickness: float = 0.35
@@ -209,6 +218,10 @@ class ConcreteTankSpec:
     def cells(self) -> int:
         return self.cells_x * self.cells_y
 
+    @property
+    def has_partitions(self) -> bool:
+        return self.cells > 1 or bool(self.partial_partitions)
+
     def check(self) -> None:
         if min(self.length, self.width, self.wall_height) <= 0.0:
             raise ConcreteTankError("The length, the width and the wall height must be positive.")
@@ -218,7 +231,7 @@ class ConcreteTankSpec:
             raise ConcreteTankError("The water depth must be positive and within the walls.")
         if min(self.wall_thickness, self.bottom_thickness) <= 0.0:
             raise ConcreteTankError("The walls and the bottom slab need a thickness.")
-        if self.cells > 1 and self.partition_thickness <= 0.0:
+        if self.has_partitions and self.partition_thickness <= 0.0:
             raise ConcreteTankError("The partition walls need a thickness.")
         if not 0.0 <= self.backfill_height <= self.wall_height:
             raise ConcreteTankError("The backfill must be within the height of the walls.")
@@ -253,7 +266,7 @@ class ConcreteTankSpec:
                 raise ConcreteTankError(
                     f"The partitions along {axis} must be inside the tank, in ascending order."
                 )
-        why = check_roof_beams(self)
+        why = check_roof_beams(self) or check_partial_partitions(self)
         if why:
             raise ConcreteTankError(why)
         thickest = max(self.wall_thickness, self.partition_thickness)
@@ -334,11 +347,13 @@ class ConcreteTankSpec:
 
     def mesh_x(self) -> list[float]:
         beams = roof_beam_lines(self) if self.roof_beams == "Y" else []
+        beams += partial_lines(self, "x")
         inside = self._divided(sorted({*self.wall_lines_x(), *self.buttress_lines_x(), *beams}))
         return self._with_outside(inside, self.length)
 
     def mesh_y(self) -> list[float]:
         beams = roof_beam_lines(self) if self.roof_beams == "X" else []
+        beams += partial_lines(self, "y")
         inside = self._divided(sorted({*self.wall_lines_y(), *self.buttress_lines_y(), *beams}))
         return self._with_outside(inside, self.width)
 
@@ -363,7 +378,8 @@ class ConcreteTankSpec:
             along = math.ceil(2.0 * (self.length + self.width) / self.buttress_spacing)
             fins += along * out * nz
         toe = 2 * out * (nx + ny + 2 * out) if self.slab_reach > 0.0 else 0
-        return walls + slabs + fins + toe
+        partial = sum(math.ceil(p.length / self.mesh_size) for p in self.partial_partitions) * nz
+        return walls + slabs + fins + toe + partial
 
     def cell_bounds(self, cell: int) -> tuple[float, float, float, float]:
         """``(x0, x1, y0, y1)`` of ``cell`` (from 0, along X first), from the origin."""
@@ -403,7 +419,7 @@ class ConcreteTankSpec:
             "walls": 2.0 * (self.length + self.width) * self.wall_height,
             "partitions": (
                 (self.cells_x - 1) * self.width + (self.cells_y - 1) * self.length
-            ) * self.wall_height,
+            ) * self.wall_height + partial_area(self),
             "bottom": (self.length + 2.0 * r) * (self.width + 2.0 * r),
             "roof": self.plan_area() if self.covered else 0.0,
             "buttresses": self.buttress_count() * self.buttress_reach * self.wall_height,
@@ -638,6 +654,26 @@ def build_concrete_tank(
                     (node(i, j, k), node(i, j, k + 1), node(i + 1, j, k + 1), node(i + 1, j, k)),
                 )
                 shell_side[sid] = ("y", j, i, k)
+    # Partial partitions: the same shells as a partition, no cell's wall (no liquid).
+    for part in spec.partial_partitions:
+        if part.axis == "x":
+            i = _index(xs, part.position)
+            for k in range(top):
+                for j in range(_index(ys, part.start), _index(ys, part.end)):
+                    shell(
+                        "partitions",
+                        (node(i, j, k), node(i, j + 1, k), node(i, j + 1, k + 1),
+                         node(i, j, k + 1)),
+                    )  # fmt: skip
+        else:
+            j = _index(ys, part.position)
+            for k in range(top):
+                for i in range(_index(xs, part.start), _index(xs, part.end)):
+                    shell(
+                        "partitions",
+                        (node(i, j, k), node(i, j, k + 1), node(i + 1, j, k + 1),
+                         node(i + 1, j, k)),
+                    )  # fmt: skip
     if spec.buttresses:
         # Each a vertical plate square to its wall, from the wall's centre line out.
         bx0, bx1 = _index(xs, -spec.buttress_reach), _index(xs, spec.length + spec.buttress_reach)
@@ -782,6 +818,13 @@ def tank_outline(
     for y in ys[1:-1]:
         for z in (0.0, h):
             lines.append(("partitions", p(0.0, y, z), p(spec.length, y, z)))
+    for part in spec.partial_partitions:
+        c, a, b = part.position, part.start, part.end
+        ends = ((c, a), (c, b)) if part.axis == "x" else ((a, c), (b, c))
+        for z in (0.0, h):
+            lines.append(("partitions", p(*ends[0], z), p(*ends[1], z)))
+        for end in ends:
+            lines.append(("partitions", p(*end, 0.0), p(*end, h)))
     if spec.covered:
         for c in roof_beam_lines(spec):
             if spec.roof_beams == "X":
@@ -893,7 +936,8 @@ def plan_concrete_tank(
         "roof": spec.roof_thickness,
         "buttresses": getattr(spec, "buttress_thickness", 0.0),
     }
-    wanted = ["walls", "bottom"] + (["partitions"] if spec.cells > 1 else [])
+    partitioned = spec.cells > 1 or bool(getattr(spec, "partial_partitions", ()))
+    wanted = ["walls", "bottom"] + (["partitions"] if partitioned else [])
     wanted += ["roof"] if spec.covered else []
     wanted += ["buttresses"] if getattr(spec, "buttresses", False) else []
     beams = bool(getattr(spec, "roof_beams", ""))

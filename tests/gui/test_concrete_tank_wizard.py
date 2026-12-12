@@ -230,3 +230,15 @@ def test_roof_beams(qtbot) -> None:  # type: ignore[no-untyped-def]
     wizard._covered.setChecked(False)
     assert not wizard._roof_beams.isEnabled() and wizard.spec().roof_beams == ""
     assert wizard._page_geometry.isComplete()
+
+
+def test_partial_partitions(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    assert not wizard._partition.isEnabled()
+    wizard._partial.setText("x=4: 0-5")
+    assert wizard._partition.isEnabled()
+    assert len(wizard.spec().partial_partitions) == 1
+    assert wizard._page_geometry.isComplete()
+    wizard._partial.setText("x=4 0-5")
+    assert not wizard._page_geometry.isComplete()

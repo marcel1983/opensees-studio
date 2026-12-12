@@ -3792,5 +3792,7 @@
  "A roof beam must be deeper than the roof slab.": "La viga de techo debe tener más peralte que la losa de techo.",
  "The roof beams would reach into the liquid: take less depth or less liquid.": "Las vigas de techo entrarían en el líquido: reducí el peralte o la altura de líquido.",
  "No roof beam to place: the spacing is wider than the cells.": "No hay vigas de techo que colocar: la separación es mayor que las celdas.",
- "Roof beams run along X or Y.": "Las vigas de techo van en X o en Y."
+ "Roof beams run along X or Y.": "Las vigas de techo van en X o en Y.",
+ "Partial partitions": "Divisorios parciales",
+ "Partitions that do not run the whole way across, each its plane (x= or y=, from the outer wall at the origin) and from where to where along it, separated by ';' (a comma is a decimal point). The liquid passes round them: they do not make cells.": "Muros divisorios que no cruzan todo el tanque: cada uno su plano (x= o y=, desde el muro exterior en el origen) y desde dónde hasta dónde a lo largo de él, separados por ';' (la coma es el separador decimal). El líquido pasa alrededor: no forman celdas."
 }

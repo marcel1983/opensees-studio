@@ -45,6 +45,7 @@ from opensees_studio.core.tanks.concrete import (
     tank_outline,
 )
 from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+from opensees_studio.core.tanks.partial_partitions import parse_partial_partitions
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.views.dialogs.parametric_wizard import (
     CompletablePage,
@@ -156,6 +157,14 @@ class ConcreteTankWizard(ParametricWizard):
                     "the cells are equal; filled, it sets the number of cells."
                 ).format(axis=axis)
             )
+        self._partial = QLineEdit()
+        self._partial.setPlaceholderText("x=4: 0-5; y=3: 2-8")
+        self._partial.setToolTip(
+            "Partitions that do not run the whole way across, each its plane (x= or y=, from "
+            "the outer wall at the origin) and from where to where along it, separated by "
+            "';' (a comma is a decimal point). The liquid passes round them: they do not "
+            "make cells."
+        )
         self._wall = self.length_field(0.30)
         self._partition = self.length_field(0.25)
         self._bottom = self.length_field(0.35)
@@ -223,6 +232,7 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Cells along Y:", self._cells_y)
         form.addRow("Partitions at X:", self._partitions_x)
         form.addRow("Partitions at Y:", self._partitions_y)
+        form.addRow("Partial partitions:", self._partial)
         form.addRow("Wall thickness:", self._wall)
         form.addRow("Partition thickness:", self._partition)
         form.addRow("Bottom slab thickness:", self._bottom)
@@ -269,7 +279,7 @@ class ConcreteTankWizard(ParametricWizard):
         self._buttresses.toggled.connect(self._refresh)
         for spin in (self._cells_x, self._cells_y):
             spin.valueChanged.connect(self._refresh)
-        for edit in (self._partitions_x, self._partitions_y):
+        for edit in (self._partitions_x, self._partitions_y, self._partial):
             edit.textChanged.connect(self._refresh)
         self._covered.toggled.connect(self._refresh)
         self._page_geometry = page
@@ -473,6 +483,7 @@ class ConcreteTankWizard(ParametricWizard):
             self._cells_y,
             self._partitions_x,
             self._partitions_y,
+            self._partial,
             self._partition,
             self._toe,
             self._buttresses,
@@ -503,7 +514,7 @@ class ConcreteTankWizard(ParametricWizard):
                 spin.setValue(min(len(given) + 1, spin.maximum()))
                 spin.blockSignals(False)
         multicell = self._cells_x.value() * self._cells_y.value() > 1
-        self._partition.setEnabled(multicell)
+        self._partition.setEnabled(multicell or bool(self._partial.text().strip()))
         self._roof_beams.setEnabled(covered)
         beams = covered and bool(self._roof_beams.currentData())
         for row in (self._roof_beam_width, self._roof_beam_depth, self._roof_beam_spacing):
@@ -708,6 +719,7 @@ class ConcreteTankWizard(ParametricWizard):
             cells_y=self._cells_y.value(),
             partitions_x=partition_positions(self._partitions_x.text()),
             partitions_y=partition_positions(self._partitions_y.text()),
+            partial_partitions=parse_partial_partitions(self._partial.text()),
             wall_thickness=self._wall.value(),
             partition_thickness=self._partition.value(),
             bottom_thickness=self._bottom.value(),
