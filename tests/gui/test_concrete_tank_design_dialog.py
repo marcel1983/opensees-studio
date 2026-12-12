@@ -97,3 +97,44 @@ def test_the_soil_tab_reads_the_settlement_of_the_springs(qtbot) -> None:  # typ
     dialog.qa.setValue(80.0)
     assert dialog.soil_report().exceeds(dialog.soil_report().rows[0])
     assert "above qa" in dialog.notes.text()
+
+
+def test_the_roof_beams_tab(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core import ElasticBeamColumn, ElasticSection
+    from opensees_studio.core.sections import RectShape
+
+    project = _project()
+    assert ConcreteTankDesignDialog(project, {}).beams is None
+    project.sections.append(
+        ElasticSection(
+            id=2,
+            name="Beam",
+            E=25e9,
+            A=0.18,
+            Iz=1.35e-3,
+            Iy=5.4e-3,
+            G=10e9,
+            J=3e-3,
+            shape=RectShape(d=0.6, b=0.3),
+        )
+    )
+    project.elements.append(ElasticBeamColumn(id=20, nodes=(1, 2), section_id=2))
+    project.combinations.append(
+        LoadCombination(id=2, name="1.4D", terms=[CombinationTerm(ref_id=1, factor=1.4)])
+    )
+    # Local end forces (N, Vy, Vz, T, My, Mz) at i, then j: 100 kN shear, 100 kN·m sagging
+    # at the middle-span end.
+    forces = np.array([[0.0, 0.0, 100e3, 0.0, 0.0, 0.0, 0.0, 0.0, -100e3, 0.0, 100e3 * 4, 0.0]])
+    results = StaticResults(case_id=1, case_name="DEAD", n_steps=1, element_forces={20: forces})
+    dialog = ConcreteTankDesignDialog(project, {1: results})
+    qtbot.addWidget(dialog)
+    assert dialog.beams is not None
+    assert dialog.tabs.count() == 3
+    assert dialog.beams.table.rowCount() == 1
+    row = dialog.beams.report().rows[0]
+    assert row.shear == pytest.approx(140e3)
+    assert row.stirrup_spacing > 0.0
+    assert row.bottom > 0.0 or row.top > 0.0
+    before = row.stirrup_spacing
+    dialog.beams.legs.setValue(4)
+    assert dialog.beams.report().rows[0].stirrup_spacing >= before

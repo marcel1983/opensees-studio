@@ -77,7 +77,43 @@ cannot do: the results there are not real; make the tank heavier, give the
 slab a projection, or use compression-only springs. Rows in red lift off or
 exceed `qa`.
 
+# Roof beams
+With roof beams (or any frame with a rectangular elastic section) the
+**Roof beams** tab gives each line of beams (same section, direction and
+position) the most its members need, from the end forces of every member
+under every combination, with **f'c**, **fy** and **Exposure** above and its
+own **Stirrup fyt**, **Main bar diameter**, **Stirrup diameter** and
+**Stirrup legs**. `d` is the height less 2-1/2 in. to the bars (or 2 in. and
+the stirrup, if more) less half a bar (12.7.1(b)).
+
+- **Bottom and top steel** — the sagging moment (`M2` positive) on the
+  bottom bars, the hogging one on the top bars, each face also half of the
+  member's axial tension. Factored combinations: `φ Mn ≥ Mu`, φ 0.90.
+  Service ones (every factor 1): `Mn ≥ (fy/fs,max) Ms` with `fs,max` of
+  10.6.4 for one-way members at the spacing of the bars the face needs across
+  the web, and 20 / 17 ksi for the tension (9.2.6.2, 9.2.6.3). At least
+  `3 √f'c bw d / fy` and `200 bw d / fy` (10.5.1, Eq. 10-3), but no more than
+  4/3 of what strength asks (10.5.3). **Bottom bars** and **Top bars** count
+  the bars of **Main bar diameter**.
+- **Stirrups** — `Vc = 2 √f'c bw d` (11-3), or with axial tension
+  `2(1 + Nu/500Ag) √f'c bw d ≥ 0` (11-8), `√f'c ≤ 100 psi`; φ 0.75. The
+  stirrups carry `Vs ≥ Sd (Vu − φVc)/φ` (11.1.1, Eq. 11-2, R9.2.6.4) with
+  `Sd = φ fyt/(γ fs,max) ≥ 1`, `fs,max` 24 ksi normal and 20 ksi severe
+  (9.2.6.4, 9.2.6.5). `γ` is the factored shear over that of the
+  combination's service twin (the same cases with factor 1, as the wizard
+  writes them); with an earthquake term `Sd = 1` (9.2.7.2), and without a
+  twin `γ = 1`. `Av/s = Vs/(fyt d)` (11-15), at least Eq. (11-13) where
+  `Vu > 0.5 φVc`; `fyt ≤ 60 ksi` (11.4.2). **Stirrup spacing** is the largest
+  the line may take: `Av/(Av/s)`, at most `d/2` and 12 in., halved where
+  `Vs > 4 √f'c bw d` (11.4.5). A row is red where `Vs` would pass
+  `8 √f'c bw d` (11.4.7.9) or the web cannot reach the moment.
+
+The forces are those of the member at its centroid (the rigid insertion takes
+it below the slab), with `Vu` at the member's ends, not at `d` from the
+support. The slab's share of the T beam is in its shells, designed above;
+the flange's transverse bars (8.12.5) and torsion are not checked.
+
 # Not checked
-Shear (`Vu − φVc` and the stresses of 9.2.6.4), the maximum restraint of
+Shear of the walls and slabs (`Vu − φVc` and the stresses of 9.2.6.4), the maximum restraint of
 suspended slabs next to the walls (12.13.2.4(b)), development and splices,
 the earthquake's own checks of ACI 350.3 beyond its loads (Chapter 7 freeboard).
