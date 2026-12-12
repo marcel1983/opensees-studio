@@ -8,7 +8,7 @@ import pytest
 
 pytest.importorskip("PySide6")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QToolBar, QToolButton
 
@@ -313,3 +313,24 @@ def test_an_unreadable_stored_ribbon_is_the_default() -> None:
     assert ribbon_prefs.from_json('{"mode": "huge"}').mode == "full"
     prefs = ribbon_prefs.DEFAULT.with_(mode="tabs", expanded="icons", hidden=("home/Edit",))
     assert ribbon_prefs.from_json(ribbon_prefs.to_json(prefs)) == prefs
+
+
+def test_a_right_click_names_the_button_and_its_group(window: MainWindow) -> None:
+    ribbon = window._ribbon
+    ribbon.setCurrentTab("assign")
+    button = next(
+        b
+        for b in ribbon._pages["assign"].findChildren(QToolButton)
+        if b.defaultAction() is window._act_assign_masses
+    )
+    menu = ribbon.context_menu_at(button, QPoint(0, 0))
+    texts = [a.text() for a in menu.actions()]
+    menu.close()
+    assert "Add to Quick Access Toolbar" in texts
+    assert "Hide the Group Joint" in texts
+
+    menu = ribbon.context_menu_at(ribbon._tabbar, QPoint(0, 0))
+    texts = [a.text() for a in menu.actions()]
+    menu.close()
+    assert "Add to Quick Access Toolbar" not in texts
+    assert "Restore Default Ribbon" in texts

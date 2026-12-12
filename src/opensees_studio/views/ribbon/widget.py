@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QActionGroup
+from PySide6.QtGui import QActionGroup, QContextMenuEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
@@ -56,6 +56,11 @@ ROWS = 3
 
 #: Icon size of the **Icons Only** mode, between the small and the large one.
 ICONS_ONLY = 20
+
+#: The properties that tell the right-click menu which command and group a
+#: button or group box is.
+KEY_PROPERTY = "_ribbon_key"
+GROUP_PROPERTY = "_ribbon_group"
 
 #: Title of the group that collects menu commands the layout forgot.
 OTHER = "Unplaced"
@@ -231,6 +236,17 @@ def keep_on_top(window: QMainWindow, bar: QToolBar) -> None:
     bar.setHidden(hidden)
 
 
+class _Popup(QFrame):
+    """The pop-up of **Tabs Only**; a right click in it reaches the ribbon."""
+
+    def __init__(self, ribbon: RibbonBar) -> None:
+        super().__init__(ribbon, Qt.WindowType.Popup)
+        self._ribbon = ribbon
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        self._ribbon.context_menu_at(self.childAt(event.pos()), event.globalPos())
+
+
 class RibbonBar(QWidget):
     """The Quick Access bar and the tab strip, plus the groups of the selected tab."""
 
@@ -301,7 +317,7 @@ class RibbonBar(QWidget):
             return
         self._prefs = prefs
         ribbon_prefs.save(prefs)
-        self._popup.hide()
+        self._close_popup()
         self._build_quick()
         self._build_pages()
         self._place_pages()
@@ -369,10 +385,6 @@ class RibbonBar(QWidget):
         self._tabbar.currentChanged.connect(self._on_tab_changed)
         self._tabbar.tabBarClicked.connect(self._on_tab_clicked)
         self._tabbar.tabBarDoubleClicked.connect(lambda _index: self.toggle_collapsed())
-        self._tabbar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self._tabbar.customContextMenuRequested.connect(
-            lambda pos: self._popup_menu(self._tabbar.mapToGlobal(pos))
-        )
         row.addWidget(self._tabbar, 1)
 
         options = QToolButton(self)
@@ -403,11 +415,10 @@ class RibbonBar(QWidget):
 
         self._stack = QStackedWidget(self)
         self._pages: dict[str, QWidget] = {}
-        # Tabs Only shows the groups of a tab in this pop-up, over the view.
-        self._popup = QFrame(self, Qt.WindowType.Popup)
-        self._popup.setFrameShape(QFrame.Shape.StyledPanel)
-        self._popup_layout = QVBoxLayout(self._popup)
-        self._popup_layout.setContentsMargins(1, 1, 1, 1)
+        # Tabs Only shows the groups of a tab in a pop-up over the view, made
+        # only when that mode is chosen: a hidden top-level window per ribbon
+        # is not free for the window system.
+        self._popup: QFrame | None = None
         self._build_quick()
         self._build_pages()
         self._place_pages()
@@ -438,7 +449,7 @@ class RibbonBar(QWidget):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             button.setIconSize(QSize(SMALL_ICON, SMALL_ICON))
             button.setAccessibleName(item.label)
-            self._menu_on(button, key, "")
+            button.setProperty(KEY_PROPERTY, key)
             box.addWidget(button)
         if keys:
             line = QFrame(self._quick)
@@ -469,9 +480,9 @@ class RibbonBar(QWidget):
 
     def _place_pages(self) -> None:
         """The groups under the tabs, or in the pop-up of **Tabs Only**."""
-        in_popup = self._stack.parentWidget() is self._popup
+        in_popup = self._popup is not None and self._stack.parentWidget() is self._popup
         if self._prefs.mode == "tabs" and not in_popup:
-            self._popup_layout.addWidget(self._stack)
+            self._ensure_popup()[1].addWidget(self._stack)
         elif self._prefs.mode != "tabs" and (in_popup or self._layout.indexOf(self._stack) < 0):
             self._layout.addWidget(self._stack, 1)
         self._stack.show()
@@ -496,10 +507,6 @@ class RibbonBar(QWidget):
                 row.addWidget(line)
             row.addWidget(self._build_group(group, holder))
         row.addStretch(1)
-        holder.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        holder.customContextMenuRequested.connect(
-            lambda pos: self._popup_menu(holder.mapToGlobal(pos))
-        )
         scroll.setWidget(holder)
         # Room for the groups and, on a narrow window, the scroll bar under them.
         bar = scroll.horizontalScrollBar().sizeHint().height()
@@ -508,7 +515,7 @@ class RibbonBar(QWidget):
 
     def _build_group(self, group: RibbonGroup, parent: QWidget) -> QWidget:
         box = QWidget(parent)
-        self._menu_on(box, "", group.key)
+        box.setProperty(GROUP_PROPERTY, group.key)
         outer = QVBoxLayout(box)
         outer.setContentsMargins(4, 0, 4, 0)
         outer.setSpacing(0)
@@ -558,6 +565,7 @@ class RibbonBar(QWidget):
         button = QToolButton(self)
         button.setAutoRaise(True)
         icons_only = self._prefs.mode == "icons"
+        tabs_only = self._prefs.mode == "tabs"
         size = LARGE_ICON if large else ICONS_ONLY if icons_only else SMALL_ICON
         icon = icon_for(item.icon)
         if item.menu is not None:
@@ -567,7 +575,7 @@ class RibbonBar(QWidget):
             button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             button.setToolTip(tr(item.label))
             self._menu_buttons.append((button, item))
-            if id(item.menu) not in self._closing_menus:
+            if tabs_only and id(item.menu) not in self._closing_menus:
                 self._closing_menus.add(id(item.menu))
                 item.menu.triggered.connect(self._close_popup)
         else:
@@ -580,10 +588,12 @@ class RibbonBar(QWidget):
             item.action.changed.connect(sync)
             self._syncs.append((item.action, sync))
             sync()
-            button.clicked.connect(self._close_popup)
+            if tabs_only:  # a connection per button only where it is needed
+                button.clicked.connect(self._close_popup)
         button.setAccessibleName(item.label)
         button.setIconSize(QSize(size, size))
-        self._menu_on(button, item.key, group.key)
+        button.setProperty(KEY_PROPERTY, item.key)
+        button.setProperty(GROUP_PROPERTY, group.key)
         if large:
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             button.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
@@ -597,17 +607,29 @@ class RibbonBar(QWidget):
         return button
 
     # ── the right-click menu ──────────────────────────────────────
-    def _menu_on(self, widget: QWidget, key: str, group: str) -> None:
-        widget.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        widget.customContextMenuRequested.connect(
-            lambda pos: self._popup_menu(widget.mapToGlobal(pos), key, group)
-        )
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        # A button, a group or the tab strip ignores the event, so it lands here.
+        self.context_menu_at(self.childAt(event.pos()), event.globalPos())
 
-    def _popup_menu(self, at: QPoint, key: str = "", group: str = "") -> None:
+    def context_menu_at(self, widget: QWidget | None, at: QPoint) -> QMenu:
+        """The right-click menu for ``widget``: its command and group, if any.
+
+        One handler for the whole ribbon rather than a connection per button,
+        which a window with hundreds of buttons pays for when it is destroyed.
+        """
+        key = group = ""
+        while widget is not None and widget is not self and widget is not self._popup:
+            key = key or str(widget.property(KEY_PROPERTY) or "")
+            group = group or str(widget.property(GROUP_PROPERTY) or "")
+            widget = widget.parentWidget()
+        return self._popup_menu(at, key, group)
+
+    def _popup_menu(self, at: QPoint, key: str = "", group: str = "") -> QMenu:
         menu = QMenu(self)
         menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self._fill_menu(menu, key, group)
         menu.popup(at)
+        return menu
 
     def _fill_menu(self, menu: QMenu, key: str, group: str) -> None:
         """The command's, the group's and the ribbon's choices.
@@ -663,16 +685,25 @@ class RibbonBar(QWidget):
             return
         page = self._stack.currentWidget()
         height = page.minimumHeight() if page is not None else 0
-        self._popup.setFixedSize(self.width(), height + 2)
-        self._popup.move(self.mapToGlobal(QPoint(0, self.height())))
-        self._popup.show()
+        popup = self._ensure_popup()[0]
+        popup.setFixedSize(self.width(), height + 2)
+        popup.move(self.mapToGlobal(QPoint(0, self.height())))
+        popup.show()
 
     def popup_visible(self) -> bool:
-        return self._popup.isVisible()
+        return self._popup is not None and self._popup.isVisible()
 
     def _close_popup(self, *_args: Any) -> None:
-        if isValid(self._popup):
+        if self._popup is not None and isValid(self._popup):
             self._popup.hide()
+
+    def _ensure_popup(self) -> tuple[QFrame, QVBoxLayout]:
+        if self._popup is None:
+            self._popup = _Popup(self)
+            self._popup.setFrameShape(QFrame.Shape.StyledPanel)
+            self._popup_layout = QVBoxLayout(self._popup)
+            self._popup_layout.setContentsMargins(1, 1, 1, 1)
+        return self._popup, self._popup_layout
 
     # ── navigation ────────────────────────────────────────────────
     def _on_tab_changed(self, index: int) -> None:
