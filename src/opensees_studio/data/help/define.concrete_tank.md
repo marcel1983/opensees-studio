@@ -27,6 +27,23 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
   the bottom slab (0 for a tank standing free on the ground).
 - **Ground water level** — the highest ground water, from the middle of the
   bottom slab (0 for none); at or below the top of the backfill.
+- **Slab projection** — how far the bottom slab reaches beyond the outer face
+  of the walls on every side (a toe; 0 stops it there). It rests on the same
+  springs, and the backfill on it (`γ` above the ground water, `γsat` below,
+  from the top of the slab to the top of the backfill) is part of **DEAD**
+  (ACI 350-20 counts the soil's weight in D) and of the weight that holds the
+  empty tank down against flotation.
+- **Buttresses** — vertical plates square to the outer walls, outside them,
+  the full height of the walls: **Buttress thickness** thick, standing
+  **Buttress projection** beyond the wall's outer face (the plate runs from
+  the wall's centre line, sharing its joints). They stand where the partitions
+  meet the outer walls and, with a **Buttress spacing**, at most that far
+  apart along every wall (equally spaced between the partitions); never at
+  the corners. With a 0 spacing a single cell has none, and the page says so.
+  They rest on the slab's projection where it reaches them; without it only
+  the wall holds them. Their own group (**Buttresses**) and section, so
+  Design → Concrete Tank Reinforcement sizes their steel (faces ±X or ±Y).
+  Rectangular tanks only.
 - **Mesh size** — the longest side of a shell. The walls, the partitions, the
   liquid level, the top of the backfill and the ground water level always fall
   on element edges. The moments at the corners and
@@ -34,7 +51,8 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
   you trust them.
 
 The model is on the centre lines: walls of different thickness meet without
-offsets, and there are no haunches, openings or interior columns.
+offsets, and there are no haunches, tapered buttresses, openings or interior
+columns.
 
 # Circular tank
 Choose **Circular** in **Shape**: one cell, a cylindrical wall of

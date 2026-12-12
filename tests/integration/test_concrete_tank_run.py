@@ -219,3 +219,32 @@ def test_the_earth_of_a_circular_tank_adds_up_over_its_diameter() -> None:
     shear = -sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values()) * 1e-3
     assert shear[0] == pytest.approx(-summary.earth * 12.0, rel=0.01)
     assert shear[1] == pytest.approx(0.0, abs=1e-6 * abs(shear[0]))
+
+
+def test_buttresses_and_the_soil_on_the_toe_weigh_on_the_springs() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0,
+        width=6.0,
+        mesh_size=0.5,
+        buttresses=True,
+        buttress_spacing=3.0,
+        slab_projection=0.5,
+        backfill_height=2.0,
+    )
+    plan = plan_concrete_tank(project, spec)
+    plan.model.apply(project)
+    project.validate_references()
+    cases = {c.name: c for c in project.analyses}
+    results = OpenSeesRunner(project).run(cases["DEAD"])
+    base = sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+    # 0.30 x 0.50 buttresses, 4 m high, reaching 0.15 + 0.50 from the walls' centre line.
+    assert spec.buttress_count() == 2 * (2 + 1)
+    fins = 6 * 0.65 * 4.0 * 0.30 * 24.0
+    toe = ((8.0 + 1.3) * (6.0 + 1.3) - 8.3 * 6.3) * 18.0 * (2.0 - 0.175)
+    assert plan.summary.toe_soil_weight == pytest.approx(toe)
+    total = plan.summary.concrete_weight + plan.summary.toe_soil_weight
+    assert base == pytest.approx([0.0, 0.0, total * 1000.0], rel=1e-6, abs=1e-3)
+    assert plan.summary.concrete_weight == pytest.approx(
+        (2 * 14.0 * 4.0 * 0.30 + 9.3 * 7.3 * 0.35 + 8.0 * 6.0 * 0.20) * 24.0 + fins
+    )

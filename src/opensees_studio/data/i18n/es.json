@@ -3737,5 +3737,14 @@
  "Walls yield (active earth pressure)": "Los muros ceden (empuje activo)",
  "Chapter 8: the earthquake's earth pressure of a wall that moves enough for the active pressure, 3/8 of the at-rest one (R8.1a); otherwise R8.1b.": "Capítulo 8: empuje sísmico del suelo sobre un muro que se desplaza lo suficiente para el empuje activo, 3/8 del de reposo (R8.1a); si no, R8.1b.",
  "Earth pressure of the earthquake (Chapter 8): Peq = {peq} kN/m at {height} m, on one side at a time.": "Empuje sísmico del suelo (capítulo 8): Peq = {peq} kN/m a {height} m, de un lado por vez.",
- "Ti = {tx} s along X, {ty} s along Y (R9.2.4).": "Ti = {tx} s en X, {ty} s en Y (R9.2.4)."
+ "Ti = {tx} s along X, {ty} s along Y (R9.2.4).": "Ti = {tx} s en X, {ty} s en Y (R9.2.4).",
+ "How far the bottom slab reaches beyond the outer face of the walls (0: it stops there). The backfill on it is a dead load and holds the empty tank down.": "Cuánto sobresale la losa de fondo más allá de la cara exterior de los muros (0: termina ahí). El relleno sobre ella es carga muerta y ayuda a sostener el tanque vacío.",
+ "Buttresses": "Contrafuertes",
+ "Plates square to the outer walls, outside, the full height of the walls: at the partitions and at most every Buttress spacing, never at the corners.": "Placas perpendiculares a los muros exteriores, por fuera, en toda la altura de los muros: en los muros divisorios y como máximo cada Separación de contrafuertes, nunca en las esquinas.",
+ "How far a buttress stands out beyond the outer face of its wall.": "Cuánto sobresale un contrafuerte más allá de la cara exterior de su muro.",
+ "Largest distance between buttresses along a wall; 0: at the partitions only.": "Máxima distancia entre contrafuertes a lo largo de un muro; 0: solo en los muros divisorios.",
+ "Slab projection": "Vuelo de la losa",
+ "Buttress thickness": "Espesor de los contrafuertes",
+ "Buttress projection": "Saliente de los contrafuertes",
+ "Buttress spacing": "Separación de contrafuertes"
 }

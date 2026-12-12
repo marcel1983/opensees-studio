@@ -24,6 +24,14 @@ refused instead of silently downgraded).
 - **An icon for every entry of the ribbon's drop-down lists**: the recent
   files and Clear List, Language, Autosave Recovery Copy, Keyboard Shortcuts,
   View → Panels and the Select → By … lists.
+- **Buttresses and a slab projection for rectangular concrete tanks.** The
+  Concrete Tank wizard's first page takes **Buttresses** (thickness and
+  projection beyond the wall's face, at the partitions and at most every
+  **Buttress spacing**, full height, sharing the walls' joints, own group) and
+  **Slab projection** (the bottom slab beyond the walls on every side, with the
+  backfill on it as dead load that also counts against flotation). Design →
+  Concrete Tank Reinforcement keeps the walls' inner and outer faces with them.
+
 - **Earthquake earth pressure of buried concrete tanks (ACI 350.3-20
   Chapter 8).** With backfill and the earthquake on, the Concrete Tank wizard
   adds per direction `EQ +X EARTH` and `EQ -X EARTH` (R8.1b at rest, or R8.1a

@@ -166,3 +166,22 @@ def test_a_2d_model_is_refused(qtbot, monkeypatch) -> None:  # type: ignore[no-u
     monkeypatch.setattr(QMessageBox, "information", lambda *a, **k: told.append(a[2]))
     mw.generators.create_concrete_tank()
     assert told and "3D model" in told[0]
+
+
+def test_buttresses_and_the_slab_projection(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    assert not wizard._buttress_thickness.isEnabled()
+    wizard._cells_x.setValue(2)
+    wizard._buttresses.setChecked(True)
+    assert wizard._buttress_thickness.isEnabled()
+    assert (wizard._buttress_thickness.value(), wizard._buttress_projection.value()) == (0.3, 0.5)
+    wizard._buttress_projection.setValue(0.6)
+    wizard._toe.setValue(0.5)
+    spec = wizard.spec()
+    assert spec.buttresses and spec.buttress_projection == 0.6 and spec.slab_projection == 0.5
+    assert wizard._page_geometry.isComplete()
+    wizard._cells_x.setValue(1)
+    assert not wizard._page_geometry.isComplete()
+    wizard._buttress_spacing.setValue(3.0)
+    assert wizard._page_geometry.isComplete()
