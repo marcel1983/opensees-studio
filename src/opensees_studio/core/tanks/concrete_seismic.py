@@ -308,6 +308,7 @@ def plan_tank_seismic(
     coords = {n.id: n.coords for n in tank.nodes}
     elements = {e.id: e for e in tank.elements}
     walls = set(tank.members["walls"]) | set(tank.members["partitions"])
+    fins = set(tank.members.get("buttresses", []))
     perimeter = set(tank.members["walls"])
     roof = list(tank.members["roof"])
     forces: dict[str, RectangularTankForces] = {}
@@ -355,7 +356,7 @@ def plan_tank_seismic(
         depth = spec.water_depth * metres
         k = f.ci * seismic.importance / ri
         inertia = _inertia_items(
-            loads, units, sorted(walls), roof, thickness, k, f.epsilon, direction, metres
+            loads, units, sorted(walls | fins), roof, thickness, k, f.epsilon, direction, metres
         )
         for kind, force, height, per in (
             ("IMPULSIVE", f.pi, f.hi, impulsive_per_height),
@@ -411,7 +412,7 @@ def plan_tank_seismic(
                 if len({round(coords[n][axis], 9) for n in elements[e].nodes}) == 1
                 and max(coords[n][2] for n in elements[e].nodes) <= ground
             ]
-            lowest = min(coords[n][axis] for n in coords)
+            lowest = spec.origin[axis]
             for sign, at_lower in ((1.0, True), (-1.0, False)):
                 chosen = [
                     e

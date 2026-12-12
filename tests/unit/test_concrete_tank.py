@@ -40,6 +40,7 @@ def test_the_mesh_takes_every_wall_and_the_water_line() -> None:
         "partitions": nz * 2 * ny,
         "bottom": nx * ny,
         "roof": nx * ny,
+        "buttresses": 0,
     }
     # Shared joints: every corner node is used by more than one shell.
     assert len(tank.nodes) == len({n.coords for n in tank.nodes})
@@ -337,3 +338,36 @@ def test_partly_buried_ri_and_flexible_walls() -> None:
 def test_without_an_earthquake_two_joints_are_held() -> None:
     plan = plan_concrete_tank(Project(ndm=3, ndf=6), ConcreteTankSpec(mesh_size=1.0))
     assert sum(1 for n in plan.model.nodes if any(n.restraint)) == 2
+
+
+def test_buttresses_stand_at_the_partitions_and_the_spacing() -> None:
+    spec = ConcreteTankSpec(
+        length=12.0, width=8.0, cells_x=2, mesh_size=1.0, buttresses=True, slab_projection=0.5
+    )
+    assert spec.buttress_lines_x() == [6.0]
+    assert spec.buttress_lines_y() == []
+    spaced = ConcreteTankSpec(
+        length=12.0, width=8.0, cells_x=2, mesh_size=1.0, buttresses=True, buttress_spacing=2.5
+    )
+    assert spaced.buttress_lines_x() == pytest.approx([2.0, 4.0, 6.0, 8.0, 10.0])
+    assert spaced.buttress_lines_y() == pytest.approx([2.0, 4.0, 6.0])
+    tank = build_concrete_tank(spec, {**_SECTIONS, "buttresses": 9})
+    coords = {n.id: n.coords for n in tank.nodes}
+    # Two buttresses (y = 0 and y = 8) at x = 6, 0.15 + 0.50 out, the walls' joints shared.
+    fins = tank.members["buttresses"]
+    assert len(fins) == 2 * 2 * (len(spec.mesh_z()) - 1)  # split at the outer face
+    elements = {e.id: e for e in tank.elements}
+    ys = {coords[n][1] for e in fins for n in elements[e].nodes}
+    assert min(ys) == pytest.approx(-0.65) and max(ys) == pytest.approx(8.65)
+    assert {coords[n][0] for e in fins for n in elements[e].nodes} == {6.0}
+    wall_nodes = {n for e in tank.members["walls"] for n in elements[e].nodes}
+    assert {n for e in fins for n in elements[e].nodes} & wall_nodes
+    # The slab reaches 0.15 + 0.50 out on every side; the water stays inside.
+    xs = [coords[n][0] for e in tank.bottom for n in elements[e].nodes]
+    assert (min(xs), max(xs)) == pytest.approx((-0.65, 12.65))
+    inside = {e for cell in tank.cell_bottom.values() for e in cell}
+    assert len(inside) == 12 * 8
+    with pytest.raises(ConcreteTankError, match="buttress spacing"):
+        ConcreteTankSpec(buttresses=True).check()
+    with pytest.raises(ConcreteTankError, match="thickness and a projection"):
+        ConcreteTankSpec(cells_x=2, buttresses=True, buttress_projection=0.0).check()

@@ -70,3 +70,26 @@ def test_the_wall_of_a_circular_tank_has_an_inner_and_an_outer_face() -> None:
     # service combination.
     hoop = rows[("Walls 300 mm", "inner", "horizontal")]
     assert hoop.governs == "durability" and hoop.combination.endswith("(service)")
+
+
+def test_buttresses_and_a_toe_keep_the_walls_inner_and_outer_faces() -> None:
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0,
+        width=6.0,
+        mesh_size=1.0,
+        buttresses=True,
+        buttress_spacing=3.0,
+        slab_projection=0.5,
+    )
+    plan_concrete_tank(project, spec).model.apply(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    report = tank_reinforcement(project, results, TankDesignSettings(joint_spacing=8.0))
+    faces = {(r.section, r.face) for r in report.rows}
+    assert {f for s, f in faces if s == "Walls 300 mm"} == {"inner", "outer"}
+    assert {f for s, f in faces if s.startswith("Buttresses")} == {
+        "+X face",
+        "-X face",
+        "+Y face",
+        "-Y face",
+    }

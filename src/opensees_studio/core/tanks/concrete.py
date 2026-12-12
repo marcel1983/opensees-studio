@@ -49,7 +49,14 @@ outer walls, pushing in, each a joint pattern of the pressure at every joint
 slab; the combinations with H (Eqs. 9-2, 9-6 and 9-7 with no L, W or E, and
 ``0.6H`` with the tank full, 9.2.1(d)); and the ratio of the empty tank's weight
 to the uplift (:attr:`ConcreteTankSummary.flotation_ratio`). The soil's weight
-on the roof or on slab projections is not modelled.
+on the roof is not modelled; on the projection of the bottom slab beyond the
+walls (``slab_projection``) it is a dead load and holds the empty tank down.
+
+Buttresses (``buttresses``): vertical plates square to the outer walls, the
+full height, ``buttress_thickness`` thick, standing ``buttress_projection``
+beyond the wall's outer face, at the partitions and every
+``buttress_spacing`` at most, sharing the wall's joints; they rest on the
+slab's projection where it reaches them.
 
 With several cells, each partial filling of :func:`fill_patterns` (phase T3)
 gets its own combinations: ``D + F[C1] (service)``, ``1.4(D + F[C1])``, and the
@@ -95,12 +102,14 @@ CONCRETE_TANK_GROUPS: dict[str, str] = {
     "partitions": "Partition walls",
     "bottom": "Bottom slab",
     "roof": "Roof slab",
+    "buttresses": "Buttresses",
 }
 CONCRETE_TANK_GROUP_COLOURS: dict[str, str] = {
     "bottom": "#7f6000",
     "walls": "#1f4e79",
     "partitions": "#548235",
     "roof": "#7f7f7f",
+    "buttresses": "#843c0c",
 }
 
 #: Poisson's ratio of the concrete.
@@ -156,6 +165,16 @@ class ConcreteTankSpec:
     (0: a tank standing free on the ground)."""
     groundwater_height: float = 0.0
     """Height of the ground water level above the middle of the bottom slab (0: none)."""
+    buttresses: bool = False
+    """Buttresses (contrafuertes) outside the outer walls, the full height of the walls."""
+    buttress_thickness: float = 0.30
+    buttress_projection: float = 0.50
+    """How far a buttress stands out beyond the outer face of its wall."""
+    buttress_spacing: float = 0.0
+    """Largest distance between buttresses along a wall (they also stand at the
+    partitions and never at the corners); 0: at the partitions only."""
+    slab_projection: float = 0.0
+    """How far the bottom slab reaches beyond the outer face of the walls (toe)."""
 
     @property
     def covered(self) -> bool:
@@ -186,6 +205,17 @@ class ConcreteTankSpec:
             raise ConcreteTankError("The roof thickness cannot be negative (0 is an open tank).")
         if self.mesh_size <= 0.0:
             raise ConcreteTankError("The mesh size must be positive.")
+        if self.slab_projection < 0.0:
+            raise ConcreteTankError("The slab projection cannot be negative.")
+        if self.buttresses:
+            if self.buttress_thickness <= 0.0 or self.buttress_projection <= 0.0:
+                raise ConcreteTankError("A buttress needs a thickness and a projection.")
+            if self.buttress_spacing < 0.0:
+                raise ConcreteTankError("The buttress spacing cannot be negative.")
+            if not self.buttress_lines_x() and not self.buttress_lines_y():
+                raise ConcreteTankError(
+                    "No buttress to place: a single cell needs a buttress spacing."
+                )
         thickest = max(self.wall_thickness, self.partition_thickness)
         if min(self.length / self.cells_x, self.width / self.cells_y) <= thickest:
             raise ConcreteTankError("A cell must be wider than its walls are thick.")
@@ -211,11 +241,58 @@ class ConcreteTankSpec:
         out[-1] = stops[-1]
         return out
 
+    def _buttress_lines(self, walls: list[float]) -> list[float]:
+        if not self.buttresses:
+            return []
+        out = list(walls[1:-1])
+        if self.buttress_spacing > 0.0:
+            for a, b in itertools.pairwise(walls):
+                n = max(1, math.ceil((b - a) / self.buttress_spacing - _TOL))
+                out += [a + (b - a) * k / n for k in range(1, n)]
+        return sorted(out)
+
+    def buttress_lines_x(self) -> list[float]:
+        """X of the buttresses on the walls parallel to X (y = 0 and y = width)."""
+        return self._buttress_lines(self.wall_lines_x())
+
+    def buttress_lines_y(self) -> list[float]:
+        """Y of the buttresses on the walls parallel to Y (x = 0 and x = length)."""
+        return self._buttress_lines(self.wall_lines_y())
+
+    @property
+    def buttress_reach(self) -> float:
+        """From the walls' centre line to the outer edge of a buttress (0: none)."""
+        if not self.buttresses:
+            return 0.0
+        return self.wall_thickness / 2.0 + self.buttress_projection
+
+    @property
+    def slab_reach(self) -> float:
+        """From the walls' centre line to the edge of the bottom slab outside them."""
+        if self.slab_projection <= 0.0:
+            return 0.0
+        return self.wall_thickness / 2.0 + self.slab_projection
+
+    def _outwards(self) -> list[float]:
+        """Distances out of the outer walls' centre line where the mesh has a line."""
+        stops = {0.0}
+        if self.slab_reach > 0.0:
+            stops |= {self.wall_thickness / 2.0, self.slab_reach}
+        if self.buttress_reach > 0.0:
+            stops.add(self.buttress_reach)
+        return self._divided(sorted(stops))[1:]
+
+    def _with_outside(self, inside: list[float], end: float) -> list[float]:
+        out = self._outwards()
+        return [-d for d in reversed(out)] + inside + [end + d for d in out]
+
     def mesh_x(self) -> list[float]:
-        return self._divided(self.wall_lines_x())
+        inside = self._divided(sorted({*self.wall_lines_x(), *self.buttress_lines_x()}))
+        return self._with_outside(inside, self.length)
 
     def mesh_y(self) -> list[float]:
-        return self._divided(self.wall_lines_y())
+        inside = self._divided(sorted({*self.wall_lines_y(), *self.buttress_lines_y()}))
+        return self._with_outside(inside, self.width)
 
     def mesh_z(self) -> list[float]:
         """Levels from the bottom slab to the top: the liquid, backfill and ground water lines
@@ -232,7 +309,13 @@ class ConcreteTankSpec:
         nz = len(self.mesh_z()) - 1
         walls = nz * ((self.cells_x + 1) * ny + (self.cells_y + 1) * nx)
         slabs = nx * ny * (2 if self.covered else 1)
-        return walls + slabs
+        out = math.ceil(max(self.slab_reach, self.buttress_reach) / self.mesh_size)
+        fins = 2 * (self.cells_x + self.cells_y) * out * nz if self.buttresses else 0
+        if self.buttresses and self.buttress_spacing > 0.0:
+            along = math.ceil(2.0 * (self.length + self.width) / self.buttress_spacing)
+            fins += along * out * nz
+        toe = 2 * out * (nx + ny + 2 * out) if self.slab_reach > 0.0 else 0
+        return walls + slabs + fins + toe
 
     def cell_bounds(self, cell: int) -> tuple[float, float, float, float]:
         """``(x0, x1, y0, y1)`` of ``cell`` (from 0, along X first), from the origin."""
@@ -250,25 +333,47 @@ class ConcreteTankSpec:
         return self.length * self.width
 
     def outer_area(self) -> float:
-        """Inside the outer faces of the walls, project units²."""
-        return (self.length + self.wall_thickness) * (self.width + self.wall_thickness)
+        """Inside the outer faces of the walls, or the edge of the slab beyond them,
+        project units²."""
+        out = max(self.wall_thickness / 2.0, self.slab_reach)
+        return (self.length + 2.0 * out) * (self.width + 2.0 * out)
+
+    def toe_area(self) -> float:
+        """The bottom slab beyond the outer faces of the walls, project units²."""
+        if self.slab_reach <= 0.0:
+            return 0.0
+        t = self.wall_thickness
+        return self.outer_area() - (self.length + t) * (self.width + t)
+
+    def buttress_count(self) -> int:
+        return 2 * (len(self.buttress_lines_x()) + len(self.buttress_lines_y()))
 
     def areas(self) -> dict[str, float]:
-        """Area of each group (walls, partitions, bottom, roof), project units²."""
+        """Area of each group (walls, partitions, bottom, roof, buttresses), project units²."""
+        r = self.slab_reach
         return {
             "walls": 2.0 * (self.length + self.width) * self.wall_height,
             "partitions": (
                 (self.cells_x - 1) * self.width + (self.cells_y - 1) * self.length
             ) * self.wall_height,
-            "bottom": self.plan_area(),
+            "bottom": (self.length + 2.0 * r) * (self.width + 2.0 * r),
             "roof": self.plan_area() if self.covered else 0.0,
+            "buttresses": self.buttress_count() * self.buttress_reach * self.wall_height,
         }  # fmt: skip
 
     def describe(self) -> str:
-        return (
+        text = (
             f"Concrete tank {format_number(self.length)} x {format_number(self.width)} x "
             f"{format_number(self.wall_height)}, {self.cells_x} x {self.cells_y} cell(s)"
         )
+        if self.buttresses:
+            text += (
+                f", {self.buttress_count()} buttresses {format_number(self.buttress_thickness)}"
+                f" x {format_number(self.buttress_projection)}"
+            )
+        if self.slab_projection > 0.0:
+            text += f", slab projecting {format_number(self.slab_projection)}"
+        return text
 
     def build(
         self,
@@ -356,7 +461,10 @@ class ConcreteTankSummary:
     uplift: float = 0.0
     """kN, the ground water under the bottom slab (outer plan)."""
     empty_weight: float = 0.0
-    """kN, the concrete and the roof dead load: what holds the empty tank down."""
+    """kN, the concrete, the roof dead load and the soil on the slab's projection:
+    what holds the empty tank down."""
+    toe_soil_weight: float = 0.0
+    """kN, the backfill standing on the bottom slab beyond the walls."""
     flotation_required: float = 1.25
     """The safety factor the ratio is checked against."""
 
@@ -394,8 +502,14 @@ def build_concrete_tank(
     xs, ys, zs = spec.mesh_x(), spec.mesh_y(), spec.mesh_z()
     walls_x = {_index(xs, x) for x in spec.wall_lines_x()}
     walls_y = {_index(ys, y) for y in spec.wall_lines_y()}
-    outer_x = {0, len(xs) - 1}
-    outer_y = {0, len(ys) - 1}
+    # Inside the outer walls' centre lines, under the slab, out to the buttresses.
+    ix0, ix1 = _index(xs, 0.0), _index(xs, spec.length)
+    iy0, iy1 = _index(ys, 0.0), _index(ys, spec.width)
+    reach = spec.slab_reach
+    sx0, sx1 = _index(xs, -reach), _index(xs, spec.length + reach)
+    sy0, sy1 = _index(ys, -reach), _index(ys, spec.width + reach)
+    outer_x = {ix0, ix1}
+    outer_y = {iy0, iy1}
     ids: dict[tuple[int, int, int], int] = {}
     nodes: list[Node] = []
     elements: list[ShellMITC4Element] = []
@@ -423,20 +537,21 @@ def build_concrete_tank(
         return element_id
 
     cell_bottom: dict[int, list[int]] = {c: [] for c in range(spec.cells)}
-    for j in range(len(ys) - 1):
-        for i in range(len(xs) - 1):
+    for j in range(sy0, sy1):
+        for i in range(sx0, sx1):
             sid = shell(
                 "bottom",
                 (node(i, j, 0), node(i + 1, j, 0), node(i + 1, j + 1, 0), node(i, j + 1, 0)),
             )
-            cell_bottom[
-                _cell_at(spec, (xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0)
-            ].append(sid)
+            if ix0 <= i < ix1 and iy0 <= j < iy1:
+                cell_bottom[
+                    _cell_at(spec, (xs[i] + xs[i + 1]) / 2.0, (ys[j] + ys[j + 1]) / 2.0)
+                ].append(sid)
     top = len(zs) - 1
     for i in sorted(walls_x):
         group = "walls" if i in outer_x else "partitions"
         for k in range(top):
-            for j in range(len(ys) - 1):
+            for j in range(iy0, iy1):
                 # Normal +X: Y then Z.
                 sid = shell(
                     group,
@@ -446,16 +561,38 @@ def build_concrete_tank(
     for j in sorted(walls_y):
         group = "walls" if j in outer_y else "partitions"
         for k in range(top):
-            for i in range(len(xs) - 1):
+            for i in range(ix0, ix1):
                 # Normal +Y: Z then X.
                 sid = shell(
                     group,
                     (node(i, j, k), node(i, j, k + 1), node(i + 1, j, k + 1), node(i + 1, j, k)),
                 )
                 shell_side[sid] = ("y", j, i, k)
+    if spec.buttresses:
+        # Each a vertical plate square to its wall, from the wall's centre line out.
+        bx0, bx1 = _index(xs, -spec.buttress_reach), _index(xs, spec.length + spec.buttress_reach)
+        by0, by1 = _index(ys, -spec.buttress_reach), _index(ys, spec.width + spec.buttress_reach)
+        for j in (_index(ys, y) for y in spec.buttress_lines_y()):
+            for start, stop in ((bx0, ix0), (ix1, bx1)):
+                for i in range(start, stop):
+                    for k in range(top):
+                        shell(
+                            "buttresses",
+                            (node(i, j, k), node(i, j, k + 1), node(i + 1, j, k + 1),
+                             node(i + 1, j, k)),
+                        )  # fmt: skip
+        for i in (_index(xs, x) for x in spec.buttress_lines_x()):
+            for start, stop in ((by0, iy0), (iy1, by1)):
+                for j in range(start, stop):
+                    for k in range(top):
+                        shell(
+                            "buttresses",
+                            (node(i, j, k), node(i, j + 1, k), node(i, j + 1, k + 1),
+                             node(i, j, k + 1)),
+                        )  # fmt: skip
     if spec.covered:
-        for j in range(len(ys) - 1):
-            for i in range(len(xs) - 1):
+        for j in range(iy0, iy1):
+            for i in range(ix0, ix1):
                 shell(
                     "roof",
                     (
@@ -483,7 +620,7 @@ def build_concrete_tank(
                 cell_walls[cell].append((sid, -1))
 
     # Without them (an earthquake), horizontal springs under the slab hold the tank.
-    held = {node(0, 0, 0): _HOLD_XY, node(len(xs) - 1, 0, 0): _HOLD_Y}
+    held = {node(ix0, iy0, 0): _HOLD_XY, node(ix1, iy0, 0): _HOLD_Y}
     for k, n in enumerate(nodes):
         if hold_horizontally and n.id in held:
             nodes[k] = n.model_copy(update={"restraint": held[n.id]})
@@ -536,6 +673,25 @@ def tank_outline(
     for y in ys[1:-1]:
         for z in (0.0, h):
             lines.append(("partitions", p(0.0, y, z), p(spec.length, y, z)))
+    r = spec.slab_reach
+    if r > 0.0:
+        toe = [
+            (-r, -r),
+            (spec.length + r, -r),
+            (spec.length + r, spec.width + r),
+            (-r, spec.width + r),
+        ]
+        for (xa, ya), (xb, yb) in zip(toe, toe[1:] + toe[:1], strict=True):
+            lines.append(("bottom", p(xa, ya, 0.0), p(xb, yb, 0.0)))
+    e = spec.buttress_reach
+    fins = [((0.0, y), (-e, y)) for y in spec.buttress_lines_y()]
+    fins += [((spec.length, y), (spec.length + e, y)) for y in spec.buttress_lines_y()]
+    fins += [((x, 0.0), (x, -e)) for x in spec.buttress_lines_x()]
+    fins += [((x, spec.width), (x, spec.width + e)) for x in spec.buttress_lines_x()]
+    for (xa, ya), (xb, yb) in fins:
+        for z in (0.0, h):
+            lines.append(("buttresses", p(xa, ya, z), p(xb, yb, z)))
+        lines.append(("buttresses", p(xb, yb, 0.0), p(xb, yb, h)))
     return lines
 
 
@@ -612,9 +768,11 @@ def plan_concrete_tank(
         "partitions": spec.partition_thickness,
         "bottom": spec.bottom_thickness,
         "roof": spec.roof_thickness,
+        "buttresses": getattr(spec, "buttress_thickness", 0.0),
     }
     wanted = ["walls", "bottom"] + (["partitions"] if spec.cells > 1 else [])
     wanted += ["roof"] if spec.covered else []
+    wanted += ["buttresses"] if getattr(spec, "buttresses", False) else []
     names = {**CONCRETE_TANK_GROUPS, **(group_names or {})}
     section_ids: dict[str, int] = {}
     new_sections: list[Any] = []
@@ -687,6 +845,19 @@ def plan_concrete_tank(
                 dead.id,
                 "surface_loads",
                 [SurfaceLoad(element_id=e, value=q, direction="Z") for e in roof],
+            )
+        )
+    toe = _toe_soil(spec, loads, tank, units)
+    if toe:
+        summary.toe_soil_weight = sum(w for _e, w in toe.values())
+        model.pattern_loads.append(
+            (
+                dead.id,
+                "surface_loads",
+                [
+                    SurfaceLoad(element_id=e, value=-q, direction="Z")
+                    for e, (q, _w) in sorted(toe.items())
+                ],
             )
         )
     water_bases = ["WATER"] if spec.cells == 1 else [f"WATER C{c + 1}" for c in range(spec.cells)]
@@ -995,9 +1166,46 @@ def _add_ground_loads(
             ]
             summary.uplift = uplift * spec.outer_area() * metres**2
             roof = loads.roof_dead * spec.plan_area() * metres**2 if spec.covered else 0.0
-            summary.empty_weight = summary.concrete_weight + roof
+            summary.empty_weight = summary.concrete_weight + roof + summary.toe_soil_weight
             summary.flotation_required = loads.flotation_safety_factor
         model.pattern_loads.append((by_base[base][0], "surface_loads", items))
+
+
+def _toe_soil(
+    spec: ConcreteTankSpec | CircularTankSpec,
+    loads: ConcreteTankLoads,
+    tank: ConcreteTank,
+    units: UnitSystem,
+) -> dict[int, tuple[float, float]]:
+    """The backfill's weight on the bottom slab beyond the outer faces of the walls:
+    shell id -> (pressure in project units, weight in kN). Dead load (ACI 350-20
+    counts the soil's weight in D): ``γ`` above the ground water, ``γsat`` below
+    it, from the top of the slab to the top of the backfill."""
+    if not isinstance(spec, ConcreteTankSpec) or spec.slab_reach <= 0.0:
+        return {}
+    metres = length_scale(units, UnitSystem.SI_M_N)
+    top = spec.bottom_thickness / 2.0
+    hb, hw = spec.backfill_height, spec.groundwater_height
+    if hb <= top:
+        return {}
+    wet = max(hw - top, 0.0)
+    q = (loads.soil_unit_weight * (hb - max(hw, top)) + loads.saturated_unit_weight * wet) * metres
+    coords = {n.id: n.coords for n in tank.nodes}
+    elements = {e.id: e for e in tank.elements}
+    half = spec.wall_thickness / 2.0
+    ox, oy, _oz = spec.origin
+    out: dict[int, tuple[float, float]] = {}
+    for e in tank.bottom:
+        nodes = [coords[n] for n in elements[e].nodes]
+        cx = sum(c[0] for c in nodes) / 4.0 - ox
+        cy = sum(c[1] for c in nodes) / 4.0 - oy
+        if -half < cx < spec.length + half and -half < cy < spec.width + half:
+            continue
+        xs = [c[0] for c in nodes]
+        ys = [c[1] for c in nodes]
+        area = (max(xs) - min(xs)) * (max(ys) - min(ys)) * metres**2
+        out[e] = (portable(pressure_from_kpa(q, units)), q * area)
+    return out
 
 
 def length_from_metres(units: UnitSystem) -> float:
