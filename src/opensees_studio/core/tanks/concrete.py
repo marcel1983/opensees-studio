@@ -90,6 +90,14 @@ from opensees_studio.core.generated import GeneratedModel
 from opensees_studio.core.geometry.elements import ShellMITC4Element
 from opensees_studio.core.geometry.node import Node, Restraint6
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.tanks.roof_beams import (
+    check_roof_beams,
+    roof_beam_element,
+    roof_beam_length,
+    roof_beam_lines,
+    roof_beam_section,
+    stem_area,
+)
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.core.warehouse import portable, pressure_from_kpa
 
@@ -105,6 +113,7 @@ CONCRETE_TANK_GROUPS: dict[str, str] = {
     "bottom": "Bottom slab",
     "roof": "Roof slab",
     "buttresses": "Buttresses",
+    "roof_beams": "Roof beams",
 }
 CONCRETE_TANK_GROUP_COLOURS: dict[str, str] = {
     "bottom": "#7f6000",
@@ -112,6 +121,7 @@ CONCRETE_TANK_GROUP_COLOURS: dict[str, str] = {
     "partitions": "#548235",
     "roof": "#7f7f7f",
     "buttresses": "#843c0c",
+    "roof_beams": "#bf9000",
 }
 
 #: Poisson's ratio of the concrete.
@@ -182,6 +192,14 @@ class ConcreteTankSpec:
     partitions and never at the corners); 0: at the partitions only."""
     slab_projection: float = 0.0
     """How far the bottom slab reaches beyond the outer face of the walls (toe)."""
+    roof_beams: str = ""
+    """Beams under the roof slab: ``"X"`` parallel to X, ``"Y"`` parallel to Y, ``""``
+    none (:mod:`opensees_studio.core.tanks.roof_beams`)."""
+    roof_beam_width: float = 0.30
+    roof_beam_depth: float = 0.60
+    """The whole depth of a roof beam, from the top of the roof slab."""
+    roof_beam_spacing: float = 0.0
+    """Largest distance between roof beams (and from a beam to a wall) within a cell."""
 
     @property
     def covered(self) -> bool:
@@ -235,6 +253,9 @@ class ConcreteTankSpec:
                 raise ConcreteTankError(
                     f"The partitions along {axis} must be inside the tank, in ascending order."
                 )
+        why = check_roof_beams(self)
+        if why:
+            raise ConcreteTankError(why)
         thickest = max(self.wall_thickness, self.partition_thickness)
         spans = [b - a for a, b in itertools.pairwise(self.wall_lines_x())]
         spans += [b - a for a, b in itertools.pairwise(self.wall_lines_y())]
@@ -312,11 +333,13 @@ class ConcreteTankSpec:
         return [-d for d in reversed(out)] + inside + [end + d for d in out]
 
     def mesh_x(self) -> list[float]:
-        inside = self._divided(sorted({*self.wall_lines_x(), *self.buttress_lines_x()}))
+        beams = roof_beam_lines(self) if self.roof_beams == "Y" else []
+        inside = self._divided(sorted({*self.wall_lines_x(), *self.buttress_lines_x(), *beams}))
         return self._with_outside(inside, self.length)
 
     def mesh_y(self) -> list[float]:
-        inside = self._divided(sorted({*self.wall_lines_y(), *self.buttress_lines_y()}))
+        beams = roof_beam_lines(self) if self.roof_beams == "X" else []
+        inside = self._divided(sorted({*self.wall_lines_y(), *self.buttress_lines_y(), *beams}))
         return self._with_outside(inside, self.width)
 
     def mesh_z(self) -> list[float]:
@@ -476,9 +499,10 @@ class ConcreteTank:
     """The joints and shells of the tank."""
 
     nodes: list[Node]
-    elements: list[ShellMITC4Element]
+    elements: list[Any]
+    """Shells, and the roof beams (``ElasticBeamColumn``) when there are any."""
     members: dict[str, list[int]]
-    """Group key -> shell ids."""
+    """Group key -> element ids."""
     bottom: list[int]
     """Shells of the bottom slab."""
     cell_walls: dict[int, list[tuple[int, int]]]
@@ -558,7 +582,7 @@ def build_concrete_tank(
     outer_y = {iy0, iy1}
     ids: dict[tuple[int, int, int], int] = {}
     nodes: list[Node] = []
-    elements: list[ShellMITC4Element] = []
+    elements: list[Any] = []
     members: dict[str, list[int]] = {key: [] for key in CONCRETE_TANK_GROUPS}
     counter = {"node": first_node_id, "element": first_element_id}
     shell_side: dict[int, tuple[str, int, int, int]] = {}
@@ -648,6 +672,27 @@ def build_concrete_tank(
                         node(i, j + 1, top),
                     ),
                 )
+        # Beams under the roof: their axis at their centroid, below the slab's middle.
+        drop = (spec.roof_beam_depth - spec.roof_thickness) / 2.0
+        for line in roof_beam_lines(spec):
+            if spec.roof_beams == "X":
+                j = _index(ys, line)
+                pairs = [((i, j), (i + 1, j)) for i in range(ix0, ix1)]
+            else:
+                i = _index(xs, line)
+                pairs = [((i, j), (i, j + 1)) for j in range(iy0, iy1)]
+            for head, tail in pairs:
+                element_id = counter["element"]
+                counter["element"] += 1
+                elements.append(
+                    roof_beam_element(
+                        element_id,
+                        (node(*head, top), node(*tail, top)),
+                        int(sections["roof_beams"]),
+                        drop,
+                    )
+                )
+                members["roof_beams"].append(element_id)
 
     cell_walls: dict[int, list[tuple[int, int]]] = {c: [] for c in range(spec.cells)}
     for sid, (plane, line, along, _k) in shell_side.items():
@@ -737,6 +782,12 @@ def tank_outline(
     for y in ys[1:-1]:
         for z in (0.0, h):
             lines.append(("partitions", p(0.0, y, z), p(spec.length, y, z)))
+    if spec.covered:
+        for c in roof_beam_lines(spec):
+            if spec.roof_beams == "X":
+                lines.append(("roof_beams", p(0.0, c, h), p(spec.length, c, h)))
+            else:
+                lines.append(("roof_beams", p(c, 0.0, h), p(c, spec.width, h)))
     r = spec.slab_reach
     if r > 0.0:
         toe = [
@@ -845,15 +896,19 @@ def plan_concrete_tank(
     wanted = ["walls", "bottom"] + (["partitions"] if spec.cells > 1 else [])
     wanted += ["roof"] if spec.covered else []
     wanted += ["buttresses"] if getattr(spec, "buttresses", False) else []
+    beams = bool(getattr(spec, "roof_beams", ""))
     names = {**CONCRETE_TANK_GROUPS, **(group_names or {})}
     section_ids: dict[str, int] = {}
     new_sections: list[Any] = []
     for key in CONCRETE_TANK_GROUPS:
-        if key not in wanted:
+        if key == "roof_beams" and beams and isinstance(spec, ConcreteTankSpec):
+            section = roof_beam_section(project, scratch.next_section_id(), names[key], spec, loads)
+        elif key not in wanted:
             continue
-        section = _plate_section(
-            project, scratch.next_section_id(), names[key], thickness[key], loads
-        )
+        else:
+            section = _plate_section(
+                project, scratch.next_section_id(), names[key], thickness[key], loads
+            )
         scratch.sections.append(section)
         new_sections.append(section)
         section_ids[key] = section.id
@@ -905,13 +960,16 @@ def plan_concrete_tank(
     summary = ConcreteTankSummary(
         capacity=spec.capacity(metres),
         ec=concrete_modulus_mpa(loads.fc),
-        shells=len(tank.elements),
+        shells=len(tank.elements) - len(tank.members["roof_beams"]),
     )
     summary.water_weight = summary.capacity * loads.water_unit_weight
     area = spec.areas()
     summary.concrete_weight = sum(
         area[k] * thickness[k] * metres**3 * loads.concrete_unit_weight for k in wanted
     )
+    if beams and isinstance(spec, ConcreteTankSpec):
+        stems = roof_beam_length(spec) * stem_area(spec) * metres**3
+        summary.concrete_weight += stems * loads.concrete_unit_weight
     plan = ConcreteTankPlan(tank=tank, model=model, summary=summary)
 
     dead = dead_pattern(project, scratch, model)
@@ -1001,7 +1059,10 @@ def plan_concrete_tank(
         )
 
         by_group_thickness = {
-            e: thickness[key] for key, members in tank.members.items() for e in members
+            e: thickness[key]
+            for key, members in tank.members.items()
+            if key in thickness
+            for e in members
         }
         plan_seismic = (
             plan_tank_seismic if isinstance(spec, ConcreteTankSpec) else plan_circular_seismic

@@ -69,6 +69,7 @@ from opensees_studio.core.tanks.aci350_3 import (
     rectangular_tank_forces,
     water_per_height,
 )
+from opensees_studio.core.tanks.roof_beams import roof_beam_inertia
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.core.warehouse import portable, pressure_from_kpa
 
@@ -367,6 +368,9 @@ def plan_tank_seismic(
         inertia = _inertia_items(
             loads, units, sorted(walls | fins), roof, thickness, k, epsilon, direction, metres
         )
+        beam_inertia = roof_beam_inertia(
+            spec, loads, units, tank.members["roof_beams"], k, direction, metres
+        )
         # The walls across the earthquake: every node at the same X (or Y).
         # (Only below the liquid's surface: the pressure stops there, and a joint
         # on the surface would carry it into the shell above.)
@@ -427,11 +431,19 @@ def plan_tank_seismic(
                 ]
             if kind == "IMPULSIVE":
                 items += inertia
+                if beam_inertia:
+                    model.pattern_loads.append(
+                        (patterns[f"EQ {direction} {kind}"], "element_loads", beam_inertia)
+                    )
             model.pattern_loads.append((patterns[f"EQ {direction} {kind}"], "surface_loads", items))
         if earth_pattern:
             model.pattern_loads.append(
                 (patterns[f"EQ {direction} INERTIA"], "surface_loads", inertia)
             )
+            if beam_inertia:
+                model.pattern_loads.append(
+                    (patterns[f"EQ {direction} INERTIA"], "element_loads", beam_inertia)
+                )
             # The outer wall at the lower end pushed along +X, the upper one along -X,
             # below the ground only (a joint on that line would load the shell above).
             ground = z0 + spec.backfill_height + 1e-9
