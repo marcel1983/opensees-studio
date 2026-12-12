@@ -278,7 +278,7 @@ class ConcreteTankWizard(ParametricWizard):
         page.setTitle("Earthquake")
         page.setSubTitle(
             "ACI 350.3-20: impulsive and convective liquid, wall and roof inertia, "
-            "vertical acceleration."
+            "vertical acceleration, earth pressure of Chapter 8."
         )
         form = QFormLayout(page)
         self._seismic = QCheckBox("Earthquake (ACI 350.3-20)")
@@ -329,9 +329,29 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Structure:", self._structure)
         form.addRow("Vertical acceleration ratio b:", self._vertical)
         form.addRow("Horizontal subgrade modulus:", self._kh)
+        self._flexible = QCheckBox("Flexible walls: period Ti of R9.2.4")
+        self._flexible.setToolTip(
+            "Open rectangular tank: Ti of cantilever walls fixed at the base (R9.2.4), and "
+            "Ci of 9.4.1 from it; otherwise the walls are rigid, Ci = SDS."
+        )
+        self._interpolate = QCheckBox("Partially buried: interpolate Ri")
+        self._interpolate.setToolTip(
+            "Table 4.1.1b footnote: Ri linear between on grade and buried, by the part of "
+            "the liquid depth below the ground; otherwise the on-grade Ri."
+        )
+        self._yielding = QCheckBox("Walls yield (active earth pressure)")
+        self._yielding.setToolTip(
+            "Chapter 8: the earthquake's earth pressure of a wall that moves enough for "
+            "the active pressure, 3/8 of the at-rest one (R8.1a); otherwise R8.1b."
+        )
+        form.addRow(self._flexible)
+        form.addRow(self._interpolate)
+        form.addRow(self._yielding)
         self._loads_summary = QLabel()
         form.addRow(closing_note(self._loads_summary))
         self._seismic.toggled.connect(self._refresh)
+        for box in (self._flexible, self._interpolate, self._yielding):
+            box.toggled.connect(self._refresh_plan)
         for field in (self._sds, self._sd1, self._tl, self._vertical, self._kh):
             field.valueChanged.connect(self._refresh_plan)
         for combo in (self._category, self._structure):
@@ -378,6 +398,10 @@ class ConcreteTankWizard(ParametricWizard):
             )
             for control in widgets:
                 control.setEnabled(on)
+            self._flexible.setEnabled(on and not covered and not circular)
+            depth = self._depth.value()
+            self._interpolate.setEnabled(on and 0.0 < self._backfill.value() < depth)
+            self._yielding.setEnabled(on and buried)
         try:
             spec = self.spec()
             spec.check()
@@ -490,9 +514,24 @@ class ConcreteTankWizard(ParametricWizard):
                     v=format_number(f.base_shear),
                 )
             )
-        ti = seismic.forces["X"].ti
-        if ti > 0.0:
-            lines.append(tr("Ti = {ti} s (9.3.4).").format(ti=format_number(ti)))
+        x, y = seismic.forces["X"], seismic.forces["Y"]
+        if x is y and x.ti > 0.0:
+            lines.append(tr("Ti = {ti} s (9.3.4).").format(ti=format_number(x.ti)))
+        elif x is not y and x.ti > 0.0:
+            lines.append(
+                tr("Ti = {tx} s along X, {ty} s along Y (R9.2.4).").format(
+                    tx=format_number(x.ti), ty=format_number(y.ti)
+                )
+            )
+        if seismic.earth > 0.0:
+            lines.append(
+                tr(
+                    "Earth pressure of the earthquake (Chapter 8): Peq = {peq} kN/m at "
+                    "{height} m, on one side at a time."
+                ).format(
+                    peq=format_number(seismic.earth), height=format_number(seismic.earth_height)
+                )
+            )
         lines.append(
             tr("Ri = {ri}, Rc = {rc}, vertical acceleration üv = {uv} g.").format(
                 ri=format_number(seismic.ri),
@@ -563,6 +602,9 @@ class ConcreteTankWizard(ParametricWizard):
             structure=self._structure.currentData(),
             vertical_ratio=self._vertical.value(),
             horizontal_subgrade_modulus=self._kh.value() or None,
+            flexible_walls=self._flexible.isEnabled() and self._flexible.isChecked(),
+            interpolate_ri=self._interpolate.isEnabled() and self._interpolate.isChecked(),
+            yielding_walls=self._yielding.isEnabled() and self._yielding.isChecked(),
         )
 
 

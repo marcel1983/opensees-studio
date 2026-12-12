@@ -3712,11 +3712,19 @@
  "Horizontal subgrade modulus": "Módulo de reacción horizontal",
  "EQ {direction}, one cell: Ci = {ci}, Tc = {tc} s, Cc = {cc}, Pi = {pi} kN, Pc = {pc} kN, base shear {v} kN.": "EQ {direction}, una celda: Ci = {ci}, Tc = {tc} s, Cc = {cc}, Pi = {pi} kN, Pc = {pc} kN, cortante basal {v} kN.",
  "Ri = {ri}, Rc = {rc}, vertical acceleration üv = {uv} g.": "Ri = {ri}, Rc = {rc}, aceleración vertical üv = {uv} g.",
- "ACI 350.3-20: impulsive and convective liquid, wall and roof inertia, vertical acceleration.": "ACI 350.3-20: líquido impulsivo y convectivo, inercia de muros y cubierta, aceleración vertical.",
+ "ACI 350.3-20: impulsive and convective liquid, wall and roof inertia, vertical acceleration, earth pressure of Chapter 8.": "ACI 350.3-20: líquido impulsivo y convectivo, inercia de muros y cubierta, aceleración vertical, empuje del suelo del capítulo 8.",
  "Anchored flexible base": "Base flexible anclada",
  "Fixed or hinged base": "Base empotrada o articulada",
  "Unanchored": "No anclado",
  "A rectangular tank (one cell or several) or a circular one (one cell).": "Un tanque rectangular (una celda o varias) o uno circular (una celda).",
  "Between the centre lines of the wall.": "Entre los ejes del muro.",
- "Ti = {ti} s (9.3.4).": "Ti = {ti} s (9.3.4)."
+ "Ti = {ti} s (9.3.4).": "Ti = {ti} s (9.3.4).",
+ "Flexible walls: period Ti of R9.2.4": "Muros flexibles: período Ti de R9.2.4",
+ "Open rectangular tank: Ti of cantilever walls fixed at the base (R9.2.4), and Ci of 9.4.1 from it; otherwise the walls are rigid, Ci = SDS.": "Tanque rectangular abierto: Ti de muros en voladizo empotrados en la base (R9.2.4), y Ci de 9.4.1 con ese período; si no, los muros son rígidos, Ci = SDS.",
+ "Partially buried: interpolate Ri": "Semienterrado: interpolar Ri",
+ "Table 4.1.1b footnote: Ri linear between on grade and buried, by the part of the liquid depth below the ground; otherwise the on-grade Ri.": "Nota de la Tabla 4.1.1b: Ri lineal entre sobre el terreno y enterrado, según la parte de la altura del líquido bajo el terreno; si no, el Ri sobre el terreno.",
+ "Walls yield (active earth pressure)": "Los muros ceden (empuje activo)",
+ "Chapter 8: the earthquake's earth pressure of a wall that moves enough for the active pressure, 3/8 of the at-rest one (R8.1a); otherwise R8.1b.": "Capítulo 8: empuje sísmico del suelo sobre un muro que se desplaza lo suficiente para el empuje activo, 3/8 del de reposo (R8.1a); si no, R8.1b.",
+ "Earth pressure of the earthquake (Chapter 8): Peq = {peq} kN/m at {height} m, on one side at a time.": "Empuje sísmico del suelo (capítulo 8): Peq = {peq} kN/m a {height} m, de un lado por vez.",
+ "Ti = {tx} s along X, {ty} s along Y (R9.2.4).": "Ti = {tx} s en X, {ty} s en Y (R9.2.4)."
 }

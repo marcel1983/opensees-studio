@@ -68,4 +68,4 @@ thinner than 12 in (15.7.2), and bars farther apart than 12 in (12.13.2.5).
 # Not checked
 Shear (`Vu − φVc` and the stresses of 9.2.6.4), the maximum restraint of
 suspended slabs next to the walls (12.13.2.4(b)), development and splices,
-the soil and ground water (to come), the earthquake of ACI 350.3.
+the earthquake's own checks of ACI 350.3 beyond its loads (Chapter 7 freeboard).

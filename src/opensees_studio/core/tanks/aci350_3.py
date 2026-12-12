@@ -14,19 +14,35 @@ Equations checked against the text of ACI 350.3-20:
   ``0.866 (L/HL) / (2 tanh(0.866 L/HL)) - 0.125``; ``hc'/HL`` as ``hc`` with
   2.01 in place of 1;
 * 9.2.4: ``λ = √(3.16 g tanh(3.16 HL/L))``, ``ωc = λ/√L``, ``Tc = 2π/ωc``;
-* 9.4: ``Ci = SDS`` (the walls taken as rigid, which R9.2.4 allows as a
-  conservative choice), ``Cc = 1.5 SD1/Tc ≤ 1.5 SDS`` up to ``TL`` and
-  ``1.5 SD1 TL/Tc²`` beyond, ``Ct = Ci``;
+* R9.2.4 (a fixed-base, free-top cantilever wall of uniform thickness, per
+  unit width): ``mw = Hw tw γc/g``, ``mi = (Wi/WL)(L/2) HL γL/g``,
+  ``h = (hw mw + hi mi)/(mw + mi)`` with ``hw = Hw/2``, ``k = Ec/4 (tw/h)³``,
+  ``Ti = 2π √((mw + mi)/k)`` (:func:`cantilever_wall_period`); otherwise the
+  walls are taken as rigid, ``Ci = SDS``, which R9.2.4 allows as the
+  conservative choice;
+* 9.4: ``Ci = SDS`` up to ``Ts = SD1/SDS``, ``SD1/Ti ≤ SDS`` beyond,
+  ``Cc = 1.5 SD1/Tc ≤ 1.5 SDS`` up to ``TL`` and ``1.5 SD1 TL/Tc²`` beyond,
+  ``Ct = Ci``;
 * 9.6.1: ``ε = 0.0151 (L/HL)² - 0.1908 (L/HL) + 1.021 ≤ 1``;
 * 4.1.1: ``Pw = Ci I ε Ww/Ri``, ``Pr = Ci I Wr/Ri``, ``Pi = Ci I Wi/Ri``,
   ``Pc = Cc I Wc/Rc``; 4.1.2 ``V = √((Pi + Pw + Pr)² + Pc²)``; 4.1.3 the
   moments with the EBP and IBP heights;
 * 4.1.4: ``üv = Ct I b/Ri ≥ 0.2 SDS``, ``b ≥ 2/3``;
+* Chapter 8 and R8.1, the earthquake-induced earth pressure of level backfill
+  (:func:`earth_pressure_force`): ``Peq = c (SDS/2.5) γ H² (I/R)`` per unit
+  width of wall, ``c = 1`` for a non-yielding wall (R8.1b, the at-rest
+  pressure 8.1 asks for) and ``3/8`` for a yielding one (R8.1a); its
+  resultant at ``0.6 H`` (8.1, :func:`earth_per_height`). With ground water
+  R8.1c to e multiply by ``Khw = γs/γb`` (ground water at grade); the
+  increment of the water, ``c (SDS/2.5) γw hw² (I/R)``, acts at a third of
+  the water depth (8.1, :func:`water_per_height`);
 * R5.3.1: the linear distributions over the wall height of the impulsive and
   convective forces (:func:`impulsive_per_height`, :func:`convective_per_height`).
 
 Tables 4.1.1a (``I``) and 4.1.1b (``Ri``, ``Rc``) are :data:`IMPORTANCE` and
-:data:`RESPONSE_MODIFICATION`. No Qt, no OpenSees.
+:data:`RESPONSE_MODIFICATION`; its footnote lets a partially buried tank
+interpolate ``Ri`` linearly between on grade and buried
+(:func:`interpolated_ri`). No Qt, no OpenSees.
 """
 
 from __future__ import annotations
@@ -101,6 +117,74 @@ def effective_mass_coefficient(l_over_h: float) -> float:
     return min(0.0151 * l_over_h**2 - 0.1908 * l_over_h + 1.021, 1.0)
 
 
+def impulsive_coefficient(sds: float, sd1: float, ti: float) -> float:
+    """Eqs. (9.4.1a to c): ``Ci``; ``ti = 0`` stands for rigid walls (``SDS``)."""
+    if ti <= 0.0 or sds <= 0.0 or ti <= sd1 / sds:
+        return sds
+    return min(sd1 / ti, sds)
+
+
+def cantilever_wall_period(
+    length: float,
+    depth: float,
+    wall_height: float,
+    thickness: float,
+    ec_mpa: float,
+    concrete_unit_weight: float,
+    liquid_unit_weight: float,
+) -> float:
+    """R9.2.4: ``Ti`` of a fixed-base, free-top wall of uniform thickness, s (SI).
+
+    Per unit width of the wall across the earthquake: ``mw = Hw tw γc/g``,
+    ``mi = (Wi/WL)(L/2) HL γL/g``, the height ``h`` of the two masses,
+    ``k = Ec/4 (tw/h)³`` (``Ec`` in kPa) and ``Ti = 2π √(m/k)``.
+    """
+    lh = length / depth
+    mw = wall_height * thickness * concrete_unit_weight / G
+    mi = impulsive_ratio(lh) * length / 2.0 * depth * liquid_unit_weight / G
+    h = (wall_height / 2.0 * mw + impulsive_height_ebp(lh) * depth * mi) / (mw + mi)
+    k = ec_mpa * 1e3 / 4.0 * (thickness / h) ** 3
+    return 2.0 * math.pi * math.sqrt((mw + mi) / k)
+
+
+def interpolated_ri(on_grade: float, buried: float, fraction: float) -> float:
+    """Table 4.1.1b footnote: ``Ri`` of a partially buried tank, linear between the two.
+
+    ``fraction`` is the part of the liquid depth below the ground (1 or more:
+    buried, the maximum liquid surface at or below the ground).
+    """
+    f = min(max(fraction, 0.0), 1.0)
+    return on_grade + (buried - on_grade) * f
+
+
+#: R8.1: the factor of a yielding wall (R8.1a, c); a non-yielding one takes 1.
+YIELDING_WALL_FACTOR = 3.0 / 8.0
+
+
+def earth_pressure_force(
+    sds: float, unit_weight: float, height: float, importance: float, r: float, yielding: bool
+) -> float:
+    """R8.1a, b: ``Peq = c (SDS/2.5) γ H² (I/R)``, kN per metre of wall."""
+    c = YIELDING_WALL_FACTOR if yielding else 1.0
+    return c * sds / 2.5 * unit_weight * height**2 * importance / r
+
+
+def earth_per_height(force: float, height: float, y: float) -> float:
+    """The pressure (kPa) of ``force`` (kN/m) at ``y`` over ``0 ≤ y ≤ H``: linear,
+    ``(0.4 + 1.2 y/H) Peq/H``, so the resultant is at ``0.6 H`` (8.1)."""
+    if not 0.0 <= y <= height or height <= 0.0:
+        return 0.0
+    return (0.4 + 1.2 * y / height) * force / height
+
+
+def water_per_height(force: float, depth: float, y: float) -> float:
+    """The pressure (kPa) of ``force`` (kN/m) at ``y``: triangular, largest at the
+    base, ``2 P/hw (1 - y/hw)``, so the resultant is at a third of ``hw`` (8.1)."""
+    if not 0.0 <= y <= depth or depth <= 0.0:
+        return 0.0
+    return 2.0 * force / depth * (1.0 - y / depth)
+
+
 def convective_coefficient(sd1: float, sds: float, tc: float, tl: float) -> float:
     """Eqs. (9.4.2a, b): ``Cc``."""
     if tc <= tl:
@@ -156,6 +240,12 @@ class RectangularTankSeismic:
     liquid_unit_weight: float = 9.81
     roof_weight: float = 0.0
     """Wr, kN (the roof's own weight and its dead load)."""
+    ec: float | None = None
+    """Ec of the walls, MPa, for Ti of R9.2.4 (cantilever walls); ``None``: rigid walls."""
+    earth_force: float = 0.0
+    """Peg on the wall across the earthquake (its whole width), kN, for 4.1.2."""
+    earth_moment: float = 0.0
+    """Meg of that force about the base, kN·m, for 4.1.3."""
 
     def check(self) -> None:
         if min(self.length, self.width, self.liquid_depth, self.wall_height) <= 0.0:
@@ -219,7 +309,18 @@ def rectangular_tank_forces(tank: RectangularTankSeismic) -> RectangularTankForc
     wi, wc = impulsive_ratio(lh) * wl, convective_ratio(lh) * wl
     hl = tank.liquid_depth
     tc = convective_period(tank.length, hl)
-    ci = tank.sds
+    ti = 0.0
+    if tank.ec is not None:
+        ti = cantilever_wall_period(
+            tank.length,
+            hl,
+            tank.wall_height,
+            tank.wall_thickness,
+            tank.ec,
+            tank.concrete_unit_weight,
+            tank.liquid_unit_weight,
+        )
+    ci = impulsive_coefficient(tank.sds, tank.sd1, ti)
     cc = convective_coefficient(tank.sd1, tank.sds, tc, tank.tl)
     ct = ci
     eps = effective_mass_coefficient(lh)
@@ -234,9 +335,10 @@ def rectangular_tank_forces(tank: RectangularTankSeismic) -> RectangularTankForc
     hi, hc = impulsive_height_ebp(lh) * hl, convective_height_ebp(lh) * hl
     hi_ibp, hc_ibp = impulsive_height_ibp(lh) * hl, convective_height_ibp(lh) * hl
     hw, hr = tank.wall_height / 2.0, tank.wall_height
-    base_shear = math.hypot(pi + pw_all + pr, pc)
-    moment_ebp = math.hypot(pi * hi + pw_all * hw + pr * hr, pc * hc)
-    moment_ibp = math.hypot(pi * hi_ibp + pw_all * hw + pr * hr, pc * hc_ibp)
+    peg, meg = tank.earth_force, tank.earth_moment
+    base_shear = math.sqrt((pi + pw_all + pr) ** 2 + pc**2 + peg**2)
+    moment_ebp = math.sqrt((pi * hi + pw_all * hw + pr * hr) ** 2 + (pc * hc) ** 2 + meg**2)
+    moment_ibp = math.sqrt((pi * hi_ibp + pw_all * hw + pr * hr) ** 2 + (pc * hc_ibp) ** 2 + meg**2)
     uv = max(ct * tank.importance * tank.vertical_ratio / tank.ri, 0.2 * tank.sds)
     return RectangularTankForces(
         liquid_weight=wl,
@@ -261,6 +363,7 @@ def rectangular_tank_forces(tank: RectangularTankSeismic) -> RectangularTankForc
         moment_ebp=moment_ebp,
         moment_ibp=moment_ibp,
         vertical_acceleration=uv,
+        ti=ti,
     )
 
 
@@ -268,21 +371,28 @@ __all__ = [
     "IMPORTANCE",
     "MIN_VERTICAL_RATIO",
     "RESPONSE_MODIFICATION",
+    "YIELDING_WALL_FACTOR",
     "Aci3503Error",
     "G",
     "RectangularTankForces",
     "RectangularTankSeismic",
     "TankForces",
+    "cantilever_wall_period",
     "convective_coefficient",
     "convective_height_ebp",
     "convective_height_ibp",
     "convective_per_height",
     "convective_period",
     "convective_ratio",
+    "earth_per_height",
+    "earth_pressure_force",
     "effective_mass_coefficient",
+    "impulsive_coefficient",
     "impulsive_height_ebp",
     "impulsive_height_ibp",
     "impulsive_per_height",
     "impulsive_ratio",
+    "interpolated_ri",
     "rectangular_tank_forces",
+    "water_per_height",
 ]
