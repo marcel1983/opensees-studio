@@ -7,6 +7,21 @@ that this is pre-alpha: minor and patch releases may change the `.osmodel`
 schema (it carries a `schema_version`, and a file from a newer build is now
 refused instead of silently downgraded).
 
+## [Unreleased]
+
+### Added
+
+- **Earthquake earth pressure of buried concrete tanks (ACI 350.3-20
+  Chapter 8).** With backfill and the earthquake on, the Concrete Tank wizard
+  adds per direction `EQ +X EARTH` and `EQ -X EARTH` (R8.1b at rest, or R8.1a
+  with **Walls yield**; below the ground water the buoyant soil plus the
+  water's increment at a third of its depth), `EQ X INERTIA` (the walls and
+  roof alone), and the combinations `EQ +X`, `EQ -X` in place of `EQ X`, with
+  their empty-tank `(empty)` ones and 9.2.1 combinations.
+- **Period of cantilever walls (R9.2.4)** for open rectangular tanks
+  (**Flexible walls**), so `Ci` comes from the spectrum at `Ti` instead of
+  `SDS`; and **Partially buried: interpolate Ri** (Table 4.1.1b footnote).
+
 ## [0.0.91] - 2026-12-11
 
 ### Added

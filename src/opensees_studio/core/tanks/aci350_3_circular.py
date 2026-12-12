@@ -39,6 +39,7 @@ from opensees_studio.core.tanks.aci350_3 import (
     TankForces,
     convective_coefficient,
     effective_mass_coefficient,
+    impulsive_coefficient,
     impulsive_height_ebp,
     impulsive_height_ibp,
     impulsive_ratio,
@@ -135,13 +136,6 @@ class CircularTankSeismic:
             raise Aci3503Error("I, Ri and Rc must be positive.")
         if self.vertical_ratio < MIN_VERTICAL_RATIO - 1e-12:
             raise Aci3503Error("4.1.4.1: the vertical to horizontal ratio b is at least 2/3.")
-
-
-def impulsive_coefficient(sds: float, sd1: float, ti: float) -> float:
-    """Eqs. (9.4.1a to c): ``Ci``."""
-    if ti <= 0.0 or sds <= 0.0 or ti <= sd1 / sds:
-        return sds
-    return min(sd1 / ti, sds)
 
 
 def circular_tank_forces(tank: CircularTankSeismic) -> TankForces:
