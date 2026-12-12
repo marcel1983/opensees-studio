@@ -13,6 +13,7 @@ from opensees_studio.core.tanks.concrete import (
     concrete_modulus_mpa,
     fill_patterns,
     ground_pressures,
+    partition_positions,
     plan_concrete_tank,
 )
 
@@ -146,6 +147,10 @@ def test_an_open_tank_has_no_roof_and_no_roof_live_load() -> None:
         ConcreteTankSpec(mesh_size=0.0),
         ConcreteTankSpec(length=0.5, cells_x=2),
         ConcreteTankSpec(length=200.0, width=200.0, mesh_size=0.2),
+        ConcreteTankSpec(cells_x=3, partitions_x=(4.0,)),
+        ConcreteTankSpec(cells_x=3, partitions_x=(6.0, 4.0)),
+        ConcreteTankSpec(cells_x=2, partitions_x=(12.0,)),
+        ConcreteTankSpec(cells_x=2, partitions_x=(0.2,)),
     ],
 )
 def test_the_spec_is_checked(spec: ConcreteTankSpec) -> None:
@@ -415,3 +420,60 @@ def test_compression_only_springs_analyse_each_combination() -> None:
             ConcreteTankSpec(mesh_size=1.0),
             loads=ConcreteTankLoads(compression_only=True, seismic=ConcreteTankSeismic()),
         )
+
+
+def test_partitions_where_the_user_puts_them() -> None:
+    assert partition_positions("3,1; 6.2  7,") == (3.1, 6.2, 7.0)
+    assert partition_positions("  ") == ()
+    with pytest.raises(ConcreteTankError, match="not a partition position"):
+        partition_positions("3,1,2")
+    spec = ConcreteTankSpec(
+        length=9.3, width=6.25, cells_x=3, partitions_x=(2.3, 6.3), mesh_size=1.0
+    )
+    spec.check()
+    assert spec.wall_lines_x() == [0.0, 2.3, 6.3, 9.3]
+    assert {2.3, 6.3} <= set(spec.mesh_x())
+    assert spec.cell_bounds(1) == (2.3, 6.3, 0.0, 6.25)
+    tank = build_concrete_tank(spec, _SECTIONS)
+    coords = {n.id: n.coords for n in tank.nodes}
+    # The bottom of each cell lies between its own walls.
+    for cell in range(3):
+        x0, x1, _, _ = spec.cell_bounds(cell)
+        for e in tank.cell_bottom[cell]:
+            shell = next(s for s in tank.elements if s.id == e)
+            assert all(x0 - 1e-9 <= coords[n][0] <= x1 + 1e-9 for n in shell.nodes)
+
+
+def test_unequal_cells_take_the_pressure_of_their_own_length() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.6)
+    loads = ConcreteTankLoads(roof_live=0.0, seismic=seismic)
+    spec = ConcreteTankSpec(length=12.0, width=8.0, cells_x=2, partitions_x=(4.0,), mesh_size=1.0)
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), spec, loads=loads)
+    model = plan.model
+    names = {p.name for p in model.joint_patterns}
+    assert {"EQ X impulsive pressure", "EQ X impulsive pressure 2"} <= names
+    # Along Y the cells are as long but not as wide: a pressure each as well.
+    assert "EQ Y impulsive pressure 2" in names
+    # The longer cell (8 m inside less the walls) is the one reported.
+    forces = plan.summary.seismic.forces["X"]  # type: ignore[union-attr]
+    inside = (8.0 - 0.275) * (8.0 - 0.30) * 3.5
+    assert forces.liquid_weight == pytest.approx(loads.water_unit_weight * inside)
+    # The partition at x = 4 takes the push of both cells, one pattern each.
+    by_name = {p.id: p.name for p in model.joint_patterns}
+    on_partition = [
+        load
+        for load in _loads(model, "EQ X IMPULSIVE")
+        if load.joint_pattern_id is not None and load.element_id in plan_partitions(plan)
+    ]
+    assert {by_name[load.joint_pattern_id] for load in on_partition} == {
+        "EQ X impulsive pressure",
+        "EQ X impulsive pressure 2",
+    }
+    assert {load.value for load in on_partition} == {1.0}
+
+
+def plan_partitions(plan):  # type: ignore[no-untyped-def]
+    group = next(g for g in plan.model.groups if g.name == "Partition walls")
+    return set(group.element_ids)

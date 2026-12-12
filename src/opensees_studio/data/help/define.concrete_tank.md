@@ -21,6 +21,13 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
 - **Cells along X** and **Cells along Y** — equal cells. Between two cells
   stands a partition wall, the same shells for both cells, so a full cell next
   to an empty one bends it.
+- **Partitions at X** and **Partitions at Y** — for cells that are not equal:
+  the position of each partition, from the centre line of the outer wall at
+  the origin to the partition's centre line, ascending, separated by spaces or
+  `;` (a comma is read as the decimal point, so `2,3; 6,3` and `2.3 6.3` are
+  the same). Filled in, it sets the number of cells along that axis; empty,
+  the cells are equal. Every partition runs the whole length or width of the
+  tank.
 - **Wall**, **Partition**, **Bottom slab** and **Roof slab thickness** — one
   elastic plate section each. Untick **Roof slab** for an open tank.
 - **Backfill height** — the soil against the outer walls, from the middle of
@@ -157,7 +164,9 @@ beyond the walls to carry soil, or relieve the uplift.
 # Earthquake
 Tick **Earthquake (ACI 350.3-20)** on the last page for the earthquake along
 X and along Y of the tank; for a rectangular tank, each cell its own body of liquid (`L` and
-`B` its inside length and width, every cell full):
+`B` its inside length and width, half of each wall or partition around it
+taken off, every cell full). Cells of different sizes each get their own
+forces and pressures:
 
 - **SDS**, **SD1** and **TL** — the design spectrum of the site (ASCE 7-16).
 - **Risk category** — the importance factor `I` of Table 4.1.1a (I and II
@@ -191,7 +200,9 @@ X and along Y of the tank; for a rectangular tank, each cell its own body of liq
   linear distribution of R5.3.1 (joint pattern **EQ X impulsive pressure**);
   the inertia of every wall `Ci I ε / Ri` times its weight (ε of 9.6.1) and of
   the roof `Ci I / Ri` times its weight and roof dead load, all along +X. A
-  partition between two full cells gets the push of both.
+  partition between two full cells gets the push of both. Cells of different
+  sizes have a pattern each (**EQ X impulsive pressure 2**…), and the walls'
+  inertia takes the largest `Ci` and `ε` of the cells.
 - **EQ X CONVECTIVE** — half the convective force `Pc` the same way (`Cc` of
   9.4.2 with the sloshing period `Tc` of 9.2.4).
 - **EQ Y IMPULSIVE** and **EQ Y CONVECTIVE** — the same along Y.
@@ -232,7 +243,8 @@ backfill never reduce each other (8.2). A circular tank takes the pressure
 on the half of the wall facing the earthquake's push, `(4/π) p |cos θ|`, so it
 adds up to `p` times the diameter.
 
-The last page shows, per direction and for one cell, `Ci`, `Tc`, `Cc`, `Pi`,
+The last page shows, per direction and for one cell (the longest along the
+earthquake when the cells differ), `Ci`, `Tc`, `Cc`, `Pi`,
 `Pc` and the base shear of the cell's liquid, walls and earth (4.1.2), `Ti`
 when the walls are flexible, and `Peq` with the height of its resultant.
 

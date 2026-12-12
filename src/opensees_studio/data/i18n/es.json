@@ -3759,5 +3759,9 @@
  "Allowable bearing pressure of the soil, for the service combinations of the Soil under the slab tab; 0 does not compare.": "Capacidad admisible del suelo, para las combinaciones de servicio de la pestaña Suelo bajo la losa; 0 no compara.",
  "Soil under the slab": "Suelo bajo la losa",
  "Compression-only springs": "Resortes solo a compresión",
- "The springs under the slab let go where it lifts: each combination becomes a Newton case of its own. Not with the earthquake.": "Los resortes bajo la losa se sueltan donde se levanta: cada combinación pasa a ser un caso Newton propio. No con sismo."
+ "The springs under the slab let go where it lifts: each combination becomes a Newton case of its own. Not with the earthquake.": "Los resortes bajo la losa se sueltan donde se levanta: cada combinación pasa a ser un caso Newton propio. No con sismo.",
+ "Partitions at X": "Divisorios en X",
+ "Partitions at Y": "Divisorios en Y",
+ "equal cells": "celdas iguales",
+ "{axis} of each partition from the centre line of the outer wall at the origin, separated by spaces or ';' (a comma is a decimal point). Empty: the cells are equal; filled, it sets the number of cells.": "{axis} de cada muro divisorio desde el eje del muro exterior en el origen, separados por espacios o ';' (la coma es el separador decimal). Vacío: celdas iguales; con valores, fija el número de celdas."
 }
