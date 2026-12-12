@@ -11,6 +11,21 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Roof beams of concrete tanks.** The Concrete Tank wizard puts beams under
+  the roof slab, parallel to X or Y, equally spaced within each cell at no
+  more than a spacing, with their width and whole depth: elastic frames on the
+  roof's joints, offset down to their centroid so they work with the slab as
+  T beams, weighing their stem only, with their own earthquake inertia.
+
+- **Concrete tank cells of different sizes.** The Concrete Tank wizard takes
+  **Partitions at X** and **Partitions at Y**, the position of each partition
+  wall (empty: equal cells as before). With the earthquake, each size of cell
+  gets its own impulsive and convective forces and pressures (ACI 350.3-20
+  with its own `L` and `B`), and a partition takes the push of the cell on
+  each side. With three or more cells in a row, a middle cell's inside length
+  now takes off half a partition on each side (it took half a wall and half a
+  partition, as an end cell), so its earthquake forces change slightly.
+
 - **Soil support of concrete tanks.** The Concrete Tank wizard takes the
   **Allowable bearing qa** for Bowles' subgrade modulus `40 FS qa`, and
   **Compression-only springs** under the slab (each combination a Newton case

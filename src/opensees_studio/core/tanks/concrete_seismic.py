@@ -51,6 +51,7 @@ No Qt, no OpenSees.
 
 from __future__ import annotations
 
+import itertools
 import math
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
@@ -68,6 +69,7 @@ from opensees_studio.core.tanks.aci350_3 import (
     rectangular_tank_forces,
     water_per_height,
 )
+from opensees_studio.core.tanks.roof_beams import roof_beam_inertia
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.core.warehouse import portable, pressure_from_kpa
 
@@ -202,23 +204,25 @@ def earth_increment(
     return EarthIncrement(soil=soil, water=water, height=h, water_depth=hw)
 
 
-def _cell_size(spec: ConcreteTankSpec, direction: str) -> tuple[float, float]:
-    """Inside ``(L, B)`` of a cell for an earthquake along ``direction`` (project units)."""
-    along = spec.length / spec.cells_x if direction == "X" else spec.width / spec.cells_y
-    across = spec.width / spec.cells_y if direction == "X" else spec.length / spec.cells_x
+def _cell_sizes(spec: ConcreteTankSpec, direction: str) -> dict[int, tuple[float, float, float]]:
+    """``(L, B, b)`` of each cell for an earthquake along ``direction`` (project units):
+    ``L`` and ``B`` inside the walls (half of each bounding wall or partition taken
+    off), ``b`` across between centre lines (what the pressure spreads over)."""
 
-    # Each cell is bounded by walls or partitions: take off half of each.
-    def inside(span: float, cells: int) -> float:
-        walls = (
-            spec.wall_thickness
-            if cells == 1
-            else (spec.wall_thickness + spec.partition_thickness) / 2.0
-        )
-        return span - walls
+    def spans(lines: list[float]) -> list[tuple[float, float]]:
+        out = []
+        for k, (a, b) in enumerate(itertools.pairwise(lines)):
+            left = spec.wall_thickness if k == 0 else spec.partition_thickness
+            right = spec.wall_thickness if k == len(lines) - 2 else spec.partition_thickness
+            out.append((b - a - (left + right) / 2.0, b - a))
+        return out
 
-    cells_along = spec.cells_x if direction == "X" else spec.cells_y
-    cells_across = spec.cells_y if direction == "X" else spec.cells_x
-    return inside(along, cells_along), inside(across, cells_across)
+    xs, ys = spans(spec.wall_lines_x()), spans(spec.wall_lines_y())
+    sizes = {}
+    for cell in range(spec.cells):
+        (lx, cx), (ly, cy) = xs[cell % spec.cells_x], ys[cell // spec.cells_x]
+        sizes[cell] = (lx, ly, cy) if direction == "X" else (ly, lx, cx)
+    return sizes
 
 
 def _inertia_items(
@@ -323,86 +327,123 @@ def plan_tank_seismic(
         earth_pattern = _earth_pattern("EQ earth pressure", values, scratch, model)
     directions: tuple[tuple[Literal["X", "Y"], int], ...] = (("X", 0), ("Y", 1))
     for direction, axis in directions:
-        length, width = _cell_size(spec, direction)
-        if length <= 0.0 or width <= 0.0:
+        sizes = _cell_sizes(spec, direction)
+        if min(min(v[:2]) for v in sizes.values()) <= 0.0:
             raise ConcreteTankError("The walls leave no room inside the cells.")
-        # Spread over the modelled wall (between centre lines), so the walls get
-        # the whole force: the inside width B only enters Wi and Wc.
-        across_cells = spec.cells_y if direction == "X" else spec.cells_x
-        b = (spec.width if direction == "X" else spec.length) / across_cells * metres
-        f = rectangular_tank_forces(
-            RectangularTankSeismic(
-                length=length * metres,
-                width=width * metres,
-                liquid_depth=spec.water_depth * metres,
-                wall_height=spec.wall_height * metres,
-                wall_thickness=spec.wall_thickness * metres,
-                sds=seismic.sds,
-                sd1=seismic.sd1,
-                tl=seismic.tl,
-                importance=seismic.importance,
-                ri=ri,
-                rc=rc,
-                vertical_ratio=seismic.vertical_ratio,
-                concrete_unit_weight=loads.concrete_unit_weight,
-                liquid_unit_weight=loads.water_unit_weight,
-                roof_weight=0.0,
-                ec=ec,
-                earth_force=earth.total * b,
-                earth_moment=earth.moment * b,
+        # One set of forces per size of cell; the walls across the earthquake take
+        # the pressure of the cell on each side (a partition, both). Spread over the
+        # modelled wall (between centre lines), so the walls get the whole force:
+        # the inside width B only enters Wi and Wc.
+        kinds = sorted(set(sizes.values()), key=lambda v: (-v[0], -v[1], v[2]))
+        by_kind = {}
+        for length, width, b_across in kinds:
+            by_kind[(length, width, b_across)] = rectangular_tank_forces(
+                RectangularTankSeismic(
+                    length=length * metres,
+                    width=width * metres,
+                    liquid_depth=spec.water_depth * metres,
+                    wall_height=spec.wall_height * metres,
+                    wall_thickness=spec.wall_thickness * metres,
+                    sds=seismic.sds,
+                    sd1=seismic.sd1,
+                    tl=seismic.tl,
+                    importance=seismic.importance,
+                    ri=ri,
+                    rc=rc,
+                    vertical_ratio=seismic.vertical_ratio,
+                    concrete_unit_weight=loads.concrete_unit_weight,
+                    liquid_unit_weight=loads.water_unit_weight,
+                    roof_weight=0.0,
+                    ec=ec,
+                    earth_force=earth.total * b_across * metres,
+                    earth_moment=earth.moment * b_across * metres,
+                )
             )
-        )
+        # The longest cell along the earthquake is the one reported.
+        f = by_kind[kinds[0]]
         forces[direction] = f
         depth = spec.water_depth * metres
-        k = f.ci * seismic.importance / ri
+        k = max(g.ci for g in by_kind.values()) * seismic.importance / ri
+        epsilon = max(g.epsilon for g in by_kind.values())
         inertia = _inertia_items(
-            loads, units, sorted(walls | fins), roof, thickness, k, f.epsilon, direction, metres
+            loads, units, sorted(walls | fins), roof, thickness, k, epsilon, direction, metres
         )
-        for kind, force, height, per in (
-            ("IMPULSIVE", f.pi, f.hi, impulsive_per_height),
-            ("CONVECTIVE", f.pc, f.hc, convective_per_height),
+        beam_inertia = roof_beam_inertia(
+            spec, loads, units, tank.members["roof_beams"], k, direction, metres
+        )
+        # The walls across the earthquake: every node at the same X (or Y).
+        # (Only below the liquid's surface: the pressure stops there, and a joint
+        # on the surface would carry it into the shell above.)
+        top = z0 + spec.water_depth + 1e-9
+        across = [
+            e
+            for e in sorted(walls)
+            if len({round(coords[n][axis], 9) for n in elements[e].nodes}) == 1
+            and max(coords[n][2] for n in elements[e].nodes) <= top
+        ]
+        across_set = set(across)
+        cells_of: dict[int, list[int]] = {}
+        for cell, cell_shells in tank.cell_walls.items():
+            for s, _ in cell_shells:
+                if s in across_set:
+                    cells_of.setdefault(s, []).append(cell)
+        for kind, per in (
+            ("IMPULSIVE", impulsive_per_height),
+            ("CONVECTIVE", convective_per_height),
         ):
-            values = {}
-            for nid, c in coords.items():
-                y = (c[2] - z0) * metres
-                p = per(force, depth, height, y) / b
-                if p != 0.0:
-                    values[nid] = portable(pressure_from_kpa(p, units))
-            pattern = JointPattern(
-                id=scratch.next_joint_pattern_id() + len(model.joint_patterns),
-                name=_unique_pattern_name(scratch, f"EQ {direction} {kind.lower()} pressure"),
-                values=values,
-            )
-            model.joint_patterns.append(pattern)
-            # The walls across the earthquake: every node at the same X (or Y).
-            # (Only below the liquid's surface: the pressure stops there, and a joint
-            # on the surface would carry it into the shell above.)
-            top = z0 + spec.water_depth + 1e-9
-            across = [
-                e
-                for e in sorted(walls)
-                if len({round(coords[n][axis], 9) for n in elements[e].nodes}) == 1
-                and max(coords[n][2] for n in elements[e].nodes) <= top
-            ]
+            pattern_of = {}
+            for order, size in enumerate(kinds):
+                g = by_kind[size]
+                force, height = (g.pi, g.hi) if kind == "IMPULSIVE" else (g.pc, g.hc)
+                b = size[2] * metres
+                values = {}
+                for nid, c in coords.items():
+                    y = (c[2] - z0) * metres
+                    p = per(force, depth, height, y) / b
+                    if p != 0.0:
+                        values[nid] = portable(pressure_from_kpa(p, units))
+                pattern = JointPattern(
+                    id=scratch.next_joint_pattern_id() + len(model.joint_patterns),
+                    name=_unique_pattern_name(
+                        scratch,
+                        f"EQ {direction} {kind.lower()} pressure"
+                        + (f" {order + 1}" if order else ""),
+                    ),
+                    values=values,
+                )
+                model.joint_patterns.append(pattern)
+                pattern_of[size] = pattern.id
             items = []
             for e in across:
                 # Each cell on either side of a partition pushes it the same way.
-                sides = sum(1 for cell in tank.cell_walls.values() for s, _ in cell if s == e)
-                items.append(
+                count: dict[int, int] = {}
+                for cell in cells_of.get(e, []):
+                    pid = pattern_of[sizes[cell]]
+                    count[pid] = count.get(pid, 0) + 1
+                items += [
                     SurfaceLoad(
                         element_id=e,
-                        value=float(sides),
+                        value=float(n),
                         direction=direction,
-                        joint_pattern_id=pattern.id,
+                        joint_pattern_id=pid,
                     )
-                )
+                    for pid, n in count.items()
+                ]
             if kind == "IMPULSIVE":
                 items += inertia
+                if beam_inertia:
+                    model.pattern_loads.append(
+                        (patterns[f"EQ {direction} {kind}"], "element_loads", beam_inertia)
+                    )
             model.pattern_loads.append((patterns[f"EQ {direction} {kind}"], "surface_loads", items))
         if earth_pattern:
             model.pattern_loads.append(
                 (patterns[f"EQ {direction} INERTIA"], "surface_loads", inertia)
             )
+            if beam_inertia:
+                model.pattern_loads.append(
+                    (patterns[f"EQ {direction} INERTIA"], "element_loads", beam_inertia)
+                )
             # The outer wall at the lower end pushed along +X, the upper one along -X,
             # below the ground only (a joint on that line would load the shell above).
             ground = z0 + spec.backfill_height + 1e-9

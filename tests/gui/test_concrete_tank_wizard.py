@@ -197,3 +197,36 @@ def test_the_soil_support_fields(qtbot) -> None:  # type: ignore[no-untyped-def]
     loads = wizard.loads()
     assert loads.vertical_modulus == 18_000.0 and loads.compression_only
     assert "18000" in wizard._modulus_lines()[0].replace(",", "")
+
+
+def test_partitions_where_the_user_puts_them(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    assert wizard._cells_x.isEnabled() and not wizard._partition.isEnabled()
+    wizard._partitions_x.setText("3,5; 8")
+    assert not wizard._cells_x.isEnabled() and wizard._cells_x.value() == 3
+    assert wizard._partition.isEnabled()
+    spec = wizard.spec()
+    assert spec.partitions_x == (3.5, 8.0) and spec.cells_x == 3
+    assert wizard._page_geometry.isComplete()
+    wizard._partitions_x.setText("8 3,5")
+    assert not wizard._page_geometry.isComplete()
+    wizard._partitions_x.setText("")
+    assert wizard._cells_x.isEnabled() and wizard.spec().partitions_x == ()
+
+
+def test_roof_beams(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    assert not wizard._roof_beam_spacing.isEnabled()
+    wizard._roof_beams.setCurrentIndex(2)
+    assert wizard._roof_beam_spacing.isEnabled()
+    spec = wizard.spec()
+    assert (spec.roof_beams, spec.roof_beam_width, spec.roof_beam_depth) == ("Y", 0.3, 0.6)
+    assert spec.roof_beam_spacing == 3.0
+    assert wizard._page_geometry.isComplete()
+    wizard._roof_beam_depth.setValue(0.1)
+    assert not wizard._page_geometry.isComplete()
+    wizard._covered.setChecked(False)
+    assert not wizard._roof_beams.isEnabled() and wizard.spec().roof_beams == ""
+    assert wizard._page_geometry.isComplete()
