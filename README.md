@@ -539,6 +539,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   (`opensees_studio/data/icons`), the same in the ribbon, the menus and the
   toolbars. The **Proyecto** dock
   adds the tree (Árbol), the entity table (Editar) and the help page (Ayuda).
+  The ribbon has four display modes (Full, Compact, Icons Only, Tabs Only), a
+  Quick Access bar, groups you can hide and Restore Default Ribbon, all from a
+  right click or the button beside Menús, and kept per user.
   Turn the ribbon off to work with the classic menus; the choice is remembered.
 - **Interface language** — Options → Language: English or Spanish (menus,
   dialogs, buttons, panels, table headers, tool tips, the choices of the

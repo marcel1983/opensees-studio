@@ -15,6 +15,7 @@ from opensees_studio.views.ribbon.widget import (
     RibbonItem,
     RibbonTab,
     build_ribbon_tabs,
+    keep_on_top,
 )
 
 __all__ = [
@@ -24,4 +25,5 @@ __all__ = [
     "RibbonItem",
     "RibbonTab",
     "build_ribbon_tabs",
+    "keep_on_top",
 ]
