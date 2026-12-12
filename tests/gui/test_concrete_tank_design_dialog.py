@@ -77,3 +77,23 @@ def test_without_results_the_dialog_says_so(qtbot) -> None:  # type: ignore[no-u
     qtbot.addWidget(dialog)
     assert dialog.table.rowCount() == 0
     assert "run the analysis" in dialog.notes.text().lower()
+
+
+def test_the_soil_tab_reads_the_settlement_of_the_springs(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.support_springs import AreaSpring
+
+    project = _project()
+    project.area_springs = [AreaSpring(element_id=10, stiffness=20e6, direction="Z")]
+    # 5 mm down at three corners, 1 mm up at the fourth: 100 kPa at most.
+    disp = {n: np.array([[0.0, 0.0, -0.005, 0.0, 0.0, 0.0]]) for n in (1, 2, 3)}
+    disp[4] = np.array([[0.0, 0.0, 0.001, 0.0, 0.0, 0.0]])
+    results = StaticResults(case_id=1, case_name="DEAD", n_steps=1, node_disp=disp)
+    dialog = ConcreteTankDesignDialog(project, {1: results})
+    qtbot.addWidget(dialog)
+    assert dialog.soil_table.rowCount() == 1
+    row = dialog.soil_report().rows[0]
+    assert row.max_pressure == pytest.approx(100.0)
+    assert row.service and row.lifted_area == 0.0
+    dialog.qa.setValue(80.0)
+    assert dialog.soil_report().exceeds(dialog.soil_report().rows[0])
+    assert "above qa" in dialog.notes.text()

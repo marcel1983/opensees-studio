@@ -78,11 +78,24 @@ in Y. Its earthquake is described below.
 - **Liquid unit weight** — `γw`, 9.81 kN/m³ for water.
 - **Subgrade modulus** — the bottom slab rests on vertical springs of this
   stiffness per area (Assign → Area → Area Springs). They work both ways, so the
-  model stays linear and the combinations add up; check the reactions for
-  uplift. Two joints of the slab are held horizontally, the least that keeps the
+  model stays linear and the combinations add up; the **Soil under the slab**
+  tab of Design → Concrete Tank Reinforcement shows where they pull. Two joints of the slab are held horizontally, the least that keeps the
   tank from sliding and turning: the liquid and the weight give them no load.
   With the earthquake on, those two joints are free and the slab rests on
   horizontal springs too (X and Y), which take the base shear.
+- **Allowable bearing qa** — when given, the subgrade modulus is Bowles'
+  estimate `ks = 40 FS qa` (kN/m³ for `qa` in kPa: the ultimate pressure
+  `FS qa` at 25 mm of settlement), with **Bearing safety factor** `FS` (3 by
+  default), instead of the field above; the last page shows the value. An
+  estimate for when the geotechnical report gives no modulus.
+- **Compression-only springs** — the springs under the slab let go where it
+  lifts (soil cannot pull). The model is then not linear: every combination
+  becomes a Newton case of its own (**Comb: …**), and SOIL and GROUND WATER
+  have no case alone (they push nothing down, so the slab would float off).
+  A combination whose factored uplift exceeds its factored weight has no
+  equilibrium on such springs and is left out, named in the notes (the tank
+  floats under it). Not with the earthquake: its square-root combinations do
+  not superpose.
 - **Roof dead load** and **Roof live load** — per area of roof.
 
 The cases, all at service level:

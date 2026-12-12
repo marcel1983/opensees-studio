@@ -185,3 +185,15 @@ def test_buttresses_and_the_slab_projection(qtbot) -> None:  # type: ignore[no-u
     assert not wizard._page_geometry.isComplete()
     wizard._buttress_spacing.setValue(3.0)
     assert wizard._page_geometry.isComplete()
+
+
+def test_the_soil_support_fields(qtbot) -> None:  # type: ignore[no-untyped-def]
+    wizard = ConcreteTankWizard()
+    qtbot.addWidget(wizard)
+    assert wizard._ks.isEnabled() and not wizard._qa_fs.isEnabled()
+    wizard._qa.setValue(150.0)
+    assert not wizard._ks.isEnabled() and wizard._qa_fs.isEnabled()
+    wizard._compression_only.setChecked(True)
+    loads = wizard.loads()
+    assert loads.vertical_modulus == 18_000.0 and loads.compression_only
+    assert "18000" in wizard._modulus_lines()[0].replace(",", "")

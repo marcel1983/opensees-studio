@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -39,6 +40,7 @@ from opensees_studio.services.concrete_tank_design import (
     default_fc,
     tank_reinforcement,
 )
+from opensees_studio.services.tank_soil import SoilReport, soil_pressures
 from opensees_studio.views.dialogs.parametric_wizard import number_field
 from opensees_studio.views.i18n import tr
 
@@ -52,6 +54,15 @@ _HEADERS = (
     "Governs",
     "Element",
     "Combination",
+)
+
+_SOIL_HEADERS = (
+    "Combination",
+    "Service",
+    "Largest pressure [kPa]",
+    "Element",
+    "Lifted area [m²]",
+    "Lifted [%]",
 )
 
 _FACES = {"outer": "Outer", "inner": "Inner", "top": "Top", "bottom": "Bottom"}
@@ -119,6 +130,14 @@ class ConcreteTankDesignDialog(QDialog):
         form.addRow(tr("Exposure"), self.exposure)
         form.addRow("", self.two_way)
         form.addRow(tr("Distance between movement joints"), self.joints)
+        self.qa = number_field(0.0, minimum=0.0, maximum=1e5, step=10.0, suffix="kPa")
+        self.qa.setToolTip(
+            tr(
+                "Allowable bearing pressure of the soil, for the service combinations of the "
+                "Soil under the slab tab; 0 does not compare."
+            )
+        )
+        form.addRow(tr("Allowable bearing qa"), self.qa)
         layout.addLayout(form)
 
         self.summary = QLabel()
@@ -126,7 +145,13 @@ class ConcreteTankDesignDialog(QDialog):
         self.table = QTableWidget(0, len(_HEADERS))
         self.table.setHorizontalHeaderLabels([tr(h) for h in _HEADERS])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        layout.addWidget(self.table, 1)
+        self.soil_table = QTableWidget(0, len(_SOIL_HEADERS))
+        self.soil_table.setHorizontalHeaderLabels([tr(h) for h in _SOIL_HEADERS])
+        self.soil_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.table, tr("Reinforcement"))
+        self.tabs.addTab(self.soil_table, tr("Soil under the slab"))
+        layout.addWidget(self.tabs, 1)
         self.notes = QLabel()
         self.notes.setWordWrap(True)
         layout.addWidget(self.notes)
@@ -139,10 +164,13 @@ class ConcreteTankDesignDialog(QDialog):
 
         for box in (self.fc, self.fy, self.cover, self.bar, self.spacing, self.joints):
             box.valueChanged.connect(self._design)
+        self.qa.valueChanged.connect(self._check_soil)
         self.exposure.currentIndexChanged.connect(self._design)
         self.two_way.toggled.connect(self._design)
         self._report = TankDesignReport()
+        self._soil = SoilReport()
         self._design()
+        self._check_soil()
 
     def _longest_side(self) -> float:
         xs = [n.coords[0] for n in self._project.nodes]
@@ -167,6 +195,39 @@ class ConcreteTankDesignDialog(QDialog):
     def report(self) -> TankDesignReport:
         return self._report
 
+    def soil_report(self) -> SoilReport:
+        return self._soil
+
+    def _check_soil(self) -> None:
+        self._soil = soil_pressures(self._project, self._results, self.qa.value() or None)
+        soil = self._soil
+        self.soil_table.setRowCount(len(soil.rows))
+        for r, row in enumerate(soil.rows):
+            values = (
+                row.combination,
+                tr("Yes") if row.service else tr("No"),
+                format_number(row.max_pressure),
+                label_of(self._project, "element", row.element_id),
+                format_number(row.lifted_area),
+                format_number(100.0 * row.lifted_fraction),
+            )
+            bad = soil.exceeds(row) or row.lifted_area > 0.0
+            for c, text in enumerate(values):
+                item = QTableWidgetItem(text)
+                if c in (2, 4, 5):
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+                    )
+                if bad:
+                    item.setBackground(_FAIL)
+                self.soil_table.setItem(r, c, item)
+        self.soil_table.resizeColumnsToContents()
+        self._show_notes()
+
+    def _show_notes(self) -> None:
+        notes = [*self._report.notes, *getattr(self, "_soil", SoilReport()).notes]
+        self.notes.setText("\n".join(tr(n) for n in notes))
+
     def failing_elements(self) -> set[int]:
         return {f.element_id for f in self._report.failing}
 
@@ -188,7 +249,7 @@ class ConcreteTankDesignDialog(QDialog):
                 ratio=format_number(report.max_ratio),
             )
         )
-        self.notes.setText("\n".join(tr(n) for n in report.notes))
+        self._show_notes()
         self.select_failing.setEnabled(bool(report.failing))
         mm2 = 1e6
         self.table.setRowCount(len(report.rows))

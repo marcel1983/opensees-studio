@@ -93,3 +93,59 @@ def test_buttresses_and_a_toe_keep_the_walls_inner_and_outer_faces() -> None:
         "+Y face",
         "-Y face",
     }
+
+
+def test_the_ground_water_lifts_the_slab_of_an_empty_light_tank() -> None:
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.services.tank_soil import soil_pressures
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0,
+        width=6.0,
+        mesh_size=1.0,
+        roof_thickness=0.0,
+        bottom_thickness=0.25,
+        backfill_height=4.0,
+        groundwater_height=4.0,
+    )
+    loads = ConcreteTankLoads(allowable_bearing=100.0)
+    plan = plan_concrete_tank(project, spec, loads=loads)
+    assert loads.vertical_modulus == 12_000.0  # Bowles: 40 x 3 x 100
+    assert plan.summary.floats
+    plan.model.apply(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    report = soil_pressures(project, results, 100.0)
+    rows = {r.combination: r for r in report.rows}
+    full = rows["D + F (service)"]
+    # At least the mean pressure of the concrete and the water over the slab.
+    mean = (plan.summary.concrete_weight + plan.summary.water_weight) / 48.0
+    assert full.lifted_area == 0.0 and full.max_pressure >= mean
+    empty = rows["0.9D + 1.6H"]
+    assert empty.lifted_area == pytest.approx(48.0) and empty.max_pressure == 0.0
+    assert any("lifts off" in note for note in report.notes)
+
+
+def test_compression_only_springs_let_the_slab_lift() -> None:
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.services.tank_soil import soil_pressures
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0,
+        width=6.0,
+        cells_x=2,
+        mesh_size=1.0,
+        roof_thickness=0.0,
+        bottom_thickness=0.4,
+        backfill_height=4.0,
+        groundwater_height=2.0,
+    )
+    loads = ConcreteTankLoads(compression_only=True)
+    plan_concrete_tank(project, spec, loads=loads).model.apply(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    rows = {r.combination: r for r in soil_pressures(project, results).rows}
+    # One cell full on its springs, the other side of the slab rising off them.
+    assert rows["D + F[C1] (service)"].max_pressure > rows["D (service)"].max_pressure
+    springs = [r for r in rows.values() if r.lifted_area > 0.0]
+    assert springs, "some combination lifts part of the slab"

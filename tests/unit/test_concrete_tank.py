@@ -371,3 +371,47 @@ def test_buttresses_stand_at_the_partitions_and_the_spacing() -> None:
         ConcreteTankSpec(buttresses=True).check()
     with pytest.raises(ConcreteTankError, match="thickness and a projection"):
         ConcreteTankSpec(cells_x=2, buttresses=True, buttress_projection=0.0).check()
+
+
+def test_the_subgrade_modulus_from_qa() -> None:
+    from opensees_studio.core.tanks.concrete import bowles_subgrade_modulus
+
+    # Marcel's PTAR memoria: 40 x 3 x 147 kPa.
+    assert bowles_subgrade_modulus(147.0) == pytest.approx(17_640.0)
+    assert ConcreteTankLoads(allowable_bearing=100.0).vertical_modulus == 12_000.0
+    assert ConcreteTankLoads(subgrade_modulus=9_000.0).vertical_modulus == 9_000.0
+    plan = plan_concrete_tank(
+        Project(ndm=3, ndf=6),
+        ConcreteTankSpec(mesh_size=1.0),
+        loads=ConcreteTankLoads(allowable_bearing=150.0, bearing_safety_factor=2.5),
+    )
+    assert {s.stiffness for s in plan.model.area_springs} == {15e6}  # N/m³
+    assert "Bowles" in plan.model.notes[0]
+
+
+def test_compression_only_springs_analyse_each_combination() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    spec = ConcreteTankSpec(
+        mesh_size=1.0, roof_thickness=0.0, backfill_height=4.0, groundwater_height=2.0
+    )
+    plan = plan_concrete_tank(
+        Project(ndm=3, ndf=6), spec, loads=ConcreteTankLoads(compression_only=True)
+    )
+    model = plan.model
+    assert {s.behaviour for s in model.area_springs} == {"compression"}
+    names = {c.name for c in model.cases}
+    assert "SOIL" not in names and "GROUND WATER" not in names
+    assert {"DEAD", "WATER", "Comb: D + F (service)"} <= names
+    cases = {c.id: c for c in model.cases}
+    for combo in model.combinations:
+        assert len(combo.terms) == 1 and cases[combo.terms[0].ref_id].algorithm == "Newton"
+    # 0.9D + 1.6H: the factored uplift beats the factored weight; left out, named.
+    assert "0.9D + 1.6H" not in {c.name for c in model.combinations}
+    assert any("0.9D + 1.6H" in note for note in model.notes)
+    with pytest.raises(ConcreteTankError, match="Compression-only"):
+        plan_concrete_tank(
+            Project(ndm=3, ndf=6),
+            ConcreteTankSpec(mesh_size=1.0),
+            loads=ConcreteTankLoads(compression_only=True, seismic=ConcreteTankSeismic()),
+        )
