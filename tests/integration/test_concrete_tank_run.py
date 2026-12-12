@@ -160,3 +160,62 @@ def test_the_earthquake_of_a_circular_tank() -> None:
     convective = -base("EQ Y CONVECTIVE") * 1e-3
     assert convective[1] == pytest.approx(f.pc, rel=0.01)
     assert convective[0] == pytest.approx(0.0, abs=1e-6 * convective[1])
+
+
+def test_the_earth_of_chapter_8_pushes_one_wall_at_a_time() -> None:
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=8.0,
+        width=6.0,
+        roof_thickness=0.0,
+        mesh_size=1.0,
+        backfill_height=3.0,
+        groundwater_height=1.5,
+    )
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.4, importance=1.0, interpolate_ri=True)
+    plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(seismic=seismic))
+    plan.model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+    summary = plan.summary.seismic
+    assert summary is not None
+    f = summary.forces["X"]
+
+    def base(name: str) -> np.ndarray:
+        results = OpenSeesRunner(project).run(cases[name])
+        return sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values())
+
+    # R8.1b by hand: buried 3.0 of the 3.5 m of liquid, Ri 2.25 + (3.25 - 2.25) 3/3.5.
+    ri = 2.25 + 1.0 * 3.0 / 3.5
+    gamma = (18.0 * 1.5 + (20.0 - 9.81) * 1.5) / 3.0
+    peq = 1.0 / 2.5 * (gamma * 3.0**2 + 9.81 * 1.5**2) / ri
+    assert summary.ri == pytest.approx(ri)
+    assert summary.earth == pytest.approx(peq)
+    # The whole width of the wall at either end (between centre lines), pushed in.
+    assert -base("EQ +X EARTH") * 1e-3 == pytest.approx([peq * 6.0, 0, 0], rel=1e-6, abs=1e-6)
+    assert -base("EQ -Y EARTH") * 1e-3 == pytest.approx([0, -peq * 8.0, 0], rel=1e-6, abs=1e-6)
+    walls = 2 * (8.0 + 6.0) * 4.0 * 0.30 * 24.0 * f.epsilon * f.ci / ri
+    assert -base("EQ X INERTIA")[0] * 1e-3 == pytest.approx(walls, rel=1e-6)
+
+
+def test_the_earth_of_a_circular_tank_adds_up_over_its_diameter() -> None:
+    from opensees_studio.core.tanks.circular import CircularTankSpec
+    from opensees_studio.core.tanks.concrete import ConcreteTankLoads
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    project = Project(ndm=3, ndf=6)
+    spec = CircularTankSpec(diameter=12.0, mesh_size=1.0, backfill_height=2.0)
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.4, yielding_walls=True)
+    plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(seismic=seismic))
+    plan.model.apply(project)
+    cases = {c.name: c for c in project.analyses}
+    summary = plan.summary.seismic
+    assert summary is not None
+    # R8.1a, on grade (Ri 2.25), I 1.25.
+    assert summary.earth == pytest.approx(3 / 8 * 1.0 / 2.5 * 18.0 * 2.0**2 * 1.25 / 2.25)
+    results = OpenSeesRunner(project).run(cases["EQ -X EARTH"])
+    shear = -sum(np.asarray(r)[-1][:3] for r in results.node_reaction.values()) * 1e-3
+    assert shear[0] == pytest.approx(-summary.earth * 12.0, rel=0.01)
+    assert shear[1] == pytest.approx(0.0, abs=1e-6 * abs(shear[0]))

@@ -698,9 +698,9 @@ def plan_concrete_tank(
     )
     bases += soil_bases
     if loads.seismic is not None:
-        from opensees_studio.core.tanks.concrete_seismic import SEISMIC_CASES
+        from opensees_studio.core.tanks.concrete_seismic import seismic_case_names
 
-        bases += list(SEISMIC_CASES)
+        bases += seismic_case_names(spec.backfill_height > 0.0)
     case_names = unique_names(scratch, bases)
     series, patterns, cases = make_load_cases(scratch, case_names)
     by_base: dict[str, tuple[int, int]] = {}

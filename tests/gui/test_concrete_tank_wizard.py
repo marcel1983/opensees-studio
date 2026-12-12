@@ -111,7 +111,20 @@ def test_the_last_page_plans_the_tank(qtbot) -> None:  # type: ignore[no-untyped
     assert seismic.horizontal_subgrade_modulus is None
     text = wizard._loads_summary.text()
     assert "EQ X, one cell" in text and "EQ Y, one cell" in text and "Ri = " in text
+    assert "Peq = " in text
     assert wizard._page_seismic.isComplete()
+    # Backfill 3.0 of 3.5 m of liquid: partly buried; covered: no cantilever period.
+    assert wizard._interpolate.isEnabled() and wizard._yielding.isEnabled()
+    assert not wizard._flexible.isEnabled()
+    wizard._interpolate.setChecked(True)
+    wizard._yielding.setChecked(True)
+    seismic = wizard.loads().seismic
+    assert seismic is not None and seismic.interpolate_ri and seismic.yielding_walls
+    assert not seismic.flexible_walls
+    wizard._covered.setChecked(False)
+    assert wizard._flexible.isEnabled()
+    wizard._flexible.setChecked(True)
+    assert "(R9.2.4)" in wizard._loads_summary.text()
     wizard.close()
 
 

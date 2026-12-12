@@ -135,12 +135,25 @@ X and along Y of the tank; for a rectangular tank, each cell its own body of liq
   flexible base (3.25 on grade, 3.5 buried), fixed or hinged base (2.25,
   3.25) or unanchored (1.5, 2.25); `Rc = 1.0`. The tank is taken as buried
   when the liquid's surface is at or below the backfill; a partly buried tank
-  takes the on-grade `Ri` (the code allows interpolating).
+  takes the on-grade `Ri`, or with **Partially buried: interpolate Ri** the
+  linear interpolation the footnote of Table 4.1.1b allows, by the part of the
+  liquid depth below the ground (the code does not say by what; this one
+  reaches the buried `Ri` exactly when the tank becomes buried).
 - **Vertical acceleration ratio b** — at least 2/3 (4.1.4).
 - **Horizontal subgrade modulus** — the springs under the slab along X and Y;
   0 takes the vertical one.
+- **Flexible walls: period Ti of R9.2.4** — open rectangular tanks only: the
+  period of a wall fixed at the base and free at the top, per metre of the
+  wall across the earthquake, `mw = Hw tw γc / g`,
+  `mi = (Wi/WL)(L/2) HL γL / g`, `h = (hw mw + hi mi)/(mw + mi)` with
+  `hw = Hw/2`, `k = Ec/4 (tw/h)³` and `Ti = 2π √((mw + mi)/k)`; `Ci` comes
+  from the spectrum at `Ti` (9.4.1). Without it, or with a roof (the wall is
+  then not a cantilever), the walls are rigid: `Ci = SDS`, the conservative
+  choice of R9.2.4.
+- **Walls yield (active earth pressure)** — for the earth pressure of
+  Chapter 8 below.
 
-The walls are taken as rigid: `Ci = SDS` (R9.2.4), `Ct = Ci`. The cases:
+`Ct = Ci`. The cases:
 
 - **EQ X IMPULSIVE** — on the walls across the earthquake of each cell, below
   the liquid's surface, half the impulsive force `Pi` (4.1.1, 9.2.1) with the
@@ -160,8 +173,37 @@ convective and EQ V (5.3.2), a ± bound; and the strength combinations of
 `0.9D + 1.2F + 1.0EX` (Eq. 9-7), with `+ 1.6H` (and `+ 0.6H`) when there is
 soil. 9.2.7 takes `Sd = 1` with E, so they have no service combination.
 
+With backfill, the earthquake-induced earth pressure of Chapter 8 comes in
+too (8.1 asks for it for a partially or fully buried tank). R8.1 gives, per
+metre of wall, `Peq = (SDS/2.5) γ H² (I/Ri)` for a wall that does not yield
+(R8.1b, the at-rest pressure 8.1 asks for unless the wall is shown to move)
+and 3/8 of it for one that does (R8.1a); `H` is the backfill. Below the
+ground water the soil takes its buoyant weight `γsat − γw` (weighted over
+`H`) and the water adds `(SDS/2.5) γw hw² (I/Ri)`: with the water at grade
+the two add up to R8.1c and d (`Khw γb = γsat`). The soil's resultant is at
+0.6 `H` (a linear pressure, four times larger at the top than at the base) and
+the water's at a third of `hw` (8.1). The cases, per direction:
+
+- **EQ +X EARTH** — that pressure on the outer wall at the lower end of X,
+  pushing in (+X), below the ground (joint pattern **EQ earth pressure**);
+  **EQ -X EARTH** the same on the wall at the upper end (−X). One side at a
+  time: the earthquake that pushes the soil against one wall pulls it away
+  from the other.
+- **EQ X INERTIA** — the walls' and the roof's own inertia alone, for the
+  empty tank.
+
+and the combinations **EQ +X** and **EQ -X** (the SRSS of the impulsive, the
+convective, EQ V and the earth of that side, 4.1.2) take the place of EQ X,
+with their 9.2.1 combinations; **EQ +X (empty)** and **EQ -X (empty)** (the
+SRSS of the inertia and the earth) give `1.2D + 1.0E+X (empty) + 1.6H` and
+`0.9D + 1.0E+X (empty) + 1.6H`, the empty tank of 9.2.1(e). The liquid and the
+backfill never reduce each other (8.2). A circular tank takes the pressure
+on the half of the wall facing the earthquake's push, `(4/π) p |cos θ|`, so it
+adds up to `p` times the diameter.
+
 The last page shows, per direction and for one cell, `Ci`, `Tc`, `Cc`, `Pi`,
-`Pc` and the base shear of the cell's liquid and walls.
+`Pc` and the base shear of the cell's liquid, walls and earth (4.1.2), `Ti`
+when the walls are flexible, and `Peq` with the height of its resultant.
 
 For a **circular tank** the forces are those of 9.3 with `D` the inside
 diameter: `Wi`, `Wc`, the heights and `Tc` of 9.3.1 to 9.3.4, `ε` of 9.6.2 and
@@ -178,7 +220,6 @@ the trailing one, so the wall takes all of `Pi` and of `Pc`, half on each half
 only 89 % of `Pc`). The joint patterns hold the pressure at each joint, the
 cosine included.
 
-Not included: the dynamic earth and ground water pressure (Chapter 8), the
-sloshing wave height and freeboard (Chapter 7), the flexibility of the walls
-(`Ti` of 9.2.4) and the earthquake of the empty tank's own weight as a separate
-case (it is in the full one).
+Not included: the sloshing wave height and freeboard (Chapter 7), the period
+of covered rectangular walls (rigid) and a geotechnical report's own earth
+pressures (8.3: enter them by hand, or edit the joint pattern).

@@ -281,6 +281,59 @@ def test_the_earthquake_adds_its_cases_springs_and_combinations() -> None:
     project.validate_references()
 
 
+def test_backfill_adds_the_earth_of_chapter_8_side_by_side() -> None:
+    from opensees_studio.core.tanks.concrete_seismic import (
+        ConcreteTankSeismic,
+        seismic_case_names,
+    )
+
+    project = Project(ndm=3, ndf=6)
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.6)
+    spec = ConcreteTankSpec(mesh_size=1.0, backfill_height=2.0)
+    plan = plan_concrete_tank(project, spec, loads=ConcreteTankLoads(seismic=seismic))
+    model = plan.model
+    names = seismic_case_names(True)
+    assert [c.name for c in model.cases][-len(names) :] == names
+    combos = {c.name: c for c in model.combinations}
+    assert "EQ X" not in combos
+    for name in ("EQ +X", "EQ -X (empty)", "1.2D + 1.0E-Y (empty) + 1.6H"):
+        assert name in combos
+    assert len(combos["EQ +X"].terms) == 4
+    # The empty tank: no liquid in its combinations.
+    water = {c.id for c in model.cases if c.name == "WATER"}
+    assert not water & {t.ref_id for t in combos["0.9D + 1.0E+X (empty) + 1.6H"].terms}
+    # +X: only the outer wall at the lower end of X, pushed along +X, below the ground.
+    earth = _loads(model, "EQ +X EARTH")
+    coords = {n.id: n.coords for n in model.nodes}
+    elements = {e.id: e for e in model.elements}
+    assert earth and {load.value for load in earth} == {1.0}
+    for load in earth:
+        nodes = elements[load.element_id].nodes
+        assert {coords[n][0] for n in nodes} == {0.0}
+        assert max(coords[n][2] for n in nodes) <= 2.0 + 1e-9
+    model.apply(project)
+    project.validate_references()
+
+
+def test_partly_buried_ri_and_flexible_walls() -> None:
+    from opensees_studio.core.tanks.concrete import ConcreteTankError
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    spec = ConcreteTankSpec(mesh_size=1.0, roof_thickness=0.0, backfill_height=1.75)
+    seismic = ConcreteTankSeismic(interpolate_ri=True, flexible_walls=True)
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), spec, loads=ConcreteTankLoads(seismic=seismic))
+    summary = plan.summary.seismic
+    assert summary is not None
+    assert summary.ri == pytest.approx(2.25 + (3.25 - 2.25) * 1.75 / 3.5)
+    assert summary.forces["X"].ti > 0.0
+    with pytest.raises(ConcreteTankError, match="cantilever"):
+        plan_concrete_tank(
+            Project(ndm=3, ndf=6),
+            ConcreteTankSpec(mesh_size=1.0),
+            loads=ConcreteTankLoads(seismic=seismic),
+        )
+
+
 def test_without_an_earthquake_two_joints_are_held() -> None:
     plan = plan_concrete_tank(Project(ndm=3, ndf=6), ConcreteTankSpec(mesh_size=1.0))
     assert sum(1 for n in plan.model.nodes if any(n.restraint)) == 2

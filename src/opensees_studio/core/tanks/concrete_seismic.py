@@ -20,12 +20,31 @@ liquid, ``L`` and ``B`` its inside length and width, every cell full):
   (and ``0.6H`` where it reduces) when there is soil. 9.2.7 takes ``Sd = 1``
   for them, so they have no service combination.
 
+With backfill (Chapter 8), per direction three more cases:
+
+* ``EQ +X EARTH`` and ``EQ -X EARTH``: the earthquake-induced earth pressure
+  of R8.1 (and the increment of the ground water) on the outer wall across
+  the earthquake at the lower and at the upper end of X, pushing inwards;
+  only one side at a time, since the earthquake that pushes the soil against
+  one wall pulls it from the other;
+* ``EQ X INERTIA``: the walls' and the roof's own inertia alone, for the
+  empty tank;
+* the combinations ``EQ +X`` and ``EQ -X`` (SRSS with the earth of that side,
+  4.1.2) replace ``EQ X``, and ``EQ +X (empty)``, ``EQ -X (empty)`` (the
+  inertia and the earth) give the empty tank of 9.2.1(e). 8.2: the liquid
+  and the backfill never reduce each other, which the SRSS ensures.
+
+``Ri`` of a partially buried tank may be interpolated between on grade and
+buried (Table 4.1.1b footnote, ``interpolate_ri``), by the part of the
+liquid depth below the ground. ``flexible_walls`` takes the period of
+R9.2.4's cantilever walls for an open rectangular tank instead of rigid
+walls.
+
 The tank then rests on horizontal springs too (``horizontal_subgrade_modulus``
 per area of the bottom slab, X and Y) instead of two held joints, so the base
-shear spreads under the slab. Not included: the dynamic earth pressure of
-Chapter 8, the empty tank's own inertia, the sloshing wave height (Chapter 7)
-and the flexibility of the walls (``Ci = SDS``, the rigid-wall choice of
-R9.2.4).
+shear spreads under the slab. Not included: the sloshing wave height
+(Chapter 7) and the period of covered rectangular walls (they are taken as
+rigid, ``Ci = SDS``).
 
 No Qt, no OpenSees.
 """
@@ -33,7 +52,7 @@ No Qt, no OpenSees.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any, Literal
 
 from opensees_studio.core.tanks.aci350_3 import (
@@ -42,8 +61,12 @@ from opensees_studio.core.tanks.aci350_3 import (
     RectangularTankForces,
     RectangularTankSeismic,
     convective_per_height,
+    earth_per_height,
+    earth_pressure_force,
     impulsive_per_height,
+    interpolated_ri,
     rectangular_tank_forces,
+    water_per_height,
 )
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.core.warehouse import portable, pressure_from_kpa
@@ -58,8 +81,19 @@ if TYPE_CHECKING:
         ConcreteTankSpec,
     )
 
-#: The cases the earthquake adds, per direction.
+#: The cases the earthquake adds, per direction, without backfill.
 SEISMIC_CASES = ("EQ X IMPULSIVE", "EQ X CONVECTIVE", "EQ Y IMPULSIVE", "EQ Y CONVECTIVE")
+
+
+def seismic_case_names(backfill: bool) -> list[str]:
+    """The cases of the earthquake: :data:`SEISMIC_CASES`, and with backfill per
+    direction also the walls' inertia alone and the earth on either side."""
+    out: list[str] = []
+    for d in ("X", "Y"):
+        out += [f"EQ {d} IMPULSIVE", f"EQ {d} CONVECTIVE"]
+        if backfill:
+            out += [f"EQ {d} INERTIA", f"EQ +{d} EARTH", f"EQ -{d} EARTH"]
+    return out
 
 
 @dataclass(frozen=True)
@@ -77,12 +111,26 @@ class ConcreteTankSeismic:
     vertical_ratio: float = MIN_VERTICAL_RATIO
     horizontal_subgrade_modulus: float | None = None
     """kN/m³ along X and Y under the bottom slab; ``None`` takes the vertical one."""
+    flexible_walls: bool = False
+    """Rectangular open tank: Ti of R9.2.4's cantilever walls instead of rigid walls."""
+    interpolate_ri: bool = False
+    """Partially buried: Ri linear between on grade and buried (Table 4.1.1b footnote)."""
+    yielding_walls: bool = False
+    """Chapter 8: the walls move enough for the active pressure (R8.1a, 3/8); else at rest."""
 
-    def factors(self, buried: bool) -> tuple[float, float]:
-        """``(Ri, Rc)`` of Table 4.1.1b. Buried: the liquid's surface at rest at or below
-        the ground; a partly buried tank takes the on-grade Ri (the smaller one)."""
+    def factors(self, buried_fraction: float) -> tuple[float, float]:
+        """``(Ri, Rc)`` of Table 4.1.1b for the part of the liquid depth below the ground.
+
+        Buried (1 or more): the liquid's surface at rest at or below the ground.
+        A partly buried tank takes the on-grade Ri (the smaller one), or with
+        ``interpolate_ri`` the linear interpolation the footnote allows.
+        """
         on_grade, under, rc = RESPONSE_MODIFICATION[self.structure]
-        return (under if buried else on_grade), rc
+        if buried_fraction >= 1.0:
+            return under, rc
+        if self.interpolate_ri and buried_fraction > 0.0:
+            return interpolated_ri(on_grade, under, buried_fraction), rc
+        return on_grade, rc
 
 
 @dataclass
@@ -92,6 +140,66 @@ class TankSeismicSummary:
     forces: dict[str, RectangularTankForces]
     ri: float
     rc: float
+    earth: float = 0.0
+    """Chapter 8: Peq of the soil and the ground water, kN per metre of wall."""
+    earth_height: float = 0.0
+    """Height of its resultant above the middle of the bottom slab, m."""
+
+
+def buried_fraction(spec: ConcreteTankSpec | CircularTankSpec) -> float:
+    """The part of the liquid depth below the ground (1: buried)."""
+    if spec.water_depth <= 0.0:
+        return 0.0
+    return spec.backfill_height / spec.water_depth
+
+
+@dataclass(frozen=True)
+class EarthIncrement:
+    """Chapter 8 on the walls: the soil's and the ground water's ``Peq``, kN/m."""
+
+    soil: float
+    water: float
+    height: float
+    """H, the backfill, m."""
+    water_depth: float
+    """hw, the ground water above the middle of the slab, m."""
+
+    @property
+    def total(self) -> float:
+        return self.soil + self.water
+
+    @property
+    def moment(self) -> float:
+        """About the base, kN·m per metre: soil at 0.6 H, water at hw/3 (8.1)."""
+        return self.soil * 0.6 * self.height + self.water * self.water_depth / 3.0
+
+    def pressure(self, y: float) -> float:
+        """kPa at ``y`` m above the middle of the bottom slab."""
+        return earth_per_height(self.soil, self.height, y) + water_per_height(
+            self.water, self.water_depth, y
+        )
+
+
+def earth_increment(
+    spec: ConcreteTankSpec | CircularTankSpec,
+    loads: ConcreteTankLoads,
+    seismic: ConcreteTankSeismic,
+    ri: float,
+    metres: float,
+) -> EarthIncrement:
+    """R8.1: ``Peq`` of the backfill, with ``γ`` above the ground water and the
+    buoyant ``γsat - γw`` below it (weighted over H), and of the ground water,
+    ``γw hw²``: with the water at grade their sum is R8.1c, d (``Khw γb = γs``)."""
+    h = spec.backfill_height * metres
+    hw = spec.groundwater_height * metres
+    if h <= 0.0:
+        return EarthIncrement(0.0, 0.0, 0.0, 0.0)
+    buoyant = loads.saturated_unit_weight - loads.groundwater_unit_weight
+    gamma = (loads.soil_unit_weight * (h - hw) + buoyant * hw) / h
+    args = (seismic.importance, ri, seismic.yielding_walls)
+    soil = earth_pressure_force(seismic.sds, gamma, h, *args)
+    water = earth_pressure_force(seismic.sds, loads.groundwater_unit_weight, hw, *args)
+    return EarthIncrement(soil=soil, water=water, height=h, water_depth=hw)
 
 
 def _cell_size(spec: ConcreteTankSpec, direction: str) -> tuple[float, float]:
@@ -113,6 +221,58 @@ def _cell_size(spec: ConcreteTankSpec, direction: str) -> tuple[float, float]:
     return inside(along, cells_along), inside(across, cells_across)
 
 
+def _inertia_items(
+    loads: ConcreteTankLoads,
+    units: UnitSystem,
+    walls: list[int],
+    roof: list[int],
+    thickness: dict[int, float],
+    k: float,
+    epsilon: float,
+    direction: Literal["X", "Y"],
+    metres: float,
+) -> list[Any]:
+    """The walls' (``Ci I ε/Ri``) and the roof's (``Ci I/Ri``) own inertia along
+    ``direction``; ``k`` is ``Ci I/Ri``."""
+    from opensees_studio.core.loads import SurfaceLoad
+
+    items = []
+    for e in walls:
+        w = loads.concrete_unit_weight * thickness[e] * metres * epsilon * k
+        items.append(
+            SurfaceLoad(
+                element_id=e, value=portable(pressure_from_kpa(w, units)), direction=direction
+            )
+        )
+    for e in roof:
+        w = (loads.concrete_unit_weight * thickness[e] * metres + loads.roof_dead) * k
+        items.append(
+            SurfaceLoad(
+                element_id=e, value=portable(pressure_from_kpa(w, units)), direction=direction
+            )
+        )
+    return items
+
+
+def _earth_pattern(
+    name: str,
+    values_of: dict[int, float],
+    scratch: Project,
+    model: GeneratedModel,
+) -> int:
+    """A joint pattern of the earth's pressure (already in project units); its id."""
+    from opensees_studio.core.joint_patterns import JointPattern
+    from opensees_studio.core.tanks.concrete import _unique_pattern_name
+
+    pattern = JointPattern(
+        id=scratch.next_joint_pattern_id() + len(model.joint_patterns),
+        name=_unique_pattern_name(scratch, name),
+        values=values_of,
+    )
+    model.joint_patterns.append(pattern)
+    return pattern.id
+
+
 def plan_tank_seismic(
     spec: ConcreteTankSpec,
     loads: ConcreteTankLoads,
@@ -130,22 +290,45 @@ def plan_tank_seismic(
     """
     from opensees_studio.core.joint_patterns import JointPattern
     from opensees_studio.core.loads import SurfaceLoad
-    from opensees_studio.core.tanks.concrete import ConcreteTankError, _unique_pattern_name
+    from opensees_studio.core.tanks.concrete import (
+        ConcreteTankError,
+        _unique_pattern_name,
+        concrete_modulus_mpa,
+    )
 
     metres = length_scale(units, UnitSystem.SI_M_N)
-    buried = spec.backfill_height >= spec.water_depth > 0.0
-    ri, rc = seismic.factors(buried)
-    roof_weight_per_area = loads.roof_dead
+    ri, rc = seismic.factors(buried_fraction(spec))
+    if seismic.flexible_walls and spec.covered:
+        raise ConcreteTankError(
+            "R9.2.4's period is for cantilever walls, free at the top: a covered tank "
+            "takes rigid walls."
+        )
+    ec = concrete_modulus_mpa(loads.fc) if seismic.flexible_walls else None
+    earth = earth_increment(spec, loads, seismic, ri, metres)
     coords = {n.id: n.coords for n in tank.nodes}
     elements = {e.id: e for e in tank.elements}
     walls = set(tank.members["walls"]) | set(tank.members["partitions"])
+    perimeter = set(tank.members["walls"])
     roof = list(tank.members["roof"])
     forces: dict[str, RectangularTankForces] = {}
+    z0 = spec.origin[2]
+    earth_pattern = 0
+    if earth.total > 0.0:
+        values = {}
+        for nid, c in coords.items():
+            p = earth.pressure((c[2] - z0) * metres)
+            if p > 0.0:
+                values[nid] = portable(pressure_from_kpa(p, units))
+        earth_pattern = _earth_pattern("EQ earth pressure", values, scratch, model)
     directions: tuple[tuple[Literal["X", "Y"], int], ...] = (("X", 0), ("Y", 1))
     for direction, axis in directions:
         length, width = _cell_size(spec, direction)
         if length <= 0.0 or width <= 0.0:
             raise ConcreteTankError("The walls leave no room inside the cells.")
+        # Spread over the modelled wall (between centre lines), so the walls get
+        # the whole force: the inside width B only enters Wi and Wc.
+        across_cells = spec.cells_y if direction == "X" else spec.cells_x
+        b = (spec.width if direction == "X" else spec.length) / across_cells * metres
         f = rectangular_tank_forces(
             RectangularTankSeismic(
                 length=length * metres,
@@ -163,15 +346,17 @@ def plan_tank_seismic(
                 concrete_unit_weight=loads.concrete_unit_weight,
                 liquid_unit_weight=loads.water_unit_weight,
                 roof_weight=0.0,
+                ec=ec,
+                earth_force=earth.total * b,
+                earth_moment=earth.moment * b,
             )
         )
         forces[direction] = f
         depth = spec.water_depth * metres
-        # Spread over the modelled wall (between centre lines), so the walls get
-        # the whole force: the inside width B only enters Wi and Wc.
-        across_cells = spec.cells_y if direction == "X" else spec.cells_x
-        b = (spec.width if direction == "X" else spec.length) / across_cells * metres
-        z0 = spec.origin[2]
+        k = f.ci * seismic.importance / ri
+        inertia = _inertia_items(
+            loads, units, sorted(walls), roof, thickness, k, f.epsilon, direction, metres
+        )
         for kind, force, height, per in (
             ("IMPULSIVE", f.pi, f.hi, impulsive_per_height),
             ("CONVECTIVE", f.pc, f.hc, convective_per_height),
@@ -211,29 +396,50 @@ def plan_tank_seismic(
                     )
                 )
             if kind == "IMPULSIVE":
-                k = f.ci * seismic.importance / ri
-                for e in sorted(walls):
-                    w = loads.concrete_unit_weight * thickness[e] * metres * f.epsilon * k
-                    items.append(
-                        SurfaceLoad(
-                            element_id=e,
-                            value=portable(pressure_from_kpa(w, units)),
-                            direction=direction,
-                        )
-                    )
-                for e in roof:
-                    w = (
-                        loads.concrete_unit_weight * thickness[e] * metres + roof_weight_per_area
-                    ) * k
-                    items.append(
-                        SurfaceLoad(
-                            element_id=e,
-                            value=portable(pressure_from_kpa(w, units)),
-                            direction=direction,
-                        )
-                    )
+                items += inertia
             model.pattern_loads.append((patterns[f"EQ {direction} {kind}"], "surface_loads", items))
-    return TankSeismicSummary(forces=forces, ri=ri, rc=rc)
+        if earth_pattern:
+            model.pattern_loads.append(
+                (patterns[f"EQ {direction} INERTIA"], "surface_loads", inertia)
+            )
+            # The outer wall at the lower end pushed along +X, the upper one along -X,
+            # below the ground only (a joint on that line would load the shell above).
+            ground = z0 + spec.backfill_height + 1e-9
+            ends = [
+                e
+                for e in sorted(perimeter)
+                if len({round(coords[n][axis], 9) for n in elements[e].nodes}) == 1
+                and max(coords[n][2] for n in elements[e].nodes) <= ground
+            ]
+            lowest = min(coords[n][axis] for n in coords)
+            for sign, at_lower in ((1.0, True), (-1.0, False)):
+                chosen = [
+                    e
+                    for e in ends
+                    if (abs(coords[elements[e].nodes[0]][axis] - lowest) < 1e-9) == at_lower
+                ]
+                model.pattern_loads.append(
+                    (
+                        patterns[f"EQ {'+' if sign > 0 else '-'}{direction} EARTH"],
+                        "surface_loads",
+                        [
+                            SurfaceLoad(
+                                element_id=e,
+                                value=sign,
+                                direction=direction,
+                                joint_pattern_id=earth_pattern,
+                            )
+                            for e in chosen
+                        ],
+                    )
+                )
+    return TankSeismicSummary(
+        forces=forces,
+        ri=ri,
+        rc=rc,
+        earth=earth.total,
+        earth_height=earth.moment / earth.total if earth.total > 0.0 else 0.0,
+    )
 
 
 def plan_circular_seismic(
@@ -256,6 +462,9 @@ def plan_circular_seismic(
     so the wall takes ``Pi`` (and ``Pc``) in all, as 5.3.3 asks. The
     convective pressure takes the same ``cos θ`` shape and total.
     The walls' and the roof's own inertia as for a rectangular tank.
+    The earth (Chapter 8) presses inwards on one half, ``(4/π) p |cos θ|``
+    with ``p`` the pressure of R8.1 per metre of wall, so it adds up to ``p``
+    times the diameter, as on a rectangular wall as wide as the tank.
     """
     from opensees_studio.core.joint_patterns import JointPattern
     from opensees_studio.core.loads import SurfaceLoad
@@ -270,12 +479,13 @@ def plan_circular_seismic(
     )
 
     metres = length_scale(units, UnitSystem.SI_M_N)
-    buried = spec.backfill_height >= spec.water_depth > 0.0
-    ri, rc = seismic.factors(buried)
+    ri, rc = seismic.factors(buried_fraction(spec))
     rigid = seismic.structure != "fixed or hinged base"
     inside = (spec.diameter - spec.wall_thickness) * metres
     if inside <= 0.0:
         raise ConcreteTankError("The wall leaves no room inside the tank.")
+    earth = earth_increment(spec, loads, seismic, ri, metres)
+    outer = spec.diameter * metres  # the centre line, where the model is
     f = circular_tank_forces(
         CircularTankSeismic(
             diameter=inside,
@@ -294,6 +504,14 @@ def plan_circular_seismic(
             ec=None if rigid else concrete_modulus_mpa(loads.fc),
         )
     )
+    if earth.total > 0.0:
+        peg = earth.total * outer
+        f = replace(
+            f,
+            base_shear=math.hypot(f.base_shear, peg),
+            moment_ebp=math.hypot(f.moment_ebp, earth.moment * outer),
+            moment_ibp=math.hypot(f.moment_ibp, earth.moment * outer),
+        )
     coords = {n.id: n.coords for n in tank.nodes}
     elements = {e.id: e for e in tank.elements}
     walls = sorted(tank.members["walls"])
@@ -303,10 +521,15 @@ def plan_circular_seismic(
     ox, oy, z0 = spec.origin
     top = z0 + spec.water_depth + 1e-9
     wet = [e for e in walls if max(coords[n][2] for n in elements[e].nodes) <= top]
+    ground = z0 + spec.backfill_height + 1e-9
+    buried = [e for e in walls if max(coords[n][2] for n in elements[e].nodes) <= ground]
     k = f.ci * seismic.importance / ri
     directions: tuple[tuple[Literal["X", "Y"], int], ...] = (("X", 0), ("Y", 1))
     for direction, axis in directions:
         centre = (ox, oy)[axis]
+        inertia = _inertia_items(
+            loads, units, walls, roof, thickness, k, f.epsilon, direction, metres
+        )
         for kind, force, height, per in (
             ("IMPULSIVE", f.pi, f.hi, impulsive_per_height),
             ("CONVECTIVE", f.pc, f.hc, convective_per_height),
@@ -331,26 +554,48 @@ def plan_circular_seismic(
                 for e in wet
             ]
             if kind == "IMPULSIVE":
-                for e in walls:
-                    w = loads.concrete_unit_weight * thickness[e] * metres * f.epsilon * k
-                    items.append(
-                        SurfaceLoad(
-                            element_id=e,
-                            value=portable(pressure_from_kpa(w, units)),
-                            direction=direction,
-                        )
-                    )
-                for e in roof:
-                    w = (loads.concrete_unit_weight * thickness[e] * metres + loads.roof_dead) * k
-                    items.append(
-                        SurfaceLoad(
-                            element_id=e,
-                            value=portable(pressure_from_kpa(w, units)),
-                            direction=direction,
-                        )
-                    )
+                items += inertia
             model.pattern_loads.append((patterns[f"EQ {direction} {kind}"], "surface_loads", items))
-    return TankSeismicSummary(forces={"X": f, "Y": f}, ri=ri, rc=rc)
+        if earth.total > 0.0:
+            model.pattern_loads.append(
+                (patterns[f"EQ {direction} INERTIA"], "surface_loads", inertia)
+            )
+            values = {}
+            for nid, c in coords.items():
+                cos = abs(c[axis] - centre) / spec.radius
+                p = 4.0 / math.pi * earth.pressure((c[2] - z0) * metres) * cos
+                if p > 0.0:
+                    values[nid] = portable(pressure_from_kpa(p, units))
+            pattern_id = _earth_pattern(f"EQ {direction} earth pressure", values, scratch, model)
+            for sign in (1.0, -1.0):
+                # +X: the soil pushes on the half at the lower end of X (cos θ ≤ 0).
+                half = [
+                    e
+                    for e in buried
+                    if all(sign * (coords[n][axis] - centre) <= 1e-9 for n in elements[e].nodes)
+                ]
+                model.pattern_loads.append(
+                    (
+                        patterns[f"EQ {'+' if sign > 0 else '-'}{direction} EARTH"],
+                        "surface_loads",
+                        [
+                            SurfaceLoad(
+                                element_id=e,
+                                value=-1.0,
+                                direction="normal",
+                                joint_pattern_id=pattern_id,
+                            )
+                            for e in half
+                        ],
+                    )
+                )
+    return TankSeismicSummary(
+        forces={"X": f, "Y": f},
+        ri=ri,
+        rc=rc,
+        earth=earth.total,
+        earth_height=earth.moment / earth.total if earth.total > 0.0 else 0.0,
+    )
 
 
 def seismic_combinations(
@@ -366,7 +611,9 @@ def seismic_combinations(
 ) -> None:
     """``EQ V``, ``EQ X``, ``EQ Y`` and the strength combinations of 9.2.1 with E.
 
-    Ids continue from ``first_id`` past the combinations ``model`` already has.
+    With the earth cases of Chapter 8 (in ``cases``), ``EQ +X``, ``EQ -X`` and
+    their empty-tank ``(empty)`` ones instead of ``EQ X``. Ids continue from
+    ``first_id`` past the combinations ``model`` already has.
     """
     from opensees_studio.core.combinations import CombinationTerm, LoadCombination
 
@@ -382,6 +629,13 @@ def seismic_combinations(
         model.combinations.append(combo)
         return combo.id
 
+    def combo(name: str, d: float, f: float, h: float, eq: int) -> None:
+        t = [CombinationTerm(ref_id=i, factor=d) for i in dead]
+        t += [CombinationTerm(ref_id=i, factor=f) for i in water if f]
+        t += [CombinationTerm(ref_id=i, factor=h) for i in soil if h]
+        t.append(CombinationTerm(ref_id=eq, source="combination"))
+        add(name, t)
+
     vertical = add(
         "EQ V",
         [CombinationTerm(ref_id=w, factor=portable(vertical_acceleration)) for w in water],
@@ -393,32 +647,44 @@ def seismic_combinations(
         ]
         if vertical is not None:
             terms.append(CombinationTerm(ref_id=vertical, source="combination"))
-        eq = add(f"EQ {direction}", terms, "SRSS")
-        if eq is None:
+        if f"EQ +{direction} EARTH" not in cases:
+            eq = add(f"EQ {direction}", terms, "SRSS")
+            if eq is None:
+                continue
+            e = f"1.0E{direction}"
+            if soil:
+                combo(f"1.2(D + F) + {e} + 1.6H", 1.2, 1.2, 1.6, eq)
+                combo(f"1.2(D + F) + {e} + 0.6H", 1.2, 1.2, 0.6, eq)
+                combo(f"0.9D + 1.2F + {e} + 1.6H", 0.9, 1.2, 1.6, eq)
+            else:
+                combo(f"1.2(D + F) + {e}", 1.2, 1.2, 0.0, eq)
+                combo(f"0.9D + 1.2F + {e}", 0.9, 1.2, 0.0, eq)
             continue
-
-        def combo(name: str, d: float, f: float, h: float, eq: int = eq) -> None:
-            t = [CombinationTerm(ref_id=i, factor=d) for i in dead]
-            t += [CombinationTerm(ref_id=i, factor=f) for i in water]
-            t += [CombinationTerm(ref_id=i, factor=h) for i in soil]
-            t.append(CombinationTerm(ref_id=eq, source="combination"))
-            add(name, t)
-
-        e = f"1.0E{direction}"
-        if soil:
-            combo(f"1.2(D + F) + {e} + 1.6H", 1.2, 1.2, 1.6)
-            combo(f"1.2(D + F) + {e} + 0.6H", 1.2, 1.2, 0.6)
-            combo(f"0.9D + 1.2F + {e} + 1.6H", 0.9, 1.2, 1.6)
-        else:
-            combo(f"1.2(D + F) + {e}", 1.2, 1.2, 0.0)
-            combo(f"0.9D + 1.2F + {e}", 0.9, 1.2, 0.0)
+        for sign in ("+", "-"):
+            earth = CombinationTerm(ref_id=cases[f"EQ {sign}{direction} EARTH"])
+            name = f"EQ {sign}{direction}"
+            e = f"1.0E{sign}{direction}"
+            eq = add(name, [*terms, earth], "SRSS")
+            if eq is not None:
+                combo(f"1.2(D + F) + {e} + 1.6H", 1.2, 1.2, 1.6, eq)
+                combo(f"1.2(D + F) + {e} + 0.6H", 1.2, 1.2, 0.6, eq)
+                combo(f"0.9D + 1.2F + {e} + 1.6H", 0.9, 1.2, 1.6, eq)
+            inertia = CombinationTerm(ref_id=cases[f"EQ {direction} INERTIA"])
+            empty = add(f"{name} (empty)", [inertia, earth], "SRSS")
+            if empty is not None:
+                combo(f"1.2D + {e} (empty) + 1.6H", 1.2, 0.0, 1.6, empty)
+                combo(f"0.9D + {e} (empty) + 1.6H", 0.9, 0.0, 1.6, empty)
 
 
 __all__ = [
     "SEISMIC_CASES",
     "ConcreteTankSeismic",
+    "EarthIncrement",
     "TankSeismicSummary",
+    "buried_fraction",
+    "earth_increment",
     "plan_circular_seismic",
     "plan_tank_seismic",
+    "seismic_case_names",
     "seismic_combinations",
 ]
