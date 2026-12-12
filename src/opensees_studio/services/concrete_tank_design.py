@@ -276,6 +276,12 @@ def tank_reinforcement(
 
     corners = np.array([s.centroid for s in shells])
     low, high = corners.min(axis=0), corners.max(axis=0)
+    # The outer walls bound the plan along their normal; buttresses and the slab's
+    # projection stand outside them.
+    for axis in (0, 1):
+        facing = [s.centroid[axis] for s in shells if s.wall and abs(s.normal[axis]) > 1.0 - 1e-9]
+        if facing:
+            low[axis], high[axis] = min(facing), max(facing)
     joints = settings.joint_spacing
     if joints is None:
         joints = float(max(high[0] - low[0], high[1] - low[1]))

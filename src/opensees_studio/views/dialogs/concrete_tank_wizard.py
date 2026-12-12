@@ -153,6 +153,25 @@ class ConcreteTankWizard(ParametricWizard):
             "Height of the highest ground water level, from the middle of the bottom slab "
             "(0: none); at or below the top of the backfill."
         )
+        self._toe = self.length_field(0.0)
+        self._toe.setToolTip(
+            "How far the bottom slab reaches beyond the outer face of the walls (0: it stops "
+            "there). The backfill on it is a dead load and holds the empty tank down."
+        )
+        self._buttresses = QCheckBox("Buttresses")
+        self._buttresses.setToolTip(
+            "Plates square to the outer walls, outside, the full height of the walls: at the "
+            "partitions and at most every Buttress spacing, never at the corners."
+        )
+        self._buttress_thickness = self.length_field(0.30)
+        self._buttress_projection = self.length_field(0.50)
+        self._buttress_projection.setToolTip(
+            "How far a buttress stands out beyond the outer face of its wall."
+        )
+        self._buttress_spacing = self.length_field(0.0)
+        self._buttress_spacing.setToolTip(
+            "Largest distance between buttresses along a wall; 0: at the partitions only."
+        )
         self._mesh = self.length_field(0.5)
         self._mesh.setToolTip(
             "The longest side of a shell. The walls, the partitions and the liquid level "
@@ -174,6 +193,11 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Roof slab thickness:", self._roof)
         form.addRow("Backfill height:", self._backfill)
         form.addRow("Ground water level:", self._groundwater)
+        form.addRow("Slab projection:", self._toe)
+        form.addRow(self._buttresses)
+        form.addRow("Buttress thickness:", self._buttress_thickness)
+        form.addRow("Buttress projection:", self._buttress_projection)
+        form.addRow("Buttress spacing:", self._buttress_spacing)
         form.addRow("Mesh size:", self._mesh)
         self._geometry_summary = QLabel()
         form.addRow(closing_note(self._geometry_summary))
@@ -190,9 +214,14 @@ class ConcreteTankWizard(ParametricWizard):
             self._roof,
             self._backfill,
             self._groundwater,
+            self._toe,
+            self._buttress_thickness,
+            self._buttress_projection,
+            self._buttress_spacing,
             self._mesh,
         ):
             field.valueChanged.connect(self._refresh)
+        self._buttresses.toggled.connect(self._refresh)
         for spin in (self._cells_x, self._cells_y):
             spin.valueChanged.connect(self._refresh)
         self._covered.toggled.connect(self._refresh)
@@ -374,9 +403,17 @@ class ConcreteTankWizard(ParametricWizard):
             self._cells_x,
             self._cells_y,
             self._partition,
+            self._toe,
+            self._buttresses,
+            self._buttress_thickness,
+            self._buttress_projection,
+            self._buttress_spacing,
         )
         for row in rectangular:
             form.setRowVisible(row, not circular)
+        fins = self._buttresses.isChecked()
+        for row in (self._buttress_thickness, self._buttress_projection, self._buttress_spacing):
+            row.setEnabled(fins)
         multicell = self._cells_x.value() * self._cells_y.value() > 1
         self._partition.setEnabled(multicell)
         if hasattr(self, "_seismic"):
@@ -570,6 +607,11 @@ class ConcreteTankWizard(ParametricWizard):
             mesh_size=self._mesh.value(),
             backfill_height=self._backfill.value(),
             groundwater_height=self._groundwater.value(),
+            buttresses=self._buttresses.isChecked(),
+            buttress_thickness=self._buttress_thickness.value(),
+            buttress_projection=self._buttress_projection.value(),
+            buttress_spacing=self._buttress_spacing.value(),
+            slab_projection=self._toe.value(),
         )
 
     def loads(self) -> ConcreteTankLoads:
