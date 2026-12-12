@@ -3735,5 +3735,18 @@
  "Slab projection": "Vuelo de la losa",
  "Buttress thickness": "Espesor de los contrafuertes",
  "Buttress projection": "Saliente de los contrafuertes",
- "Buttress spacing": "Separación de contrafuertes"
+ "Buttress spacing": "Separación de contrafuertes",
+ "Allowable bearing pressure qa of the geotechnical report. When given, the subgrade modulus is Bowles' estimate 40 FS qa (kN/m³ for qa in kPa) instead of the field above; 0 keeps the field.": "Capacidad admisible qa del estudio geotécnico. Si se da, el módulo de reacción es la estimación de Bowles 40 FS qa (kN/m³ con qa en kPa) en lugar del campo de arriba; 0 usa el campo.",
+ "Safety factor between the ultimate bearing capacity and qa, for Bowles' estimate.": "Factor de seguridad entre la capacidad última y qa, para la estimación de Bowles.",
+ "Allowable bearing qa": "Capacidad admisible qa",
+ "Bearing safety factor": "Factor de seguridad de qa",
+ "Subgrade modulus from qa (Bowles, 40 FS qa): {ks} kN/m³.": "Módulo de reacción desde qa (Bowles, 40 FS qa): {ks} kN/m³.",
+ "Service": "Servicio",
+ "Largest pressure [kPa]": "Presión máxima [kPa]",
+ "Lifted area [m²]": "Área levantada [m²]",
+ "Lifted [%]": "Levantada [%]",
+ "Allowable bearing pressure of the soil, for the service combinations of the Soil under the slab tab; 0 does not compare.": "Capacidad admisible del suelo, para las combinaciones de servicio de la pestaña Suelo bajo la losa; 0 no compara.",
+ "Soil under the slab": "Suelo bajo la losa",
+ "Compression-only springs": "Resortes solo a compresión",
+ "The springs under the slab let go where it lifts: each combination becomes a Newton case of its own. Not with the earthquake.": "Los resortes bajo la losa se sueltan donde se levanta: cada combinación pasa a ser un caso Newton propio. No con sismo."
 }

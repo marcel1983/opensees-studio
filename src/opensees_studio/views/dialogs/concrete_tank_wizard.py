@@ -248,6 +248,16 @@ class ConcreteTankWizard(ParametricWizard):
             "Modulus of subgrade reaction under the bottom slab (Winkler springs per area, "
             "vertical). Take it from the geotechnical report."
         )
+        self._qa = number_field(0.0, minimum=0.0, maximum=1e5, step=10.0, suffix="kPa")
+        self._qa.setToolTip(
+            "Allowable bearing pressure qa of the geotechnical report. When given, the "
+            "subgrade modulus is Bowles' estimate 40 FS qa (kN/m³ for qa in kPa) instead of "
+            "the field above; 0 keeps the field."
+        )
+        self._qa_fs = number_field(3.0, minimum=1.0, maximum=10.0, step=0.5)
+        self._qa_fs.setToolTip(
+            "Safety factor between the ultimate bearing capacity and qa, for Bowles' estimate."
+        )
         self._roof_dead = number_field(0.0, minimum=0.0, maximum=1e4, step=0.5, suffix="kN/m²")
         self._roof_dead.setToolTip(
             "Superimposed dead load on the roof (finishes, fill), in the DEAD case."
@@ -258,6 +268,14 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Concrete unit weight:", self._gamma_c)
         form.addRow("Liquid unit weight:", self._gamma_w)
         form.addRow("Subgrade modulus:", self._ks)
+        form.addRow("Allowable bearing qa:", self._qa)
+        form.addRow("Bearing safety factor:", self._qa_fs)
+        self._compression_only = QCheckBox("Compression-only springs")
+        self._compression_only.setToolTip(
+            "The springs under the slab let go where it lifts: each combination becomes a "
+            "Newton case of its own. Not with the earthquake."
+        )
+        form.addRow(self._compression_only)
         form.addRow("Roof dead load:", self._roof_dead)
         self._gamma_s = number_field(18.0, minimum=0.0, maximum=100.0, step=0.5, suffix="kN/m³")
         self._gamma_s.setToolTip("Unit weight of the backfill above the ground water.")
@@ -290,6 +308,8 @@ class ConcreteTankWizard(ParametricWizard):
             self._gamma_c,
             self._gamma_w,
             self._ks,
+            self._qa,
+            self._qa_fs,
             self._roof_dead,
             self._roof_live,
             self._gamma_s,
@@ -299,6 +319,8 @@ class ConcreteTankWizard(ParametricWizard):
             self._flotation,
         ):
             field.valueChanged.connect(self._refresh_plan)
+        self._qa.valueChanged.connect(self._refresh)
+        self._compression_only.toggled.connect(self._refresh_plan)
         self._page_loads = page
 
     def _build_seismic_page(self) -> None:
@@ -417,6 +439,9 @@ class ConcreteTankWizard(ParametricWizard):
         multicell = self._cells_x.value() * self._cells_y.value() > 1
         self._partition.setEnabled(multicell)
         if hasattr(self, "_seismic"):
+            from_qa = self._qa.value() > 0.0
+            self._ks.setEnabled(not from_qa)
+            self._qa_fs.setEnabled(from_qa)
             self._roof_dead.setEnabled(covered)
             self._roof_live.setEnabled(covered)
             buried = self._backfill.value() > 0.0
@@ -500,6 +525,7 @@ class ConcreteTankWizard(ParametricWizard):
                     liquid=format_number(summary.water_weight),
                 ),
                 tr("Ec = {ec} MPa.").format(ec=format_number(summary.ec)),
+                *self._modulus_lines(),
                 *self._flotation_lines(plan),
                 *self._seismic_lines(plan),
                 "<i>"
@@ -510,6 +536,16 @@ class ConcreteTankWizard(ParametricWizard):
                 + "</i>",
             ]
         )
+
+    def _modulus_lines(self) -> list[str]:
+        loads = self.loads()
+        if loads.allowable_bearing <= 0.0:
+            return []
+        return [
+            tr("Subgrade modulus from qa (Bowles, 40 FS qa): {ks} kN/m³.").format(
+                ks=format_number(loads.vertical_modulus)
+            )
+        ]
 
     @staticmethod
     def _flotation_lines(plan: ConcreteTankPlan) -> list[str]:
@@ -622,6 +658,9 @@ class ConcreteTankWizard(ParametricWizard):
             concrete_unit_weight=self._gamma_c.value(),
             water_unit_weight=self._gamma_w.value(),
             subgrade_modulus=self._ks.value(),
+            allowable_bearing=self._qa.value(),
+            bearing_safety_factor=self._qa_fs.value(),
+            compression_only=self._compression_only.isChecked(),
             roof_dead=self._roof_dead.value() if covered else 0.0,
             roof_live=self._roof_live.value() if covered else 0.0,
             soil_unit_weight=self._gamma_s.value(),
