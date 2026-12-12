@@ -19,7 +19,6 @@ or the options button beside **Menus**, offers those choices.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from typing import Any
 
 from PySide6.QtCore import QPoint, QSize, Qt, QTimer, Signal
@@ -44,8 +43,11 @@ from shiboken6 import isValid
 
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.ribbon import prefs as ribbon_prefs
+from opensees_studio.views.ribbon.arrange import arrange, items_by_key
 from opensees_studio.views.ribbon.icons import command_icon_name, icon_for, menu_icon_name
 from opensees_studio.views.ribbon.layout import CONTEXTUAL_TABS, RIBBON_LAYOUT
+from opensees_studio.views.ribbon.model import RibbonGroup, RibbonItem, RibbonTab
+from opensees_studio.views.ribbon.model import clean_label as _clean
 
 #: Icon sizes of the large and the small buttons, in pixels.
 LARGE_ICON = 32
@@ -64,46 +66,6 @@ GROUP_PROPERTY = "_ribbon_group"
 
 #: Title of the group that collects menu commands the layout forgot.
 OTHER = "Unplaced"
-
-
-@dataclass
-class RibbonItem:
-    """One button: an action, or a submenu shown as a drop-down."""
-
-    action: Any = None
-    menu: Any = None
-    icon: str = ""
-    primary: bool = False
-    key: str = ""
-    """The layout entry without its ``*`` (``"_act_save"``, ``"menu:File/Import"``)."""
-
-    @property
-    def label(self) -> str:
-        source = self.menu.title() if self.menu is not None else self.action.text()
-        return _clean(source)
-
-
-@dataclass
-class RibbonGroup:
-    title: str
-    items: list[RibbonItem] = field(default_factory=list)
-    key: str = ""
-    """``"<tab id>/<title>"``: what the user's hidden groups name."""
-
-
-@dataclass
-class RibbonTab:
-    id: str
-    label: str
-    groups: list[RibbonGroup] = field(default_factory=list)
-    workspace: str = ""
-    """The workspace that shows this contextual tab; empty for a general tab."""
-
-
-def _clean(text: str) -> str:
-    """The label a menu shows, without the ``&`` accelerator or the ellipsis."""
-    text = text.replace("&&", "\0").replace("&", "").replace("\0", "&")
-    return text.replace("…", "").split("\t")[0].strip()
 
 
 def _two_lines(text: str) -> str:
@@ -266,13 +228,10 @@ class RibbonBar(QWidget):
         prefs: ribbon_prefs.RibbonPrefs | None = None,
     ) -> None:
         super().__init__(parent)
-        self._tabs = tabs
+        self._all_tabs = tabs
         self._prefs = ribbon_prefs.load() if prefs is None else prefs
-        self._items: dict[str, RibbonItem] = {}
-        for tab in tabs:
-            for group in tab.groups:
-                for item in group.items:
-                    self._items.setdefault(item.key, item)
+        self._items = items_by_key(tabs)
+        self._tabs = arrange(tabs, self._prefs)
         self._group_labels: list[tuple[QLabel, str]] = []
         self._menu_buttons: list[tuple[QToolButton, RibbonItem]] = []
         self._syncs: list[tuple[Any, Any]] = []
@@ -281,10 +240,19 @@ class RibbonBar(QWidget):
         self._workspace = ""
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._build()
-        self.setCurrentTab(tabs[0].id if tabs else "")
+        self.setCurrentTab(self._first_visible())
 
     def tabs(self) -> list[RibbonTab]:
+        """The tabs in the user's order, their own included."""
         return self._tabs
+
+    def layout_tabs(self) -> list[RibbonTab]:
+        """The tabs as the layout builds them, before the user's arrangement."""
+        return self._all_tabs
+
+    def items(self) -> dict[str, RibbonItem]:
+        """Every button the layout places, by its entry (``"_act_run"``)."""
+        return self._items
 
     def actions(self) -> list[Any]:
         """Every QAction the ribbon reaches, drop-down submenus included.
@@ -294,7 +262,7 @@ class RibbonBar(QWidget):
         """
         out: list[Any] = []
         seen: set[int] = set()
-        for tab in self._tabs:
+        for tab in self._all_tabs:
             for group in tab.groups:
                 for item in group.items:
                     reached = [item.action] if item.menu is None else _leaf_actions(item.menu)
@@ -315,13 +283,26 @@ class RibbonBar(QWidget):
         """Show ``prefs`` and remember them for the next session."""
         if prefs == self._prefs:
             return
+        current = self.currentTab()
         self._prefs = prefs
         ribbon_prefs.save(prefs)
         self._close_popup()
+        self._tabs = arrange(self._all_tabs, prefs)
+        self._fill_tabbar()
         self._build_quick()
         self._build_pages()
         self._place_pages()
+        visible = self.visible_tabs()
+        self.setCurrentTab(current if current in visible else self._first_visible())
         self.prefsChanged.emit()
+
+    def customize(self) -> None:
+        """**Customize the Ribbon…**: the dialog, applied on OK."""
+        from opensees_studio.views.ribbon.customize import CustomizeRibbonDialog
+
+        dialog = CustomizeRibbonDialog(self, self._all_tabs, self._items, self._prefs)
+        if dialog.exec():
+            self.set_prefs(dialog.result_prefs())
 
     def set_mode(self, mode: str) -> None:
         """One of :data:`prefs.MODE_KEYS`; ``tabs`` keeps the mode to come back to."""
@@ -350,7 +331,8 @@ class RibbonBar(QWidget):
         self.set_prefs(self._prefs.with_(hidden=()))
 
     def restore_defaults(self) -> None:
-        """**Restore Default Ribbon**: full mode, the default Quick Access bar, every group."""
+        """**Restore Default Ribbon**: full mode, the default Quick Access bar and the
+        layout's own tabs and groups, every one shown."""
         self.set_prefs(ribbon_prefs.DEFAULT)
 
     def quick_buttons(self) -> list[QToolButton]:
@@ -379,9 +361,7 @@ class RibbonBar(QWidget):
         self._tabbar = QTabBar(self)
         self._tabbar.setExpanding(False)
         self._tabbar.setDrawBase(False)
-        for index, tab in enumerate(self._tabs):
-            self._tabbar.addTab(tr(tab.label))
-            self._tabbar.setTabVisible(index, not tab.workspace)
+        self._fill_tabbar()
         self._tabbar.currentChanged.connect(self._on_tab_changed)
         self._tabbar.tabBarClicked.connect(self._on_tab_clicked)
         self._tabbar.tabBarDoubleClicked.connect(lambda _index: self.toggle_collapsed())
@@ -422,6 +402,24 @@ class RibbonBar(QWidget):
         self._build_quick()
         self._build_pages()
         self._place_pages()
+
+    def _tab_visible(self, tab: RibbonTab) -> bool:
+        if tab.id in self._prefs.hidden:
+            return False
+        return not tab.workspace or tab.workspace == self._workspace
+
+    def _first_visible(self) -> str:
+        return next((t.id for t in self._tabs if self._tab_visible(t)), "")
+
+    def _fill_tabbar(self) -> None:
+        """One tab per arranged tab; the hidden and other workspaces' ones hidden."""
+        self._tabbar.blockSignals(True)
+        while self._tabbar.count():
+            self._tabbar.removeTab(0)
+        for index, tab in enumerate(self._tabs):
+            self._tabbar.addTab(tr(tab.label))
+            self._tabbar.setTabVisible(index, self._tab_visible(tab))
+        self._tabbar.blockSignals(False)
 
     def _build_quick(self) -> None:
         """The Quick Access bar: the user's commands, icons only, in every mode."""
@@ -466,7 +464,6 @@ class RibbonBar(QWidget):
         self._syncs.clear()
         self._group_labels.clear()
         self._menu_buttons.clear()
-        current = self._stack.currentIndex()
         for page in self._pages.values():
             self._stack.removeWidget(page)
             page.setParent(None)
@@ -475,8 +472,6 @@ class RibbonBar(QWidget):
         for tab in self._tabs:
             self._pages[tab.id] = self._build_page(tab)
             self._stack.addWidget(self._pages[tab.id])
-        if current >= 0:
-            self._stack.setCurrentIndex(current)
 
     def _place_pages(self) -> None:
         """The groups under the tabs, or in the pop-up of **Tabs Only**."""
@@ -669,6 +664,9 @@ class RibbonBar(QWidget):
         show.setEnabled(bool(self._prefs.hidden))
         show.triggered.connect(later(self.show_hidden_groups))
         menu.addSeparator()
+        menu.addAction(icon_for("ribbon_customize"), tr("Customize the Ribbon…")).triggered.connect(
+            later(self.customize)
+        )
         menu.addAction(icon_for("ribbon_restore"), tr("Restore Default Ribbon")).triggered.connect(
             later(self.restore_defaults)
         )
@@ -751,14 +749,14 @@ class RibbonBar(QWidget):
         for index, tab in enumerate(self._tabs):
             if not tab.workspace:
                 continue
-            visible = tab.workspace == key
+            visible = self._tab_visible(tab)
             self._tabbar.setTabVisible(index, visible)
             if visible:
                 shown = shown or tab.id
         if shown and shown != current:
             self.setCurrentTab(shown)
         elif not shown and any(t.id == current and t.workspace for t in self._tabs):
-            self.setCurrentTab(self._tabs[0].id)
+            self.setCurrentTab(self._first_visible())
 
     def visible_tabs(self) -> list[str]:
         """The ids of the tabs the strip shows now."""
