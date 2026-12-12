@@ -248,3 +248,32 @@ def test_buttresses_and_the_soil_on_the_toe_weigh_on_the_springs() -> None:
     assert plan.summary.concrete_weight == pytest.approx(
         (2 * 14.0 * 4.0 * 0.30 + 9.3 * 7.3 * 0.35 + 8.0 * 6.0 * 0.20) * 24.0 + fins
     )
+
+
+def test_roof_beams_carry_the_roof_and_weigh_once() -> None:
+    def solve(beams: str):  # type: ignore[no-untyped-def]
+        project = Project(ndm=3, ndf=6)
+        spec = ConcreteTankSpec(
+            length=12.0, width=8.0, mesh_size=1.0, roof_beams=beams, roof_beam_spacing=3.0
+        )
+        plan = plan_concrete_tank(project, spec)
+        plan.model.apply(project)
+        project.validate_references()
+        cases = {c.name: c for c in project.analyses}
+        dead = OpenSeesRunner(project).run(cases["DEAD"])
+        live = OpenSeesRunner(project).run(cases["LIVE ROOF"])
+        weight = sum(np.asarray(r)[-1][2] for r in dead.node_reaction.values())
+        assert weight == pytest.approx(plan.summary.concrete_weight * 1000.0, rel=1e-6)
+        top = max(n.coords[2] for n in project.nodes)
+        roof = [n.id for n in project.nodes if abs(n.coords[2] - top) < 1e-9]
+        return min(np.asarray(live.node_disp[n])[-1][2] for n in roof), plan
+
+    plain, _ = solve("")
+    stiff, plan = solve("Y")
+    # Three beams across the 12 m length (every 3 m) take most of the roof's sag.
+    assert len(plan.tank.members["roof_beams"]) == 3 * 8
+    assert stiff < 0.0 and abs(stiff) < 0.6 * abs(plain)
+    # The stems below the 200 mm slab: 3 beams 8 m long, 0.30 x 0.40 m.
+    stems = 3 * 8.0 * 0.30 * 0.40 * 24.0
+    plain_weight = solve("")[1].summary.concrete_weight
+    assert plan.summary.concrete_weight - plain_weight == pytest.approx(stems)

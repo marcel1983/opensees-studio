@@ -51,6 +51,21 @@ backfill and ground water of a buried tank, and the combinations of ACI 350-20. 
   the wall holds them. Their own group (**Buttresses**) and section, so
   Design → Concrete Tank Reinforcement sizes their steel (faces ±X or ±Y).
   Rectangular tanks only.
+- **Roof beams** — beams under the roof slab, **Parallel to X** or **Parallel
+  to Y**, from one outer wall to the other (through the partitions they
+  cross), equally spaced within each cell at no more than **Roof beam
+  spacing** (a 6 m cell with 2.5 m takes two beams, every 2 m). Each is an
+  elastic frame **Roof beam width** by **Roof beam depth** (the whole depth,
+  from the top of the slab; it must stay above the liquid), on the roof's
+  joints, its axis moved down to the beam's centroid by a rigid insertion
+  offset, so slab and beam work as a T beam. The flange is in both the slab
+  and the rectangle (as in the usual shell-and-frame model); the beam weighs
+  only its stem below the slab, so DEAD and the flotation weight count it
+  once, and with the earthquake its own inertia `Ci I / Ri` times that weight
+  is in **EQ X IMPULSIVE** (and **EQ X INERTIA**). Their own group (**Roof
+  beams**); Design → Concrete Tank Reinforcement designs shells only, so
+  their forces are read from the frame diagrams. Rectangular tanks with a
+  roof only.
 - **Mesh size** — the longest side of a shell. The walls, the partitions, the
   liquid level, the top of the backfill and the ground water level always fall
   on element edges. The moments at the corners and

@@ -42,6 +42,7 @@ def test_the_mesh_takes_every_wall_and_the_water_line() -> None:
         "bottom": nx * ny,
         "roof": nx * ny,
         "buttresses": 0,
+        "roof_beams": 0,
     }
     # Shared joints: every corner node is used by more than one shell.
     assert len(tank.nodes) == len({n.coords for n in tank.nodes})
@@ -477,3 +478,72 @@ def test_unequal_cells_take_the_pressure_of_their_own_length() -> None:
 def plan_partitions(plan):  # type: ignore[no-untyped-def]
     group = next(g for g in plan.model.groups if g.name == "Partition walls")
     return set(group.element_ids)
+
+
+def test_roof_beams_within_each_cell() -> None:
+    from opensees_studio.core.geometry.elements import ElasticBeamColumn
+    from opensees_studio.core.tanks.roof_beams import roof_beam_lines
+
+    spec = ConcreteTankSpec(
+        length=12.0, width=8.0, cells_x=2, mesh_size=1.0, roof_beams="Y", roof_beam_spacing=2.5
+    )
+    # Two 6 m cells along X, each cut in three: beams at 2, 4, 8 and 10 m.
+    assert roof_beam_lines(spec) == pytest.approx([2.0, 4.0, 8.0, 10.0])
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), spec)
+    beams = plan.tank.members["roof_beams"]
+    assert len(beams) == 4 * 8
+    elements = {e.id: e for e in plan.tank.elements}
+    beam = elements[beams[0]]
+    assert isinstance(beam, ElasticBeamColumn) and not beam.auto_mesh
+    # The centroid 0.2 m below the slab's middle: (0.60 - 0.20) / 2.
+    assert beam.insertion.offset_3 == pytest.approx(-0.2)
+    section = next(s for s in plan.model.sections if s.id == beam.section_id)
+    assert section.Iy == pytest.approx(0.3 * 0.6**3 / 12.0)
+    # Weight of the stem only: γ (h - t) / h.
+    assert section.unit_weight == pytest.approx(24_000.0 * 0.4 / 0.6, rel=1e-9)
+    assert "Roof beams" in {g.name for g in plan.model.groups}
+    assert plan.summary.shells == len(plan.tank.elements) - len(beams)
+
+
+@pytest.mark.parametrize(
+    ("changes", "message"),
+    [
+        ({"roof_thickness": 0.0}, "roof slab"),
+        ({"roof_beam_spacing": 0.0}, "width and a spacing"),
+        ({"roof_beam_depth": 0.15}, "deeper than the roof slab"),
+        ({"roof_beam_depth": 0.9}, "into the liquid"),
+        ({"roof_beam_spacing": 20.0}, "spacing is wider"),
+        ({"roof_beams": "Z"}, "along X or Y"),
+    ],
+)
+def test_roof_beams_are_checked(changes: dict[str, object], message: str) -> None:
+    base = {"roof_beams": "X", "roof_beam_spacing": 3.0, "mesh_size": 1.0}
+    with pytest.raises(ConcreteTankError, match=message):
+        ConcreteTankSpec(**{**base, **changes}).check()  # type: ignore[arg-type]
+
+
+def test_roof_beams_take_their_own_inertia() -> None:
+    from opensees_studio.core.loads import UniformElementLoad
+    from opensees_studio.core.tanks.concrete_seismic import ConcreteTankSeismic
+
+    seismic = ConcreteTankSeismic(sds=1.0, sd1=0.6)
+    spec = ConcreteTankSpec(mesh_size=1.0, roof_beams="X", roof_beam_spacing=3.0)
+    loads = ConcreteTankLoads(roof_live=0.0, seismic=seismic)
+    plan = plan_concrete_tank(Project(ndm=3, ndf=6), spec, loads=loads)
+    beams = set(plan.tank.members["roof_beams"])
+    x = [
+        load
+        for load in _loads(plan.model, "EQ X IMPULSIVE")
+        if isinstance(load, UniformElementLoad)
+    ]
+    y = [
+        load
+        for load in _loads(plan.model, "EQ Y IMPULSIVE")
+        if isinstance(load, UniformElementLoad)
+    ]
+    assert {load.element_id for load in x} == beams == {load.element_id for load in y}
+    # Ci = SDS = 1, Ri = 2.25: 24 kN/m³ x 0.3 x 0.4 m x I / 2.25 along the beam (X) ...
+    w = 24_000.0 * 0.3 * 0.4 * seismic.importance / 2.25
+    assert all(load.wx == pytest.approx(w) and load.wy == 0.0 for load in x)
+    # ... and across it (local y is +Y for a beam along +X).
+    assert all(load.wx == 0.0 and load.wy == pytest.approx(w) for load in y)

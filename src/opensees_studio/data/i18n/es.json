@@ -3763,5 +3763,19 @@
  "Partitions at X": "Divisorios en X",
  "Partitions at Y": "Divisorios en Y",
  "equal cells": "celdas iguales",
- "{axis} of each partition from the centre line of the outer wall at the origin, separated by spaces or ';' (a comma is a decimal point). Empty: the cells are equal; filled, it sets the number of cells.": "{axis} de cada muro divisorio desde el eje del muro exterior en el origen, separados por espacios o ';' (la coma es el separador decimal). Vacío: celdas iguales; con valores, fija el número de celdas."
+ "{axis} of each partition from the centre line of the outer wall at the origin, separated by spaces or ';' (a comma is a decimal point). Empty: the cells are equal; filled, it sets the number of cells.": "{axis} de cada muro divisorio desde el eje del muro exterior en el origen, separados por espacios o ';' (la coma es el separador decimal). Vacío: celdas iguales; con valores, fija el número de celdas.",
+ "Roof beams": "Vigas de techo",
+ "Parallel to X": "Paralelas a X",
+ "Parallel to Y": "Paralelas a Y",
+ "Roof beam width": "Ancho de viga de techo",
+ "Roof beam depth": "Peralte de viga de techo",
+ "Roof beam spacing": "Separación de vigas de techo",
+ "Beams under the roof slab, from one outer wall to the other, equally spaced within each cell at no more than the Roof beam spacing.": "Vigas bajo la losa de techo, de un muro exterior al otro, equiespaciadas dentro de cada celda a no más de la Separación de vigas de techo.",
+ "The whole depth of a roof beam, from the top of the roof slab; it must stay above the liquid.": "El peralte total de la viga de techo, desde la cara superior de la losa; debe quedar por encima del líquido.",
+ "Roof beams need a roof slab.": "Las vigas de techo necesitan una losa de techo.",
+ "A roof beam needs a width and a spacing.": "Una viga de techo necesita un ancho y una separación.",
+ "A roof beam must be deeper than the roof slab.": "La viga de techo debe tener más peralte que la losa de techo.",
+ "The roof beams would reach into the liquid: take less depth or less liquid.": "Las vigas de techo entrarían en el líquido: reducí el peralte o la altura de líquido.",
+ "No roof beam to place: the spacing is wider than the cells.": "No hay vigas de techo que colocar: la separación es mayor que las celdas.",
+ "Roof beams run along X or Y.": "Las vigas de techo van en X o en Y."
 }

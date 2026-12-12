@@ -192,6 +192,21 @@ class ConcreteTankWizard(ParametricWizard):
         self._buttress_spacing.setToolTip(
             "Largest distance between buttresses along a wall; 0: at the partitions only."
         )
+        self._roof_beams = QComboBox()
+        self._roof_beams.addItem(tr("None"), "")
+        self._roof_beams.addItem(tr("Parallel to X"), "X")
+        self._roof_beams.addItem(tr("Parallel to Y"), "Y")
+        self._roof_beams.setToolTip(
+            "Beams under the roof slab, from one outer wall to the other, equally spaced "
+            "within each cell at no more than the Roof beam spacing."
+        )
+        self._roof_beam_width = self.length_field(0.30)
+        self._roof_beam_depth = self.length_field(0.60)
+        self._roof_beam_depth.setToolTip(
+            "The whole depth of a roof beam, from the top of the roof slab; it must stay "
+            "above the liquid."
+        )
+        self._roof_beam_spacing = self.length_field(3.0)
         self._mesh = self.length_field(0.5)
         self._mesh.setToolTip(
             "The longest side of a shell. The walls, the partitions and the liquid level "
@@ -220,6 +235,10 @@ class ConcreteTankWizard(ParametricWizard):
         form.addRow("Buttress thickness:", self._buttress_thickness)
         form.addRow("Buttress projection:", self._buttress_projection)
         form.addRow("Buttress spacing:", self._buttress_spacing)
+        form.addRow("Roof beams:", self._roof_beams)
+        form.addRow("Roof beam width:", self._roof_beam_width)
+        form.addRow("Roof beam depth:", self._roof_beam_depth)
+        form.addRow("Roof beam spacing:", self._roof_beam_spacing)
         form.addRow("Mesh size:", self._mesh)
         self._geometry_summary = QLabel()
         form.addRow(closing_note(self._geometry_summary))
@@ -240,9 +259,13 @@ class ConcreteTankWizard(ParametricWizard):
             self._buttress_thickness,
             self._buttress_projection,
             self._buttress_spacing,
+            self._roof_beam_width,
+            self._roof_beam_depth,
+            self._roof_beam_spacing,
             self._mesh,
         ):
             field.valueChanged.connect(self._refresh)
+        self._roof_beams.currentIndexChanged.connect(self._refresh)
         self._buttresses.toggled.connect(self._refresh)
         for spin in (self._cells_x, self._cells_y):
             spin.valueChanged.connect(self._refresh)
@@ -456,6 +479,10 @@ class ConcreteTankWizard(ParametricWizard):
             self._buttress_thickness,
             self._buttress_projection,
             self._buttress_spacing,
+            self._roof_beams,
+            self._roof_beam_width,
+            self._roof_beam_depth,
+            self._roof_beam_spacing,
         )
         for row in rectangular:
             form.setRowVisible(row, not circular)
@@ -477,6 +504,10 @@ class ConcreteTankWizard(ParametricWizard):
                 spin.blockSignals(False)
         multicell = self._cells_x.value() * self._cells_y.value() > 1
         self._partition.setEnabled(multicell)
+        self._roof_beams.setEnabled(covered)
+        beams = covered and bool(self._roof_beams.currentData())
+        for row in (self._roof_beam_width, self._roof_beam_depth, self._roof_beam_spacing):
+            row.setEnabled(beams)
         if hasattr(self, "_seismic"):
             from_qa = self._qa.value() > 0.0
             self._ks.setEnabled(not from_qa)
@@ -689,6 +720,10 @@ class ConcreteTankWizard(ParametricWizard):
             buttress_projection=self._buttress_projection.value(),
             buttress_spacing=self._buttress_spacing.value(),
             slab_projection=self._toe.value(),
+            roof_beams=self._roof_beams.currentData() if self._covered.isChecked() else "",
+            roof_beam_width=self._roof_beam_width.value(),
+            roof_beam_depth=self._roof_beam_depth.value(),
+            roof_beam_spacing=self._roof_beam_spacing.value(),
         )
 
     def loads(self) -> ConcreteTankLoads:
