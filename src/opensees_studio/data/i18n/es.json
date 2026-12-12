@@ -3746,5 +3746,20 @@
  "Slab projection": "Vuelo de la losa",
  "Buttress thickness": "Espesor de los contrafuertes",
  "Buttress projection": "Saliente de los contrafuertes",
- "Buttress spacing": "Separación de contrafuertes"
+ "Buttress spacing": "Separación de contrafuertes",
+ "Customize the Ribbon…": "Personalizar la cinta…",
+ "Customize the Ribbon": "Personalizar la cinta",
+ "All Commands": "Todos los comandos",
+ "New Tab": "Nueva pestaña",
+ "New Group": "Nuevo grupo",
+ "Restore Defaults": "Restaurar valores predeterminados",
+ "Import…": "Importar…",
+ "Export…": "Exportar…",
+ "Name:": "Nombre:",
+ "Import Ribbon": "Importar cinta",
+ "Export Ribbon": "Exportar cinta",
+ "Ribbon files (*.json)": "Archivos de cinta (*.json)",
+ "This file is not an exported ribbon.": "Este archivo no es una cinta exportada.",
+ "Choose commands from": "Elegir comandos de",
+ "Tabs and groups of the ribbon (ticked ones show)": "Pestañas y grupos de la cinta (se muestran los marcados)"
 }

@@ -59,6 +59,27 @@ button **Remove from Quick Access Toolbar**.
 its tab; **Show Hidden Groups** brings every hidden group back. A hidden group's
 commands stay in the menus.
 
+**Customize the Ribbon…** (right click, or the button beside **Menús**) opens
+the whole arrangement: on the left every command (all of them, or one tab's,
+with a search box), on the right the tabs with their groups.
+
+- Untick a tab or a group to hide it; tick it to show it again.
+- **Move Up** / **Move Down** change the order of the tabs, of the groups in a
+  tab, and of the commands in a group of your own.
+- **New Tab** adds a tab of your own with an empty group; **New Group** adds a
+  group of your own to the selected tab. Choose a command on the left and press
+  **Add** (or double click it) to put it in the selected group of your own; up
+  to three commands show as large buttons.
+- **Rename…** and **Delete** work on your own tabs and groups; a built-in one
+  is hidden with its tick instead, so no command is ever lost.
+- **Import…** and **Export…** read and write the arrangement as a `.json` file,
+  to take it to another computer.
+- **Restore Defaults** puts the dialog back to the ribbon as shipped. Nothing
+  changes until **OK**.
+
+When a new version adds a tab or a group, it appears at the end of its tab (or
+as a tab at the end) even if you arranged the ribbon before.
+
 **Restore Default Ribbon** goes back to Full, the default Quick Access bar and
 every group. These choices are yours, not the project's: they are kept on this
 computer for your user and are the same for every project you open.

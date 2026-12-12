@@ -21,6 +21,11 @@ refused instead of silently downgraded).
   with a right click, **Hide the Group** takes a group out of its tab, and
   **Restore Default Ribbon** puts everything back. The choice is kept per user,
   never in the project; the menus keep every command.
+- **Customize the Ribbon…** (right click on the ribbon, or the button beside
+  **Menús**): tick which tabs and groups show, move tabs, groups and commands
+  up and down, make tabs and groups of your own with the commands you use
+  most, rename or delete those, and import or export the arrangement as a JSON
+  file. A tab or group that a later version adds still appears.
 - **An icon for every entry of the ribbon's drop-down lists**: the recent
   files and Clear List, Language, Autosave Recovery Copy, Keyboard Shortcuts,
   View → Panels and the Select → By … lists.
