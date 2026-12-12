@@ -9,6 +9,8 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+## [0.0.92] - 2026-12-12
+
 ### Added
 
 - **Roof beam design of concrete tanks.** Design → Concrete Tank
