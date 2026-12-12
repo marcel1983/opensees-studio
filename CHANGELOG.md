@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Roof beam design of concrete tanks.** Design → Concrete Tank
+  Reinforcement has a **Roof beams** tab: bottom and top bars of each line of
+  beams (strength, durability with `fs,max` of 10.6.4, minimum of 10.5.1) and
+  the stirrup spacing (`Vc` of 11-3/11-8, `Vs ≥ Sd (Vu − φVc)/φ` with the
+  stirrup `fs,max` of 9.2.6.4, minimum of Eq. 11-13, spacing limits of
+  11.4.5), per ACI 350-20.
+
 - **Partial partitions in concrete tanks.** The Concrete Tank wizard takes
   partitions that stop short (`x=4: 0-5; y=3: 2-8`): the same shells as a
   partition, full height, with no liquid load (the liquid passes round them,

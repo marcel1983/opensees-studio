@@ -40,8 +40,10 @@ from opensees_studio.services.concrete_tank_design import (
     default_fc,
     tank_reinforcement,
 )
+from opensees_studio.services.tank_beam_design import has_beams
 from opensees_studio.services.tank_soil import SoilReport, soil_pressures
 from opensees_studio.views.dialogs.parametric_wizard import number_field
+from opensees_studio.views.dialogs.tank_beam_tab import TankBeamTab
 from opensees_studio.views.i18n import tr
 
 _HEADERS = (
@@ -151,6 +153,10 @@ class ConcreteTankDesignDialog(QDialog):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.table, tr("Reinforcement"))
         self.tabs.addTab(self.soil_table, tr("Soil under the slab"))
+        self.beams: TankBeamTab | None = None
+        if has_beams(project):
+            self.beams = TankBeamTab(project, case_results, self._beam_common)
+            self.tabs.addTab(self.beams, tr("Roof beams"))
         layout.addWidget(self.tabs, 1)
         self.notes = QLabel()
         self.notes.setWordWrap(True)
@@ -195,6 +201,9 @@ class ConcreteTankDesignDialog(QDialog):
     def report(self) -> TankDesignReport:
         return self._report
 
+    def _beam_common(self) -> tuple[float, float, str]:
+        return (self.fc.value() * 1e6, self.fy.value() * 1e6, self.exposure.currentData())
+
     def soil_report(self) -> SoilReport:
         return self._soil
 
@@ -238,6 +247,8 @@ class ConcreteTankDesignDialog(QDialog):
     def _design(self) -> None:
         self._report = tank_reinforcement(self._project, self._results, self.settings())
         self._fill()
+        if getattr(self, "beams", None) is not None:
+            self.beams.design()  # type: ignore[union-attr]
 
     def _fill(self) -> None:
         report = self._report

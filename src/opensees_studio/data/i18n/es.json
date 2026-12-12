@@ -3794,5 +3794,21 @@
  "No roof beam to place: the spacing is wider than the cells.": "No hay vigas de techo que colocar: la separación es mayor que las celdas.",
  "Roof beams run along X or Y.": "Las vigas de techo van en X o en Y.",
  "Partial partitions": "Divisorios parciales",
- "Partitions that do not run the whole way across, each its plane (x= or y=, from the outer wall at the origin) and from where to where along it, separated by ';' (a comma is a decimal point). The liquid passes round them: they do not make cells.": "Muros divisorios que no cruzan todo el tanque: cada uno su plano (x= o y=, desde el muro exterior en el origen) y desde dónde hasta dónde a lo largo de él, separados por ';' (la coma es el separador decimal). El líquido pasa alrededor: no forman celdas."
+ "Partitions that do not run the whole way across, each its plane (x= or y=, from the outer wall at the origin) and from where to where along it, separated by ';' (a comma is a decimal point). The liquid passes round them: they do not make cells.": "Muros divisorios que no cruzan todo el tanque: cada uno su plano (x= o y=, desde el muro exterior en el origen) y desde dónde hasta dónde a lo largo de él, separados por ';' (la coma es el separador decimal). El líquido pasa alrededor: no forman celdas.",
+ "Bars and stirrups of the roof beams (ACI 350-20): bottom bars for the sagging moment, top bars for the hogging one, each half of the axial tension; strength and durability as for the shells, at least the minimum of 10.5.1. Stirrups for Vs ≥ Sd (Vu - φVc)/φ (11.1.1, R9.2.6.4), at least Eq. (11-13), spaced no more than d/2 and 12 in. (11.4.5). Covers of 12.7.1(b): 2 in. to the stirrups, 2-1/2 in. to the bars.": "Barras y estribos de las vigas de techo (ACI 350-20): barras inferiores para el momento positivo, superiores para el negativo, cada cara con la mitad de la tracción axial; resistencia y durabilidad como en las cáscaras, al menos el mínimo de 10.5.1. Estribos para Vs ≥ Sd (Vu - φVc)/φ (11.1.1, R9.2.6.4), al menos la Ec. (11-13), separados no más de d/2 ni 12 in. (11.4.5). Recubrimientos de 12.7.1(b): 2 in. a los estribos, 2-1/2 in. a las barras.",
+ "Beam line": "Línea de vigas",
+ "Bottom steel [mm²]": "Acero inferior [mm²]",
+ "Bottom governs": "Gobierna abajo",
+ "Top steel [mm²]": "Acero superior [mm²]",
+ "Top governs": "Gobierna arriba",
+ "Largest Vu [kN]": "Vu máximo [kN]",
+ "Stirrup spacing [mm]": "Separación de estribos [mm]",
+ "Problems": "Problemas",
+ "Stirrup fyt": "fyt de estribos",
+ "Main bar diameter": "Diámetro de barras principales",
+ "Stirrup diameter": "Diámetro de estribos",
+ "Stirrup legs": "Ramas de estribo",
+ "{n} Ø{d} mm": "{n} Ø{d} mm",
+ "{axis} beam at {across} = {at} m": "Viga en {axis} en {across} = {at} m",
+ "No results to design the beams with: run the analysis cases first.": "No hay resultados para diseñar las vigas: corré primero los casos de análisis."
 }

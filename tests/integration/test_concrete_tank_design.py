@@ -149,3 +149,25 @@ def test_compression_only_springs_let_the_slab_lift() -> None:
     assert rows["D + F[C1] (service)"].max_pressure > rows["D (service)"].max_pressure
     springs = [r for r in rows.values() if r.lifted_area > 0.0]
     assert springs, "some combination lifts part of the slab"
+
+
+def test_roof_beams_get_bars_and_stirrups() -> None:
+    from opensees_studio.services.tank_beam_design import has_beams, tank_beam_design
+
+    project = Project(ndm=3, ndf=6)
+    spec = ConcreteTankSpec(
+        length=12.0, width=8.0, mesh_size=1.0, roof_beams="Y", roof_beam_spacing=3.0
+    )
+    plan_concrete_tank(project, spec).model.apply(project)
+    assert has_beams(project)
+    results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses}
+    report = tank_beam_design(project, results)
+    assert [(r.axis, r.position) for r in report.rows] == [("Y", 3.0), ("Y", 6.0), ("Y", 9.0)]
+    middle = report.rows[1]
+    assert middle.ok and middle.width == 0.30 and middle.height == 0.60
+    assert middle.bottom > 0.0 and middle.top > 0.0 and middle.shear > 0.0
+    assert {middle.bottom_governs, middle.top_governs} <= {"strength", "durability", "minimum"}
+    # The spacing is at most d/2 (11.4.5.1).
+    assert 0.0 < middle.stirrup_spacing <= (0.60 - 0.0635 - 0.010) / 2.0 + 1e-9
+    # The two outer lines carry the same as each other (symmetry).
+    assert report.rows[0].bottom == pytest.approx(report.rows[2].bottom, rel=1e-6)
