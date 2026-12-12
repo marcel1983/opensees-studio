@@ -122,7 +122,7 @@ from opensees_studio.views.docks import (
 from opensees_studio.views.help_window import HelpController
 from opensees_studio.views.i18n import stored_language, tr
 from opensees_studio.views.project_dock import ProjectDock
-from opensees_studio.views.ribbon import RibbonBar, build_ribbon_tabs
+from opensees_studio.views.ribbon import RibbonBar, build_ribbon_tabs, keep_on_top
 from opensees_studio.views.ribbon.icons import apply_command_icons
 from opensees_studio.views.run_status import RunStatusWidget
 from opensees_studio.views.start_page import RecentFiles, StartPage
@@ -1441,7 +1441,7 @@ class MainWindow(QMainWindow):
         bar.setObjectName("ribbonToolbar")
         bar.setMovable(False)
         bar.addWidget(self._ribbon)
-        self.addToolBar(Qt.ToolBarArea.TopToolBarArea, bar)
+        keep_on_top(self, bar)  # a row of its own, above the View toolbar
         self._ribbon_toolbar = bar
 
         dock = QDockWidget(tr("Project"), self)
@@ -1902,6 +1902,7 @@ class MainWindow(QMainWindow):
         if state is not None:
             with contextlib.suppress(Exception):
                 self.restoreState(state, self.LAYOUT_VERSION)
+        keep_on_top(self, self._ribbon_toolbar)  # a layout saved before it had its row
         raw = settings.value("view/default")
         if isinstance(raw, str) and raw:
             with contextlib.suppress(Exception):  # a settings format change
