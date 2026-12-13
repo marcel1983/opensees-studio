@@ -15,6 +15,7 @@ pytest.importorskip("openseespy.opensees")
 
 from opensees_studio.core.design.settings import DesignLoadSet
 from opensees_studio.core.drawings import foundations
+from opensees_studio.core.drawings.general_notes import general_notes
 from opensees_studio.services import load_project
 from opensees_studio.services.concrete_reinforcement import apply_design, design_reinforcement
 from opensees_studio.services.drawings.sheets import available_sheets, build_sheet
@@ -78,3 +79,7 @@ def test_corner_edge_and_interior_footings_size_and_pass(solved) -> None:  # typ
     assert {"S-100", "S-501", "S-602"} <= set(listed)
     assert foundations.footing_types(with_footings)[0].bottom_level == pytest.approx(-1.5)
     assert not build_sheet(with_footings, "S-501", "auto").doc.audit().has_errors
+    notes = general_notes(with_footings)
+    text = "\n".join(line for section in notes.sections for line in section.lines)
+    assert "PROFUNDIDAD DE DESPLANTE Df: 1500 mm BAJO LA BASE DE LAS COLUMNAS" in text
+    assert notes.undefined == []  # the design basis and Df fill every note
