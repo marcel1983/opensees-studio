@@ -11,6 +11,16 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Wind loads on any model.** Define → Wind Loads (Storey Forces) gives a
+  building drawn by hand the wind of RNC-07 Título IV (zone, group, roughness,
+  topography) or ASCE 7-16 chapter 27 (V, exposure, Kzt, Kd, Ke, G): the
+  windward and leeward wall pressures of the Warehouse Wizard on the box
+  around the model, gathered per storey and applied to each floor's
+  diaphragm or joints, as `WIND X` / `WIND Y` load cases that the combination
+  generators read as wind. ASCE 7 adds the torsion cases of Figure 27.3-8
+  Case 2 (`WIND X ±e`: 75 % at 0.15 B); a 2D frame takes its tributary width.
+  The roof uplift and the pressures on cladding are not applied yet.
+
 - **Footings of the Example III models.** `rnc07_ejemplo_iii` and
   `nscm_ejemplo_iii` carry a starting footing under every column on an assumed
   soil (qa = 2 kg/cm², Df = 1.5 m; the code's example gives none) and the
