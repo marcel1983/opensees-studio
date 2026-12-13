@@ -5929,7 +5929,8 @@
       "stirrup_spacing": 0.1,
       "fyt": 411879300.0,
       "lam": 1.0,
-      "transverse": "tied"
+      "transverse": "tied",
+      "frame_system": "special"
     }
   }
 }
