@@ -3862,5 +3862,6 @@
  "{axis}: base shear {v} {force}, B = {b}, L = {d} {length}.": "{axis}: cortante basal {v} {force}, B = {b}, L = {d} {length}.",
  "Choose at least one direction.": "Elija al menos una dirección.",
  "RNC-07 Título IV (Nicaragua)": "RNC-07 Título IV (Nicaragua)",
- "ASCE 7-16 chapter 27 (directional)": "ASCE 7-16 capítulo 27 (direccional)"
+ "ASCE 7-16 chapter 27 (directional)": "ASCE 7-16 capítulo 27 (direccional)",
+ "Joined by tie beams (sliding checked on all tied footings)": "Unida por vigas de amarre (deslizamiento verificado con todas las zapatas unidas)"
 }
