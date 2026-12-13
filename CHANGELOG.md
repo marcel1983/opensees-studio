@@ -25,6 +25,15 @@ refused instead of silently downgraded).
   0.30 and 0.31, a roof of 101.95 t and 96.67 t) are written down in the
   script.
 
+- **Example `nscm_ejemplo_iii`: the same building under the NSCM (Managua).**
+  Same frame and dead load, with W = CM + 0.15 CV, a0 = 0.36667 g, site class
+  C and the special concrete moment frame that seismic design category D
+  requires (Ro = 8, Cd = 5.5, drift limit 0.020): Cs = 0.143 and a base shear
+  of 67.8 t against the 155.9 t of RNC-07, 5 % accidental eccentricity, and
+  the CQC modal cases scaled to 100 % of the static base shear (Ec. 8.2-14).
+  Tests check the forces, the scaling and the drifts, and compare it with the
+  RNC-07 model.
+
 ## [0.0.92] - 2026-12-12
 
 ### Added

@@ -129,8 +129,8 @@ def _section(sid: int, name: str, b: float, h: float) -> ElasticSection:
     return ElasticSection(id=sid, name=name, E=E, G=G_SHEAR, **_rectangle(b, h))
 
 
-def build_frame() -> Project:
-    """The frame, the floors and their masses, without loads or cases."""
+def build_frame(floor_weights: tuple[float, ...] = FLOOR_WEIGHTS) -> Project:
+    """The frame, the floors and their masses (tonnes-force each), without loads or cases."""
     nodes: list[Node] = []
     joint: dict[tuple[int, int, int], int] = {}
     nid = 1
@@ -152,7 +152,7 @@ def build_frame() -> Project:
     # mass and its polar inertia m (Lx² + Ly²) / 12 over the 12 x 10 m plan.
     lx, ly = X_LINES[-1] - X_LINES[0], Y_LINES[-1] - Y_LINES[0]
     retained: list[int] = []
-    for k, (z, weight) in enumerate(zip(Z_LINES[1:], FLOOR_WEIGHTS, strict=True), start=1):
+    for k, (z, weight) in enumerate(zip(Z_LINES[1:], floor_weights, strict=True), start=1):
         m = portable(1000.0 * weight)
         inertia = portable(m * (lx**2 + ly**2) / 12.0)
         nodes.append(
