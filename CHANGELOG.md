@@ -9,6 +9,22 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Example `rnc07_ejemplo_iii`: the worked Examples III and IV of RNC-07
+  Anexo D.** The four-storey concrete building in Managua (pp. 139-156) as a
+  model: a 3D frame with a rigid diaphragm per floor carrying the example's
+  weights, the Art. 32 static forces with and without the period (with the
+  ±0.1 b accidental eccentricity) and the modal spectral analysis of Example IV
+  on the RNC-07 reduced spectrum. Tests compare it with the code's tables: the
+  period-reduced forces (155.90 t), the torsion and drift tables and the
+  0.8 a W0 / (Ω Q') = 124.7 t of Art. 33 a exactly, the periods, mass
+  participation (81 % and 82 % in the first modes) and modal base shear
+  (128.1 t and 129.6 t against 126.11 t and 127.46 t) within a tolerance,
+  since the example gives no f'c. The example's own inconsistencies (a0 of
+  0.30 and 0.31, a roof of 101.95 t and 96.67 t) are written down in the
+  script.
+
 ## [0.0.92] - 2026-12-12
 
 ### Added
