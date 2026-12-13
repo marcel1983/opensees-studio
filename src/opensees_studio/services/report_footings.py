@@ -47,6 +47,13 @@ SPANISH_FOOTING: dict[str, str] = {
     "Overturning about Y": "Volteo alrededor de Y",
     "Uplift of the footing": "Levantamiento de la zapata",
     "Uplift under strength loads": "Levantamiento bajo cargas últimas",
+    "Under some strength loads the column's reaction alone falls outside the footing: "
+    "the factored pressure includes 0.9 × the weight of the footing, pedestal and fill, "
+    "which loads the slab back.": (
+        "Bajo algunas cargas últimas la reacción de la columna sola cae fuera de la zapata: "
+        "la presión mayorada incluye 0.9 × el peso de la zapata, el pedestal y el relleno, "
+        "que vuelve a cargar la losa."
+    ),
     "Sliding of the tied footings": "Deslizamiento de las zapatas unidas por vigas de amarre",
     "A strength load pulls the column up (net tension): the footing is held down by "
     "0.9 × its weight and the fill (Uplift under strength loads), but its top "
