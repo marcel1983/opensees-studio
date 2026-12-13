@@ -46,6 +46,15 @@ SPANISH_FOOTING: dict[str, str] = {
     "Overturning about X": "Volteo alrededor de X",
     "Overturning about Y": "Volteo alrededor de Y",
     "Uplift of the footing": "Levantamiento de la zapata",
+    "Uplift under strength loads": "Levantamiento bajo cargas últimas",
+    "Sliding of the tied footings": "Deslizamiento de las zapatas unidas por vigas de amarre",
+    "A strength load pulls the column up (net tension): the footing is held down by "
+    "0.9 × its weight and the fill (Uplift under strength loads), but its top "
+    "reinforcement is not designed. Requires verification.": (
+        "Una carga última tira de la columna hacia arriba (tracción neta): la zapata la "
+        "retiene con 0.9 × su peso y el del relleno (Levantamiento bajo cargas últimas), "
+        "pero su refuerzo superior no se diseña. Requiere verificación."
+    ),
     "Equilibrium": "Equilibrio",
     "Factored soil pressure": "Presión mayorada del suelo",
     "One-way shear (X direction)": "Cortante en una dirección (dirección X)",
