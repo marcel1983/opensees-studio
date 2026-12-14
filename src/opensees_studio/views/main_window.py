@@ -848,8 +848,7 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.joint_patterns"))
         m_define.addAction(self.action("define.section_cuts"))
         m_define.addAction(self.action("define.mass_source"))
-        m_define.addAction(self.action("define.seismic_loads"))
-        m_define.addAction(self.action("define.wind_loads"))
+        m_define.addActions([self.action(f"define.{k}_loads") for k in ("seismic", "wind")])
         m_define.addAction(self._act_add_node)
         m_define.addAction(self.action("define.create_shell"))
         wizards = ("frame", "truss", "warehouse", "building", "sign", "stair", "tower", "monopole")
@@ -1012,6 +1011,7 @@ class MainWindow(QMainWindow):
         m_design.addActions([self.action(f"design.{name}") for name in members])
         m_design.addSeparator()
         steel = ["steel_check", "steel_ratios", "auto_select", "drift_check", "composite_beams"]
+        steel += ["floor_vibration"]
         steel += ["tower_check"]
         steel += ["tank_check", "ground_tank", "bridge_live_load", "bridge_check", "girder_check"]
         m_design.addActions([self.action(f"design.{n}") for n in [*steel, "u_frames"]])
