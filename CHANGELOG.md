@@ -22,6 +22,16 @@ refused instead of silently downgraded).
   down again (`rnc07_ejemplo_iii_fundacion` models the pedestals, so the tie
   beams also take the pedestal's shear times Df).
 
+- **Seismic checks per storey.** Design → Storey Seismic Checks and a
+  *Seismic checks* tab in the Results panel (next to *Storeys*), for ASCE 7-16,
+  NSCM and RNC-07: the base shear of each response spectrum case against the
+  equivalent lateral force one (100 %, or 80 % in RNC-07 Art. 33 a) with the
+  scale factor it needs and an *Apply scale factors* button (one undo step);
+  per storey the stability coefficient θ (RNC-07 Ec. 16), Δmax / Δavg and the
+  torsional amplification Ax, the soft, mass and geometry irregularities with
+  their exceptions, NSCM's ΦP and ΦE, RNC-07 Art. 23 regularity and ASCE 7
+  redundancy ρ. The report prints the chapter, in Spanish too.
+
 - **Wind loads on any model.** Define → Wind Loads (Storey Forces) gives a
   building drawn by hand the wind of RNC-07 Título IV (zone, group, roughness,
   topography) or ASCE 7-16 chapter 27 (V, exposure, Kzt, Kd, Ke, G): the
