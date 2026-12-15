@@ -79,7 +79,8 @@ X_LINES = (0.0, 30.0, 60.0, 90.0, 120.0, 150.0)  # ft, A-F
 Y_LINES = (0.0, 30.0, 60.0, 90.0, 120.0, 150.0)  # ft, 1-6
 AXIS_X = "ABCDEF"
 AXIS_Y = "123456"
-#: Isolator height (in): the bearings stand between the foundation and the floor.
+#: Isolator height (in): the storey below the floor. The bearings themselves are
+#: zero-length elements, so the foundation node sits at the floor node.
 BEARING_HEIGHT = 20.0
 #: The 32 columns of the cross-shaped plan (Figure A-1).
 COLUMNS = tuple(
@@ -140,7 +141,7 @@ def isolation_frame(name: str, description: str, weight: float) -> tuple[list[No
             Node(
                 id=len(nodes) + 1,
                 name=f"{grid_name(x, y)}-base",
-                coords=(x * FT, y * FT, -BEARING_HEIGHT),
+                coords=(x * FT, y * FT, 0.0),
                 restraint=(True,) * 6,
             )
         )
