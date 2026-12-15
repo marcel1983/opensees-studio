@@ -144,8 +144,7 @@ refused instead of silently downgraded).
   15 to 20 % larger than its own periods give. OCBF: brace and column forces,
   the Ω0 column loads, the cantilever moment of the critical-panel analysis and
   the strengths agree; the manual's drifts are those of the frame without its
-  compression braces. The program flags the X braces with the V-brace
-  slenderness limit of AISC 341 F1.5b.
+  compression braces.
 - Validation examples from the 2012 IBC SEAOC Structural/Seismic Design Manual, Vol. 1 (Design Examples 2, 12, 18, 26, 30-37, 44): `examples/seaoc_v1_*`, with the manual against the program in `docs/validation/seaoc.md` and a test each.
 - **SEAOC validation, Vol. 5 (isolation and dampers).** `examples/seaoc_v5_e1_lrb`,
   `seaoc_v5_e1_fp` and `seaoc_v5_e1_effective` (Design Example 1, isolated
@@ -163,8 +162,23 @@ refused instead of silently downgraded).
   periods are 4 to 8 % shorter. Chapters 17 and 18 of ASCE 7 are not part of
   the program, and the manual's response history records are not published.
 
+- **SEAOC Vol. 3 validation examples.** `seaoc_v3_e3_rc_smf` rebuilds the
+  seven-storey reinforced concrete special moment frame of the 2012 IBC SEAOC
+  Structural/Seismic Design Manual Vol. 3, Design Example 3, and
+  `seaoc_v3_e6_diaphragm` the third-floor slab with its large opening of Design
+  Example 6. [docs/validation/seaoc.md](docs/validation/seaoc.md) compares the
+  manual's numbers with the program's: the base shear and storey forces, the
+  frame's displacements (within 2 %) and its beam and column moments and shears
+  agree; the differences (axial loads of the end columns, chord forces beside
+  the opening) are explained there and pinned in the tests.
+
 ### Fixed
 
+- **OCBF brace slenderness (AISC 341 F1.5b) only for V braces.** The
+  `4 sqrt(E/Fy)` limit is for braces in V or inverted-V configurations; it was
+  applied to every OCBF brace and flagged X braces (SEAOC Vol. 4 Ex. 6, ratios
+  1.01 to 1.05). A brace is in a V when an end meets a beam away from the
+  columns and every brace meeting there comes from the same side.
 - **SMF hinge shear and panel zone (AISC 358 / 341).** The shear at an RBS
   hinge is now Eq. 2.4-3, `2 Mpr / Lh + Vgravity`, with `Lh` between the
   hinges (the span less half of each column depth and `2 Sh`) and the
