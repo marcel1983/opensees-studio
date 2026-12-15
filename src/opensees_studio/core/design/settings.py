@@ -335,7 +335,13 @@ class DesignSettings(BaseModel):
         "isolation",
     )
 
-    code: Literal["AISC 360-16"] = "AISC 360-16"
+    code: Literal["AISC 360-16", "AISC 360-22"] = Field(
+        default="AISC 360-16",
+        description=(
+            "Edition of AISC 360 for the steel frame check. 360-22 adds the H3 torsion "
+            "of round and rectangular HSS; the other member equations are the same."
+        ),
+    )
     stability_method: StabilityMethod = Field(
         default="unset",
         description=(

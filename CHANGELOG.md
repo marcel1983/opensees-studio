@@ -28,6 +28,12 @@ refused instead of silently downgraded).
   Only the frames along the earthquake yield. SEAOC Vol. 4 Example 3, line 4:
   the column forces of Table 3-10 within 0.5 kips. The capacity-design table of
   the report is now "Capacity design of braced frames".
+- **AISC 360-22 as an edition of the steel frame check.** Design → Steel Frame
+  Check has an Edition choice (360-16 stays the default, so existing projects
+  keep their ratios). Under 360-22 a round or rectangular HSS also gets the H3
+  torsion check (H3-1 to H3-5) and the H3-6 interaction of axial force, both
+  bending axes, shear and torsion when `Tr > 0.2 Tc`. The report, the
+  calculation memory and the ratio view name the edition (#449).
 - **Import ETABS text (.e2k).** File → Import → ETABS Text reads a building
   drawn on storeys: points and lines placed on each storey become joints and
   frames, with the storeys, grid lines, rigid diaphragms, materials, frame

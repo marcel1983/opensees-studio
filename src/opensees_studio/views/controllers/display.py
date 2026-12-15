@@ -716,7 +716,9 @@ class DisplayController(QObject):
         if concrete:
             view.set_report(report, method="", limit=settings.ratio_limit, code="ACI 318-19")
         else:
-            view.set_report(report, method=settings.method, limit=settings.ratio_limit)
+            view.set_report(
+                report, method=settings.method, limit=settings.ratio_limit, code=settings.code
+            )
         dock = QDockWidget("Concrete Ratios" if concrete else "Steel Ratios", self._window)
         dock.setWidget(view)
         self._window.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock)
@@ -734,7 +736,7 @@ class DisplayController(QObject):
         self.set_caption(
             "Concrete ratios · ACI 318-19"
             if concrete
-            else f"Steel ratios · AISC 360-16 {settings.method}"
+            else f"Steel ratios · {settings.code} {settings.method}"
         )
         self._shell.canvas().render()
 

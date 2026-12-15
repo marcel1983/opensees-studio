@@ -842,6 +842,14 @@ def _markdown(project: Any, report: Any, labels: dict[str, str]) -> str:
     return "\n".join(lines)
 
 
+def _edition(labels: dict[str, str] | None, project: Any) -> dict[str, str] | None:
+    """``labels`` with the subtitle naming the project's AISC 360 edition."""
+    code = getattr(getattr(project, "design", None), "code", "AISC 360-16")
+    if labels is None or code == "AISC 360-16":
+        return labels
+    return {**labels, "subtitle": labels["subtitle"].replace("AISC 360-16", code)}
+
+
 def build_member_memory(
     project: Any,
     report: Any,
@@ -850,7 +858,7 @@ def build_member_memory(
     fmt: Format = "html",
 ) -> str:
     """The member calculation memory as HTML, Markdown or LaTeX."""
-    labels = _LABELS.get(language)
+    labels = _edition(_LABELS.get(language), project)
     if labels is None:
         raise ValueError(f"Unknown language {language!r}: use 'en' or 'es'.")
     if fmt == "html":
@@ -909,7 +917,7 @@ def member_sheet(project: Any, member: Any, *, language: Language = "en") -> str
     heading of its own instead of the cover and the index: ``member`` is a
     steel ``MemberResult`` (AISC 360 or AISI S100) or a concrete ``RcMemberResult``.
     """
-    labels = _LABELS.get(language)
+    labels = _edition(_LABELS.get(language), project)
     if labels is None:
         raise ValueError(f"Unknown language {language!r}: use 'en' or 'es'.")
     concrete = hasattr(member, "clause")
@@ -1043,7 +1051,7 @@ def _odt_table(table: Table, labels: dict[str, str]) -> list[str]:
 
 def odt_bytes(project: Any, report: Any, *, language: Language = "en") -> bytes:
     """The member memory as an OpenDocument text package (a zip)."""
-    labels = _LABELS.get(language)
+    labels = _edition(_LABELS.get(language), project)
     if labels is None:
         raise ValueError(f"Unknown language {language!r}: use 'en' or 'es'.")
     body: list[str] = [
