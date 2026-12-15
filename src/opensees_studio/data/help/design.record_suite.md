@@ -3,7 +3,7 @@ title: Design → Record Suite (ASCE 7-16 Ch. 16)
 group: Design
 summary: The storey drift of a suite of time histories, as ASCE 7-16 16.4 reads it.
 see_also: define.ground_motions, mechanics.transient, design.storey_checks, display.time_history
-order: 522
+order: 523
 ---
 
 ASCE 7-16 Chapter 16 checks a building with a suite of at least 11 ground motions
