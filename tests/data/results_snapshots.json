@@ -4199,6 +4199,113 @@
     "solver": "fullGenLapack"
    }
   },
+  "seaoc_v4_e5_ebf": {
+   "1": {
+    "disp_max": [
+     2.016469653,
+     0.2192107903,
+     0.004329840547
+    ],
+    "disp_norm": 8.181424155,
+    "force_max": 5289.694303,
+    "force_norm": 15400.47076,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -542.3244138,
+     4.263256415e-14,
+     -4.455102953e-12
+    ]
+   },
+   "2": {
+    "kind": "ModalResults",
+    "periods": [
+     1.224494081,
+     1.157025318,
+     0.4643770445,
+     0.4250513536
+    ],
+    "solver": "fullGenLapack"
+   }
+  },
+  "seaoc_v4_e6_ocbf": {
+   "1": {
+    "disp_max": [
+     0.0007626727844,
+     0.01048315138,
+     4.411640186e-06
+    ],
+    "disp_norm": 0.02860326501,
+    "force_max": 26.8,
+    "force_norm": 130.6385625,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -1.838806885e-16,
+     107.2,
+     -7.708643565e-15
+    ]
+   },
+   "2": {
+    "disp_max": [
+     0.0002961953191,
+     0.003241085302,
+     1.867144018e-06
+    ],
+    "disp_norm": 0.0098734458,
+    "force_max": 14.61896065,
+    "force_norm": 49.67927663,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     3.174543961e-16,
+     60.37957317,
+     8.54871729e-15
+    ]
+   },
+   "3": {
+    "disp_max": [
+     0.0001138317589,
+     0.00156464946,
+     6.584537591e-07
+    ],
+    "disp_norm": 0.004269144032,
+    "force_max": 4.0,
+    "force_norm": 19.4982929,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -1.084202172e-18,
+     16.0,
+     9.740764544e-16
+    ]
+   },
+   "4": {
+    "disp_max": [
+     3.488103659,
+     0.08033209999,
+     0.01320152641
+    ],
+    "disp_norm": 5.509255568,
+    "force_max": 16338.44388,
+    "force_norm": 32866.19145,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -272.307398,
+     -3.131891335e-14,
+     5.332074887e-11
+    ]
+   },
+   "5": {
+    "kind": "ModalResults",
+    "periods": [
+     0.5954643952,
+     0.104350288
+    ],
+    "solver": "fullGenLapack"
+   }
+  },
   "sign_billboard": {
    "1": {
     "disp_max": [

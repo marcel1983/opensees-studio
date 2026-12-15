@@ -57,6 +57,8 @@ defining materials, sections, loads, and analysis cases.
 | `isolated_portal2d.osmodel` | 6 | 5 | Static (gravity), Transient EQ | Example 1b frame on two elastomericBearingPlasticity isolators under BM68elc; isolator hysteresis, base slab equalDOF |
 | `staged_frame.osmodel` | 9 | 10 | Staged construction, Static | Two-storey concrete frame built storey by storey (each storey carrying its own weight, then finishes) next to the same loads applied at once: roof movement since built, beam moments that differ |
 | `isolated_portal2d_fp.osmodel` | 6 | 5 | Static (gravity), Transient EQ | The same frame on two singleFPBearing isolators (Coulomb friction model, Reff 61 in) under the same BM68elc record and scale; companion of isolated_portal2d |
+| `seaoc_v4_e5_ebf.osmodel` | 46 | 78 | Static, Modal | SEAOC 2012 IBC SSDM Vol. 4 Design Example 5, the inverted-V and two-storey X eccentrically braced frames of the Appendix 1 building as two 2D frames (links as beam segments of length e, built-up links as I sections), to compare periods, drifts and link, beam, brace and column forces; the comparison is in [docs/validation/seaoc.md](../docs/validation/seaoc.md) |
+| `seaoc_v4_e6_ocbf.osmodel` | 21 | 38 | Static × 4, Modal, combinations × 7 | SEAOC 2012 IBC SSDM Vol. 4 Design Example 6, a three-panel ordinary concentrically braced frame of a one-storey warehouse, as designed and with the critical panel's braces taken out (the cantilever columns of the example); the comparison is in [docs/validation/seaoc.md](../docs/validation/seaoc.md) |
 
 ## Quick tour
 
