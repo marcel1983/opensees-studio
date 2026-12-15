@@ -11,6 +11,28 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Energy balance of a time history.** A transient case can record the input,
+  kinetic, deformation (strain plus hysteretic) and damping energy at every
+  step (Record the energy balance). Display → Time History → Energy balance
+  plots them and the report lists them, in Spanish too. The terms are computed
+  independently (applied load, nodal masses, element resisting forces and
+  Rayleigh forces), so the balance is a check: an elastic cantilever under an
+  earthquake closes to round-off (issue #442).
+- **ASCE 7-16 Chapter 16 record suites.** Define → Ground Motions scales a set
+  by the period-range method of ASCE 7-16 16.2.3 (Standard: 0.2 to 2 T1, the
+  average maximum-direction spectrum of the pairs not below 90 % of the target).
+  The maximum-direction (RotD100) spectrum is new: the largest response of the
+  oscillator to both components over every direction. Design → Record Suite
+  reads the transient runs of a suite and checks the mean peak storey drift
+  against twice the Table 12.12-1 limit (16.4.1.2), with a run that did not
+  converge counted as an unacceptable response and the 120 % median rule of the
+  16.4 Exception (issue #442).
+- **Incremental dynamic analysis (IDA).** A new case type runs a transient case
+  at increasing scale factors of its ground motion, takes the peak storey drift
+  of each run and stops at collapse (a run that does not converge or passes the
+  collapse drift), then bisects towards the collapse intensity. The IM-EDP curve
+  is in the Results panel, the report (in Spanish too) and the results
+  database (issue #442).
 - **Special structural walls (ACI 318-19 18.10).** A wall modelled as a stack
   of frame members (a wide column) is checked with its own section: the end
   bars and web curtains, the horizontal bars and the boundary ties saved in the
@@ -82,6 +104,17 @@ refused instead of silently downgraded).
   the manual departs from DG1 in the plate thickness and the rod strength.
   Of Design Example 7 (deck diaphragms) only the composite collector is
   compared.
+- **SEAOC validation, Vol. 4 Examples 5 and 6.** `examples/seaoc_v4_e5_ebf`
+  (eccentrically braced frames) and `examples/seaoc_v4_e6_ocbf` (multi-panel
+  OCBF) rebuild two worked examples of the 2012 IBC SEAOC Structural/Seismic
+  Design Manual, compared in [docs/validation/seaoc.md](docs/validation/seaoc.md).
+  EBF: the ELF, the link, beam, brace and column axial forces and the AISC 360
+  strengths agree; the manual's two periods look swapped and its drifts are
+  15 to 20 % larger than its own periods give. OCBF: brace and column forces,
+  the Ω0 column loads, the cantilever moment of the critical-panel analysis and
+  the strengths agree; the manual's drifts are those of the frame without its
+  compression braces. The program flags the X braces with the V-brace
+  slenderness limit of AISC 341 F1.5b.
 - Validation examples from the 2012 IBC SEAOC Structural/Seismic Design Manual, Vol. 1 (Design Examples 2, 12, 18, 26, 30-37, 44): `examples/seaoc_v1_*`, with the manual against the program in `docs/validation/seaoc.md` and a test each.
 - **SEAOC validation, Vol. 5 (isolation and dampers).** `examples/seaoc_v5_e1_lrb`,
   `seaoc_v5_e1_fp` and `seaoc_v5_e1_effective` (Design Example 1, isolated
@@ -128,6 +161,22 @@ refused instead of silently downgraded).
 - **AISC 341-22 Table D1.1 limits.** Round HSS walls (cases 3, 6, 16, 18) are
   linear in `E / (Ry Fy)`, not in its square root, and cases 2 (0.65/0.76) and
   15 (0.64/1.67) take the values of the 2022 table.
+- **Torsional irregularity and Ax (ASCE 7 Table 12.3-1, Eq. 12.8-14).** The
+  average of the two ends is algebraic: when they move opposite ways it is
+  smaller than the mean of their magnitudes, and the ratio and Ax are larger
+  (SEAOC Vol. 1 Ex. 12: Ax 3.0, the program gave 1.86). A pure rotation is an
+  extreme torsional irregularity.
+- **Response spectrum scale check.** *Needed* multiplies the case's own scale
+  factor by max(1, V / Vt), so an elastic spectrum with Ie / R in the scale
+  factor keeps it (it used to ask for 1.0, and Apply dropped R / Ie).
+- **ASCE 7 case spectra past TL.** A response spectrum case made from an ASCE 7
+  target goes on along SD1 TL / T² up to 4 TL; it used to stop at TL and hold
+  Sa(TL) for every longer period.
+
+### Results changed
+
+- `seaoc_v1_e2_spectrum`, case RS X: the 10 s oscillator takes SD1 TL / T²
+  instead of Sa(TL) (see `docs/results-changes.md`).
 
 ## [0.0.93] - 2026-12-14
 
