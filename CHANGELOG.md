@@ -40,6 +40,7 @@ refused instead of silently downgraded).
   the strengths agree; the manual's drifts are those of the frame without its
   compression braces. The program flags the X braces with the V-brace
   slenderness limit of AISC 341 F1.5b.
+- Validation examples from the 2012 IBC SEAOC Structural/Seismic Design Manual, Vol. 1 (Design Examples 2, 12, 18, 26, 30-37, 44): `examples/seaoc_v1_*`, with the manual against the program in `docs/validation/seaoc.md` and a test each.
 - **SEAOC validation, Vol. 5 (isolation and dampers).** `examples/seaoc_v5_e1_lrb`,
   `seaoc_v5_e1_fp` and `seaoc_v5_e1_effective` (Design Example 1, isolated
   building) and `examples/seaoc_v5_e2_smf_dampers` (Design Example 2, SMF with
