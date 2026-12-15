@@ -43,6 +43,13 @@ def frame():  # type: ignore[no-untyped-def]
     return project, _run(project)
 
 
+@pytest.fixture(scope="module")
+def cantilever():  # type: ignore[no-untyped-def]
+    """BF-1 with the critical panel's braces out (p. 205)."""
+    project = load_project(EXAMPLES / "seaoc_v4_e6_ocbf_cantilever.osmodel")
+    return project, _run(project)
+
+
 def _id(items, name: str) -> int:  # type: ignore[no-untyped-def]
     return next(item.id for item in items if item.name == name)
 
@@ -110,8 +117,8 @@ def test_column_axial_forces_match_p_198(frame) -> None:  # type: ignore[no-unty
     assert combined("0.7D - 2QE", "BF1-R-Base") == pytest.approx(-798.4, rel=0.002)
 
 
-def test_cantilever_column_matches_p_206(frame) -> None:  # type: ignore[no-untyped-def]
-    project, results = frame
+def test_cantilever_column_matches_p_206(cantilever) -> None:  # type: ignore[no-untyped-def]
+    project, results = cantilever
     combination = "1.4(D + SW) + 0.5L + 2QE"
     top = _combined(project, results, combination, "BF1-CP-CR-3")
     assert abs(top[0]) == pytest.approx(46.0, rel=0.02)
@@ -130,8 +137,8 @@ def test_strengths_match_pp_198_to_206(frame) -> None:  # type: ignore[no-untype
     assert beam["Major flexure"] / FT == pytest.approx(54.6, rel=0.01)  # p. 202
 
 
-def test_column_with_overstrength_matches_p_206(frame) -> None:  # type: ignore[no-untyped-def]
-    project, results = frame
+def test_column_with_overstrength_matches_p_206(cantilever) -> None:  # type: ignore[no-untyped-def]
+    project, results = cantilever
     members, _report = _check(project, results, OMEGA_COMBINATIONS)
     column = members["BF1-CP-CR-3"]
     capacity = {c.name: c.capacity for c in column.checks}
@@ -139,8 +146,8 @@ def test_column_with_overstrength_matches_p_206(frame) -> None:  # type: ignore[
     assert column.ratios["P-M interaction"] == pytest.approx(0.99, abs=0.02)  # H1-1b
 
 
-def test_column_compression_strength(frame) -> None:  # type: ignore[no-untyped-def]
-    project, results = frame
+def test_column_compression_strength(cantilever) -> None:  # type: ignore[no-untyped-def]
+    project, results = cantilever
     members, _report = _check(project, results, OMEGA_COMBINATIONS)
     capacity = {c.name: c.capacity for c in members["BF1-CP-CR-3"].checks}
     # The program takes the panel points (20 ft) as the out-of-plane bracing:

@@ -26,18 +26,15 @@ beams pinned to the columns (the manual's cantilever moment, p. 206, is that
 of two free cantilevers); column bases pinned. A992 columns (Fy 50), A500
 Gr. B HSS (Fy 46).
 
-Two copies of the frame stand side by side in the model:
+The frame carries its tributary weight W / 4 = 442.5 kips as mass at the
+roof, so the program's ELF of the model is the frame's force (T = Ta = 0.02 x
+60^0.75 = 0.43 s, on the plateau, where ELF and Eq. 12.14-11 coincide: Cs =
+SDS / R). ``seaoc_v4_e6_ocbf_cantilever.py`` builds the same frame (nodes and
+members named ``BF1-CP-…``) with the braces of the critical (top) panel taken
+out, the analysis of p. 205 (Figure 6-9): the columns cantilever above the
+middle panel.
 
-- ``BF1`` (x = 0 to 20 ft): the frame as designed. It carries the frame's
-  tributary weight W / 4 = 442.5 kips as mass at the roof, so the program's
-  ELF of the model is the frame's force (T = Ta = 0.02 x 60^0.75 = 0.43 s, on
-  the plateau, where ELF and Eq. 12.14-11 coincide: Cs = SDS / R).
-- ``BF1-CP`` (x = 40 to 60 ft): the same frame with the braces of the
-  critical (top) panel taken out, the analysis of p. 205 (Figure 6-9): the
-  columns cantilever above the middle panel. It has no mass.
-
-**Loads.** ``EQ``: the ELF force at the roof, half at each column, on both
-copies. ``DEAD``: roof and cladding, 26.8 kips at the top of each column
+**Loads.** ``EQ``: the ELF force at the roof, half at each column. ``DEAD``: roof and cladding, 26.8 kips at the top of each column
 (p. 198, the frame's own weight left out as the manual does there). ``SW``:
 the frame's self weight (490 pcf), which the cantilever analysis of p. 206
 includes. ``LIVE``: 4 kips at the top of each column. Combinations of p. 196
@@ -107,14 +104,15 @@ SDS, SD1, S1, TL, R, IE, CD, OMEGA0 = 1.0, 0.6, 0.6, 12.0, 3.25, 1.0, 3.25, 2.0
 TA = 0.43  # s, 0.02 x 60^0.75 (Eq. 12.8-7, p. 194)
 
 #: (key, x of the left column in ft, panels with braces).
-FRAMES = (("BF1", 0.0, (1, 2, 3)), ("BF1-CP", 40.0, (1, 2)))
+AS_DESIGNED = ("BF1", 0.0, (1, 2, 3))
+CRITICAL_PANEL_OUT = ("BF1-CP", 0.0, (1, 2))
 
 PIN = EndRelease(released=("M3",))
 DEAD, SW, LIVE, EQ = 1, 2, 3, 4
 
 
-def build_frames() -> Project:
-    """Both copies of BF-1 with the mass, without loads or cases."""
+def build_frames(frame: tuple[str, float, tuple[int, ...]]) -> Project:
+    """BF-1 (with the braces of the panels listed) and its mass, without loads or cases."""
     nodes: list[Node] = []
     elements: list[ElasticBeamColumn] = []
     shapes = sorted({COLUMN, BEAM, *BRACES})
@@ -149,9 +147,9 @@ def build_frames() -> Project:
         )
         return len(elements)
 
-    for key, x0, braced in FRAMES:
+    for key, x0, braced in (frame,):
         top = len(Z_LEVELS) - 1
-        mass = FRAME_WEIGHT / 2.0 / G if key == "BF1" else 0.0
+        mass = FRAME_WEIGHT / 2.0 / G
         left = [
             node(f"{key}-L-{n}", x0, z, mass if k == top else 0.0, base=k == 0)
             for k, (n, z) in enumerate(zip(LEVEL_NAMES, Z_LEVELS, strict=True))
@@ -204,8 +202,7 @@ def build_frames() -> Project:
         name="Global",
         grid=GridSystem(
             x_grid_lines=[
-                GridLine(id=label, ordinate=x * FT)
-                for label, x in (("1", 0.0), ("2", 20.0), ("3", 40.0), ("4", 60.0))
+                GridLine(id=label, ordinate=x * FT) for label, x in (("1", 0.0), ("2", WIDTH))
             ],
             z_grid_lines=make_grid_lines("Z", [z * FT for z in Z_LEVELS]),
         ),
@@ -226,8 +223,8 @@ def build_frames() -> Project:
         meta=ProjectMeta(
             name="SEAOC 2012 IBC SSDM Vol. 4, Example 6: multi-panel OCBF",
             description=(
-                "Braced frame BF-1 of SEAOC Vol. 4 Design Example 6, as designed and with "
-                "the braces of the critical (top) panel taken out."
+                "Braced frame BF-1 of SEAOC Vol. 4 Design Example 6"
+                + ("." if len(frame[2]) == 3 else ", the braces of the critical panel out.")
             ),
             location="San Francisco, CA",
             units=UnitSystem.US_IN_KIP,
@@ -258,8 +255,8 @@ def _column_tops(project: Project, fx: float, fz: float) -> list[NodalLoad]:
     ]
 
 
-def build_seaoc_v4_e6() -> Project:
-    project = build_frames()
+def build_frame(frame: tuple[str, float, tuple[int, ...]]) -> Project:
+    project = build_frames(frame)
     result = equivalent_lateral_forces(project, 0, elf_parameters())
     roof = result.levels[-1].force
     patterns = [
@@ -321,6 +318,10 @@ def build_seaoc_v4_e6() -> Project:
             "design": design,
         }
     )
+
+
+def build_seaoc_v4_e6() -> Project:
+    return build_frame(AS_DESIGNED)
 
 
 def main() -> Path:

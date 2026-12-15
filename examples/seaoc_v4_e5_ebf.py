@@ -4,9 +4,10 @@ Run from the repository root:
 
     python examples/seaoc_v4_e5_ebf.py
 
-Produces ``examples/seaoc_v4_e5_ebf.osmodel``: the two EBF elevations of the
-example as two independent 2D frames side by side in one model, to compare the
-program's periods, storey drifts and member forces with the manual's.
+Produces ``examples/seaoc_v4_e5_ebf.osmodel``, the inverted-V elevation of the
+example as a 2D frame; ``seaoc_v4_e5_ebf_x.py`` builds the two-storey X
+elevation the same way. They compare the program's periods, storey drifts and
+member forces with the manual's.
 ``docs/validation/seaoc.md`` has the comparison and
 ``tests/integration/test_seaoc_v4_e5_ebf.py`` checks it. Only numbers and page
 references of the manual are reproduced here.
@@ -19,13 +20,13 @@ analysis and Tables 5-13 to 5-18 use.
 **Frames** (Figures 5-3, p. 149, and 5-8). Six storeys of 12 ft, one bay of
 30 ft.
 
-- *Inverted V* (grid A, bays 2-3), at x = 0 to 30 ft: a link at mid-span of
+- *Inverted V* (grid A, bays 2-3): a link at mid-span of
   every beam, braces from the joints of the storey below. Links and beams
   W10x68 at the 2nd to 4th floors, BU13x53 at the 5th, BU9x34 at the 6th and
   roof; link lengths e = 48, 48, 48, 64, 42, 42 in (Table 5-20, p. 186).
   Braces W10x77 / W10x77 / W10x77 / W10x54 / W10x45 / W10x45, storeys 1 to 6
   (Table 5-11, p. 165).
-- *Two-storey X* (grid 1, bays C-D), at x = 60 to 90 ft: links at the 2nd, 4th
+- *Two-storey X* (grid 1, bays C-D): links at the 2nd, 4th
   and 6th floors (W18x86, W18x86, BU12x37; e = 50, 50, 42 in), W16x26 beams
   without a link at the 3rd, 5th floors and roof, braces W10x68 / W10x68 /
   W10x68 / W10x54 / W10x45 / W10x45.
@@ -39,15 +40,15 @@ analysis and Tables 5-13 to 5-18 use.
 - Steel E = 29,000 ksi, G = 11,200 ksi; A992 / A572 Gr. 50, Fy = 50 ksi.
 
 **Mass.** Half of each floor's weight (Table 5-1, p. 155: 1315 kips, roof
-656) on each frame, split between its two columns: the building has two
-frames in each direction, so the model weighs W = 7231 kips in all.
+656) on the frame, split between its two columns: the building has two
+frames in each direction.
 
 **Earthquake.** ELF of ASCE 7 with SDS = 1.0, SD1 = 0.6, S1 = 0.6, R = 8,
 Ie = 1, T = Tmax = Cu Ta = 1.4 x 0.74 = 1.04 s (p. 150): Cs = 0.072,
-V = 521 kips, k = 1.27 (Table 5-1). The manual gives each frame 0.52 Fi
-(direct shear plus accidental torsion on a rigid diaphragm, Tables 5-2 and
-5-3, p. 156); case ``EQ`` loads each frame with 0.52 of the program's Fx,
-split between its two columns. No gravity: the manual's member tables give
+V = 521 kips, k = 1.27 (Table 5-1); the frame's ELF is half of it. The
+manual gives each frame 0.52 Fi of the building (direct shear plus accidental
+torsion on a rigid diaphragm, Tables 5-2 and 5-3, p. 156); case ``EQ`` loads
+the frame with 0.52 x 2 of its own Fx, split between its two columns. No gravity: the manual's member tables give
 D and L apart from QE, and only QE is compared.
 """
 
@@ -119,8 +120,13 @@ class Frame:
         links: tuple[float, ...],
         braces: tuple[str, ...],
         inverted_v: tuple[bool, ...],
+        grid: tuple[str, str],
+        title: str,
     ) -> None:
         self.key = key
+        #: Grid labels of the two columns and the frame's description.
+        self.grid = grid
+        self.title = title
         self.x0 = x0
         #: Beam section by floor, 2nd to roof.
         self.beams = beams
@@ -141,17 +147,20 @@ INVERTED_V = Frame(
     links=(48.0, 48.0, 48.0, 64.0, 42.0, 42.0),
     braces=("W10X77", "W10X77", "W10X77", "W10X54", "W10X45", "W10X45"),
     inverted_v=(True,) * 6,
+    grid=("A2", "A3"),
+    title="the inverted-V EBF on grid A",
 )
 #: Figure 5-8 (b), grid 1: links at the 2nd, 4th and 6th floors.
 TWO_STOREY_X = Frame(
     "X",
-    60.0,
+    0.0,
     beams=("W18X86", "W16X26", "W18X86", "W16X26", "BU12X37", "W16X26"),
     links=(50.0, 0.0, 50.0, 0.0, 42.0, 0.0),
     braces=("W10X68", "W10X68", "W10X68", "W10X54", "W10X45", "W10X45"),
     inverted_v=(True, False, True, False, True, False),
+    grid=("1C", "1D"),
+    title="the two-storey X EBF on grid 1",
 )
-FRAMES = (INVERTED_V, TWO_STOREY_X)
 
 SDS, SD1, S1, TL, R, IE, CD = 1.0, 0.6, 0.6, 12.0, 8.0, 1.0, 4.0
 TA = 0.74  # s, 0.03 x 72^0.75 (Eq. 12.8-7, p. 150)
@@ -196,11 +205,12 @@ def _section(name: str, sid: int) -> ElasticSection:
     )
 
 
-def build_frames() -> Project:
-    """Both elevations with their masses, without loads or cases."""
+def build_frames(frame: Frame) -> Project:
+    """One elevation with its mass, without loads or cases."""
+    frames = (frame,)
     nodes: list[Node] = []
     elements: list[ElasticBeamColumn] = []
-    shapes = sorted({*COLUMNS, *(s for f in FRAMES for s in (*f.beams, *f.braces))})
+    shapes = sorted({*COLUMNS, *(s for f in frames for s in (*f.beams, *f.braces))})
     section_of = {shape: sid for sid, shape in enumerate(shapes, start=1)}
 
     def node(name: str, x_ft: float, z_ft: float, mass: float = 0.0, base: bool = False) -> int:
@@ -233,7 +243,7 @@ def build_frames() -> Project:
         )
         return len(elements)
 
-    for f in FRAMES:
+    for f in frames:
         left: list[int] = []
         right: list[int] = []
         # Link ends, (left, right), by floor index 1..6.
@@ -275,18 +285,15 @@ def build_frames() -> Project:
         grid=GridSystem(
             x_grid_lines=[
                 GridLine(id=label, ordinate=x * FT)
-                for label, x in (("A2", 0.0), ("A3", 30.0), ("1C", 60.0), ("1D", 90.0))
+                for label, x in zip(frame.grid, (frame.x0, frame.x0 + BAY), strict=True)
             ],
             z_grid_lines=make_grid_lines("Z", [z * FT for z in Z_LEVELS]),
         ),
     )
     return Project(
         meta=ProjectMeta(
-            name="SEAOC 2012 IBC SSDM Vol. 4, Example 5: eccentrically braced frames",
-            description=(
-                "The inverted-V (grid A) and two-storey X (grid 1) EBF of SEAOC Vol. 4 "
-                "Design Example 5 as two 2D frames."
-            ),
+            name=f"SEAOC 2012 IBC SSDM Vol. 4, Example 5: {frame.title}",
+            description=f"SEAOC Vol. 4 Design Example 5: {frame.title}, as a 2D frame.",
             location="San Francisco, CA",
             units=UnitSystem.US_IN_KIP,
         ),
@@ -308,34 +315,42 @@ def elf_parameters() -> ElfParameters:
 
 
 def seismic_pattern(project: Project) -> PlainLoadPattern:
-    """0.52 Fi on each frame (Table 5-3), half at each column."""
+    """0.52 Fi on the frame (Table 5-3), half at each column.
+
+    The frame carries half the building's weight, so its ELF is half of Table
+    5-1: Fi of the building is twice the frame's.
+    """
     result = equivalent_lateral_forces(project, 0, elf_parameters())
     by_name = {n.name: n.id for n in project.nodes}
     loads = []
     for k, level in enumerate(result.levels, start=1):
-        per_column = portable(FRAME_SHARE * level.force / 2.0)
-        for f in FRAMES:
-            for side in "LR":
-                loads.append(
-                    NodalLoad(
-                        node_id=by_name[f"{f.key}-{side}-{FLOOR_NAMES[k]}"],
-                        forces=(per_column, 0.0, 0.0, 0.0, 0.0, 0.0),
-                    )
+        per_column = portable(FRAME_SHARE * 2.0 * level.force / 2.0)
+        key = project.nodes[0].name.split("-")[0]
+        for side in "LR":
+            loads.append(
+                NodalLoad(
+                    node_id=by_name[f"{key}-{side}-{FLOOR_NAMES[k]}"],
+                    forces=(per_column, 0.0, 0.0, 0.0, 0.0, 0.0),
                 )
+            )
     return PlainLoadPattern(id=1, name="EQ", time_series_id=1, nodal_loads=loads)
 
 
-def build_seaoc_v4_e5() -> Project:
-    project = build_frames()
+def build_frame(frame: Frame) -> Project:
+    project = build_frames(frame)
     pattern = seismic_pattern(project)
     cases: list[StaticCase | ModalCase] = [
         StaticCase(id=1, name="EQ", pattern_ids=[1]),
-        ModalCase(id=2, name="Modal", n_modes=4),
+        ModalCase(id=2, name="Modal", n_modes=2),
     ]
     design = DesignSettings(fy=50.0, fu=65.0, ry=1.1, sds=SDS, seismic_system="EBF")
     return project.model_copy(
         update={"load_patterns": [pattern], "analyses": cases, "design": design}
     )
+
+
+def build_seaoc_v4_e5() -> Project:
+    return build_frame(INVERTED_V)
 
 
 def main() -> Path:

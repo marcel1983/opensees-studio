@@ -43,20 +43,27 @@ BOOK_PERIODS = {"V": 1.16, "X": 1.25}
 FRAME_WEIGHTS = np.array([1315.0] * 5 + [656.0]) / 2.0
 
 
+FILES = {"V": "seaoc_v4_e5_ebf.osmodel", "X": "seaoc_v4_e5_ebf_x.osmodel"}
+
+
 @pytest.fixture(scope="module")
 def frames():  # type: ignore[no-untyped-def]
-    project = load_project(EXAMPLES / "seaoc_v4_e5_ebf.osmodel")
-    runner = OpenSeesRunner(project)
-    results = {case.name: runner.run(case) for case in project.analyses}
-    return project, results
+    """Each elevation's project and results, by frame key."""
+    out = {}
+    for key, name in FILES.items():
+        project = load_project(EXAMPLES / name)
+        runner = OpenSeesRunner(project)
+        out[key] = (project, {case.name: runner.run(case) for case in project.analyses})
+    return out
 
 
 def _node(project, name: str) -> int:  # type: ignore[no-untyped-def]
     return next(n.id for n in project.nodes if n.name == name)
 
 
-def _drifts(project, results, frame: str) -> np.ndarray:  # type: ignore[no-untyped-def]
+def _drifts(frames, frame: str) -> np.ndarray:  # type: ignore[no-untyped-def]
     """Elastic storey drifts δxe of a frame's left column line, storeys 1 to 6."""
+    project, results = frames[frame]
     eq = results["EQ"]
     ux = [
         float(np.atleast_2d(eq.node_disp[_node(project, f"{frame}-L-{floor}")])[-1][0])
@@ -65,21 +72,25 @@ def _drifts(project, results, frame: str) -> np.ndarray:  # type: ignore[no-unty
     return np.diff(ux)
 
 
-def _forces(project, results, name: str) -> np.ndarray:  # type: ignore[no-untyped-def]
+def _forces(frames, name: str) -> np.ndarray:  # type: ignore[no-untyped-def]
     """Local end forces (N, V, M at i, then at j) of an element, case EQ."""
+    project, results = frames[name.split("-")[0]]
     element = next(e.id for e in project.elements if e.name == name)
     return np.atleast_2d(results["EQ"].element_forces[element])[-1]
 
 
-def _frame_periods(project, results) -> dict[str, float]:  # type: ignore[no-untyped-def]
-    """The first two periods, each named after the frame that moves."""
-    modal = results["Modal"]
-    out = {}
-    for mode in (1, 2):
-        shape = modal.mode_shapes[mode]
-        moving = max("VX", key=lambda f: abs(shape[_node(project, f"{f}-L-Roof")][0]))
-        out[moving] = float(modal.periods[mode - 1])
-    return out
+def _frame_periods(frames) -> dict[str, float]:  # type: ignore[no-untyped-def]
+    """The first period of each frame."""
+    return {key: float(results["Modal"].periods[0]) for key, (_p, results) in frames.items()}
+
+
+def _building_forces() -> np.ndarray:
+    """Fx of the building: each frame model carries half of its weight."""
+    from examples.seaoc_v4_e5_ebf import elf_parameters
+
+    project = load_project(EXAMPLES / FILES["V"])
+    result = equivalent_lateral_forces(project, 0, elf_parameters())
+    return 2.0 * np.array([level.force for level in result.levels])
 
 
 def _rayleigh(drifts, loads) -> float:  # type: ignore[no-untyped-def]
@@ -92,17 +103,16 @@ def _rayleigh(drifts, loads) -> float:  # type: ignore[no-untyped-def]
 def test_equivalent_lateral_force_matches_table_5_1() -> None:
     from examples.seaoc_v4_e5_ebf import elf_parameters
 
-    project = load_project(EXAMPLES / "seaoc_v4_e5_ebf.osmodel")
+    project = load_project(EXAMPLES / FILES["V"])
     result = equivalent_lateral_forces(project, 0, elf_parameters())
     assert result.coefficient == pytest.approx(0.072, abs=5e-4)  # Eq. 12.8-3, p. 154
-    assert result.base_shear == pytest.approx(521.0, rel=0.005)  # p. 154
+    assert 2.0 * result.base_shear == pytest.approx(521.0, rel=0.005)  # p. 154
     assert "k = 1.27" in result.notes[0]  # p. 155
-    assert [level.force for level in result.levels] == pytest.approx(BOOK_FORCES, rel=0.02)
+    assert list(_building_forces()) == pytest.approx(BOOK_FORCES, rel=0.02)
 
 
 def test_the_two_periods_match_p_168(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    periods = _frame_periods(project, results)
+    periods = _frame_periods(frames)
     assert sorted(periods.values()) == pytest.approx(sorted(BOOK_PERIODS.values()), rel=0.03)
     assert periods == pytest.approx({"V": 1.224, "X": 1.157}, abs=0.005)
 
@@ -114,33 +124,24 @@ def test_the_two_periods_match_p_168(frames) -> None:  # type: ignore[no-untyped
     "5-13: its Rayleigh periods are 1.31 s (V) and 1.26 s (X). The two values look swapped",
 )
 def test_each_period_belongs_to_its_frame(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    assert _frame_periods(project, results) == pytest.approx(BOOK_PERIODS, rel=0.03)
+    assert _frame_periods(frames) == pytest.approx(BOOK_PERIODS, rel=0.03)
 
 
 def test_drifts_are_consistent_with_the_periods(frames) -> None:  # type: ignore[no-untyped-def]
     """The program's drifts and periods agree; the manual's do not (see the docs)."""
-    project, results = frames
-    loads = 0.52 * np.array([level.force for level in _elf(project).levels])
-    periods = _frame_periods(project, results)
+    loads = 0.52 * _building_forces()
+    periods = _frame_periods(frames)
     for frame in "VX":
-        rayleigh = _rayleigh(_drifts(project, results, frame), loads)
+        rayleigh = _rayleigh(_drifts(frames, frame), loads)
         assert rayleigh == pytest.approx(periods[frame], rel=0.01)
     book_loads = 0.52 * np.array(BOOK_FORCES)
     book = {f: _rayleigh(np.array(BOOK_DRIFTS[f]) / CD, book_loads) for f in "VX"}
     assert book == pytest.approx({"V": 1.31, "X": 1.26}, abs=0.01)
 
 
-def _elf(project):  # type: ignore[no-untyped-def]
-    from examples.seaoc_v4_e5_ebf import elf_parameters
-
-    return equivalent_lateral_forces(project, 0, elf_parameters())
-
-
 def test_drifts_are_below_the_limit_and_the_manual(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
     for frame in "VX":
-        drifts = CD * _drifts(project, results, frame)
+        drifts = CD * _drifts(frames, frame)
         assert max(drifts) < 0.020 * 144.0  # Δa = 2.88 in, p. 168
         ratio = np.array(BOOK_DRIFTS[frame]) / drifts
         # The manual's drifts are 4 to 40 % larger (13 to 20 % in most storeys).
@@ -154,30 +155,26 @@ def test_drifts_are_below_the_limit_and_the_manual(frames) -> None:  # type: ign
     "1.31 / 1.26 s against 1.16 / 1.25 s), while the program's do",
 )
 def test_drifts_match_table_5_13(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
     for frame in "VX":
-        drifts = CD * _drifts(project, results, frame)
+        drifts = CD * _drifts(frames, frame)
         assert list(drifts) == pytest.approx(BOOK_DRIFTS[frame], rel=0.10)
 
 
 def test_link_rotation_matches_p_171(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    dxe = _drifts(project, results, "V")[0]
+    dxe = _drifts(frames, "V")[0]
     gamma = (30.0 * FT / 48.0) * (CD * dxe - dxe) / 144.0
     assert gamma == pytest.approx(0.05, abs=0.006)  # < 0.08 rad
 
 
 def test_link_forces_match_table_5_15(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    n, v, m = _forces(project, results, "V-LINK-2nd")[:3]
+    n, v, m = _forces(frames, "V-LINK-2nd")[:3]
     assert abs(n) < 0.1
     assert abs(v) == pytest.approx(102.0, rel=0.06)
     assert abs(m) / FT == pytest.approx(216.0, rel=0.02)
 
 
 def test_beam_outside_the_link_matches_table_5_16(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    forces = _forces(project, results, "V-BO-2nda")
+    forces = _forces(frames, "V-BO-2nda")
     assert abs(forces[0]) == pytest.approx(138.0, rel=0.02)
     # Shear and moment at the link end are 9 % above the manual's.
     assert abs(forces[1]) == pytest.approx(11.6, rel=0.12)
@@ -185,8 +182,7 @@ def test_beam_outside_the_link_matches_table_5_16(frames) -> None:  # type: igno
 
 
 def test_brace_matches_table_5_17(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    forces = _forces(project, results, "V-BR-1a")
+    forces = _forces(frames, "V-BR-1a")
     assert abs(forces[0]) == pytest.approx(182.0, rel=0.02)
     assert abs(forces[1]) == pytest.approx(5.0, rel=0.05)
     # The link end moment splits 42 / 58 between brace and beam against the manual's 47 / 53.
@@ -194,8 +190,7 @@ def test_brace_matches_table_5_17(frames) -> None:  # type: ignore[no-untyped-de
 
 
 def test_column_axial_force_matches_table_5_18(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    forces = _forces(project, results, "V-CR-1")
+    forces = _forces(frames, "V-CR-1")
     assert abs(forces[0]) == pytest.approx(339.0, rel=0.02)
     assert abs(forces[5]) / FT == pytest.approx(21.5, abs=0.5)
 
@@ -207,8 +202,7 @@ def test_column_axial_force_matches_table_5_18(frames) -> None:  # type: ignore[
     "joints were modelled, and the split depends on it",
 )
 def test_column_moment_matches_table_5_18(frames) -> None:  # type: ignore[no-untyped-def]
-    project, results = frames
-    forces = _forces(project, results, "V-CR-1")
+    forces = _forces(frames, "V-CR-1")
     assert abs(forces[5]) / FT == pytest.approx(38.0, rel=0.15)
 
 

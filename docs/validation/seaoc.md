@@ -221,12 +221,13 @@ collector W18x46 on grid 4 at the 2nd floor of Example 7B (no example model;
 
 The Appendix 1 building with two EBF elevations, analysed as the manual does
 (p. 168): each elevation alone as a 2D frame with the preliminary sizes of
-Figure 5-8, loaded with 0.52 Fi (Table 5-3). Model `seaoc_v4_e5_ebf`: the
-inverted V of grid A (a link at every floor) and the two-storey X of grid 1
-(links at the 2nd, 4th and 6th floors) side by side, unconnected; built-up
+Figure 5-8, loaded with 0.52 Fi (Table 5-3). Models `seaoc_v4_e5_ebf` (the
+inverted V of grid A, a link at every floor) and `seaoc_v4_e5_ebf_x` (the
+two-storey X of grid 1, links at the 2nd, 4th and 6th floors); built-up
 links of Table 5-8 as I sections; link lengths e of Table 5-20; joints fixed,
 braces pinned at the columns, bases pinned; every member deforms in shear;
-half of each floor's weight on each frame. No gravity: the comparison is of
+half of each floor's weight on each frame (so each model's ELF is half the
+building's). No gravity: the comparison is of
 QE.
 
 | Quantity | Manual | Program | | Note |
@@ -270,8 +271,8 @@ W = 1770 kips, R = 3.25, Ω0 = 2. Model `seaoc_v4_e6_ocbf` in 2D: braced frame
 BF-1 with its final sizes (Figure 6-11: W30x211 columns, HSS6x6x3/8 beams, X
 braces HSS4-1/2x4-1/2x1/2 in the two lower panels and x3/8 in the top one),
 braces pinned at the ends and continuous at the crossing, beams pinned, bases
-pinned; a second copy without the braces of the critical (top) panel for the
-cantilever analysis of p. 205. The frame carries W/4 as mass, so the
+pinned; `seaoc_v4_e6_ocbf_cantilever` is the same frame without the braces of
+the critical (top) panel, for the cantilever analysis of p. 205. The frame carries W/4 as mass, so the
 program's ELF is the frame's force.
 
 | Quantity | Manual | Program | | Note |
