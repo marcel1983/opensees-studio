@@ -27,6 +27,8 @@ refused instead of silently downgraded).
   model) gives the manual's period, with deflections 15 to 22 % smaller.
   Design Examples 8 and 9 (base plates) reproduce the Design Guide 1 numbers;
   the manual departs from DG1 in the plate thickness and the rod strength.
+  Of Design Example 7 (deck diaphragms) only the composite collector is
+  compared.
 
 ## [0.0.93] - 2026-12-14
 

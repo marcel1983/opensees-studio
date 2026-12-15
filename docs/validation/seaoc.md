@@ -200,3 +200,19 @@ plate 28 × 22 × 2 1/2 in, six 1 1/2 in F1554 Gr. 105 rods at f = 10 in).
 | Rod strength, 1 1/2 in Gr. 105 | 0.9 Fy As = 133 kips (p. 292) | φNsa = 124 kips, ratio 1.08 | ≈ | ACI 318 17.6.1 (0.75 × 0.75 Ab × futa); the manual's 0.9 Fy As is not the ACI rule |
 | Breakout | not applicable: reinforcement engages the rods; punching 1245 > 802 kips (p. 294) | ratio 2.0 | — | anchor reinforcement is not modelled |
 | Horizontal force 288 kips | HSS strut and slab dowels (p. 290) | — | — | not a base-plate check |
+
+## Vol. 4, Design Example 7: steel deck diaphragms
+
+Most of Example 7 is outside the program: the diaphragm forces Fpx of ASCE 7
+12.10.1 (Tables 7A-2 and 7B-1), the diaphragm shears, chord and collector
+forces worked by hand on the floor plan, and the deck and fastener capacities
+of the SDI tables. What the program does compute is the strength of the
+collector W18x46 on grid 4 at the 2nd floor of Example 7B (no example model;
+`tests/unit/test_seaoc_v4_e7_collector.py`).
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| Composite φMn, b = 90 in, ΣQn = 264 kips | a = 1.15 in, 549.6 kip-ft (p. 253) | 1.15 in, 538.4 kip-ft | ✓ | the manual interpolates AISC Manual Table 3-19 |
+| Axial φPn, braced at mid-span | 262 kips, constrained-axis torsional buckling (p. 252) | 157 kips, minor-axis buckling over 15 ft | ≈ | the program has no constrained-axis buckling (top flange held by the deck), so it is conservative |
+| H1-1a with Pu = 82.5 kips, Mu = 141.6 kip-ft | 0.54 (p. 253) | 0.76 | ≈ | from φPn above |
+| Fpx, diaphragm shear, chords, deck capacity | Tables 7A-2, 7B-1 and the SDI tables | — | — | not computed by the program |
