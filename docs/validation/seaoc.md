@@ -141,3 +141,29 @@ from the data it gives.
 
 Not compared: the beam and column checks (pp. 77-81), which use capacity forces
 from the BRB adjusted strengths; the brace connections.
+
+## Vol. 4, Design Example 4: special plate shear wall (SPSW)
+
+Wall 5D (one bay of 15 ft, storeys of 12 ft 8 in) as the 2D tension-strip
+model the manual uses for its deflections (p. 129), model `seaoc_v4_e4_spsw`:
+ten 45° strips per panel of area 20.75 in × t_eff (perforated plates, Eq. F5-4),
+the VBEs and HBEs of Figure 4-15, fixed joints and bases, loaded with the
+wall's storey forces of Table 4-5. Only the strips in tension under the load
+are modelled (the strip model gives compression strips no stiffness).
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| Base shear on wall 5D | 207 kips (Table 4-5) | 206 kips | ✓ | the table rounds the storey forces |
+| Elastic deflection, 2nd floor to roof | 0.28, 0.64, 1.06, 1.49, 1.92, 2.26 in (Table 4-13) | 0.22, 0.54, 0.90, 1.28, 1.64, 1.92 | ≈ | the model is 15 to 22 % stiffer; see below |
+| Largest drift Cd δxe | 2.58 in ≤ 3.04 (p. 130) | 2.22 in | ✓ | both within 0.020 hsx |
+| T of the final design | 0.92 s (p. 102) | 0.909 s | ✓ | a quarter of the floor mass on the wall |
+| Web plates, HBE and VBE capacity design (Tables 4-6 to 4-12) | | — | — | the program has no SPSW design |
+
+**Deflections.** The manual does not publish its strip model beyond the strip
+width, angle and effective thicknesses: the end conditions of the strips and of
+the VBE bases, and whether it took clear or centre-line dimensions, are not
+given. Its deflections are also not those of its period: a Rayleigh quotient
+of Table 4-13 with a quarter of the floor weights gives 0.99 s, against the
+0.92 s it reports (the program's model gives 0.91 s both ways). Pinned VBE
+bases bring the 1st storey drift to 0.30 in (manual 0.28) and the roof to
+2.01 in, with T = 0.94 s.

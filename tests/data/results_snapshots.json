@@ -4621,6 +4621,34 @@
     "solver": "fullGenLapack"
    }
   },
+  "seaoc_v4_e4_spsw": {
+   "1": {
+    "disp_max": [
+     1.91828099,
+     0.1396749587,
+     0.002838228316
+    ],
+    "disp_norm": 12.73843678,
+    "force_max": 5376.318456,
+    "force_norm": 18709.07628,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -206.0,
+     9.814371538e-14,
+     -7994.839725
+    ]
+   },
+   "2": {
+    "kind": "ModalResults",
+    "periods": [
+     0.909097827,
+     0.3018311404,
+     0.1720387262
+    ],
+    "solver": "fullGenLapack"
+   }
+  },
   "sign_billboard": {
    "1": {
     "disp_max": [
