@@ -22,7 +22,9 @@ from opensees_studio.services.results_db import record_results
 pytest.importorskip("openseespy")
 
 EXAMPLE = (
-    Path(__file__).resolve().parents[2] / "examples" / "ex4_portal2d_inelastic_fiber_section.osmodel"
+    Path(__file__).resolve().parents[2]
+    / "examples"
+    / "ex4_portal2d_inelastic_fiber_section.osmodel"
 )
 
 
@@ -60,7 +62,7 @@ def test_the_curve_stops_at_collapse_and_bisects(tmp_path: Path) -> None:
     # The bisections land between the last level that stood and the first that fell.
     assert np.all((results.scale_factors[5:] > 4.0) & (results.scale_factors[5:] < 8.0))
     # Demand grows with intensity below collapse.
-    im, edp, collapsed = results.curve()
+    _im, edp, collapsed = results.curve()
     stood = edp[~collapsed]
     assert np.all(np.diff(stood) > 0.0)
     collapse = results.collapse_im()
@@ -89,7 +91,7 @@ def test_an_ida_without_storeys_is_refused(tmp_path: Path) -> None:
 def test_through_the_analysis_cli(tmp_path: Path) -> None:
     from opensees_studio.child_cli import analysis_cli_command
 
-    project, _transient, case = _portal(scale_factors=[0.5, 1.0], refinements=0, im_per_unit=0.4)
+    project, _transient, _case = _portal(scale_factors=[0.5, 1.0], refinements=0, im_per_unit=0.4)
     path = tmp_path / "portal.osmodel"
     save_project(project, path)
     out = tmp_path / "out"
