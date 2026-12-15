@@ -844,9 +844,9 @@ The six-storey 120 x 150 ft office of Vol. 4 with a strength-only steel SMF
 direction (Tables 2-8 and 2-9); seismic weights of Table 2-2 (6826 kips). Model
 `seaoc_v5_e2_smf_dampers`: centre-line frames fixed at the base, rigid
 diaphragms, dampers as trusses with a `Viscous` material (no stiffness). The
-program does not implement ASCE 7 Chapter 18 (B factors, the first and residual
-mode procedure); the comparison is of what its analyses give for the same
-frame and dampers. The response history analyses of Section 7 are not
+analyses are compared for the same frame and dampers; the hand calculation of
+Section 6 (first and residual mode, B factors) is repeated with Design → Damped
+Structure below. The response history analyses of Section 7 are not
 compared: the manual's three spectrum-matched record pairs are not published.
 
 | Quantity | Manual | Program | | Note |
@@ -861,8 +861,32 @@ compared: the manual's three spectrum-matched record pairs are not published.
 | Design roof displacement D1D (X, Y) | 15.0 in, 12.8 in (Table 2-19) | 12.9 in, 11.6 in | ≈ | design spectrum / B1E (1.81, 1.40); Eq. 18.4-12 takes the linear mode of Eq. 18.5-3 (Γ1 φroof = 1.48) and the P-Delta period; the computed modes give Γ1 φroof = 1.40 (X) and 1.39 (Y) and the first-order periods, which together are the 14 % and 9 % |
 | Largest design drift ratio (X, Y) | 1.98 %, 1.68 % (Table 2-21) | 1.91 %, 1.73 % | ✓ | from the peak floor displacements; the manual's largest is at the 2nd storey (residual mode), the program's at the 3rd |
 | Torsion δmax / δavg along Y | 1.06 (p. 64) | 1.10 | ≈ | the program's is static (the ELF with a 5 % torque); the manual's comes from its dynamic analysis with the mass shifted 5 %; both below 1.2 |
-| W1, Γ1, ξ of the residual mode, B, Cs1, V1, Vr, damper forces (Section 6) | | | — | ASCE 7 Chapter 18 is not implemented; the hand calculation of the manual uses the inputs above |
+| Damper forces of Section 6 (ASCE 7-16 18.7.4.5) | | | — | the design forces of the dampers are not computed yet |
 | NLRHA drift ratios and member DCRs (Tables 2-35 to 2-39) | | | — | records not published |
+
+### The equivalent lateral force procedure of Chapter 18 (Design → Damped Structure)
+
+Inputs as in Section 6 of the manual: the six seismic weights at 12 ft
+intervals with the linear shape of Table 2-13, SDS 1.0, SD1 0.6, SMS 1.5,
+SM1 0.9, R 8, Cd 5.5, Ω0 3, βI 5 %, T1 3.122 s (X) and 2.055 s (Y), βV1 25 %
+and 12 %, βVR 118 % and 59 %, μD 1.5, μM 2.5, and the 12.8 period 1.20 s
+(V = 425 kips). The manual follows ASCE 7-10 18.5, which is 7-16 18.7.2 with
+the same equations. Kips and inches, g = 386.1 in/s²
+(`tests/unit/test_asce7_dampers.py`).
+
+| Quantity (X / Y) | Manual | Program | | Note |
+|---|---|---|---|---|
+| W1, Γ1, WR | 5495 kips, 1.48, 1331 kips | 5495, 1.483, 1331 | ✓ | |
+| βHD, β1D | 0.10, 0.46 / 0.29 | 0.100, 0.455 / 0.289 | ✓ | |
+| B1D, B1M, B1E | 2.28, 2.79, 1.81 / 1.77, 2.13, 1.40 | 2.26, 2.77, 1.80 / 1.79, 2.15, 1.41 | ✓ | the manual rounds β to two decimals before Table 18.7-1 |
+| BR | 4.00 / 3.11 | 4.00 / 2.82 | ≈ | the manual adds βHD = 0.10 to the residual mode; 7-16 18.7.3.2 takes μ = 1 there, so no hysteretic term |
+| Cs1, CSR | 0.033, 0.12 / 0.065, 0.16 | 0.0336, 0.121 / 0.0647, 0.172 | ✓ | CSR in Y follows BR |
+| V1, VR, V | 183, 161, 244 / 359, 207, 414 kips | 185, 161, 245 / 356, 229, 423 | ✓ | |
+| Vmin, design V (X) | 320 kips, Vmin governs | 320, Vmin governs | ✓ | 0.75 V of 12.8 (Eq. 18.2-2) |
+| D1D, DY, μD = D1D/DY | 14.98, 9.73 in, 1.54 / 12.76, 8.23 in | 15.10, 9.80, 1.54 / 12.68, 8.18 | ✓ | the elastic floor with B1E governs D1D in X, as in the manual |
+| D1M | 23.11 / 19.86 in | 23.29 / 19.73 | ✓ | |
+| DRD | -0.88 / -0.74 in | -0.89 / -0.83 | ≈ | BR in Y |
+| Design drift ratios, X | 1.76 to 1.98 % (Table 2-21) | 1.78 to 1.99 % | ✓ | largest at the 2nd storey in both |
 
 ## Vol. 3, Design Example 3: reinforced concrete special moment frame
 

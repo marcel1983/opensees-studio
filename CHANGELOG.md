@@ -80,6 +80,12 @@ refused instead of silently downgraded).
   earthquake cases, as in SEAOC Vol. 4 Example 3 (Tables 3-13 and 3-14). The
   Steel Frame Check leaves the braces to it and the calculation memory prints
   the table, in Spanish too.
+- **Damped structure (ASCE 7-16 Chapter 18).** Design → Damped Structure works
+  the equivalent lateral force procedure of §18.7.2 for one direction of a
+  structure with dampers: fundamental and residual mode, effective damping and
+  the B coefficients of Table 18.7-1, the base shear with Vmin of §18.2.1.1, and
+  the deflections, drifts and velocities at the design earthquake and the MCER
+  (`DesignSettings.damped`). Checked against SEAOC Vol. 5 Example 2.
 - **Isolation system, dynamic procedures (ASCE 7-16 17.6.4).** For a response
   spectrum or response history analysis, Design → Isolation System gives the
   minimum DTM (with DM0 of Eq. 17.6-1), Vb and Vs, the drift limit with Cd = RI,
