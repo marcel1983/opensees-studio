@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **EBF capacity design.** The Steel Frame Check designs the braces, the
+  beams outside the links and the columns of eccentrically braced frames for
+  the adjusted link shear 1.25 Ry Vn (AISC 341-22 F3.3): each link's
+  α = 1.25 Ry Vn / VE multiplies the earthquake forces of the braces at its ends
+  and, times 0.88, of the beams outside it; a column's axial force takes
+  Σ 1.25 Ry Vn / Σ VE of the links above it. SEAOC Vol. 4 Example 5, inverted-V
+  frame: first-storey column 591 kips against the manual's 603.5 before the
+  0.88 of AISC 341-10 (531), brace and beam within the 5 % of the link shear.
+
 - **BRBF capacity design.** The Steel Frame Check designs the beams and
   columns of buckling-restrained braced frames for the adjusted brace strengths
   (AISC 341-22 F4.3): each brace of Design → BRB Braces at ω Ry Pysc in tension
@@ -71,6 +80,13 @@ refused instead of silently downgraded).
   earthquake cases, as in SEAOC Vol. 4 Example 3 (Tables 3-13 and 3-14). The
   Steel Frame Check leaves the braces to it and the calculation memory prints
   the table, in Spanish too.
+- **Isolation system (ASCE 7-16 Chapter 17).** Design → Isolation System works
+  the equivalent lateral force procedure of §17.5 for isolator types given by
+  Qd, K2, Dy and their λ factors (`DesignSettings.isolation`,
+  `core.design.asce7_isolation`): kM and βM at DM, DM by iteration, DTM, Vb,
+  Vst and Vs with the limits of §17.5.4.3 and the forces over the height, for
+  the upper and the lower bound, and the conditions of §17.4.1. Checked
+  against SEAOC Vol. 5 Design Example 1.
 - **Cast-in-place piles (ACI 318-19 18.13.5).** Design → Concrete Piles checks
   uncased drilled piles modelled as frame members (`DesignSettings.concrete.piles`,
   `services.concrete_piles`): flexure with axial force on the circular section's
