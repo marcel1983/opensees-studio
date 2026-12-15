@@ -131,3 +131,71 @@ def test_defaults_are_left_out_of_the_file():
     dumped = d.model_dump()
     assert "mu_d" not in dumped and "elf_period" not in dumped and "beta_i" not in dumped
     assert DampedStructure.model_validate(dumped) == d
+
+
+def _with_dampers(c_lower: float, c_upper: float, period: float) -> DampedStructure:
+    levels = [
+        lv.model_copy(
+            update={
+                "damper_count": 4,
+                "damper_c": c_lower if k < 3 else c_upper,
+                "damper_angle": 22.0,
+            }
+        )
+        for k, lv in enumerate(LEVELS)
+    ]
+    return _book(period, 0.0, 0.0).model_copy(
+        update={"levels": levels, "beta_v1": None, "beta_vr": None}
+    )
+
+
+def test_viscous_damping_of_the_dampers_matches_the_book():
+    # Tables 2-14 and 2-16: four dampers per storey at 22°, C 15 / 8 (X) and 12 / 4 (Y)
+    x = damped_elf(_with_dampers(15.0, 8.0, 3.122), G)
+    assert x.beta_v1 == pytest.approx(0.25, abs=0.005)  # book 25 %
+    assert x.beta_vr == pytest.approx(1.18, abs=0.015)  # book 118 %
+    y = damped_elf(_with_dampers(12.0, 4.0, 2.055), G)
+    assert y.beta_v1 == pytest.approx(0.12, abs=0.005)  # book 12 %
+    assert y.beta_vr == pytest.approx(0.59, abs=0.005)  # book 59 %
+
+
+def test_damper_responses_match_the_book_in_x():
+    r = damped_elf(_with_dampers(15.0, 8.0, 3.122), G)
+    second, third, roof = r.devices[0], r.devices[1], r.devices[-1]
+    # Table 2-26 axial displacement, 2-27 axial velocity, 2-28 force (design earthquake)
+    assert (second.drift_d, third.drift_d) == pytest.approx((2.65, 2.36), abs=0.02)
+    assert (second.velocity_d, third.velocity_d) == pytest.approx((7.5, 4.3), abs=0.06)
+    assert (second.force_d, third.force_d, roof.force_d) == pytest.approx((112, 65, 35), abs=1)
+    # Table 2-31: damper forces at the MCER, with T1D in Eq. 18.7-41 as 18.7.2.3.5 says
+    assert (second.force_m, third.force_m, roof.force_m) == pytest.approx((169, 100, 53), abs=1)
+
+
+def test_nonlinear_dampers_iterate_on_the_amplitude():
+    linear = damped_elf(_with_dampers(15.0, 8.0, 3.122), G)
+    d = _with_dampers(15.0, 8.0, 3.122)
+    d = d.model_copy(
+        update={"levels": [lv.model_copy(update={"damper_alpha": 0.5}) for lv in d.levels]}
+    )
+    r = damped_elf(d, G)
+    assert r.beta_v1 != pytest.approx(linear.beta_v1)
+    assert r.devices[0].force_d == pytest.approx(15.0 * r.devices[0].velocity_d ** 0.5)
+
+
+def test_force_coefficients_of_tables_18_7_2_and_18_7_3():
+    from opensees_studio.core.design.asce7_damper_devices import (
+        force_coefficients,
+        work_factor,
+    )
+
+    assert work_factor(1.0) == pytest.approx(3.141592653589793)
+    assert force_coefficients(0.3, 1.0, 1.0) == pytest.approx((0.86, 0.51))
+    assert force_coefficients(0.3, 0.5, 1.0) == pytest.approx((0.92, 0.64))
+    assert force_coefficients(0.3, 1.0, 1.2) == pytest.approx((1.0, 0.51))
+    assert force_coefficients(0.3, 1.0, 1.1)[0] == pytest.approx(0.93)
+    assert force_coefficients(0.35, 1.0, 1.0)[1] == pytest.approx(0.565)
+
+
+def test_without_damping_or_dampers_is_an_error():
+    d = _book(3.122, 0.25, 1.18).model_copy(update={"beta_v1": None})
+    with pytest.raises(ValueError, match="βV1"):
+        damped_elf(d, G)

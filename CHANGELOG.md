@@ -85,7 +85,11 @@ refused instead of silently downgraded).
   structure with dampers: fundamental and residual mode, effective damping and
   the B coefficients of Table 18.7-1, the base shear with Vmin of §18.2.1.1, and
   the deflections, drifts and velocities at the design earthquake and the MCER
-  (`DesignSettings.damped`). Checked against SEAOC Vol. 5 Example 2.
+  (`DesignSettings.damped`). The viscous damping of both modes can come from
+  the dampers of each storey (count, C, α, angle; Eq. 18.7-50), which also
+  gives each damper's axial drift, velocity and force and the force
+  coefficients of Tables 18.7-2 and 18.7-3. Checked against SEAOC Vol. 5
+  Example 2.
 - **Isolation system, dynamic procedures (ASCE 7-16 17.6.4).** For a response
   spectrum or response history analysis, Design → Isolation System gives the
   minimum DTM (with DM0 of Eq. 17.6-1), Vb and Vs, the drift limit with Cd = RI,

@@ -15,7 +15,11 @@ saved with the project's design settings; run the dialog once per direction.
 
 **Levels above the base**, bottom up: the seismic weight wi, the height above
 the base and, optionally, φ1 of the fundamental mode normalised to 1 at the
-roof. Leave φ1 blank for the shape hi/hn of Eq. 18.7-20 (linear).
+roof. Leave φ1 blank for the shape hi/hn of Eq. 18.7-20 (linear). The
+last four columns are the dampers of the storey below the level, in this
+direction: how many, C of one damper (F = C v^α, force, time and length in the
+project's units), the velocity exponent α and the angle of the damper from
+horizontal.
 
 **Ground motion.** SDS, SD1 (design earthquake), SMS, SM1 (MCER), S1 and TL.
 
@@ -25,7 +29,12 @@ modal case).
 
 **Damping.** βI is the inherent damping (3 % unless analysis supports more),
 βV1 the viscous damping of the fundamental mode and βVR that of the residual
-mode (0 takes βV1). μD is the effective ductility demand the design accepts
+mode. Leave them at 0 to compute them from the dampers of the table
+(Eqs. 18.7-50 and 18.7-51): the work of each damper in one cycle of the mode,
+λ C ω^α u0^(1+α) with λ = π for a linear damper and u0 its axial deformation,
+over 4π times the strain energy of the mode. A nonlinear damper depends on the
+amplitude, so the dialog iterates on the roof displacements D1D and DRD. With
+no dampers βVR = 0 takes βV1. μD is the effective ductility demand the design accepts
 (1.0 for an elastic system); it is checked against μmax of §18.7.3.4 and
 against Eq. 18.7-52, D1D/DY. μM at the MCER is found from Eq. 18.7-53 unless
 given.
@@ -50,7 +59,15 @@ The table of levels gives the lateral forces of each mode (scaled up when
 Vmin governs), the storey shear, and per level the deflection, storey drift,
 drift ratio and velocity (Eqs. 18.7-39 to 18.7-42) at the design earthquake
 and at the MCER. A note flags a drift over (R/Cd) times the allowable drift
-ratio (§18.7.4.1).
+ratio (§18.7.4.1). The velocities at the MCER keep T1D in Eq. 18.7-41: §18.7.2.3.5
+replaces only the roof displacements.
 
-The response spectrum procedure of §18.7.1 and the design forces of the
-dampers (§18.7.4.5) are not covered here.
+**Dampers.** CmFD and CmFV of Tables 18.7-2 and 18.7-3 for the fundamental
+mode (damping β1 − βH, the dampers' α) and the residual mode (βR, α = 1), at
+μD and μM, which combine the forces of the seismic force-resisting system and
+of the dampers at the stage of maximum acceleration (Eq. 18.7-59). Then, for
+one damper of each storey, its axial drift and velocity (the storey's times
+cos θ) and its force C v^α at the design earthquake and at the MCER.
+
+The response spectrum procedure of §18.7.1 and the member forces of the three
+stages of §18.7.4.5 (which need the structure's analysis) are not covered here.

@@ -4218,8 +4218,6 @@
  "R of the seismic force-resisting system": "R del sistema sismorresistente",
  "T1, fundamental period": "T1, período fundamental",
  "βI, inherent damping": "βI, amortiguamiento inherente",
- "βV1, viscous damping of the fundamental mode": "βV1, amortiguamiento viscoso del modo fundamental",
- "βVR, of the residual mode (0: βV1)": "βVR, del modo residual (0: βV1)",
  "μD, effective ductility demand": "μD, demanda de ductilidad efectiva",
  "μM at the MCER (0: Eq. 18.7-53)": "μM en el MCER (0: ec. 18.7-53)",
  "Period for V of 12.8, at most Cu Ta (0: T1)": "Período para V de 12.8, a lo sumo Cu Ta (0: T1)",
@@ -4235,5 +4233,16 @@
  "Levels, bottom up": "Niveles, de abajo hacia arriba",
  "V of Section 12.8 taken with T1; 12.8.2 caps the period at Cu Ta.": "V de la sección 12.8 tomado con T1; 12.8.2 limita el período a Cu Ta.",
  "A storey drift exceeds (R / Cd) times the allowable drift (18.7.4.1).": "Una deriva de entrepiso supera (R / Cd) veces la deriva admisible (18.7.4.1).",
- "Vmin of 18.2.1.1 governs: the forces are scaled up to it.": "Gobierna Vmin de 18.2.1.1: las fuerzas se escalan hasta él."
+ "Vmin of 18.2.1.1 governs: the forces are scaled up to it.": "Gobierna Vmin de 18.2.1.1: las fuerzas se escalan hasta él.",
+ "βV1 of the fundamental mode (0: from the dampers)": "βV1 del modo fundamental (0: de los amortiguadores)",
+ "βVR of the residual mode (0: from the dampers, else βV1)": "βVR del modo residual (0: de los amortiguadores, si no βV1)",
+ "Force coefficients (Tables 18.7-2 and 18.7-3)": "Coeficientes de fuerza (tablas 18.7-2 y 18.7-3)",
+ "Storey below": "Entrepiso inferior",
+ "Dampers": "Amortiguadores",
+ "Axial drift": "Deformación axial",
+ "Axial velocity": "Velocidad axial",
+ "One damper of each storey": "Un amortiguador de cada entrepiso",
+ "Angle [°]": "Ángulo [°]",
+ "Give βV1 or the dampers of the storeys.": "Indicá βV1 o los amortiguadores de los entrepisos.",
+ "Dampers of different α: C1FD and C1FV use the smallest.": "Amortiguadores de distinto α: C1FD y C1FV usan el menor."
 }

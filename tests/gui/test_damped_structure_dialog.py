@@ -74,3 +74,24 @@ def test_a_level_is_added_and_removed(qtbot) -> None:
     dialog.remove_level.click()
     dialog.remove_level.click()
     assert dialog.settings().damped is None
+
+
+def test_damping_comes_from_the_dampers_of_the_table(qtbot) -> None:
+    design = DESIGN.model_copy(update={"beta_v1": None, "beta_vr": None})
+    dialog = DampedStructureDialog(_project(design.model_copy(update={"beta_v1": 0.1})))
+    qtbot.addWidget(dialog)
+    dialog.beta_v1.setValue(0.0)
+    table = dialog.level_table
+    for row in range(table.rowCount()):
+        table.item(row, 4).setText("4")
+        table.item(row, 5).setText("15" if row < 3 else "8")
+        table.item(row, 7).setText("22")
+    dialog.check()
+    report = dialog.report()
+    assert report is not None
+    assert report.beta_v1 == pytest.approx(0.25, abs=0.01)
+    assert len(report.devices) == 6
+    assert "CmFV" in dialog.detail.toHtml()
+    damped = dialog.settings().damped
+    assert damped is not None and damped.beta_v1 is None
+    assert damped.levels[0].damper_count == 4

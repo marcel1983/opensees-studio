@@ -9,7 +9,7 @@ project's units.
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, PositiveFloat
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeFloat, NonNegativeInt, PositiveFloat
 
 from opensees_studio.core._base import omit_when_default
 
@@ -18,12 +18,25 @@ class DampedLevel(BaseModel):
     """A level above the base: its seismic weight and its height above the base."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+    serialize_without_defaults = omit_when_default(
+        "shape", "damper_count", "damper_c", "damper_alpha", "damper_angle"
+    )
 
     name: str = Field(..., min_length=1)
     weight: PositiveFloat
     height: PositiveFloat
     shape: float | None = Field(
         default=None, description="φi1 of the fundamental mode (None: hi / hn, Eq. 18.7-20)."
+    )
+    damper_count: NonNegativeInt = Field(
+        default=0, description="Dampers in the storey below this level, in this direction."
+    )
+    damper_c: NonNegativeFloat = Field(
+        default=0.0, description="C of one damper, F = C v^α (force, time / length)."
+    )
+    damper_alpha: float = Field(default=1.0, gt=0.0, le=2.0, description="Velocity exponent α.")
+    damper_angle: float = Field(
+        default=0.0, ge=0.0, lt=90.0, description="Angle of the dampers from horizontal (degrees)."
     )
 
 
@@ -57,11 +70,13 @@ class DampedStructure(BaseModel):
     importance: PositiveFloat = 1.0
     period: PositiveFloat = Field(..., description="T1, fundamental period (s).")
     beta_i: float = Field(default=0.03, ge=0.0, lt=1.0, description="Inherent damping βI.")
-    beta_v1: NonNegativeFloat = Field(
-        ..., description="Viscous damping of the fundamental mode βV1."
+    beta_v1: NonNegativeFloat | None = Field(
+        default=None,
+        description="Viscous damping of the fundamental mode βV1 (None: from the dampers).",
     )
     beta_vr: NonNegativeFloat | None = Field(
-        default=None, description="Viscous damping of the residual mode βVR (None: βV1)."
+        default=None,
+        description="Viscous damping of the residual mode βVR (None: from the dampers, else βV1).",
     )
     mu_d: float = Field(
         default=1.0, ge=1.0, description="Effective ductility demand μD of the design (18.7.3.3)."

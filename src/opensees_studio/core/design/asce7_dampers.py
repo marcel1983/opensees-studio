@@ -18,6 +18,13 @@ import itertools
 import math
 from dataclasses import dataclass, field
 
+from opensees_studio.core.design.asce7_damper_devices import (
+    DeviceResponse,
+    device_responses,
+    force_coefficients,
+    has_dampers,
+    viscous_damping,
+)
 from opensees_studio.core.design.asce7_isolation import fixed_base_cs
 from opensees_studio.core.design.damper_model import DampedStructure
 from opensees_studio.core.number_format import format_number
@@ -142,6 +149,11 @@ class DampedReport:
     dy: float
     levels: list[LevelResponse] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    beta_v1: float = 0.0
+    beta_vr: float = 0.0
+    devices: list[DeviceResponse] = field(default_factory=list)
+    #: C_mFD, C_mFV of Tables 18.7-2 and 18.7-3 for "1D", "RD", "1M" and "RM".
+    coefficients: dict[str, tuple[float, float]] = field(default_factory=dict)
 
     @property
     def max_drift_ratio(self) -> float:
@@ -173,14 +185,62 @@ def _roof_r(gamma: float, s_short: float, s_one: float, tr: float, br: float, g:
 
 
 def damped_elf(design: DampedStructure, g: float) -> DampedReport:
-    """Section 18.7.2 for one direction."""
+    """Section 18.7.2 for one direction.
+
+    βV1 and βVR not given come from the dampers of the levels (Eq. 18.7-50) at the
+    fundamental and residual roof displacements, iterated when a damper is nonlinear.
+    """
+    levels = design.levels
+    dampers = has_dampers(levels)
+    if design.beta_v1 is None and not dampers:
+        raise ValueError("Give βV1 or the dampers of the storeys.")
     m = modes(design)
+    linear = all(lv.damper_alpha == 1.0 for lv in levels if lv.damper_count > 0)
+    amp1, ampr = 1.0, 1.0
+    previous = (-1.0, -1.0)
+    for _ in range(100):
+        bv1 = (
+            design.beta_v1
+            if design.beta_v1 is not None
+            else viscous_damping(levels, m.phi1, design.period, amp1, g)
+        )
+        if design.beta_vr is not None:
+            bvr = design.beta_vr
+        else:
+            bvr = viscous_damping(levels, m.phir, m.tr, ampr, g) if dampers else bv1
+        report = _elf(design, g, m, bv1, bvr)
+        if linear or abs(bv1 - previous[0]) + abs(bvr - previous[1]) < 1e-9:
+            break
+        previous = (bv1, bvr)
+        amp1, ampr = report.d1d, report.drd
+    report.beta_v1, report.beta_vr = bv1, bvr
+    alphas = {lv.damper_alpha for lv in levels if lv.damper_count > 0 and lv.damper_c > 0.0}
+    alpha = min(alphas) if alphas else 1.0
+    if len(alphas) > 1:
+        report.notes.append("Dampers of different α: C1FD and C1FV use the smallest.")
+    report.coefficients = {
+        "1D": force_coefficients(report.beta_1d - report.beta_hd, alpha, report.mu_d),
+        "RD": force_coefficients(report.beta_r, 1.0, report.mu_d),
+        "1M": force_coefficients(report.beta_1m - report.beta_hm, alpha, report.mu_m),
+        "RM": force_coefficients(report.beta_r, 1.0, report.mu_m),
+    }
+    lr = report.levels
+    report.devices = device_responses(
+        levels,
+        [lv.drift for lv in lr],
+        [lv.velocity for lv in lr],
+        [lv.drift_m for lv in lr],
+        [lv.velocity_m for lv in lr],
+    )
+    return report
+
+
+def _elf(design: DampedStructure, g: float, m: Modes, bv1: float, bvr: float) -> DampedReport:
+    """Section 18.7.2 with the viscous damping of both modes known."""
     ts = design.sd1 / design.sds
     t0 = 0.2 * ts
     t1 = design.period
     bi = design.beta_i
-    bv1 = design.beta_v1
-    bvr = design.beta_vr if design.beta_vr is not None else bv1
     ratio = design.r / (design.cd * design.omega0)
     qh = min(max(0.67 * ts / t1, 0.5), 1.0)  # Eq. 18.7-49
     beta_e = bi + bv1
@@ -271,7 +331,8 @@ def damped_elf(design: DampedStructure, g: float) -> DampedReport:
         drift = math.hypot(dr[0], dr[1])  # Eq. 18.7-39
         drift_m = math.hypot(dr[2], dr[3])
         vel = math.hypot(2 * math.pi * dr[0] / t1d, 2 * math.pi * dr[1] / m.tr)  # 18.7-40..42
-        vel_m = math.hypot(2 * math.pi * dr[2] / t1m, 2 * math.pi * dr[3] / m.tr)
+        # 18.7.2.3.5 replaces only the roof displacements: Eq. 18.7-41 keeps T1D
+        vel_m = math.hypot(2 * math.pi * dr[2] / t1d, 2 * math.pi * dr[3] / m.tr)
         out.append(
             LevelResponse(
                 levels[i].name,

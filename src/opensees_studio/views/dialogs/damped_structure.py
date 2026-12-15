@@ -36,7 +36,16 @@ from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
 
-_LEVEL_HEADERS = ("Level", "Weight", "Height", "φ1 (blank: h/hn)")
+_LEVEL_HEADERS = (
+    "Level",
+    "Weight",
+    "Height",
+    "φ1 (blank: h/hn)",
+    "Dampers",
+    "C",
+    "α",
+    "Angle [°]",
+)
 
 
 def _optional(field: FloatField) -> float | None:
@@ -138,8 +147,8 @@ class DampedStructureDialog(FittedDialog):
         form.addRow("Ie", self.importance)
         form.addRow(tr("T1, fundamental period"), self.period)
         form.addRow(tr("βI, inherent damping"), self.beta_i)
-        form.addRow(tr("βV1, viscous damping of the fundamental mode"), self.beta_v1)
-        form.addRow(tr("βVR, of the residual mode (0: βV1)"), self.beta_vr)
+        form.addRow(tr("βV1 of the fundamental mode (0: from the dampers)"), self.beta_v1)
+        form.addRow(tr("βVR of the residual mode (0: from the dampers, else βV1)"), self.beta_vr)
         form.addRow(tr("μD, effective ductility demand"), self.mu_d)
         form.addRow(tr("μM at the MCER (0: Eq. 18.7-53)"), self.mu_m)
         form.addRow(tr("Period for V of 12.8, at most Cu Ta (0: T1)"), self.elf_period)
@@ -160,7 +169,9 @@ class DampedStructureDialog(FittedDialog):
         row = QHBoxLayout()
         self.add_level = QPushButton(tr("Add Level"))
         self.add_level.clicked.connect(
-            lambda: self._add_row((f"L{self.level_table.rowCount() + 2}", "", "", ""))
+            lambda: self._add_row(
+                (f"L{self.level_table.rowCount() + 2}", "", "", "", "0", "0", "1.0", "0")
+            )
         )
         self.remove_level = QPushButton(tr("Remove Level"))
         self.remove_level.clicked.connect(self._remove_row)
@@ -207,7 +218,7 @@ class DampedStructureDialog(FittedDialog):
         self.importance.setValue(design.importance)
         self.period.setValue(design.period)
         self.beta_i.setValue(design.beta_i)
-        self.beta_v1.setValue(design.beta_v1)
+        self.beta_v1.setValue(design.beta_v1 or 0.0)
         self.beta_vr.setValue(design.beta_vr or 0.0)
         self.mu_d.setValue(design.mu_d)
         self.mu_m.setValue(design.mu_m or 0.0)
@@ -217,19 +228,39 @@ class DampedStructureDialog(FittedDialog):
         self.level_table.setRowCount(0)
         for lv in design.levels:
             shape = "" if lv.shape is None else repr(lv.shape)
-            self._add_row((lv.name, repr(lv.weight), repr(lv.height), shape))
+            self._add_row(
+                (
+                    lv.name,
+                    repr(lv.weight),
+                    repr(lv.height),
+                    shape,
+                    str(lv.damper_count),
+                    repr(lv.damper_c),
+                    repr(lv.damper_alpha),
+                    repr(lv.damper_angle),
+                )
+            )
 
     def levels(self) -> list[DampedLevel]:
         t = self.level_table
         out = []
         for r in range(t.rowCount()):
             shape = _cell(t, r, 3)
+
+            def number(col: int, default: float, row: int = r) -> float:
+                text = _cell(t, row, col)
+                return _number(text) if text else default
+
             out.append(
                 DampedLevel(
                     name=_cell(t, r, 0) or f"L{r + 2}",
                     weight=_number(_cell(t, r, 1)),
                     height=_number(_cell(t, r, 2)),
                     shape=_number(shape) if shape else None,
+                    damper_count=int(number(4, 0.0)),
+                    damper_c=number(5, 0.0),
+                    damper_alpha=number(6, 1.0),
+                    damper_angle=number(7, 0.0),
                 )
             )
         return out
@@ -250,7 +281,7 @@ class DampedStructureDialog(FittedDialog):
             importance=self.importance.value(),
             period=self.period.value(),
             beta_i=self.beta_i.value(),
-            beta_v1=self.beta_v1.value(),
+            beta_v1=_optional(self.beta_v1),
             beta_vr=_optional(self.beta_vr),
             mu_d=max(self.mu_d.value(), 1.0),
             mu_m=_optional(self.mu_m),
@@ -329,6 +360,8 @@ class DampedStructureDialog(FittedDialog):
             ("ΓR", m.gammar, "18.7-30"),
             ("TR [s]", m.tr, "18.7-31"),
             ("TS [s]", r.ts, ""),
+            ("βV1", r.beta_v1, "18.7-50"),
+            ("βVR", r.beta_vr, "18.7-50"),
             ("qH", r.qh, "18.7-49"),
             ("μD", r.mu_d, "18.7.3.3"),
             ("μmax", r.mu_max, "18.7.3.4"),
@@ -399,5 +432,48 @@ class DampedStructureDialog(FittedDialog):
                 + "</tr>"
             )
         out.append("</table>")
+        out.append(self._devices_html(r))
         out.extend(f"<p>{tr(n)}</p>" for n in r.notes)
+        return "".join(out)
+
+    def _devices_html(self, r: DampedReport) -> str:
+        f, length = self._force, self._length
+        out = [
+            f"<p><b>{tr('Force coefficients (Tables 18.7-2 and 18.7-3)')}</b></p>"
+            "<table border='1' cellspacing='0' cellpadding='3'>"
+            "<tr><th></th><th>CmFD</th><th>CmFV</th></tr>"
+        ]
+        for key, (cfd, cfv) in r.coefficients.items():
+            label = {"1D": "1, D", "RD": "R, D", "1M": "1, MCER", "RM": "R, MCER"}[key]
+            out.append(
+                f"<tr><td>m = {label}</td><td>{format_number(cfd)}</td>"
+                f"<td>{format_number(cfv)}</td></tr>"
+            )
+        out.append("</table>")
+        if not r.devices:
+            return "".join(out)
+        heads = (
+            tr("Storey below"),
+            tr("Dampers"),
+            f"{tr('Axial drift')} D [{length}]",
+            f"{tr('Axial velocity')} D [{length}/s]",
+            f"{tr('Force')} D [{f}]",
+            f"{tr('Axial drift')} MCER [{length}]",
+            f"{tr('Axial velocity')} MCER [{length}/s]",
+            f"{tr('Force')} MCER [{f}]",
+        )
+        out.append(
+            f"<p><b>{tr('One damper of each storey')}</b></p>"
+            "<table border='1' cellspacing='0' cellpadding='3'><tr>"
+            + "".join(f"<th>{h}</th>" for h in heads)
+            + "</tr>"
+        )
+        for d in r.devices:
+            values = (d.drift_d, d.velocity_d, d.force_d, d.drift_m, d.velocity_m, d.force_m)
+            out.append(
+                f"<tr><td>{d.name}</td><td>{d.count}</td>"
+                + "".join(f"<td>{format_number(v)}</td>" for v in values)
+                + "</tr>"
+            )
+        out.append("</table>")
         return "".join(out)
