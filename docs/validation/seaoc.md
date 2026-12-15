@@ -135,6 +135,7 @@ level and the columns of Table 3-11; joints fixed, bases pinned (p. 91).
 | Adjusted strengths ωRyPysc, βωRyPysc, 1st storey | 354.2, 368.4 kips (pp. 86, 88) | 354.2, 368.4 | ✓ | Design → BRB Braces, Ry Fysc = 46 ksi |
 | φPysc, 1st storey | 0.9 × 38 × 5 = 171 kips (p. 84) | 171 | ✓ | |
 | 2Δbm at 2 × design drift or 2 %, line 4, 1st to 6th | 2.17, 1.93, 1.83, 1.75, 1.69, 1.39 in (Table 3-14) | 2.25, 2.06, 1.93, 1.83, 1.76, 1.39 | ✓ | within 7 %: brace forces and drifts of the model |
+| Column axial force by capacity (Emh), line 4, 1st to 6th | 785, 560, 357, 200, 88, −2 kips (Table 3-10: ΣβωRyPysc sin θ less the unbalanced-load reactions) | 785.5, 559.8, 357.1, 200.0, 88.1, −1.8 | ✓ | Steel Frame Check, F4.3 statics (`BRBF capacity`); the frames along Y do not yield in EQ X |
 | Largest core strain | 1.3 % (Table 3-13) | 1.39 % | ≈ | the manual's own 1st storey value is 1.1 % × 1.23 = 1.35 %, printed as 1.3 %; the program flags it against the 1.3 % of the tests (strict xfail) |
 
 **Periods.** The displacements agree within about 10 % and the model is, if
@@ -146,8 +147,9 @@ same quotient on the model's displacements gives its own 0.87 s. The manual
 says its periods are those of the "final design"; they cannot be reproduced
 from the data it gives.
 
-Not compared yet: the beam and column checks (pp. 85-91), which use capacity
-forces from the BRB adjusted strengths; the brace connections.
+Not compared yet: the beam checks (pp. 85-88: the moment of the unbalanced
+load is not added) and the column ratios (the model has no gravity cases);
+the brace connections.
 
 ## Vol. 4, Design Example 4: special plate shear wall (SPSW)
 
@@ -370,6 +372,29 @@ there and is left out here.
 | Confinement of each diagonal group (Part 9.3) | 0.216 and 0.348 in² (p. 64) | 0.216 and 0.348 in² | ✓ | 18.10.7.4(c), unit test |
 | Wall piers: P-M, Mpr, plastic mechanism, shear | Parts 5 to 8 | — | — | the piers are flanged sections (a column at one end); the wall check takes rectangular sections only |
 | Development of the diagonals (1.25 ld) | Part 9.1 | — | — | not computed |
+
+## Vol. 3, Design Example 5: cast-in-place piles
+
+A 16 in drilled pile, 48 ft long, six #6 bars and a #3 spiral at 4 in, f'c = 5
+ksi, fy = 60 ksi, Site Class D, SDC D (pp. 105-112). The manual's lateral
+analysis is LPILE on soil properties it does not publish, so there is no
+`.osmodel` of the example: the section quantities are compared in
+`tests/unit/test_aci318_piles.py`, and `tests/integration/test_concrete_piles.py`
+runs the same pile on assumed 50 pci springs with the head fixed against
+rotation and the Table 5-6 load of 240 kips and 18.2 kips, to check the chain
+from the forces along the pile to Table 18.13.5.7.1 (Design → Concrete Piles).
+
+| Quantity | Manual | Program | Agrees | Note |
+|---|---|---|---|---|
+| Bar circle radius | 4.25 in (Figure 5-6) | 4.25 in | ✓ | 3 in clear to the spiral |
+| φPn,max | 521 kips (p. 109) | 521 kips | ✓ | the 3.6 in clear pitch exceeds 75 mm (25.7.3.1), so tied factors |
+| P-M design points of Table 5-6 | inside the diagram (Figure 5-4) | inside | ✓ | fibre interaction diagram |
+| φVn, Nu = 0 | 53.4 kips (p. 111) | 53.9 kips | ✓ | d = 0.8D; 1 % |
+| 0.4 Mcr (flexural length) | 85 kip-in (p. 111) | 85.3 kip-in | ✓ | 0.62λ√f'c Sm |
+| Transverse ρs and spacing | 0.011 ≥ 0.005, s ≤ 4 in (Table 5-8) | the same | ✓ | SDC D: half of 0.12 f'c/fyt |
+| Minimum reinforced length | 24 ft = L/2 (p. 108) | 288 in | ✓ | L/2 governs over 3D, 3.5 m and the flexural length |
+| Moments and shears along the pile | LPILE (Table 5-6) | — | — | soil not published; springs assumed in the integration test |
+| Development length of the bars | Part 7 | — | — | not computed |
 
 ## Vol. 1 in short
 

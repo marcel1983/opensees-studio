@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **BRBF capacity design.** The Steel Frame Check designs the beams and
+  columns of buckling-restrained braced frames for the adjusted brace strengths
+  (AISC 341-22 F4.3): each brace of Design → BRB Braces at ω Ry Pysc in tension
+  or β ω Ry Pysc in compression, the column and beam axial forces by the same
+  statics as the SCBF capacity design, moments and shears from the analysis.
+  Only the frames along the earthquake yield. SEAOC Vol. 4 Example 3, line 4:
+  the column forces of Table 3-10 within 0.5 kips. The capacity-design table of
+  the report is now "Capacity design of braced frames".
 - **Import ETABS text (.e2k).** File → Import → ETABS Text reads a building
   drawn on storeys: points and lines placed on each storey become joints and
   frames, with the storeys, grid lines, rigid diaphragms, materials, frame
@@ -53,6 +61,7 @@ refused instead of silently downgraded).
   Design → Concrete Walls defines each wall from the selected frame members,
   edits its section and bars, and shows every wall, its members and each
   check with its clause.
+
 - **Buckling-restrained braces.** Design → BRB Braces (AISC 341-22 F4): each
   brace is an element of the model (usually a truss of area Keff Asc) with the
   manufacturer's data, Asc, Fysc, the expected Ry Fysc, the yielding length,
@@ -62,6 +71,14 @@ refused instead of silently downgraded).
   earthquake cases, as in SEAOC Vol. 4 Example 3 (Tables 3-13 and 3-14). The
   Steel Frame Check leaves the braces to it and the calculation memory prints
   the table, in Spanish too.
+- **Cast-in-place piles (ACI 318-19 18.13.5).** Design → Concrete Piles checks
+  uncased drilled piles modelled as frame members (`DesignSettings.concrete.piles`,
+  `services.concrete_piles`): flexure with axial force on the circular section's
+  fibres and shear at every station, the minimum longitudinal ratio and bars,
+  the minimum reinforced length of Table 18.13.5.7.1 (including the length to
+  where 0.4 Mcr exceeds Mu), the transverse bar size, spacing and ρs in the
+  confinement zone and below it. A spiral that does not meet 25.7.3 takes the
+  tied φ factors. Checked against SEAOC Vol. 3 Design Example 5.
 - **Coupling beams (ACI 318-19 18.10.7).** The coupling beams of special walls
   (`DesignSettings.concrete.coupling_beams`, `services.coupling_beams`) are
   checked with the wall check: when diagonal bars are required (18.10.7.2),
