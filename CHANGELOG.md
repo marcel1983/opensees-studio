@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **BRBF capacity design.** The Steel Frame Check designs the beams and
+  columns of buckling-restrained braced frames for the adjusted brace strengths
+  (AISC 341-22 F4.3): each brace of Design → BRB Braces at ω Ry Pysc in tension
+  or β ω Ry Pysc in compression, the column and beam axial forces by the same
+  statics as the SCBF capacity design, moments and shears from the analysis.
+  Only the frames along the earthquake yield. SEAOC Vol. 4 Example 3, line 4:
+  the column forces of Table 3-10 within 0.5 kips. The capacity-design table of
+  the report is now "Capacity design of braced frames".
+
 - **Energy balance of a time history.** A transient case can record the input,
   kinetic, deformation (strain plus hysteretic) and damping energy at every
   step (Record the energy balance). Display → Time History → Energy balance
@@ -47,6 +56,7 @@ refused instead of silently downgraded).
   Design → Concrete Walls defines each wall from the selected frame members,
   edits its section and bars, and shows every wall, its members and each
   check with its clause.
+
 - **Buckling-restrained braces.** Design → BRB Braces (AISC 341-22 F4): each
   brace is an element of the model (usually a truss of area Keff Asc) with the
   manufacturer's data, Asc, Fysc, the expected Ry Fysc, the yielding length,
@@ -146,6 +156,16 @@ refused instead of silently downgraded).
   25 % and 12 %) agree; the program's modal analysis has no P-Delta, so its
   periods are 4 to 8 % shorter. Chapters 17 and 18 of ASCE 7 are not part of
   the program, and the manual's response history records are not published.
+
+- **SEAOC Vol. 3 validation examples.** `seaoc_v3_e3_rc_smf` rebuilds the
+  seven-storey reinforced concrete special moment frame of the 2012 IBC SEAOC
+  Structural/Seismic Design Manual Vol. 3, Design Example 3, and
+  `seaoc_v3_e6_diaphragm` the third-floor slab with its large opening of Design
+  Example 6. [docs/validation/seaoc.md](docs/validation/seaoc.md) compares the
+  manual's numbers with the program's: the base shear and storey forces, the
+  frame's displacements (within 2 %) and its beam and column moments and shears
+  agree; the differences (axial loads of the end columns, chord forces beside
+  the opening) are explained there and pinned in the tests.
 
 ### Fixed
 
