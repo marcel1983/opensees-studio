@@ -489,6 +489,7 @@ class TransientCaseForm(CaseFormBase):
         self._mode1_damping = _spin(0.0, minimum=0.0, maximum=1.0, step=0.01)
         self._modal_damping = _spin(0.0, minimum=0.0, maximum=0.99, step=0.01)
         self._modal_damping_modes = _int_spin(10)
+        self._energy_balance = QCheckBox("Record the energy balance")
 
         self._layout.addRow(QLabel("<b>Patterns to apply (multi-select):</b>"))
         self._layout.addRow(self._patterns_picker)
@@ -549,6 +550,13 @@ class TransientCaseForm(CaseFormBase):
                 "gets the ratio ζ, on top of any Rayleigh damping. 0 = none.</i>"
             )
         )
+        self._layout.addRow(self._energy_balance)
+        self._layout.addRow(
+            _note(
+                "<i>Energy balance: input, kinetic, deformation and damping energy at "
+                "every step (Time History → Energy balance). Slower on large models.</i>"
+            )
+        )
 
     def _relabel(self, integrator: str) -> None:
         """Name the two parameter rows after what ``integrator`` reads (hide unused ones)."""
@@ -595,6 +603,7 @@ class TransientCaseForm(CaseFormBase):
         self._mode1_damping.setValue(c.rayleigh_mode1_damping or 0.0)
         self._modal_damping.setValue(c.modal_damping or 0.0)
         self._modal_damping_modes.setValue(c.modal_damping_modes)
+        self._energy_balance.setChecked(c.energy_balance)
 
     def _read_specific(self, cid: int) -> TransientCase:
         mode1_damping = self._mode1_damping.value()
@@ -622,6 +631,7 @@ class TransientCaseForm(CaseFormBase):
             rayleigh_mode1_damping=mode1_damping if mode1_damping > 0.0 else None,
             modal_damping=self._modal_damping.value() or None,
             modal_damping_modes=self._modal_damping_modes.value(),
+            energy_balance=self._energy_balance.isChecked(),
         )
 
 

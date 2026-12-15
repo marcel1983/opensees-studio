@@ -93,6 +93,19 @@ SPANISH: dict[str, str] = {
     "Member axial forces": "Fuerzas axiales de las barras",
     "N reference": "N de referencia",
     "N critical, mode 1": "N crítica, modo 1",
+    "Energy balance": "Balance de energía",
+    "Energy": "Energía",
+    "End of run": "Al final",
+    "Largest": "Máxima",
+    "Input energy": "Energía de entrada",
+    "Kinetic energy": "Energía cinética",
+    "Deformation energy (strain + hysteretic)": "Energía de deformación (elástica + histerética)",
+    "Damping energy": "Energía de amortiguamiento",
+    "Balance error": "Error del balance",
+    "Balance error / largest input [%]": "Error del balance / entrada máxima [%]",
+    "Modal damping: the damping energy is what closes the balance.": (
+        "Amortiguamiento modal: la energía de amortiguamiento es la que cierra el balance."
+    ),
     "Modal contributions": "Contribuciones modales",
     "Storey mode shapes": "Formas modales por piso",
     "Storey response (final step)": "Respuesta por piso (último paso)",
@@ -260,6 +273,10 @@ SPANISH: dict[str, str] = {
 """English phrase → Spanish, matched on a whole text run (or a heading without its unit)."""
 
 _PATTERNS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
+    (
+        re.compile(r"^Elements without global forces, left out: (\d+)\.$"),
+        r"Elementos sin fuerzas globales, no considerados: \1.",
+    ),
     (re.compile(r"^Results — (.+)$"), r"Resultados — \1"),
     (re.compile(r"^(.+); results in (.+)$"), r"\1; resultados en \2"),
     (re.compile(r"^Elements: (.+)$"), r"Elementos: \1"),

@@ -15,8 +15,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
+
+if TYPE_CHECKING:
+    from opensees_studio.services.energy import EnergyBalance
 
 
 @dataclass
@@ -215,6 +219,17 @@ class TransientResults:
 
         with h5py.File(self.h5_path, "r") as f:
             return f[f"elements/{element_id}/forces"][:]
+
+    def energy(self) -> EnergyBalance | None:
+        """The energy balance of the run, or None when the case did not record it."""
+        import h5py
+
+        from opensees_studio.services.energy import read_energy
+
+        if not self.h5_path.exists():
+            return None
+        with h5py.File(self.h5_path, "r") as f:
+            return read_energy(f)
 
 
 @dataclass

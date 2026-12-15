@@ -125,6 +125,7 @@ from opensees_studio.services.element_emitters import (
     SKIP_BEARING_ORIENT_ENV as SKIP_BEARING_ORIENT_ENV,
 )
 from opensees_studio.services.element_emitters import ElementContext, emit_element
+from opensees_studio.services.energy import start_energy
 from opensees_studio.services.frame_members import FramePlan, plan_frame_members
 from opensees_studio.services.material_emitters import emit_material
 from opensees_studio.services.opensees_io import (
@@ -2573,6 +2574,7 @@ class OpenSeesRunner:
                 0.0,
                 beta_k_override,
             )
+        energy = start_energy(ops, case)
 
         # Step-by-step with a ModifiedNewton -initial fallback on any
         # step the configured Newton-type algorithm fails to converge.
@@ -2602,6 +2604,8 @@ class OpenSeesRunner:
             # Reported as TransientResults.n_steps; recorders write one row
             # per committed step, so the history arrays have the same length.
             steps_completed += 1
+            if energy is not None:
+                energy.step()
             self._progress(steps_completed, case.n_steps)
 
         # Flush recorders, then consolidate.
@@ -2656,6 +2660,8 @@ class OpenSeesRunner:
                             f"elements/{eid}/forces", data=elem_table[:, start : start + width]
                         )
                         start += width
+                if energy is not None:
+                    energy.write(f)
             os.replace(tmp_h5, h5_path)
         except BaseException:
             tmp_h5.unlink(missing_ok=True)

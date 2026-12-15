@@ -4057,5 +4057,17 @@
  "Load factor λ": "Factor de carga λ",
  "Member axial forces": "Fuerzas axiales de las barras",
  "N reference": "N de referencia",
- "N critical, mode 1": "N crítica, modo 1"
+ "N critical, mode 1": "N crítica, modo 1",
+ "Record the energy balance": "Registrar el balance de energía",
+ "<i>Energy balance: input, kinetic, deformation and damping energy at every step (Time History → Energy balance). Slower on large models.</i>": "<i>Balance de energía: energía de entrada, cinética, de deformación y de amortiguamiento en cada paso (Historia temporal → Balance de energía). Más lento en modelos grandes.</i>",
+ "Energy balance": "Balance de energía",
+ "Plot the input, kinetic, deformation and damping energy of the run": "Graficar la energía de entrada, cinética, de deformación y de amortiguamiento de la corrida",
+ "This run has no energy balance: tick Energy balance in the case and run it again.": "Esta corrida no tiene balance de energía: marque Registrar el balance de energía en el caso y vuelva a correrlo.",
+ "Input": "Entrada",
+ "Kinetic": "Cinética",
+ "Damping": "Amortiguamiento",
+ "Error": "Error",
+ "Energy": "Energía",
+ "Energy balance: largest error {error} % of the input.": "Balance de energía: error máximo {error} % de la entrada.",
+ "Modal damping: the damping energy is what closes the balance.": "Amortiguamiento modal: la energía de amortiguamiento es la que cierra el balance."
 }

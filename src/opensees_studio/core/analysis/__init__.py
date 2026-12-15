@@ -402,7 +402,12 @@ class TransientCase(_SolverOptions):
     # Modal damping — OpenSees ``modalDamping`` over the first N modes. Additive:
     # a case without it saves byte-identical to before (both fields omitted).
     serialize_without_defaults = omit_when_default(
-        "numberer", "system_args", "algorithm_args", "modal_damping", "modal_damping_modes"
+        "numberer",
+        "system_args",
+        "algorithm_args",
+        "modal_damping",
+        "modal_damping_modes",
+        "energy_balance",
     )
     modal_damping: float | None = Field(
         default=None,
@@ -417,6 +422,14 @@ class TransientCase(_SolverOptions):
     modal_damping_modes: PositiveInt = Field(
         default=10,
         description="Number of modes the modal damping is applied to (capped at the free DOF).",
+    )
+    energy_balance: bool = Field(
+        default=False,
+        description=(
+            "Record the energy balance of the run (input, kinetic, deformation and "
+            "damping energy at every step, ``services.energy``). Off by default: it "
+            "reads every element's forces at every step."
+        ),
     )
     # Chained analysis — preload + pattern removal before the transient.
     preload_case_ids: list[PositiveInt] = Field(

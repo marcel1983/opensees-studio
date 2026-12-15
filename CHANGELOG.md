@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Energy balance of a time history.** A transient case can record the input,
+  kinetic, deformation (strain plus hysteretic) and damping energy at every
+  step (Record the energy balance). Display → Time History → Energy balance
+  plots them and the report lists them, in Spanish too. The terms are computed
+  independently (applied load, nodal masses, element resisting forces and
+  Rayleigh forces), so the balance is a check: an elastic cantilever under an
+  earthquake closes to round-off (issue #442).
 - **Special structural walls (ACI 318-19 18.10).** A wall modelled as a stack
   of frame members (a wide column) is checked with its own section: the end
   bars and web curtains, the horizontal bars and the boundary ties saved in the

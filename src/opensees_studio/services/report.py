@@ -46,6 +46,7 @@ from opensees_studio.services.result_tables import (
     ResultTable,
     buckling_tables,
     display_text,
+    energy_table,
     modal_tables,
     pushover_tables,
     response_spectrum_tables,
@@ -760,6 +761,9 @@ def _results_section(results: Any, project: Project) -> str:
         out.append(
             f"<p>Transient: {_e(results.steps_summary())}, dt = {format_number(results.dt)} s.</p>"
         )
+        energy = energy_table(results, project)
+        if energy is not None:
+            tables.append(energy)
     else:
         out.append(f"<p>{_e(type(results).__name__)} is not part of the report.</p>")
     for extra in (storey_table(results, project), section_cut_table(results, project)):
