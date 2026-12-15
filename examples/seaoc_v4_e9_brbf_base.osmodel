@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
   "meta": {
-    "name": "SEAOC 2012 IBC SSDM Vol. 4, Examples 8 and 9: column base plates",
-    "description": "The SMF and BRBF base plates of SEAOC Vol. 4 Design Examples 8 and 9.",
+    "name": "SEAOC 2012 IBC SSDM Vol. 4, Example 9: BRBF column base plate",
+    "description": "The column base of SEAOC Vol. 4 Design Example 9: BRBF column base plate.",
     "author": "",
     "location": "San Francisco, CA",
     "units": "US (in, kip, kip·s²/in, s, ksi)"
@@ -27,16 +27,8 @@
       "grid": {
         "x_grid_lines": [
           {
-            "id": "E8",
+            "id": "1",
             "ordinate": 0.0,
-            "line_type": "Primary",
-            "visible": true,
-            "bubble_loc": "End",
-            "color": "#808080"
-          },
-          {
-            "id": "E9",
-            "ordinate": 360.0,
             "line_type": "Primary",
             "visible": true,
             "bubble_loc": "End",
@@ -73,7 +65,7 @@
   "nodes": [
     {
       "id": 1,
-      "name": "E8-base",
+      "name": "Base",
       "coords": [
         0.0,
         0.0,
@@ -89,68 +81,18 @@
       ],
       "restraint": [
         true,
+        false,
         true,
-        true,
-        true,
-        true,
-        true
+        false,
+        false,
+        false
       ]
     },
     {
       "id": 2,
-      "name": "E8-top",
+      "name": "Top",
       "coords": [
         0.0,
-        0.0,
-        144.0
-      ],
-      "mass": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
-      ],
-      "restraint": [
-        false,
-        false,
-        false,
-        false,
-        false,
-        false
-      ]
-    },
-    {
-      "id": 3,
-      "name": "E9-base",
-      "coords": [
-        360.0,
-        0.0,
-        0.0
-      ],
-      "mass": [
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0,
-        0.0
-      ],
-      "restraint": [
-        true,
-        false,
-        true,
-        false,
-        false,
-        false
-      ]
-    },
-    {
-      "id": 4,
-      "name": "E9-top",
-      "coords": [
-        360.0,
         0.0,
         144.0
       ],
@@ -197,24 +139,11 @@
   "elements": [
     {
       "id": 1,
-      "name": "C-E8",
+      "name": "C",
       "type": "ElasticBeamColumn",
       "nodes": [
         1,
         2
-      ],
-      "section_id": 1,
-      "geom_transf": "Linear",
-      "rho": 0.0,
-      "consistent_mass": false
-    },
-    {
-      "id": 2,
-      "name": "C-E9",
-      "type": "ElasticBeamColumn",
-      "nodes": [
-        3,
-        4
       ],
       "section_id": 1,
       "geom_transf": "Linear",
@@ -234,52 +163,12 @@
   "load_patterns": [
     {
       "id": 1,
-      "name": "Ex 8: 0.7D + Ω0 QE",
+      "name": "0.7D - E",
       "type": "Plain",
       "time_series_id": 1,
       "nodal_loads": [
         {
           "node_id": 2,
-          "forces": [
-            358.0,
-            0.0,
-            -142.0,
-            0.0,
-            -37692.0,
-            0.0
-          ]
-        }
-      ],
-      "element_loads": []
-    },
-    {
-      "id": 2,
-      "name": "Ex 8: 1.2D + 1.6L",
-      "type": "Plain",
-      "time_series_id": 1,
-      "nodal_loads": [
-        {
-          "node_id": 2,
-          "forces": [
-            0.0,
-            0.0,
-            -317.0,
-            0.0,
-            0.0,
-            0.0
-          ]
-        }
-      ],
-      "element_loads": []
-    },
-    {
-      "id": 3,
-      "name": "Ex 9: 0.7D - E",
-      "type": "Plain",
-      "time_series_id": 1,
-      "nodal_loads": [
-        {
-          "node_id": 4,
           "forces": [
             0.0,
             0.0,
@@ -293,13 +182,13 @@
       "element_loads": []
     },
     {
-      "id": 4,
-      "name": "Ex 9: 1.4D + 0.5L + E",
+      "id": 2,
+      "name": "1.4D + 0.5L + E",
       "type": "Plain",
       "time_series_id": 1,
       "nodal_loads": [
         {
-          "node_id": 4,
+          "node_id": 2,
           "forces": [
             0.0,
             0.0,
@@ -319,7 +208,7 @@
   "analyses": [
     {
       "id": 1,
-      "name": "Ex 8: 0.7D + Ω0 QE",
+      "name": "0.7D - E",
       "type": "Static",
       "pattern_ids": [
         1
@@ -336,44 +225,10 @@
     },
     {
       "id": 2,
-      "name": "Ex 8: 1.2D + 1.6L",
+      "name": "1.4D + 0.5L + E",
       "type": "Static",
       "pattern_ids": [
         2
-      ],
-      "n_steps": 1,
-      "load_factor_increment": 1.0,
-      "system": "BandGeneral",
-      "constraints": "Plain",
-      "integrator": "LoadControl",
-      "algorithm": "Linear",
-      "test": "NormDispIncr",
-      "tolerance": 1e-08,
-      "max_iter": 25
-    },
-    {
-      "id": 3,
-      "name": "Ex 9: 0.7D - E",
-      "type": "Static",
-      "pattern_ids": [
-        3
-      ],
-      "n_steps": 1,
-      "load_factor_increment": 1.0,
-      "system": "BandGeneral",
-      "constraints": "Plain",
-      "integrator": "LoadControl",
-      "algorithm": "Linear",
-      "test": "NormDispIncr",
-      "tolerance": 1e-08,
-      "max_iter": 25
-    },
-    {
-      "id": 4,
-      "name": "Ex 9: 1.4D + 0.5L + E",
-      "type": "Static",
-      "pattern_ids": [
-        4
       ],
       "n_steps": 1,
       "load_factor_increment": 1.0,
@@ -398,36 +253,11 @@
       {
         "source": "case",
         "ref_id": 2
-      },
-      {
-        "source": "case",
-        "ref_id": 3
-      },
-      {
-        "source": "case",
-        "ref_id": 4
       }
     ],
     "base_plates": [
       {
         "node_id": 1,
-        "n_length": 32.0,
-        "b_width": 32.0,
-        "tp": 2.75,
-        "plate_grade": "A572-50",
-        "fc": 4.0,
-        "a2_ratio": 2.25,
-        "rod_diameter": 2.0,
-        "rod_grade": "F1554-55",
-        "rods_total": 8,
-        "rods_tension": 4,
-        "rod_offset": 12.0,
-        "rod_spacing": 8.0,
-        "edge_distance": 12.0,
-        "embedment": 36.0
-      },
-      {
-        "node_id": 3,
         "n_length": 28.0,
         "b_width": 22.0,
         "tp": 2.5,

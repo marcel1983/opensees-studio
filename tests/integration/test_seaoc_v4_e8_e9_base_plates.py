@@ -18,18 +18,20 @@ from opensees_studio.services.base_plates import check_bases, column_bases, plat
 from opensees_studio.services.opensees_runner import OpenSeesRunner
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
-E8_NODE, E9_NODE = 1, 3
+E8, E9 = "seaoc_v4_e8_smf_base", "seaoc_v4_e9_brbf_base"
 
 
 @pytest.fixture(scope="module")
 def model():  # type: ignore[no-untyped-def]
-    project = load_project(EXAMPLES / "seaoc_v4_e8_e9_base_plates.osmodel")
-    runner = OpenSeesRunner(project)
-    results = {case.id: runner.run(case) for case in project.analyses}
-    bases = {b.node_id: b for b in column_bases(project, project.design)}
-    designs = {d.node_id: d for d in project.design.base_plates}
-    plates = {n: plate_for(bases[n], designs[n], project.meta.units) for n in bases}
-    report = {r.node_id: r for r in check_bases(project, results, project.design)}
+    plates, report = {}, {}
+    for stem in (E8, E9):
+        project = load_project(EXAMPLES / f"{stem}.osmodel")
+        runner = OpenSeesRunner(project)
+        results = {case.id: runner.run(case) for case in project.analyses}
+        (base,) = column_bases(project, project.design)
+        (design,) = project.design.base_plates
+        plates[stem] = plate_for(base, design, project.meta.units)
+        (report[stem],) = check_bases(project, results, project.design)
     return plates, report
 
 
@@ -39,15 +41,15 @@ def _check(result, name: str):  # type: ignore[no-untyped-def]
 
 def test_the_service_reads_the_manual_demands(model) -> None:  # type: ignore[no-untyped-def]
     _plates, report = model
-    assert report[E8_NODE].support == "fixed"
-    assert report[E9_NODE].support == "pinned"
-    assert report[E8_NODE].demands == pytest.approx((142.0, 13_860.0, 358.0))  # pp. 257-258
-    assert report[E9_NODE].demands == pytest.approx((-802.0, 0.0, 0.0))  # Table 9-1
+    assert report[E8].support == "fixed"
+    assert report[E9].support == "pinned"
+    assert report[E8].demands == pytest.approx((142.0, 13_860.0, 358.0))  # pp. 257-258
+    assert report[E9].demands == pytest.approx((-802.0, 0.0, 0.0))  # Table 9-1
 
 
 def test_example_8_large_moment_method(model) -> None:  # type: ignore[no-untyped-def]
     plates, _report = model
-    plate = plates[E8_NODE]
+    plate = plates[E8]
     assert bearing_limit(plate) == pytest.approx(3.315, abs=1e-3)  # fp(max), p. 259
     out = check_base_plate(plate, pu=142.0, mu=13_860.0, vu=358.0)
     assert out.eccentricity == pytest.approx(97.6, abs=0.05)  # p. 259
@@ -68,13 +70,13 @@ def test_example_8_large_moment_method(model) -> None:  # type: ignore[no-untype
 )
 def test_example_8_plate_of_the_manual_passes(model) -> None:  # type: ignore[no-untyped-def]
     plates, _report = model
-    out = check_base_plate(plates[E8_NODE], pu=142.0, mu=13_860.0, vu=358.0)
+    out = check_base_plate(plates[E8], pu=142.0, mu=13_860.0, vu=358.0)
     assert _check(out, "Plate thickness").ratio <= 1.0
 
 
 def test_example_9_plate(model) -> None:  # type: ignore[no-untyped-def]
     plates, _report = model
-    plate = plates[E9_NODE]
+    plate = plates[E9]
     compression = check_base_plate(plate, pu=1656.0)
     assert (
         _check(compression, "Plate thickness (bearing)").value == "tp,req = 2.261"
@@ -93,5 +95,5 @@ def test_example_9_plate(model) -> None:  # type: ignore[no-untyped-def]
 )
 def test_example_9_rods_of_the_manual_pass(model) -> None:  # type: ignore[no-untyped-def]
     plates, _report = model
-    uplift = check_base_plate(plates[E9_NODE], pu=-802.0)
+    uplift = check_base_plate(plates[E9], pu=-802.0)
     assert _check(uplift, "Anchor rod steel in tension").ratio <= 1.0

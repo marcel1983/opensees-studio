@@ -170,8 +170,8 @@ bases bring the 1st storey drift to 0.30 in (manual 0.28) and the roof to
 
 ## Vol. 4, Design Examples 8 and 9: column base plates
 
-Model `seaoc_v4_e8_e9_base_plates`: two independent W14x211 columns with the
-base plates of the two examples saved in Design → Base Plates, and static
+Models `seaoc_v4_e8_smf_base` and `seaoc_v4_e9_brbf_base`: a W14x211 column
+with the base plate of each example saved in Design → Base Plates, and static
 cases whose base reactions are the manual's factored demands. The program's
 check is AISC Design Guide 1 with ACI 318-19 Chapter 17 anchors.
 
