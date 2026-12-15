@@ -32,7 +32,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 
@@ -43,6 +43,7 @@ from opensees_studio.core.design.aisc360 import IShape
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.spsw_model import SpswPanel
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
+from opensees_studio.core.number_format import format_number
 from opensees_studio.core.plane import VERTICAL_AXIS
 from opensees_studio.core.storeys import storey_levels
 from opensees_studio.core.units import stress_scale
@@ -134,6 +135,7 @@ class SpswReport:
     rows: list[SpswRow] = field(default_factory=list)
     load_sets: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    method: str = "LRFD"
 
     @property
     def failing(self) -> list[SpswRow]:
@@ -145,7 +147,7 @@ class SpswReport:
         worst = max(self.rows, key=lambda r: r.ratio)
         return (
             f"{len(self.rows)} SPSW panel(s) checked, {len(self.failing)} not satisfied; "
-            f"largest web shear ratio {worst.ratio:.3f} ({worst.name})."
+            f"largest web shear ratio {format_number(worst.ratio)} ({worst.name})."
         )
 
 
@@ -260,7 +262,7 @@ def _panel_shear(
                 fields[cid] = (
                     spectrum_field(project, found)
                     if isinstance(found, ResponseSpectrumResults)
-                    else static_field(project, found)
+                    else static_field(project, cast(StaticResults, found))
                 )
             part = _strip_shear(project, panel, fields[cid], coords)
             total += (
@@ -350,7 +352,7 @@ def _check_panel(
     if top is not None:
         lh = row.length - 0.5 * (left.d + right.d) - top.d
         row.hbe_simple_moment = spsw.hbe_simple_moment(w=abs(loads.w), lh=lh)
-        fy_hbe = settings.fy
+        fy_hbe = settings.fy or 50.0 * ksi
         row.hbe_phi_mp = (0.9 if settings.method == "LRFD" else 1.0 / 1.67) * fy_hbe * top.Zx
     vbe = spsw.vbe_loads(ry_fy, this)
     row.vbe_horizontal, row.vbe_moment, row.vbe_shear = vbe.horizontal, vbe.moment, vbe.shear
@@ -403,7 +405,7 @@ def spsw_check(
 ) -> SpswReport:
     """AISC 341-22 F5 of every panel of ``settings.spsw`` over ``results`` (by case id)."""
     settings = settings or getattr(project, "design", None) or DesignSettings()
-    report = SpswReport()
+    report = SpswReport(method=settings.method)
     if settings.spsw is None or not settings.spsw.panels:
         return report
     if project.ndm != 2:
