@@ -48,6 +48,7 @@ from opensees_studio.core.units import UnitConverter, UnitLabels, UnitSystem
 from opensees_studio.services.results import (
     BucklingResults,
     CombinationResults,
+    IdaResults,
     InfluenceLineResults,
     ModalResults,
     PushoverResults,
@@ -448,6 +449,25 @@ def buckling_tables(r: BucklingResults, project: Project | None = None) -> list[
         critical = first * n_force * scale if first is not None and n_force < 0.0 else ""
         members.rows.append([label, n_force * scale, critical])
     return [modes, members]
+
+
+def ida_table(r: IdaResults) -> ResultTable:
+    """The IM-EDP points of an IDA, sorted by intensity."""
+    table = ResultTable(
+        "IDA curve",
+        ["Scale factor [-]", f"IM: {r.im_label}", "Peak storey drift ratio [-]", "Collapse"],
+        notes=list(r.warnings),
+    )
+    order = np.argsort(r.im, kind="stable")
+    for i in order:
+        edp: float | str = float(r.edp[i]) if np.isfinite(r.edp[i]) else "not converged"
+        table.rows.append(
+            [float(r.scale_factors[i]), float(r.im[i]), edp, "yes" if r.collapsed[i] else "no"]
+        )
+    collapse = r.collapse_im()
+    if collapse is not None:
+        table.notes.append(f"Collapse from IM = {format_number(collapse)}.")
+    return table
 
 
 #: Row label of each term of :class:`services.energy.EnergyBalance`.

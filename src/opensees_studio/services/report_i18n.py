@@ -93,6 +93,15 @@ SPANISH: dict[str, str] = {
     "Member axial forces": "Fuerzas axiales de las barras",
     "N reference": "N de referencia",
     "N critical, mode 1": "N crítica, modo 1",
+    "IDA curve": "Curva IDA",
+    "Peak storey drift ratio": "Deriva máxima de piso",
+    "Peak storey drift ratio of each run": "Deriva máxima de piso de cada corrida",
+    "Collapse": "Colapso",
+    "Converged": "Convergió",
+    "not converged": "no convergió",
+    "yes": "sí",
+    "ASCE 7-16 16.4.1.2 storey drift of the suite": "Deriva de piso del conjunto, ASCE 7-16 16.4.1.2",
+    "Statistic": "Estadístico",
     "Energy balance": "Balance de energía",
     "Energy": "Energía",
     "End of run": "Al final",
@@ -273,6 +282,16 @@ SPANISH: dict[str, str] = {
 """English phrase → Spanish, matched on a whole text run (or a heading without its unit)."""
 
 _PATTERNS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
+    (re.compile(r"^IM: (.+)$"), r"IM: \1"),
+    (re.compile(r"^Collapse from IM = (.+)\.$"), r"Colapso desde IM = \1."),
+    (
+        re.compile(
+            r"^No level collapsed up to a scale factor of (.+); add larger factors to find "
+            r"the collapse intensity\.$"
+        ),
+        r"Ningún nivel colapsó hasta un factor de escala de \1; agregue factores mayores "
+        r"para hallar la intensidad de colapso.",
+    ),
     (
         re.compile(r"^Elements without global forces, left out: (\d+)\.$"),
         r"Elementos sin fuerzas globales, no considerados: \1.",

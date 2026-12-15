@@ -27,6 +27,12 @@ refused instead of silently downgraded).
   against twice the Table 12.12-1 limit (16.4.1.2), with a run that did not
   converge counted as an unacceptable response and the 120 % median rule of the
   16.4 Exception (issue #442).
+- **Incremental dynamic analysis (IDA).** A new case type runs a transient case
+  at increasing scale factors of its ground motion, takes the peak storey drift
+  of each run and stops at collapse (a run that does not converge or passes the
+  collapse drift), then bisects towards the collapse intensity. The IM-EDP curve
+  is in the Results panel, the report (in Spanish too) and the results
+  database (issue #442).
 - **Special structural walls (ACI 318-19 18.10).** A wall modelled as a stack
   of frame members (a wide column) is checked with its own section: the end
   bars and web curtains, the horizontal bars and the boundary ties saved in the

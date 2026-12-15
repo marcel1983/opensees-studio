@@ -35,6 +35,7 @@ from opensees_studio.core import (
     AnalysisCase,
     BucklingCase,
     ConstructionStage,
+    IdaCase,
     InfluenceLineCase,
     LoadPattern,
     ModalCase,
@@ -46,6 +47,7 @@ from opensees_studio.core import (
 )
 from opensees_studio.core.analysis import (
     ALGORITHMS,
+    DEFAULT_IDA_FACTORS,
     STATIC_INTEGRATORS,
     TESTS,
     TRANSIENT_INTEGRATORS,
@@ -447,6 +449,65 @@ class BucklingCaseForm(CaseFormBase):
             pattern_ids=pattern_ids,
             pattern_factors=[] if all(f == 1.0 for f in factors) else factors,
             n_modes=self._n_modes.value(),
+        )
+
+
+class IdaCaseForm(CaseFormBase):
+    type_label = "IDA — incremental dynamic analysis of a transient case"
+
+    def __init__(
+        self,
+        patterns: list[LoadPattern],
+        analyses: list[AnalysisCase],
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__(patterns, analyses, parent)
+        self._transient = QComboBox()
+        for case in analyses:
+            if isinstance(case, TransientCase):
+                self._transient.addItem(f"{case.id}: {case.name}", case.id)
+        self._factors = QLineEdit(", ".join(f"{f:g}" for f in DEFAULT_IDA_FACTORS))
+        self._collapse = _spin(0.10, minimum=1e-4, maximum=1.0, step=0.01)
+        self._refinements = _int_spin(3, minimum=0, maximum=10)
+        self._im_per_unit = _spin(1.0, minimum=1e-9, step=0.1)
+        self._im_label = QLineEdit("Scale factor")
+        self._layout.addRow("Transient case:", self._transient)
+        self._layout.addRow("Scale factors:", self._factors)
+        self._layout.addRow("Collapse drift ratio:", self._collapse)
+        self._layout.addRow("Bisections after collapse:", self._refinements)
+        self._layout.addRow("IM at scale factor 1:", self._im_per_unit)
+        self._layout.addRow("IM name:", self._im_label)
+        self._layout.addRow(
+            _note(
+                "<i>Runs the transient case once per scale factor (its uniform excitation "
+                "and imposed support motion times the factor), in increasing order, and "
+                "takes the largest peak storey drift ratio of each run. A run that stops "
+                "early or passes the collapse drift is a collapse: the larger factors are "
+                "skipped and the gap is bisected. Needs storeys.</i>"
+            )
+        )
+
+    def _populate_specific(self, c: AnalysisCase) -> None:
+        assert isinstance(c, IdaCase)
+        self._transient.setCurrentIndex(max(0, self._transient.findData(c.transient_case_id)))
+        self._factors.setText(", ".join(f"{f:g}" for f in c.scale_factors))
+        self._collapse.setValue(c.collapse_drift)
+        self._refinements.setValue(c.refinements)
+        self._im_per_unit.setValue(c.im_per_unit)
+        self._im_label.setText(c.im_label)
+
+    def _read_specific(self, cid: int) -> IdaCase:
+        text = self._factors.text().replace(";", ",")
+        factors = [float(t) for t in text.split(",") if t.strip()]
+        return IdaCase(
+            id=cid,
+            name=self._name_edit.text(),
+            transient_case_id=self._transient.currentData() or 1,
+            scale_factors=factors,
+            collapse_drift=self._collapse.value(),
+            refinements=self._refinements.value(),
+            im_per_unit=self._im_per_unit.value(),
+            im_label=self._im_label.text() or "Scale factor",
         )
 
 
@@ -981,6 +1042,7 @@ FORM_REGISTRY: dict[str, type[CaseFormBase]] = {
     "ResponseSpectrum": ResponseSpectrumCaseForm,
     "InfluenceLine": InfluenceLineCaseForm,
     "Buckling": BucklingCaseForm,
+    "IDA": IdaCaseForm,
 }
 
 

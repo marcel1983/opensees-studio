@@ -39,3 +39,35 @@ def test_the_dialog_checks_the_ticked_runs(qtbot, tmp_path: Path) -> None:  # ty
     dialog.cases.item(0).setCheckState(Qt.CheckState.Unchecked)
     assert dialog.run_check() is None
     assert dialog.message.level == "error"
+
+
+@pytest.mark.gui
+def test_the_ida_form_and_results_panel(qtbot, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core import IdaCase
+    from opensees_studio.views.dialogs.case_forms import form_for
+    from opensees_studio.views.docks.results_panel import ResultsPanel
+
+    project = load_project(EXAMPLE)
+    project.storeys = [Storey(id=1, name="Roof", elevation=432.0)]
+    transient = next(c for c in project.analyses if isinstance(c, TransientCase))
+    case = IdaCase(
+        id=9,
+        name="IDA",
+        transient_case_id=transient.id,
+        scale_factors=[0.5, 1.0],
+        refinements=0,
+        im_per_unit=0.3,
+        im_label="Sa(T1) [g]",
+    )
+    form = form_for(case, project.load_patterns, [*project.analyses, case])
+    qtbot.addWidget(form)
+    assert form.read() == case
+    project.analyses.append(case)
+    results = OpenSeesRunner(project).run(case, results_dir=tmp_path)
+    panel = ResultsPanel()
+    qtbot.addWidget(panel)
+    panel.show_results(results, project)
+    assert "IDA" in panel._title.text()
+    (curve,) = panel.tables()
+    assert curve.columns[1] == "IM: Sa(T1) [g]"
+    assert [row[1] for row in curve.rows] == pytest.approx([0.15, 0.3])

@@ -56,6 +56,7 @@ from opensees_studio.core import (
     DispBeamColumn,
     ElasticBeamColumn,
     ForceBeamColumn,
+    IdaCase,
     ImposedSupportMotionPattern,
     InfluenceLineCase,
     LinearTimeSeries,
@@ -127,6 +128,7 @@ from opensees_studio.services.element_emitters import (
 from opensees_studio.services.element_emitters import ElementContext, emit_element
 from opensees_studio.services.energy import start_energy
 from opensees_studio.services.frame_members import FramePlan, plan_frame_members
+from opensees_studio.services.ida import run_ida
 from opensees_studio.services.material_emitters import emit_material
 from opensees_studio.services.opensees_io import (
     check_recorder_output,
@@ -446,6 +448,8 @@ class OpenSeesRunner:
             self.project.validate_case_references(case)
             self._check_ground_motion_records(case)
             self._check_temperature_loads(case)
+        if isinstance(case, IdaCase):
+            return run_ida(self, case, results_dir)
         with perf.span("analysis.build"):
             self.build(case)
         with perf.span("analysis.dof_coverage"):

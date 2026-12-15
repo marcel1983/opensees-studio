@@ -4081,5 +4081,14 @@
  "TBDY 2018 (SRSS of a pair)": "TBDY 2018 (SRSS de un par)",
  "ASCE 7-16 16.2.3 (maximum direction of a pair)": "ASCE 7-16 16.2.3 (dirección máxima de un par)",
  "Sets the period range, the floor of the mean spectrum and how a pair's two components make one spectrum": "Fija el rango de periodos, el piso del espectro promedio y cómo las dos componentes de un par forman un espectro",
- "Pair consecutive selections as H1, H2": "Emparejar selecciones consecutivas como H1, H2"
+ "Pair consecutive selections as H1, H2": "Emparejar selecciones consecutivas como H1, H2",
+ "Transient case": "Caso transitorio",
+ "Scale factors": "Factores de escala",
+ "Collapse drift ratio": "Deriva de colapso",
+ "Bisections after collapse": "Bisecciones después del colapso",
+ "IM at scale factor 1": "IM con factor de escala 1",
+ "IM name": "Nombre de la IM",
+ "IDA — incremental dynamic analysis of a transient case": "IDA — análisis dinámico incremental de un caso transitorio",
+ "<i>Runs the transient case once per scale factor (its uniform excitation and imposed support motion times the factor), in increasing order, and takes the largest peak storey drift ratio of each run. A run that stops early or passes the collapse drift is a collapse: the larger factors are skipped and the gap is bisected. Needs storeys.</i>": "<i>Corre el caso transitorio una vez por factor de escala (su excitación uniforme y su movimiento impuesto de apoyos por el factor), en orden creciente, y toma la mayor deriva máxima de piso de cada corrida. Una corrida que se detiene antes o pasa la deriva de colapso es un colapso: se omiten los factores mayores y se biseca el intervalo. Requiere pisos.</i>",
+ "IDA curve": "Curva IDA"
 }
