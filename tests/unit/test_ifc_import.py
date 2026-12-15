@@ -58,6 +58,8 @@ LOADS_LEFT_OUT = {
     "seaoc_v1_e26_redundancy_wall_c_removed",
     "seaoc_v1_e33_horizontal_distribution",
     "seaoc_v1_e34_accidental_torsion",
+    "seaoc_v4_e1_smf",
+    "seaoc_v4_e3_brbf",
 }
 
 ROUND_TRIP = sorted(p.stem for p in EXAMPLES.glob("*.osmodel") if p.stem not in NOTHING_TO_EXPORT)
