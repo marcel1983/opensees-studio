@@ -25,7 +25,8 @@ vertical translation and the rotation of the top are restrained), so its
 lateral stiffness is ``12 E I / h³`` and it has one degree of freedom. Each
 carries a weight of 100 kips; ``I`` is chosen so that its period is the
 tabulated one. T = 0 s has no oscillator (it would be rigid); the oscillator
-at 0.05 s samples the rising branch instead. Units: kip, in, s.
+at 0.05 s samples the rising branch instead. A ground beam joins the
+fixed bases (it carries nothing) so the model is one structure. Units: kip, in, s.
 """
 
 from __future__ import annotations
@@ -103,6 +104,19 @@ def build_seaoc_v1_e2() -> Project:
         )
         elements.append(
             ElasticBeamColumn(id=k, name=f"T={period:g} s", nodes=(base, top), section_id=k)
+        )
+    # A ground beam joins the fixed bases, so Check Model sees one structure; both its
+    # ends are fixed, so it carries nothing and changes no period.
+    ground = len(PERIODS) + 1
+    sections.append(ElasticSection(id=ground, name="Ground beam", E=E, A=100.0, Iz=1000.0))
+    for k in range(1, len(PERIODS)):
+        elements.append(
+            ElasticBeamColumn(
+                id=ground + k - 1,
+                name=f"G{k}",
+                nodes=(2 * k - 1, 2 * k + 1),
+                section_id=ground,
+            )
         )
 
     target = TargetSpectrum(

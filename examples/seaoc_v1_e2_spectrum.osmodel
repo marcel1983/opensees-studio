@@ -658,6 +658,18 @@
       "G": null,
       "J": null,
       "shape": null
+    },
+    {
+      "id": 11,
+      "name": "Ground beam",
+      "type": "ElasticSection",
+      "E": 29000.0,
+      "A": 100.0,
+      "Iz": 1000.0,
+      "Iy": null,
+      "G": null,
+      "J": null,
+      "shape": null
     }
   ],
   "friction_models": [],
@@ -788,6 +800,123 @@
         20
       ],
       "section_id": 10,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 11,
+      "name": "G1",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        1,
+        3
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 12,
+      "name": "G2",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        3,
+        5
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 13,
+      "name": "G3",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        5,
+        7
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 14,
+      "name": "G4",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        7,
+        9
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 15,
+      "name": "G5",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        9,
+        11
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 16,
+      "name": "G6",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        11,
+        13
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 17,
+      "name": "G7",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        13,
+        15
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 18,
+      "name": "G8",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        15,
+        17
+      ],
+      "section_id": 11,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 19,
+      "name": "G9",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        17,
+        19
+      ],
+      "section_id": 11,
       "geom_transf": "Linear",
       "rho": 0.0,
       "consistent_mass": false

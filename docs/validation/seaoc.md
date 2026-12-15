@@ -56,7 +56,8 @@ case spectrum the program makes from it, and ten independent one-degree-of-freed
 oscillators (100 kips each, stiffness chosen for T = 0.05, 0.12, 0.62, 0.75, 1,
 1.5, 2, 4, 8 and 10 s) under a modal response spectrum case, so each
 oscillator's peak displacement must be Sa g / ω² and its base shear W Sa. The
-manual gives no structure; the oscillators are the model's assumption.
+manual gives no structure; the oscillators are the model's assumption (a ground beam between their
+fixed bases makes it one structure for Check Model and carries nothing).
 
 | Quantity | Manual | Program | | Note |
 |---|---|---|---|---|
