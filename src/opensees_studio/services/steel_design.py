@@ -1596,13 +1596,10 @@ def steel_frame_check(
         # Without AISC 341 ratios to add, the load sets are screened with arrays
         # and only the stations that can govern are checked one by one.
         screened = None
-        # The arrays carry no torsion: an HSS under AISC 360-22 (H3) is checked station by station.
+        # The arrays carry no torsion: an HSS under AISC 360-22 (H3) goes station by station.
         torsion = settings.code == "AISC 360-22" and aisc360_torsion.is_hss(shape)
-        if (
-            member_seismic == "none"
-            and not torsion
-            and not (system in ("SCBF", "OCBF") and role == "brace")
-        ):
+        braced = system in ("SCBF", "OCBF") and role == "brace"
+        if member_seismic == "none" and not torsion and not braced:
             if terms is None:
                 terms = AlternativeTerms([alt for _, alt in alternatives])
             plan = plan_demands(
