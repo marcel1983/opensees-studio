@@ -4649,6 +4649,76 @@
     "solver": "fullGenLapack"
    }
   },
+  "seaoc_v4_e8_e9_base_plates": {
+   "1": {
+    "disp_max": [
+     0.4467621467,
+     0.01137263626,
+     0.02224402385
+    ],
+    "disp_norm": 0.4474601091,
+    "force_max": 37692.0,
+    "force_norm": 40163.20605,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -358.0,
+     142.0,
+     -13860.0
+    ]
+   },
+   "2": {
+    "disp_max": [
+     0.0,
+     0.02538820912,
+     0.0
+    ],
+    "disp_norm": 0.02538820912,
+    "force_max": 317.0,
+    "force_norm": 448.3056993,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     0.0,
+     317.0,
+     0.0
+    ]
+   },
+   "3": {
+    "disp_max": [
+     0.0,
+     0.06423136819,
+     0.0
+    ],
+    "disp_norm": 0.06423136819,
+    "force_max": 802.0,
+    "force_norm": 1134.199277,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     0.0,
+     -802.0,
+     0.0
+    ]
+   },
+   "4": {
+    "disp_max": [
+     0.0,
+     0.1326273637,
+     0.0
+    ],
+    "disp_norm": 0.1326273637,
+    "force_max": 1656.0,
+    "force_norm": 2341.937659,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     0.0,
+     1656.0,
+     0.0
+    ]
+   }
+  },
   "sign_billboard": {
    "1": {
     "disp_max": [

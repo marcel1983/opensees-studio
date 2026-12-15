@@ -14,13 +14,13 @@ references of the manual are reproduced here.
 **Frames** (Figures 3-1 and 3-2, p. 73). One-bay inverted-V (chevron) frames in
 bay C-D on lines 1, 3 and 4 (X direction) and two-bay frames between lines 2
 and 4 on lines A and F (Y direction), six storeys of 12 ft. Every frame uses
-the core areas of line 4 (Table 3-9, p. 76: 5, 5, 4.5, 3.5, 2.5 and 2 in²
+the core areas of line 4 (Table 3-9, p. 84: 5, 5, 4.5, 3.5, 2.5 and 2 in²
 from the 1st storey up; the manual sizes all frames of a direction alike,
-p. 75). A BRB is a truss of area Keff Asc with Keff = 1.43 (p. 82). Columns
-W14x211 / W14x132 / W14x68 in storeys 1-2 / 3-4 / 5-6 (Table 3-11, p. 81),
+p. 78). A BRB is a truss of area Keff Asc with Keff = 1.43 (p. 91). Columns
+W14x211 / W14x132 / W14x68 in storeys 1-2 / 3-4 / 5-6 (Table 3-11, p. 91),
 strong axis in the frame's plane; beams W18x65 at every level (the size of
-p. 77; the manual designs only the 2nd floor); beam-to-column joints fixed and
-column bases pinned (p. 82). The gravity framing is left out: it adds no
+p. 85; the manual designs only the 2nd floor); beam-to-column joints fixed and
+column bases pinned (p. 91). The gravity framing is left out: it adds no
 lateral stiffness and the cases below carry no gravity.
 
 **Mass.** Each floor's weight (1315 kips, roof 656, Table 3-1) at the centre
@@ -98,7 +98,7 @@ FRAMES: dict[str, tuple[tuple[float, float], ...]] = {
 }
 #: Table 3-9: BRB core area Asc by storey, 1st to 6th, in².
 CORE_AREAS = (5.0, 5.0, 4.5, 3.5, 2.5, 2.0)
-KEFF = 1.43  # p. 82
+KEFF = 1.43  # p. 91
 #: Table 3-11, by storey.
 COLUMNS = ("W14X211", "W14X211", "W14X132", "W14X132", "W14X68", "W14X68")
 BEAM = "W18X65"

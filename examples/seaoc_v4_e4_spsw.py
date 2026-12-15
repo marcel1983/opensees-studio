@@ -5,20 +5,20 @@ Run from the repository root:
     python examples/seaoc_v4_e4_spsw.py
 
 Produces ``examples/seaoc_v4_e4_spsw.osmodel``: wall 5D of Example 4 as the 2D
-tension-strip model the manual itself uses for its deflections (p. 130), to
+tension-strip model the manual itself uses for its deflections (p. 133), to
 compare the storey drifts and the period. ``docs/validation/seaoc.md`` has the
 comparison and ``tests/integration/test_seaoc_v4_e4_spsw.py`` checks it. Only
 numbers and page references of the manual are reproduced here.
 
-**Frame** (Figure 4-15, p. 131). One bay of 15 ft, six storeys of 12 ft 8 in.
-VBEs W14x283 in storeys 1 to 3 and W14x159 in 4 to 6 (p. 125); HBEs
-(Table 4-8, p. 119) W18x86, W18x71, W18x71, W18x86, W18x65 and W18x86 from the
+**Frame** (Figure 4-15, p. 135). One bay of 15 ft, six storeys of 12 ft 8 in.
+VBEs W14x283 in storeys 1 to 3 and W14x159 in 4 to 6 (p. 129); HBEs
+(Table 4-8, p. 125) W18x86, W18x71, W18x71, W18x86, W18x65 and W18x86 from the
 2nd floor to the roof; joints fully restrained, column bases fixed (the manual
 does not say). The strips of the 1st storey anchor to the ground.
 
-**Web plates.** Each panel is ten tension strips at 45° (p. 129), each of area
+**Web plates.** Each panel is ten tension strips at 45° (p. 133), each of area
 20.75 in x t_eff, with the effective thicknesses of the perforated plates
-(Eq. F5-4, p. 130: 0.139, 0.112, 0.100, 0.087, 0.056 and 0.046 in from the 1st
+(Eq. F5-4, p. 134: 0.139, 0.112, 0.100, 0.087, 0.056 and 0.046 in from the 1st
 storey up), as elastic trusses. Only the strips in tension under ``EQ`` (rising
 to the right) are modelled: a strip in compression has no stiffness, and a
 linear model of the one load direction is what the strip model gives. The ten
@@ -26,7 +26,7 @@ strips are spread evenly over the centre-line panel.
 
 **Mass and load.** A quarter of each floor's weight (one of four walls in its
 direction, Table 4-4), split between the two VBEs, for the period. ``EQ``
-applies the storey forces of Table 4-5 (p. 105: 10, 22, 34, 47, 60 and 33 kips
+applies the storey forces of Table 4-5 (p. 109: 10, 22, 34, 47, 60 and 33 kips
 from the 2nd floor to the roof; 207 kips at the base), half at each VBE.
 """
 
@@ -72,14 +72,14 @@ FLOOR_WEIGHTS = (1218.0, 1218.0, 1218.0, 1218.0, 1218.0, 544.0)
 WALL_SHARE = 0.25
 #: Table 4-5: storey forces on wall 5D, 2nd floor to roof, kips.
 WALL_FORCES = (10.0, 22.0, 34.0, 47.0, 60.0, 33.0)
-#: p. 125, by storey.
+#: p. 129, by storey.
 VBES = ("W14X283", "W14X283", "W14X283", "W14X159", "W14X159", "W14X159")
 #: Table 4-8, 2nd floor to roof.
 HBES = ("W18X86", "W18X71", "W18X71", "W18X86", "W18X65", "W18X86")
-#: p. 130: effective web-plate thickness by storey, in.
+#: p. 134: effective web-plate thickness by storey, in.
 T_EFF = (0.139, 0.112, 0.100, 0.087, 0.056, 0.046)
 STRIPS = 10
-STRIP_WIDTH = 20.75  # in, p. 129
+STRIP_WIDTH = 20.75  # in, p. 133
 
 
 def _strip_ends(c: float) -> tuple[tuple[float, float], tuple[float, float]]:

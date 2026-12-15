@@ -20,7 +20,7 @@ from opensees_studio.services.opensees_runner import OpenSeesRunner
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 STOREY = 152.0
 
-#: Table 4-13 (p. 130): elastic deflection, 2nd floor to roof, in.
+#: Table 4-13 (p. 134): elastic deflection, 2nd floor to roof, in.
 BOOK_DEFLECTIONS = (0.28, 0.64, 1.06, 1.49, 1.92, 2.26)
 
 
@@ -51,11 +51,11 @@ def test_deflections_against_table_4_13(wall) -> None:  # type: ignore[no-untype
     # The model is 15 to 22 % stiffer than the manual's strip model (see the docs).
     assert ours == pytest.approx(BOOK_DEFLECTIONS, rel=0.23)
     assert ours == pytest.approx([0.218, 0.544, 0.904, 1.278, 1.643, 1.916], abs=0.005)
-    # Every storey within the drift limit: Cd = 6, 0.020 hsx (p. 130).
+    # Every storey within the drift limit: Cd = 6, 0.020 hsx (p. 134).
     assert max(6.0 * d for d in np.diff([0.0, *ours])) < 0.020 * STOREY
 
 
 def test_period_matches_the_final_design(wall) -> None:  # type: ignore[no-untyped-def]
     _project, results = wall
     period = 2.0 * math.pi / math.sqrt(results[2].eigenvalues[0])
-    assert period == pytest.approx(0.92, abs=0.02)  # p. 102
+    assert period == pytest.approx(0.92, abs=0.02)  # p. 105

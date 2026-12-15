@@ -24,14 +24,14 @@ from opensees_studio.services.storey_checks import storey_checks
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 FT = 12.0
 
-#: Table 3-4 (p. 75): storey forces, 2nd floor to roof, kips.
+#: Table 3-4 (p. 80): storey forces, 2nd floor to roof, kips.
 BOOK_FORCES = (35.0, 75.0, 118.0, 164.0, 210.0, 128.0)
-#: Table 3-2 (p. 74), EQ X +e: displacement at line 1 and line 5, 2nd floor to roof, in.
+#: Table 3-2 (p. 76), EQ X +e: displacement at line 1 and line 5, 2nd floor to roof, in.
 BOOK_LINE_1 = (0.18, 0.36, 0.55, 0.76, 0.97, 1.10)
 BOOK_LINE_5 = (0.22, 0.44, 0.68, 0.94, 1.19, 1.35)
-#: Table 3-12 (p. 82): elastic storey drift of the frame on line 4, 1st to 6th storey, in.
+#: Table 3-12 (p. 92): elastic storey drift of the frame on line 4, 1st to 6th storey, in.
 BOOK_LINE_4_DRIFTS = (0.23, 0.26, 0.26, 0.28, 0.27, 0.17)
-#: Table 3-13 (p. 83): brace force on line 4, 1st to 6th storey, kips.
+#: Table 3-13 (p. 93): brace force on line 4, 1st to 6th storey, kips.
 BOOK_BRACE_FORCES = (159.2, 151.0, 135.0, 108.6, 72.0, 29.9)
 
 
@@ -61,7 +61,7 @@ def test_equivalent_lateral_force_matches_table_3_4() -> None:
 
     project = load_project(EXAMPLES / "seaoc_v4_e3_brbf.osmodel")
     result = equivalent_lateral_forces(project, 0, elf_parameters())
-    assert result.coefficient == pytest.approx(0.101, abs=5e-4)  # Eq. 12.8-3, p. 75
+    assert result.coefficient == pytest.approx(0.101, abs=5e-4)  # Eq. 12.8-3, p. 78
     assert result.base_shear == pytest.approx(730.0, rel=0.005)
     assert "k = 1.12" in result.notes[0]
     assert [level.force for level in result.levels] == pytest.approx(BOOK_FORCES, rel=0.02)
@@ -92,7 +92,7 @@ def test_line_4_drifts_and_brace_forces(building) -> None:  # type: ignore[no-un
 
 
 def test_periods_are_pinned(building) -> None:  # type: ignore[no-untyped-def]
-    # The manual reports 0.97 s (X) and 0.87 s (Y) for its final design (p. 74),
+    # The manual reports 0.97 s (X) and 0.87 s (Y) for its final design (p. 76),
     # but a Rayleigh quotient of its own Table 3-2 gives 0.83 s in X: see the docs.
     project, results = building
     modal = results[_case(project, "Modal")]
@@ -106,8 +106,8 @@ def test_storey_checks(building) -> None:  # type: ignore[no-untyped-def]
     assert checks is not None
     x, y = checks.directions
     for d in (x, y):
-        assert max(row.torsion_ratio or 0.0 for row in d.rows) < 1.2  # no type 1a, p. 74
-        assert max(5.0 * row.drift / row.height for row in d.rows) < 0.020  # p. 82
+        assert max(row.torsion_ratio or 0.0 for row in d.rows) < 1.2  # no type 1a, p. 76
+        assert max(5.0 * row.drift / row.height for row in d.rows) < 0.020  # p. 92
     assert y.redundancy == 1.0  # two braced bays on lines A and F: 12.3.4.2 b
 
 

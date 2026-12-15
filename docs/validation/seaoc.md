@@ -111,23 +111,23 @@ gusset geometry, which the example takes from its own figures.
 
 The same building with seven one- and two-bay inverted-V BRB frames
 (Figure 3-1), model `seaoc_v4_e3_brbf` in 3D: the braced frames only, on rigid
-diaphragms, with the BRBs as trusses of area Keff Asc (Keff = 1.43, p. 82) and
+diaphragms, with the BRBs as trusses of area Keff Asc (Keff = 1.43, p. 91) and
 the core areas of line 4 in every frame (Table 3-9). Beams W18x65 at every
-level and the columns of Table 3-11; joints fixed, bases pinned (p. 82).
+level and the columns of Table 3-11; joints fixed, bases pinned (p. 91).
 
 | Quantity | Manual | Program | | Note |
 |---|---|---|---|---|
-| Cs, V, k | 0.101, 730 kips, 1.12 (pp. 74-75) | 0.1014, 732.9 kips, 1.12 | ✓ | Ta = 0.74 s |
+| Cs, V, k | 0.101, 730 kips, 1.12 (pp. 78-80) | 0.1014, 732.9 kips, 1.12 | ✓ | Ta = 0.74 s |
 | Fx, 2nd floor to roof | 35, 75, 118, 164, 210, 128 kips (Table 3-4) | 34.7, 75.5, 118.9, 164.1, 210.7, 128.9 | ✓ | |
 | Displacement at line 1, EQ X +e, 2nd floor to roof | 0.18, 0.36, 0.55, 0.76, 0.97, 1.10 in (Table 3-2) | 0.20, 0.41, 0.62, 0.86, 1.08, 1.22 | ≈ | +8 to +13 % |
 | Displacement at line 5, the same | 0.22, 0.44, 0.68, 0.94, 1.19, 1.35 in | 0.24, 0.49, 0.75, 1.03, 1.30, 1.46 | ≈ | +8 to +11 % |
 | δmax / δavg at the roof | 1.10 | 1.09 | ✓ | no torsional irregularity |
 | Elastic storey drift, line 4, 1st to 6th | 0.23, 0.26, 0.26, 0.28, 0.27, 0.17 in (Table 3-12) | 0.23, 0.24, 0.25, 0.27, 0.26, 0.15 | ✓ | |
 | Brace force, line 4, 1st to 6th | 159, 151, 135, 109, 72, 30 kips (Table 3-13) | 165, 151, 136, 107, 71, 27 | ✓ | |
-| Tx, Ty | 0.97 s, 0.87 s (p. 74) | 0.868 s, 0.725 s | ≈ | see below |
-| Largest drift ratio Cd δ / h | 1.4 / 144 = 0.010 (p. 82) | 0.009 | ✓ | |
+| Tx, Ty | 0.97 s, 0.87 s (p. 76) | 0.868 s, 0.725 s | ≈ | see below |
+| Largest drift ratio Cd δ / h | 1.4 / 144 = 0.010 (p. 92) | 0.009 | ✓ | |
 | Redundancy ρ | 1.0 both ways (12.3.4.2 a, Table 3-3) | 1.3 in X, 1.0 in Y | ≈ | the program checks only 12.3.4.2 b (two perimeter bays), and X has one braced bay per side; (a) needs the brace-removal analysis the manual made. The ρ override sets 1.0 |
-| Reentrant corner irregularity | exists (p. 74) | — | — | plan types 2 to 5 are not evaluated |
+| Reentrant corner irregularity | exists (p. 76) | — | — | plan types 2 to 5 are not evaluated |
 | BRB core area, adjusted strengths ω, β, core strain | Tables 3-9, 3-10, 3-13 | — | — | the program has no BRB design (only R, Ω0, Cd) |
 
 **Periods.** The displacements agree within about 10 % and the model is, if
@@ -139,13 +139,13 @@ same quotient on the model's displacements gives its own 0.87 s. The manual
 says its periods are those of the "final design"; they cannot be reproduced
 from the data it gives.
 
-Not compared: the beam and column checks (pp. 77-81), which use capacity forces
+Not compared: the beam and column checks (pp. 85-91), which use capacity forces
 from the BRB adjusted strengths; the brace connections.
 
 ## Vol. 4, Design Example 4: special plate shear wall (SPSW)
 
 Wall 5D (one bay of 15 ft, storeys of 12 ft 8 in) as the 2D tension-strip
-model the manual uses for its deflections (p. 129), model `seaoc_v4_e4_spsw`:
+model the manual uses for its deflections (p. 133), model `seaoc_v4_e4_spsw`:
 ten 45° strips per panel of area 20.75 in × t_eff (perforated plates, Eq. F5-4),
 the VBEs and HBEs of Figure 4-15, fixed joints and bases, loaded with the
 wall's storey forces of Table 4-5. Only the strips in tension under the load
@@ -155,8 +155,8 @@ are modelled (the strip model gives compression strips no stiffness).
 |---|---|---|---|---|
 | Base shear on wall 5D | 207 kips (Table 4-5) | 206 kips | ✓ | the table rounds the storey forces |
 | Elastic deflection, 2nd floor to roof | 0.28, 0.64, 1.06, 1.49, 1.92, 2.26 in (Table 4-13) | 0.22, 0.54, 0.90, 1.28, 1.64, 1.92 | ≈ | the model is 15 to 22 % stiffer; see below |
-| Largest drift Cd δxe | 2.58 in ≤ 3.04 (p. 130) | 2.22 in | ✓ | both within 0.020 hsx |
-| T of the final design | 0.92 s (p. 102) | 0.909 s | ✓ | a quarter of the floor mass on the wall |
+| Largest drift Cd δxe | 2.58 in ≤ 3.04 (p. 134) | 2.22 in | ✓ | both within 0.020 hsx |
+| T of the final design | 0.92 s (p. 105) | 0.909 s | ✓ | a quarter of the floor mass on the wall |
 | Web plates, HBE and VBE capacity design (Tables 4-6 to 4-12) | | — | — | the program has no SPSW design |
 
 **Deflections.** The manual does not publish its strip model beyond the strip
@@ -167,3 +167,36 @@ of Table 4-13 with a quarter of the floor weights gives 0.99 s, against the
 0.92 s it reports (the program's model gives 0.91 s both ways). Pinned VBE
 bases bring the 1st storey drift to 0.30 in (manual 0.28) and the roof to
 2.01 in, with T = 0.94 s.
+
+## Vol. 4, Design Examples 8 and 9: column base plates
+
+Model `seaoc_v4_e8_e9_base_plates`: two independent W14x211 columns with the
+base plates of the two examples saved in Design → Base Plates, and static
+cases whose base reactions are the manual's factored demands. The program's
+check is AISC Design Guide 1 with ACI 318-19 Chapter 17 anchors.
+
+**Example 8, SMF base** (Pu = 142 kips, Mu = 1155 kip-ft, Vu = 358 kips;
+plate 32 × 32 × 2 3/4 in, eight 2 in F1554 Gr. 55 rods at f = 12 in).
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| fp(max) with A2/A1 = 2.25 | 3.315 ksi (p. 259) | 3.315 ksi | ✓ | |
+| e, Y, Tu (DG1 large moment) | 97.6 in, 5.85 in, 478.62 kips (pp. 259-260) | 97.6 in, 5.85 in, 478.7 kips | ✓ | |
+| Rod tension / φRn | 120 / 133 kips (p. 261) | 0.903 | ✓ | |
+| tp, compression side | 3.42 in (p. 262) | 3.416 in | ✓ | |
+| tp, tension side | 2.56 in (p. 262) | 2.46 in | ≈ | DG1 3rd ed.: x = f − 0.95 d / 2 (program); the manual takes f − d/2 + tf/2 |
+| Plate 2 3/4 in | adopted: tension side only, from tests (p. 262) | ratio 1.24 | ≈ | the program follows DG1, which takes the larger side |
+| Shear 358 kips | friction (μ = 0.45) + rods, and a shear lug (pp. 264-269) | — | — | the program checks friction (μ = 0.55) or the rods; no shear lug |
+| Anchorage | strut-and-tie with anchor plates (pp. 272-278) | ACI breakout NG | — | the program has only the ACI 318 Chapter 17 breakout of cast-in rods, without anchor reinforcement |
+
+**Example 9, BRBF base** (pinned; compression 1656 kips, uplift 802 kips;
+plate 28 × 22 × 2 1/2 in, six 1 1/2 in F1554 Gr. 105 rods at f = 10 in).
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| tp under 1656 kips (concentric) | 2.26 in (p. 287) | 2.261 in | ✓ | |
+| Rod tension | 802 / 6 = 133.6 kips (p. 292) | 401 kips per row of three | ✓ | |
+| Plate bending over the rods | σ = 25 < 50 ksi (p. 292) | tp,req 2.03 in < 2.5 | ✓ | |
+| Rod strength, 1 1/2 in Gr. 105 | 0.9 Fy As = 133 kips (p. 292) | φNsa = 124 kips, ratio 1.08 | ≈ | ACI 318 17.6.1 (0.75 × 0.75 Ab × futa); the manual's 0.9 Fy As is not the ACI rule |
+| Breakout | not applicable: reinforcement engages the rods; punching 1245 > 802 kips (p. 294) | ratio 2.0 | — | anchor reinforcement is not modelled |
+| Horizontal force 288 kips | HSS strut and slab dowels (p. 290) | — | — | not a base-plate check |

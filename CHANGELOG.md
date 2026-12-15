@@ -25,6 +25,8 @@ refused instead of silently downgraded).
   agrees on the storey forces, the line-4 drifts and brace forces, and the
   displacements within about 10 %. Design Example 4 (plate shear wall, strip
   model) gives the manual's period, with deflections 15 to 22 % smaller.
+  Design Examples 8 and 9 (base plates) reproduce the Design Guide 1 numbers;
+  the manual departs from DG1 in the plate thickness and the rod strength.
 
 ## [0.0.93] - 2026-12-14
 
