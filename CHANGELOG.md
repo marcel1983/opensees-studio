@@ -9,6 +9,18 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **SEAOC Vol. 3 validation examples.** `seaoc_v3_e3_rc_smf` rebuilds the
+  seven-storey reinforced concrete special moment frame of the 2012 IBC SEAOC
+  Structural/Seismic Design Manual Vol. 3, Design Example 3, and
+  `seaoc_v3_e6_diaphragm` the third-floor slab with its large opening of Design
+  Example 6. [docs/validation/seaoc.md](docs/validation/seaoc.md) compares the
+  manual's numbers with the program's: the base shear and storey forces, the
+  frame's displacements (within 2 %) and its beam and column moments and shears
+  agree; the differences (axial loads of the end columns, chord forces beside
+  the opening) are explained there and pinned in the tests.
+
 ## [0.0.93] - 2026-12-14
 
 ### Added
