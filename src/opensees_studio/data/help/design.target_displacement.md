@@ -3,7 +3,7 @@ title: Design → Target Displacement (ASCE 41-23)
 group: Design
 summary: The target displacement of the Nonlinear Static Procedure on a pushover case, with the bilinear idealization of Figure 7-3.
 see_also: analyze.cases, display.pushover, mechanics.pushover, mechanics.spectra, design.record_suite
-order: 525
+order: 526
 ---
 
 Reads a **pushover case** of this session (base shear against the control
