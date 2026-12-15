@@ -58,6 +58,7 @@ from opensees_studio.services import (
     orphaned_untitled_snapshots,
 )
 from opensees_studio.services.results import (
+    BucklingResults,
     InfluenceLineResults,
     ModalResults,
     PushoverResults,
@@ -1011,7 +1012,7 @@ class MainWindow(QMainWindow):
         m_design.addActions([self.action(f"design.{name}") for name in members])
         m_design.addSeparator()
         steel = ["steel_check", "steel_ratios", "auto_select", "drift_check", "storey_checks"]
-        steel += ["composite_beams", "floor_vibration", "brb_braces", "tower_check"]
+        steel += ["composite_beams", "floor_vibration", "brb_braces", "ebf_links", "tower_check"]
         steel += ["tank_check", "ground_tank", "bridge_live_load", "bridge_check", "girder_check"]
         m_design.addActions([self.action(f"design.{n}") for n in [*steel, "u_frames"]])
         m_design.addSeparator()
@@ -2374,7 +2375,7 @@ class MainWindow(QMainWindow):
         has_selected_nodes = bool(self._canvas.selection.nodes)
         has_selected_elements = bool(self._canvas.selection.elements)
         has_static = self.results.static() is not None
-        has_modal = isinstance(self.results.latest, ModalResults)
+        has_modal = isinstance(self.results.latest, ModalResults | BucklingResults)
         has_transient = isinstance(self.results.latest, TransientResults)
         has_pushover = isinstance(self.results.latest, PushoverResults)
         has_rs = isinstance(self.results.latest, ResponseSpectrumResults)
