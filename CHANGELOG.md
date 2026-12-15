@@ -34,6 +34,18 @@ refused instead of silently downgraded).
   earthquake cases, as in SEAOC Vol. 4 Example 3 (Tables 3-13 and 3-14). The
   Steel Frame Check leaves the braces to it and the calculation memory prints
   the table, in Spanish too.
+
+- **Linear buckling analysis (engine).** A new case type, `BucklingCase`
+  (`type: "Buckling"`), gives the load factors λ at which a reference load
+  (load patterns with factors, as a static case) makes the structure buckle,
+  and the buckled shapes, as `BucklingResults` (stored and read back like the
+  other results, with each member's axial force under the reference load).
+  It solves `(K + λ KG) φ = 0` with the consistent geometric stiffness of every
+  frame and truss, over the same constraints, releases and diaphragms as the
+  other analyses; an Euler column and Timoshenko and Gere's portal frame come
+  out within 0.5 % with four members each. The case runs from a script and
+  the analysis command line; the Analyze dialog and the mode display follow
+  (issue #441).
 - **SEAOC validation examples.** `examples/seaoc_*` rebuild worked examples of
   the 2012 IBC SEAOC Structural/Seismic Design Manual, starting with Vol. 4
   Design Example 1 (six-storey steel special moment frame with RBS
