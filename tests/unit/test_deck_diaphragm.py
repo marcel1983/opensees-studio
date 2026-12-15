@@ -106,3 +106,14 @@ def test_table_11_5_control_values(pattern: str, sidelaps: int, lv: float, table
     )
     # The table rounds to 5 plf (down, in all but one row).
     assert 1000.0 * found.nominal == pytest.approx(table, abs=6.0)
+
+
+def test_fpx_bounds() -> None:
+    # Three levels, SDS 1.0, Ie 1.0: the roof is limited by 0.4 SDS Ie wpx.
+    rows = dd.fpx([10.0, 20.0, 60.0], [100.0, 100.0, 100.0], 1.0, 1.0)
+    assert rows[0][1] == pytest.approx(30.0)  # 90/300 x 100
+    assert rows[0][0] == pytest.approx(30.0)
+    assert rows[1][0] == pytest.approx(40.0)  # 80/200 x 100 = 40 = upper bound
+    assert rows[2][1] == pytest.approx(60.0) and rows[2][0] == pytest.approx(40.0)
+    low = dd.fpx([1.0], [100.0], 1.0, 1.25)[0]
+    assert low[0] == pytest.approx(25.0)  # 0.2 x 1.25 x 100

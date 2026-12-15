@@ -194,7 +194,7 @@ def buckling_strength(lv: float, inertia: float, t: float, d: float, s: float) -
     ``lv`` span, ft; ``inertia`` of the deck, in⁴ per foot of width; ``t``, the
     depth ``d`` and the developed width ``s`` of one flute pitch, in.
     """
-    return 7890.0 / lv**2 * (inertia**3 * t**3 * d / s) ** 0.25
+    return float(7890.0 / lv**2 * (inertia**3 * t**3 * d / s) ** 0.25)
 
 
 def available(nominal: float, omega: float, phi: float, method: str = "LRFD") -> float:
@@ -239,21 +239,89 @@ def stiffness(
     return g, c, dn
 
 
+@dataclass(frozen=True)
+class DeckProfile:
+    """A deck profile (DDM4 Table 3.3-2 and the SDI load tables), inches.
+
+    ``depth`` the rib height ``h``, ``pitch`` the flute pitch ``d``, ``developed`` the
+    developed width ``s`` of one pitch, ``width`` the sheet width ``w``; per gauge the
+    design thickness ``t``, the inertia ``I`` (in⁴/ft) and the warping constants ``D``
+    (in) with a fastener in every valley, every other and every third.
+    """
+
+    name: str
+    depth: float
+    pitch: float
+    developed: float
+    width: float
+    thickness: dict[str, float]
+    inertia: dict[str, float]
+    warping: dict[str, tuple[float, float, float]]
+
+
+#: Wide rib roof deck, 1.5 in deep, 36 in sheets.
+WR = DeckProfile(
+    name="WR",
+    depth=1.5,
+    pitch=6.0,
+    developed=8.19,
+    width=36.0,
+    thickness={"22": 0.0295, "20": 0.0358, "18": 0.0474, "16": 0.0598},
+    inertia={"22": 0.173, "20": 0.210, "18": 0.279, "16": 0.353},
+    warping={
+        "22": (1237.0, 10329.0, 21247.0),
+        "20": (925.0, 7726.0, 15893.0),
+        "18": (607.0, 5071.0, 10432.0),
+        "16": (429.0, 3579.0, 7362.0),
+    },
+)
+PROFILES: dict[str, DeckProfile] = {WR.name: WR}
+
+#: Which column of ``DeckProfile.warping`` a 36 in pattern takes: a fastener in every
+#: valley (6 valleys, 7 or 9 fasteners), every other (4 or 5) or every third.
+VALLEYS = {"36/9": 0, "36/7": 0, "36/5": 1, "36/4": 1, "36/3": 2}
+
+
+def fpx(
+    forces: list[float], weights: list[float], sds: float, ie: float
+) -> list[tuple[float, float, float, float]]:
+    """ASCE 7-16 Eq. 12.10-1 to 12.10-3 per level, lowest first.
+
+    ``forces`` the storey forces Fi of the vertical distribution, ``weights`` the
+    weights wi (= wpx, the weight tributary to the diaphragm). Returns per level
+    ``(Fpx, Eq. 12.10-1 value, lower 0.2 SDS Ie wpx, upper 0.4 SDS Ie wpx)``.
+    """
+    out: list[tuple[float, float, float, float]] = []
+    for x in range(len(forces)):
+        f_above = sum(forces[x:])
+        w_above = sum(weights[x:])
+        wpx = weights[x]
+        value = f_above / w_above * wpx if w_above > 0.0 else 0.0
+        low, high = 0.2 * sds * ie * wpx, 0.4 * sds * ie * wpx
+        out.append((min(max(value, low), high), value, low, high))
+    return out
+
+
 __all__ = [
     "BUCKLING_FACTORS",
     "E_DECK",
     "FACTORS",
     "FLEXIBILITY",
     "PATTERNS",
+    "PROFILES",
     "RHO_BY_SPANS",
     "SCREW_DIAMETER",
+    "VALLEYS",
+    "WR",
     "Connections",
+    "DeckProfile",
     "Pattern",
     "arc_spot_weld",
     "available",
     "buckling_strength",
     "connection_strength",
     "flexibility",
+    "fpx",
     "screw_bearing",
     "sidelap_weld",
     "stiffness",
