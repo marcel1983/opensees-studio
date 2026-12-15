@@ -26,6 +26,7 @@ from opensees_studio.core.design.ebf_model import EbfSettings
 from opensees_studio.core.design.footing import FootingDesign
 from opensees_studio.core.design.girder_bridge_model import GirderBridgeDesign
 from opensees_studio.core.design.isolation_model import IsolationDesign
+from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.design.rc_detail_model import (
     RcBeamDetail,
     RcColumnDetail,
@@ -341,6 +342,7 @@ class DesignSettings(BaseModel):
         "brbf",
         "ebf",
         "isolation",
+        "nsp",
     )
 
     code: Literal["AISC 360-16", "AISC 360-22"] = Field(
@@ -515,6 +517,10 @@ class DesignSettings(BaseModel):
     ebf: EbfSettings | None = Field(
         default=None,
         description="Links of eccentrically braced frames of Design → EBF Links (AISC 341-22 F3).",
+    )
+    nsp: NspSettings | None = Field(
+        default=None,
+        description="Design → Target Displacement: ASCE 41-23 7.4.3 on a pushover case.",
     )
 
     isolation: IsolationDesign | None = Field(

@@ -28,6 +28,13 @@ refused instead of silently downgraded).
   Only the frames along the earthquake yield. SEAOC Vol. 4 Example 3, line 4:
   the column forces of Table 3-10 within 0.5 kips. The capacity-design table of
   the report is now "Capacity design of braced frames".
+- **Target displacement of the ASCE 41-23 Nonlinear Static Procedure.**
+  Design → Target Displacement reads a pushover case, idealizes its curve
+  (Figure 7-3: Ke at 0.6 Vy, equal areas up to Δd, α2 where it falls to
+  0.6 Vy) and computes δt = C0 C1 C2 Sa Te² g / 4π² (Eq. 7-29) with Te from Ti
+  and Ke, C1 and C2 from μstrength, C0 and Cm from Tables 7-5 and 7-4, and the
+  μmax limit of Eq. 7-33. The plot shows the curve, the idealization and δt;
+  the report repeats it (#436).
 - **AISC 360-22 as an edition of the steel frame check.** Design → Steel Frame
   Check has an Edition choice (360-16 stays the default, so existing projects
   keep their ratios). Under 360-22 a round or rectangular HSS also gets the H3
