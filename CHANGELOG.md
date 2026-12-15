@@ -9,6 +9,18 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Buckling-restrained braces.** Design → BRB Braces (AISC 341-22 F4): each
+  brace is an element of the model (usually a truss of area Keff Asc) with the
+  manufacturer's data, Asc, Fysc, the expected Ry Fysc, the yielding length,
+  ω, β and the strain they were tested at. The check gives φPysc against the
+  largest brace force, the adjusted strengths ω Ry Pysc and β ω Ry Pysc, and
+  the core strain at twice the design drift (at least 2 %) from the design
+  earthquake cases, as in SEAOC Vol. 4 Example 3 (Tables 3-13 and 3-14). The
+  Steel Frame Check leaves the braces to it and the calculation memory prints
+  the table, in Spanish too.
+
 ## [0.0.93] - 2026-12-14
 
 ### Added
