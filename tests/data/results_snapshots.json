@@ -4496,6 +4496,25 @@
     ]
    }
   },
+  "seaoc_v4_e2_scbf": {
+   "1": {
+    "disp_max": [
+     1.563034237,
+     0.1721951636,
+     0.002376315587
+    ],
+    "disp_norm": 5.77799775,
+    "force_max": 319.5096604,
+    "force_norm": 1693.568545,
+    "kind": "StaticResults",
+    "n_steps": 1,
+    "reaction_sum": [
+     -651.0,
+     7.607697244e-14,
+     -8.637564769e-13
+    ]
+   }
+  },
   "sign_billboard": {
    "1": {
     "disp_max": [

@@ -18,7 +18,10 @@ refused instead of silently downgraded).
   compares the manual's numbers with the program's: the equivalent lateral
   forces, the RBS geometry and probable moment and the storey checks agree;
   the shear at the RBS hinge and the panel zone (demand and φ) do not, and are
-  pinned in the tests as known differences.
+  pinned in the tests as known differences. Design Example 2 (SCBF on line 1)
+  agrees on the brace and column forces and the brace strengths; the SCBF
+  capacity design (global Fy and Ry, one amplification factor for the whole
+  frame) and the round HSS wall limit do not.
 
 ## [0.0.93] - 2026-12-14
 
