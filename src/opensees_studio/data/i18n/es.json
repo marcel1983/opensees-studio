@@ -4394,5 +4394,15 @@
  "Panel": "Panel",
  "Hole D": "D de agujeros",
  "Ic min": "Ic mín",
- "HBE w": "w de HBE"
+ "HBE w": "w de HBE",
+ "Rollers": "Rodillos",
+ "Elements along X": "Elementos en X",
+ "Elements along Y": "Elementos en Y",
+ "Elements in depth": "Elementos en profundidad",
+ "Brick": "Sólido hexaédrico",
+ "Soil Block": "Bloque de suelo",
+ "Length X": "Longitud X",
+ "Length Y": "Longitud Y",
+ "Depth": "Profundidad",
+ "A block of soil of brick elements (ndm 3, ndf 3) on a fixed base, its sides on rollers and its own weight as a body force; 0 elements along Y gives a 2D plane-strain mesh.": "Un bloque de suelo de elementos sólidos (ndm 3, ndf 3) sobre una base empotrada, con los costados sobre rodillos y su peso propio como fuerza de cuerpo; 0 elementos en Y da una malla 2D en deformación plana."
 }
