@@ -106,3 +106,38 @@ the 19.2 ft work-point length).
 Not compared: beam design under the unbalanced brace forces (pp. 55-58), the
 brace-to-gusset connection (pp. 63-71); the program's gusset check needs the
 gusset geometry, which the example takes from its own figures.
+
+## Vol. 4, Design Example 3: buckling-restrained braced frames (BRBF)
+
+The same building with seven one- and two-bay inverted-V BRB frames
+(Figure 3-1), model `seaoc_v4_e3_brbf` in 3D: the braced frames only, on rigid
+diaphragms, with the BRBs as trusses of area Keff Asc (Keff = 1.43, p. 82) and
+the core areas of line 4 in every frame (Table 3-9). Beams W18x65 at every
+level and the columns of Table 3-11; joints fixed, bases pinned (p. 82).
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| Cs, V, k | 0.101, 730 kips, 1.12 (pp. 74-75) | 0.1014, 732.9 kips, 1.12 | ✓ | Ta = 0.74 s |
+| Fx, 2nd floor to roof | 35, 75, 118, 164, 210, 128 kips (Table 3-4) | 34.7, 75.5, 118.9, 164.1, 210.7, 128.9 | ✓ | |
+| Displacement at line 1, EQ X +e, 2nd floor to roof | 0.18, 0.36, 0.55, 0.76, 0.97, 1.10 in (Table 3-2) | 0.20, 0.41, 0.62, 0.86, 1.08, 1.22 | ≈ | +8 to +13 % |
+| Displacement at line 5, the same | 0.22, 0.44, 0.68, 0.94, 1.19, 1.35 in | 0.24, 0.49, 0.75, 1.03, 1.30, 1.46 | ≈ | +8 to +11 % |
+| δmax / δavg at the roof | 1.10 | 1.09 | ✓ | no torsional irregularity |
+| Elastic storey drift, line 4, 1st to 6th | 0.23, 0.26, 0.26, 0.28, 0.27, 0.17 in (Table 3-12) | 0.23, 0.24, 0.25, 0.27, 0.26, 0.15 | ✓ | |
+| Brace force, line 4, 1st to 6th | 159, 151, 135, 109, 72, 30 kips (Table 3-13) | 165, 151, 136, 107, 71, 27 | ✓ | |
+| Tx, Ty | 0.97 s, 0.87 s (p. 74) | 0.868 s, 0.725 s | ≈ | see below |
+| Largest drift ratio Cd δ / h | 1.4 / 144 = 0.010 (p. 82) | 0.009 | ✓ | |
+| Redundancy ρ | 1.0 both ways (12.3.4.2 a, Table 3-3) | 1.3 in X, 1.0 in Y | ≈ | the program checks only 12.3.4.2 b (two perimeter bays), and X has one braced bay per side; (a) needs the brace-removal analysis the manual made. The ρ override sets 1.0 |
+| Reentrant corner irregularity | exists (p. 74) | — | — | plan types 2 to 5 are not evaluated |
+| BRB core area, adjusted strengths ω, β, core strain | Tables 3-9, 3-10, 3-13 | — | — | the program has no BRB design (only R, Ω0, Cd) |
+
+**Periods.** The displacements agree within about 10 % and the model is, if
+anything, the more flexible of the two, yet its periods are shorter than the
+manual's. The manual's periods do not follow from its own displacements: a
+Rayleigh quotient of Table 3-2 (average of lines 1 and 5) with the floor
+weights and the forces of Table 3-4 gives T = 0.83 s in X, not 0.97 s, and the
+same quotient on the model's displacements gives its own 0.87 s. The manual
+says its periods are those of the "final design"; they cannot be reproduced
+from the data it gives.
+
+Not compared: the beam and column checks (pp. 77-81), which use capacity forces
+from the BRB adjusted strengths; the brace connections.

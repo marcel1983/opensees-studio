@@ -21,7 +21,9 @@ refused instead of silently downgraded).
   pinned in the tests as known differences. Design Example 2 (SCBF on line 1)
   agrees on the brace and column forces and the brace strengths; the SCBF
   capacity design (global Fy and Ry, one amplification factor for the whole
-  frame) and the round HSS wall limit do not.
+  frame) and the round HSS wall limit do not. Design Example 3 (BRBF, 3D)
+  agrees on the storey forces, the line-4 drifts and brace forces, and the
+  displacements within about 10 %.
 
 ## [0.0.93] - 2026-12-14
 
