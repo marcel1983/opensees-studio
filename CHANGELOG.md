@@ -11,6 +11,17 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Special structural walls (ACI 318-19 18.10).** A wall modelled as a stack
+  of frame members (a wide column) is checked with its own section: the end
+  bars and web curtains, the horizontal bars and the boundary ties saved in the
+  design settings (`DesignSettings.concrete.walls`, `services.concrete_walls`).
+  The check computes flexure with axial force on the wall's fibres, the
+  amplified design shear Ve = Ωv ωv Vu ≤ 3Vu and Vn of 18.10.4 with its cap, the
+  minimum distributed ratios and curtains, the end bars of 18.10.2.4, special
+  boundary elements by displacement (18.10.6.2, with the drift capacity of
+  Eq. 18.10.6.2b) or by stress (18.10.6.3), their length, hoops and spacing,
+  the end ties of 18.10.6.5 and sliding at the base (22.9). SEAOC Vol. 3
+  Design Example 1 (`examples/seaoc_v3_e1_wall`) is the validation case.
 - **SEAOC validation examples.** `examples/seaoc_*` rebuild worked examples of
   the 2012 IBC SEAOC Structural/Seismic Design Manual, starting with Vol. 4
   Design Example 1 (six-storey steel special moment frame with RBS
