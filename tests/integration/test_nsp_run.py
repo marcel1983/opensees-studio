@@ -68,3 +68,20 @@ def test_the_report_repeats_the_calculation() -> None:
     html = build_report(project, results)
     assert "Target displacement — ASCE 41-23 Nonlinear Static Procedure" in html
     assert "Eq. 7-29" in html
+
+
+def test_the_report_lists_the_hinges_of_steel_members() -> None:
+    from opensees_studio.core.design.settings import DesignSettings, SteelMemberDesign
+    from opensees_studio.services.report import build_report
+
+    project, results, push = _project_and_results()
+    settings = NspSettings(pushover_case_id=push.id, target_spectrum_id=1, weight=500.0)
+    shapes = {"column": "W14X311", "beam": "W24X84"}
+    members = [
+        SteelMemberDesign(element_id=e.id, shape=shapes["beam" if e.name == "Beam" else "column"])
+        for e in project.elements
+    ]
+    project.design = DesignSettings(nsp=settings, members=members)
+    html = build_report(project, results)
+    assert "Hinges of steel beams and columns at δt — AISC 342-22" in html
+    assert "C2.2 line" in html and "C3.6" in html

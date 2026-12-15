@@ -52,3 +52,27 @@ so: push further to read the members at the target displacement.
 
 OK keeps the choices in the project; the report repeats the calculation when
 the pushover case has results.
+
+# Hinges of steel beams and columns
+Under the plot, a table assesses every end of every beam and column whose
+section is an AISC I-shape (W, M, S, HP or a built-up I) at the pushover step
+that reaches δt, as ASCE 41-23 Chapter 9 asks through AISC 342-22:
+
+- **θp** — the end's rotation about the strong axis relative to the chord,
+  less its elastic part `θy |M| / MCE` (a member in double curvature).
+- **θy** — `MCE L / 6EI` (Eq. C2-2 for beams, C3-15 for columns), with
+  `MCE = Mpe = Zx Fye` for a beam and Eq. C3-5/C3-6 for a column at `PG / Pye`,
+  `Fye = Ry Fy` (the steel of Design → Steel Frame Check) and E = 29,000 ksi.
+- **IO, LS, CP** — Table C2.2 (beams: `0.25a`, `a`, `b` for a highly ductile
+  section, `0.25a`, `0.75a`, `a` for one that is not moderately ductile) or
+  Table C3.6 (columns: `0.5a`, `0.75b`, `b`), interpolated between the two
+  lines by the width-to-thickness ratios of AISC 341-22 Table D1.1 with `Ry Fy`
+  replaced by `Fye`; the element that gives the least rotation governs. A
+  column with `PG / Pye` above 0.6 must stay elastic.
+- **PG** — the axial force of the first pushover step (the gravity load the
+  push starts from).
+- **Level met** — the best performance level the rotation satisfies, or
+  ">CP".
+
+Braces, HSS, channels and other shapes are not assessed, nor is bending about
+the weak axis. The report repeats the table.

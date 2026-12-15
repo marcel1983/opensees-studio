@@ -4241,5 +4241,9 @@
  "Drift limit / hsx": "Límite de deriva / hsx",
  "P-delta past drift ratio": "P-delta a partir de la deriva",
  "Minimums of a dynamic analysis (17.6.4)": "Mínimos de un análisis dinámico (17.6.4)",
- "Response spectrum (17.6.4.2): the design shear of every storey shall not be less than that of Eq. 17.5-9 with Vb equal to the base shear of the spectrum analysis.": "Espectro de respuesta (17.6.4.2): el cortante de diseño de cada piso no debe ser menor que el de la Ec. 17.5-9 con Vb igual al cortante basal del análisis espectral."
+ "Response spectrum (17.6.4.2): the design shear of every storey shall not be less than that of Eq. 17.5-9 with Vb equal to the base shear of the spectrum analysis.": "Espectro de respuesta (17.6.4.2): el cortante de diseño de cada piso no debe ser menor que el de la Ec. 17.5-9 con Vb igual al cortante basal del análisis espectral.",
+ "Hinges of steel beams and columns at δt (AISC 342-22 Tables C2.2 and C3.6)": "Rótulas de vigas y columnas de acero en δt (AISC 342-22, tablas C2.2 y C3.6)",
+ "Hinges of steel beams and columns at δt (AISC 342-22): {io} IO, {ls} LS, {cp} CP, {over} beyond CP": "Rótulas de vigas y columnas de acero en δt (AISC 342-22): {io} IO, {ls} LS, {cp} CP, {over} más allá de CP",
+ "No steel I-shaped beam or column to assess (AISC 342-22)": "No hay vigas ni columnas de acero de perfil I para evaluar (AISC 342-22)",
+ "Level met": "Nivel alcanzado"
 }

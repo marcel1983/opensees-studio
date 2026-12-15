@@ -19,6 +19,7 @@ from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.mass_source import total_translational_mass
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import gravity
+from opensees_studio.services import steel_hinges
 from opensees_studio.services.results import ModalResults, PushoverResults
 
 
@@ -128,6 +129,7 @@ SPANISH_NSP: dict[str, str] = {
     "Effective period Te": "Período efectivo Te",
     "Effective seismic weight W": "Peso sísmico efectivo W",
     "Target displacement δt": "Desplazamiento objetivo δt",
+    **steel_hinges.SPANISH_HINGES,
 }
 
 
@@ -146,4 +148,10 @@ def nsp_section(project: Any, results: Mapping[int, Any], table: Any) -> str:
         table(headers, rows),
     ]
     out += [f"<p class='note'>{note}</p>" for note in result.notes]
+    hinges = steel_hinges.at_target(project, results, settings.pushover_case_id, result.delta_t)
+    if hinges:
+        out += [
+            "<h3>Hinges of steel beams and columns at δt — AISC 342-22</h3>",
+            table(steel_hinges.HINGE_HEADERS, steel_hinges.hinge_rows(hinges)),
+        ]
     return "".join(out)

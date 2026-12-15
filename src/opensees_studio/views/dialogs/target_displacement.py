@@ -34,6 +34,7 @@ from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.nsp import TargetDisplacement
 from opensees_studio.core.number_format import format_number
+from opensees_studio.services import steel_hinges
 from opensees_studio.services.nsp_check import NspError, evaluate, first_period, nsp_table
 from opensees_studio.services.result_tables import ResultTable
 from opensees_studio.services.results import PushoverResults
@@ -79,6 +80,7 @@ class TargetDisplacementDialog(FittedDialog):
         self._project = project
         self._results = results
         self.outcome: TargetDisplacement | None = None
+        self.hinge_states: list[steel_hinges.HingeState] = []
         stored = (project.design.nsp if project.design is not None else None) or NspSettings()
         self.setWindowTitle("Target Displacement (ASCE 41-23)")
         self.setProperty(TOPIC_PROPERTY, "design.target_displacement")
@@ -141,6 +143,12 @@ class TargetDisplacementDialog(FittedDialog):
         self.plot.setMinimumSize(320, 240)
         body.addWidget(self.plot, 1)
         layout.addLayout(body, 1)
+        self.hinge_label = QLabel(
+            "Hinges of steel beams and columns at δt (AISC 342-22 Tables C2.2 and C3.6):"
+        )
+        layout.addWidget(self.hinge_label)
+        self.hinges = QTableView()
+        layout.addWidget(self.hinges, 1)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -194,6 +202,7 @@ class TargetDisplacementDialog(FittedDialog):
         headers, rows = nsp_table(result)
         self.table.setModel(ResultTableModel(ResultTable("Target displacement", headers, rows)))  # type: ignore[arg-type]
         self._draw(result)
+        self._show_hinges(result)
         if result.notes:
             self.message.show_message(" ".join(result.notes), "warning")
         else:
@@ -203,6 +212,24 @@ class TargetDisplacementDialog(FittedDialog):
             )
         return result
 
+    def _show_hinges(self, result: TargetDisplacement) -> None:
+        states = steel_hinges.at_target(
+            self._project, self._results, self.pushover.currentData(), result.delta_t
+        )
+        self.hinge_states = states
+        rows = steel_hinges.hinge_rows(states)
+        model = ResultTableModel(ResultTable("Hinges", steel_hinges.HINGE_HEADERS, rows))  # type: ignore[arg-type]
+        self.hinges.setModel(model)
+        counts = steel_hinges.summary(states)
+        self.hinge_label.setText(
+            tr(
+                "Hinges of steel beams and columns at δt (AISC 342-22): {io} IO, {ls} LS, "
+                "{cp} CP, {over} beyond CP"
+            ).format(io=counts["IO"], ls=counts["LS"], cp=counts["CP"], over=counts[">CP"])
+            if states
+            else tr("No steel I-shaped beam or column to assess (AISC 342-22).")
+        )
+
     def _draw(self, result: TargetDisplacement) -> None:
         curve = self._results.get(self.pushover.currentData())
         self.plot.clear()
@@ -211,5 +238,7 @@ class TargetDisplacementDialog(FittedDialog):
             v = np.abs(np.asarray(curve.base_shear))
             self.plot.plot(d, v, pen=pg.mkPen(width=2))
         points = np.array(result.curve.points())
-        self.plot.plot(points[:, 0], points[:, 1], pen=pg.mkPen("r", width=1, style=Qt.PenStyle.DashLine))
+        self.plot.plot(
+            points[:, 0], points[:, 1], pen=pg.mkPen("r", width=1, style=Qt.PenStyle.DashLine)
+        )
         self.plot.addItem(pg.InfiniteLine(result.delta_t, angle=90, pen=pg.mkPen("g")))

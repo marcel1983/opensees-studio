@@ -35,6 +35,12 @@ refused instead of silently downgraded).
   and Ke, C1 and C2 from μstrength, C0 and Cm from Tables 7-5 and 7-4, and the
   μmax limit of Eq. 7-33. The plot shows the curve, the idealization and δt;
   the report repeats it (#436).
+- **Hinges of steel beams and columns at the target displacement (AISC
+  342-22).** The Target Displacement dialog and the report list, for every
+  end of an I-shaped steel beam or column, the plastic rotation at δt against
+  the IO, LS and CP rotations of AISC 342-22 Table C2.2 (beams) or C3.6
+  (columns), interpolated by the width-to-thickness ratios of AISC 341-22
+  Table D1.1 (#436).
 - **AISC 360-22 as an edition of the steel frame check.** Design → Steel Frame
   Check has an Edition choice (360-16 stays the default, so existing projects
   keep their ratios). Under 360-22 a round or rectangular HSS also gets the H3
