@@ -281,7 +281,9 @@ from opensees_studio.core.response_spectrum import (
     sdof_response,
 )
 from opensees_studio.core.scaling import (
+    ASCE7_16_RANGE_PRESET,
     RANGE_GRID_POINTS,
+    RANGE_PRESETS,
     TBDY_MIN_RECORDS,
     TBDY_RANGE_PRESET,
     RangePreset,
@@ -723,6 +725,8 @@ __all__ = [  # noqa: RUF022 - grouped by domain under section comments, not alph
     "tbdy2018_f1",
     "tbdy2018_fs",
     "RANGE_GRID_POINTS",
+    "ASCE7_16_RANGE_PRESET",
+    "RANGE_PRESETS",
     "TBDY_RANGE_PRESET",
     "TBDY_MIN_RECORDS",
     "beyond_target_domain_message",

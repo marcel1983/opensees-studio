@@ -4069,5 +4069,17 @@
  "Error": "Error",
  "Energy": "Energía",
  "Energy balance: largest error {error} % of the input.": "Balance de energía: error máximo {error} % de la entrada.",
- "Modal damping: the damping energy is what closes the balance.": "Amortiguamiento modal: la energía de amortiguamiento es la que cierra el balance."
+ "Modal damping: the damping energy is what closes the balance.": "Amortiguamiento modal: la energía de amortiguamiento es la que cierra el balance.",
+ "Record Suite (ASCE 7-16 Ch. 16)": "Conjunto de registros (ASCE 7-16 cap. 16)",
+ "Peak storey drift of each time-history run and of the suite: the mean of the runs, against twice the drift limit (ASCE 7-16 16.4.1.2).": "Deriva máxima de piso de cada corrida de tiempo-historia y del conjunto: el promedio de las corridas, contra el doble del límite de deriva (ASCE 7-16 16.4.1.2).",
+ "Transient cases of the suite": "Casos transitorios del conjunto",
+ "Table 12.12-1 allowable storey drift ratio Δa / hsx": "Deriva admisible de piso Δa / hsx de la Tabla 12.12-1",
+ "Drift limit of Table 12.12-1": "Límite de deriva de la Tabla 12.12-1",
+ "One unacceptable response permitted (Risk Category I or II, no spectral matching)": "Se permite una respuesta inaceptable (categoría de riesgo I o II, sin ajuste espectral)",
+ "The suite meets 16.4.1.2.": "El conjunto cumple 16.4.1.2.",
+ "NOT satisfied.": "NO cumple.",
+ "TBDY 2018 (SRSS of a pair)": "TBDY 2018 (SRSS de un par)",
+ "ASCE 7-16 16.2.3 (maximum direction of a pair)": "ASCE 7-16 16.2.3 (dirección máxima de un par)",
+ "Sets the period range, the floor of the mean spectrum and how a pair's two components make one spectrum": "Fija el rango de periodos, el piso del espectro promedio y cómo las dos componentes de un par forman un espectro",
+ "Pair consecutive selections as H1, H2": "Emparejar selecciones consecutivas como H1, H2"
 }

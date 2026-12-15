@@ -18,6 +18,15 @@ refused instead of silently downgraded).
   independently (applied load, nodal masses, element resisting forces and
   Rayleigh forces), so the balance is a check: an elastic cantilever under an
   earthquake closes to round-off (issue #442).
+- **ASCE 7-16 Chapter 16 record suites.** Define → Ground Motions scales a set
+  by the period-range method of ASCE 7-16 16.2.3 (Standard: 0.2 to 2 T1, the
+  average maximum-direction spectrum of the pairs not below 90 % of the target).
+  The maximum-direction (RotD100) spectrum is new: the largest response of the
+  oscillator to both components over every direction. Design → Record Suite
+  reads the transient runs of a suite and checks the mean peak storey drift
+  against twice the Table 12.12-1 limit (16.4.1.2), with a run that did not
+  converge counted as an unacceptable response and the 120 % median rule of the
+  16.4 Exception (issue #442).
 - **Special structural walls (ACI 318-19 18.10).** A wall modelled as a stack
   of frame members (a wide column) is checked with its own section: the end
   bars and web curtains, the horizontal bars and the boundary ties saved in the
