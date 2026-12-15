@@ -714,7 +714,7 @@ class DisplayController(QObject):
         self._ratios.render(self._vm.project, report.members, limit=settings.ratio_limit)
         view = DesignRatioView()
         if concrete:
-            view.set_report(report, method="", limit=settings.ratio_limit, code="ACI 318-19")
+            view.set_report(report, method="", limit=settings.ratio_limit, code=report.code)
         else:
             view.set_report(
                 report, method=settings.method, limit=settings.ratio_limit, code=settings.code
@@ -734,7 +734,7 @@ class DisplayController(QObject):
         view.selectFailing.connect(_select_failing)
         view.closed.connect(self.back_to_model)
         self.set_caption(
-            "Concrete ratios · ACI 318-19"
+            f"Concrete ratios · {report.code}"
             if concrete
             else f"Steel ratios · {settings.code} {settings.method}"
         )

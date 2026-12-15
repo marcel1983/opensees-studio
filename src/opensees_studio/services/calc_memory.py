@@ -843,11 +843,17 @@ def _markdown(project: Any, report: Any, labels: dict[str, str]) -> str:
 
 
 def _edition(labels: dict[str, str] | None, project: Any) -> dict[str, str] | None:
-    """``labels`` with the subtitle naming the project's AISC 360 edition."""
-    code = getattr(getattr(project, "design", None), "code", "AISC 360-16")
-    if labels is None or code == "AISC 360-16":
+    """``labels`` with the subtitles naming the project's AISC 360 and ACI 318 editions."""
+    design = getattr(project, "design", None)
+    code = getattr(design, "code", "AISC 360-16")
+    concrete = getattr(getattr(design, "concrete", None), "code", "ACI 318-19")
+    if labels is None or (code, concrete) == ("AISC 360-16", "ACI 318-19"):
         return labels
-    return {**labels, "subtitle": labels["subtitle"].replace("AISC 360-16", code)}
+    return {
+        **labels,
+        "subtitle": labels["subtitle"].replace("AISC 360-16", code),
+        "rc_subtitle": labels["rc_subtitle"].replace("ACI 318-19", concrete),
+    }
 
 
 def build_member_memory(
