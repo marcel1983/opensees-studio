@@ -44,6 +44,16 @@ refused instead of silently downgraded).
   periods are 4 to 8 % shorter. Chapters 17 and 18 of ASCE 7 are not part of
   the program, and the manual's response history records are not published.
 
+- **SEAOC Vol. 3 validation examples.** `seaoc_v3_e3_rc_smf` rebuilds the
+  seven-storey reinforced concrete special moment frame of the 2012 IBC SEAOC
+  Structural/Seismic Design Manual Vol. 3, Design Example 3, and
+  `seaoc_v3_e6_diaphragm` the third-floor slab with its large opening of Design
+  Example 6. [docs/validation/seaoc.md](docs/validation/seaoc.md) compares the
+  manual's numbers with the program's: the base shear and storey forces, the
+  frame's displacements (within 2 %) and its beam and column moments and shears
+  agree; the differences (axial loads of the end columns, chord forces beside
+  the opening) are explained there and pinned in the tests.
+
 ### Fixed
 
 - **SMF hinge shear and panel zone (AISC 358 / 341).** The shear at an RBS
@@ -63,16 +73,6 @@ refused instead of silently downgraded).
 - **AISC 341-22 Table D1.1 limits.** Round HSS walls (cases 3, 6, 16, 18) are
   linear in `E / (Ry Fy)`, not in its square root, and cases 2 (0.65/0.76) and
   15 (0.64/1.67) take the values of the 2022 table.
-
-- **SEAOC Vol. 3 validation examples.** `seaoc_v3_e3_rc_smf` rebuilds the
-  seven-storey reinforced concrete special moment frame of the 2012 IBC SEAOC
-  Structural/Seismic Design Manual Vol. 3, Design Example 3, and
-  `seaoc_v3_e6_diaphragm` the third-floor slab with its large opening of Design
-  Example 6. [docs/validation/seaoc.md](docs/validation/seaoc.md) compares the
-  manual's numbers with the program's: the base shear and storey forces, the
-  frame's displacements (within 2 %) and its beam and column moments and shears
-  agree; the differences (axial loads of the end columns, chord forces beside
-  the opening) are explained there and pinned in the tests.
 
 ## [0.0.93] - 2026-12-14
 
