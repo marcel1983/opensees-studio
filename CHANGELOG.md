@@ -9,6 +9,17 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **SEAOC validation examples.** `examples/seaoc_*` rebuild worked examples of
+  the 2012 IBC SEAOC Structural/Seismic Design Manual, starting with Vol. 4
+  Design Example 1 (six-storey steel special moment frame with RBS
+  connections), and [docs/validation/seaoc.md](docs/validation/seaoc.md)
+  compares the manual's numbers with the program's: the equivalent lateral
+  forces, the RBS geometry and probable moment and the storey checks agree;
+  the shear at the RBS hinge and the panel zone (demand and φ) do not, and are
+  pinned in the tests as known differences.
+
 ## [0.0.93] - 2026-12-14
 
 ### Added
