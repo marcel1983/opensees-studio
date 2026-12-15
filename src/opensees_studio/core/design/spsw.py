@@ -96,11 +96,11 @@ class HbeLoads:
     """F5.3b loads of the yielding webs on one HBE (DG20 3.5.2.2)."""
 
     w: float
-    """Net vertical load per unit length, ``Ry Fy (tb cos²αb − ta cos²αa)`` (down positive)."""
+    """Net vertical load per unit length, ``Ry Fy (tb cos²αb - ta cos²αa)`` (down positive)."""
     axial_vbe: float
     """Axial force from the VBE resisting the inward pull, ``Σ 0.5 Ry Fy sin²α tw hc``."""
     axial_web: float
-    """Axial force from the webs along the HBE, ``0.5 Ry Fy (tb sin 2αb − ta sin 2αa) Lcf``."""
+    """Axial force from the webs along the HBE, ``0.5 Ry Fy (tb sin 2αb - ta sin 2αa) Lcf``."""
 
     @property
     def axial_max(self) -> float:
