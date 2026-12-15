@@ -224,6 +224,93 @@ collector W18x46 on grid 4 at the 2nd floor of Example 7B (no example model;
 | H1-1a with Pu = 82.5 kips, Mu = 141.6 kip-ft | 0.54 (p. 253) | 0.76 | ≈ | from φPn above |
 | Fpx, diaphragm shear, chords, deck capacity | Tables 7A-2, 7B-1 and the SDI tables | — | — | not computed by the program |
 
+## Vol. 4, Design Example 5: eccentrically braced frames (EBF)
+
+The Appendix 1 building with two EBF elevations, analysed as the manual does
+(p. 168): each elevation alone as a 2D frame with the preliminary sizes of
+Figure 5-8, loaded with 0.52 Fi (Table 5-3). Models `seaoc_v4_e5_ebf` (the
+inverted V of grid A, a link at every floor) and `seaoc_v4_e5_ebf_x` (the
+two-storey X of grid 1, links at the 2nd, 4th and 6th floors); built-up
+links of Table 5-8 as I sections; link lengths e of Table 5-20; joints fixed,
+braces pinned at the columns, bases pinned; every member deforms in shear;
+half of each floor's weight on each frame (so each model's ELF is half the
+building's). No gravity: the comparison is of
+QE.
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| Cs, V, k with T = Tmax = 1.04 s | 0.072, 521 kips, 1.27 (pp. 154-155) | 0.0721, 521.5 kips, 1.27 | ✓ | Eq. 12.8-3 |
+| Fx, 2nd floor to roof | 20, 49, 81, 117, 156, 98 kips (Table 5-1) | 20.2, 48.7, 81.4, 117.4, 155.8, 98.0 | ✓ | |
+| Frame share 0.52 Fi | Tables 5-2, 5-3 | — | — | the manual's hand distribution on a rigid diaphragm; the model applies it as given |
+| Periods, inverted V / two-storey X | 1.16 s / 1.25 s (p. 168) | 1.224 s / 1.157 s | ≈ | the same pair, swapped: see below |
+| Design storey drift Cd δxe, inverted V, storeys 1-6 | 1.39, 1.60, 1.66, 1.88, 1.66, 1.04 in (Table 5-13) | 1.19, 1.34, 1.39, 1.80, 1.47, 0.87 | ≈ | the manual's are 4 to 20 % larger: see below |
+| The same, two-storey X | 1.09, 1.61, 1.44, 1.66, 1.85, 1.57 in | 0.95, 1.36, 1.22, 1.38, 1.39, 1.12 | ≈ | 14 to 40 % larger in the manual |
+| δxe, inverted V, 1st storey | 0.348 in (p. 168) | 0.296 in | ≈ | |
+| Drift limit 0.020 hsx = 2.88 in | met (Table 5-13) | met, 1.80 in largest | ✓ | |
+| Link rotation γp, 2nd floor | 0.05 rad (p. 171) | 0.046 rad | ✓ | (L/e)(δx − δxe)/h from the program's drift |
+| Link, 2nd floor, QE: V, M | 102 kips, 216 kip-ft (Table 5-15) | 107.2 kips, 214.4 kip-ft | ✓ | V 5 % higher |
+| Beam outside the link, QE: P, V, M | 138 kips, 11.6 kips, 115 kip-ft (Table 5-16) | 137.4 kips, 12.7 kips, 125 kip-ft | ≈ | V and M 9 % higher |
+| Brace BR-1, QE: P, V, M | 182 kips, 5.0 kips, 101 kip-ft (Table 5-17) | 182.3 kips, 5.0 kips, 89.3 kip-ft | ≈ | the link end moment (214 kip-ft) splits 42 % / 58 % between brace and beam, the manual's 47 % / 53 % |
+| Column C-1, QE: P, V, M | 339 kips, 3.0 kips, 38 kip-ft (Table 5-18) | 337.3 kips, 1.8 kips, 21.5 kip-ft | ≈ | P agrees; the moment depends on how the joints are modelled, which the manual does not say (its own p. 177 says 15 % of the link moment, 50.4 kip-ft) |
+| W10x77 brace, Lb = 17 ft: φPn, φMnx | 649 kips, 335 kip-ft (p = 1.54e-3, bx = 2.65e-3, p. 176) | 651.3 kips, 335.6 kip-ft | ✓ | AISC 360 E3, F2 |
+| W12x96 column, Lb = 11 ft: φPn, φMnx | 1110 kips, 552 kip-ft (p = 0.901e-3, bx = 1.61e-3, p. 178) | 1110.5 kips, 550.8 kip-ft | ✓ | |
+| Link Vp, Mp, e / (Mp/Vp), Vmh = 1.25 Ry Vp, amplification α, link stiffeners | Tables 5-6 to 5-10, 5-20; pp. 172-186 | — | — | the program has no EBF design (only R = 8, Ω0 = 2, Cd = 4) |
+| Stability coefficient θ | 0.05 to 0.07 (Table 5-14) | — | — | the model carries no gravity |
+
+**Periods and drifts.** The member forces agree within a few percent and the
+two periods are the manual's pair, but the manual gives 1.16 s to the inverted
+V and 1.25 s to the X, and the program the opposite. A Rayleigh quotient of
+the manual's own drifts (Table 5-13 divided by Cd, the loads 0.52 Fi of Table
+5-1 and half of each floor's weight) gives 1.31 s for the inverted V and
+1.26 s for the X: the inverted V is the more flexible in the manual too, so
+the two periods of p. 168 look swapped. The same quotient also shows that the
+manual's drifts do not follow from its periods (1.31 s against 1.16 s): they
+are about 15 to 18 % larger than a model with those periods gives. The
+program's drifts and periods agree with each other (Rayleigh 1.218 s and
+1.146 s against eigenvalues 1.224 s and 1.157 s). Something in the manual's
+drift analysis, which it does not describe, made it softer than its modal
+analysis; the program's analysis of the published frames is consistent.
+
+## Vol. 4, Design Example 6: multi-panel ordinary concentrically braced frame (OCBF)
+
+A one-storey warehouse (not the Appendix 1 office): 200 × 300 ft, 60 ft high,
+W = 1770 kips, R = 3.25, Ω0 = 2. Model `seaoc_v4_e6_ocbf` in 2D: braced frame
+BF-1 with its final sizes (Figure 6-11: W30x211 columns, HSS6x6x3/8 beams, X
+braces HSS4-1/2x4-1/2x1/2 in the two lower panels and x3/8 in the top one),
+braces pinned at the ends and continuous at the crossing, beams pinned, bases
+pinned; `seaoc_v4_e6_ocbf_cantilever` is the same frame without the braces of
+the critical (top) panel, for the cantilever analysis of p. 205. The frame carries W/4 as mass, so the
+program's ELF is the frame's force.
+
+| Quantity | Manual | Program | | Note |
+|---|---|---|---|---|
+| V and the frame's share | 545 kips (Eq. 12.14-11), 136.2 kips per frame (p. 196) | Cs = 0.308, 136.15 kips | ✓ | the program has no Simplified procedure (12.14); on the plateau the ELF gives the same SDS / R |
+| Period | Tmax = 0.60 s recommended, "verify later" (p. 195) | 0.595 s | ✓ | below Ts = 0.60 s: Sa = SDS holds |
+| Brace force, QE | 68.1 √2 = 96.3 kips (p. 197) | 93.0 to 98.6 | ✓ | the continuous columns take a little shear |
+| Column axial force, QE | 408.6 kips (p. 198) | 408.5 kips | ✓ | base reaction |
+| 1.4D + 0.5L + Ω0 QE, 0.7D − Ω0 QE | 856.7, −798.4 kips (p. 198) | 856.4, −798.2 | ✓ | |
+| Brace HSS4-1/2x4-1/2x3/8, KL = 14.1 ft: Pu / φcPn | 96.3 / 114.4 = 0.84 (p. 198) | 0.83 | ✓ | steel frame check, combinations with ρ = 1 |
+| Beam HSS6x6x3/8: φMn | 54.6 kip-ft (p. 202) | 54.5 kip-ft | ✓ | |
+| Beam axial force with the compression braces left out | 136.2 kips (p. 201) | 134.8 kips | ✓ | with both braces the beams carry nothing |
+| Cantilever column (top-panel braces out), 1.4(D + SW) + 0.5L + Ω0 QE: M, P | 2750 kip-ft, 46 kips (p. 206) | 2724 kip-ft, 45.8 kips | ✓ | |
+| The same, lower down | "only 200 k-ft" (p. 206) | 244 kip-ft at the first panel point | ≈ | |
+| W30x211: φMn, H1-1b | 2820 kip-ft, 0.99 (p. 206) | 2816 kip-ft, 0.98 | ✓ | |
+| W30x211: φPn | 2530 kips (strong axis, KL = 40 ft, p. 206) | 1984 kips | ≈ | the model braces the weak axis at the panel points (20 ft), which governs; braced at 10.8 ft or less the program gives 2534 kips. The manual says the column "will be braced out of plane" without the spacing |
+| δxe at the panel points | 0.7, 1.5, 2.58 in (Table 6-3) | 0.28, 0.63, 1.06 | ≈ | see below |
+| OCBF brace slenderness | KL/r = 101 < 200 (p. 198) | 4 √(E/Fy) = 100 applied: ratio 1.01 to 1.05, NG | ✗ | AISC 341 F1.5b limits braces in V or inverted-V frames; the program applies it to every OCBF brace (its note says so, as conservative), so X braces are flagged |
+| Multi-tiered OCBF provisions | not in AISC 341-10 | noted, not checked | — | AISC 341-16 F1.4c; the program's report says it does not check them |
+| Critical panel, column moments from brace yielding | pp. 202-206 | — | — | needs a nonlinear analysis |
+
+**Drifts.** With both braces of every X the frame is 2.4 times as stiff as
+Table 6-3. The manual's displacements are those of the frame without the
+compression braces: leaving out the brace of each X that is in compression
+gives 0.68, 1.41 and 2.20 in with the final W30x211 columns, and 0.71, 1.56
+and 2.53 in with the preliminary W21x111 turned weak axis in the plane (p. 200)
+— within 5 % of the manual's 0.7, 1.5 and 2.58 in. That is the assumption the
+manual makes for the beams (p. 201), and its drift run seems to have kept it,
+on the preliminary columns. The program's analysis of the frame as drawn is
+not what differs.
+
 ## Vol. 3, Design Example 1: special reinforced concrete wall
 
 An eight-storey cantilever wall, 30 ft 6 in × 20 in, f'c = 5 ksi, fy = 60 ksi,
@@ -291,21 +378,11 @@ models whose analysis produces the manual's quantities: where the manual only
 gives displacements or rigidities, the storey or wall stiffnesses are solved so
 that the program's own ELF and ±e cases reproduce them, and the program's
 storey checks then run on the result. Forces and displacements agree with the
-manual in every example. What the program computes differently:
+manual in every example. Three differences found by the validation are fixed
+(algebraic average of the two ends for Ax and the 1a/1b ratio, Example 12; the
+case spectrum past TL, Example 2; the scale check with Ie/R in the case's scale
+factor, Example 37), and the tests now assert the manual's values.
 
-- ✗ **Algebraic average for Ax and the 1a/1b ratio** (Example 12, p. 35):
-  `core.storey_checks._torsion` averages the absolute values of the two ends;
-  when they move in opposite directions the manual (and ASCE 7) take the
-  algebraic average. For δL = −0.40 in, δR = 1.80 in the program gives
-  Ax = 1.86 instead of 3.0 (unconservative).
-- ✗ **Code spectrum beyond TL** (Example 2): `target_to_case_spectrum`
-  tabulates an ASCE 7 target only up to TL and the case holds the last value
-  beyond it, so a mode with T = 10 s gets Sa = 0.0425 g instead of
-  SD1 TL / T² = 0.0272 g (conservative).
-- ✗ **Spectrum scale check and R/Ie in the scale factor** (Example 37): the
-  check assumes the case's scale factor holds only the code scaling; with the
-  elastic spectrum and Ie/R typed as the scale factor it asks for 1.0, and
-  Apply would drop the R/Ie reduction.
 - — Not computed: the drift limit divided by ρ (Example 44, typed by hand),
   the removal analysis of 12.3.4.2 a for ρ (Example 26), Ax applied to the
   eccentricity (Example 33, typed by hand), a base level above the lowest node
@@ -334,18 +411,14 @@ fixed bases makes it one structure for Check Model and carries nothing).
 | Sa at T = 0.12 s | 0.55 g (p. 4) | 0.540 g | ≈ | 0.12 s is just below the exact T0 = 0.1236 s, on the rising branch; the manual rounds T0 |
 | Sa at T = 10 s (target spectrum) | 0.03 g (p. 4) | 0.0272 g | ✓ | Eq. 11.4-7 |
 | Oscillators up to TL: peak displacement, base shear | — | Sa g / ω² and W Sa within 0.1 % | ✓ | e.g. T = 1 s: 3.325 in, 34.0 kips |
-| Response spectrum case at T = 10 s (beyond TL) | 0.03 g (p. 4) | 0.0425 g (base shear 4.25 kips instead of 2.72) | ✗ | see below |
+| Response spectrum case at T = 10 s (beyond TL) | 0.03 g (p. 4) | 0.0272 g (base shear 2.72 kips) | ✓ | see below |
 
-### Why the spectrum case is wrong beyond TL
+### The spectrum case beyond TL
 
-`target_to_case_spectrum` (`core/target_spectrum.py`) tabulates an ASCE 7 or
-TBDY target only from 0.001 s to TL, and a response spectrum case clamps Sa
-beyond the last period of its table. A mode with T > TL therefore gets
-Sa(TL) instead of SD1 TL / T²: 56 % too much at 10 s here. The target spectrum
-itself (`sa_at`, the plot) is right; only the case table stops at TL. It is
-conservative, and it matters only for periods above TL (8 s here; tall or
-isolated structures). Pinned as an `xfail` in
-`tests/integration/test_seaoc_v1_e2_spectrum.py`.
+A response spectrum case clamps Sa beyond the last period of its table. The
+table made from an ASCE 7 target (`target_to_case_spectrum`) used to stop at
+TL, so a mode with T > TL got Sa(TL), 56 % too much at 10 s here. It now goes
+on along SD1 TL / T² to 4 TL, and the 10 s oscillator gets the manual's value.
 
 ## Vol. 1, Design Example 12: torsional irregularity 1a / 1b
 
@@ -366,24 +439,21 @@ assumed (script docstring). SDC D, Cd = 5.5.
 | Irregularity, second storey | Types 1a and 1b (p. 34) | H1b | ✓ | |
 | A2 = (δmax / 1.2 δavg)² | 1.04 (p. 34) | 1.043 | ✓ | |
 | A1 | — (not computed) | 1.0 | | (1.20 / 1.32)² < 1, not less than 1.0 |
-| δavg with ends moving opposite ways | algebraic, 0.70 in for δL = -0.40, δR = 1.80 in (commentary, p. 35) | 1.10 in (mean of the absolute values) | ✗ | see below |
+| δavg with ends moving opposite ways | algebraic, 0.70 in for δL = -0.40, δR = 1.80 in (commentary, p. 35) | 0.70 in, Ax = 3.0 | ✓ | see below |
 | ρ | — | 1.3 | ✓ | 12.3.4.2: extreme torsional irregularity |
 
 The storey checks also flag storey 1 as an extreme soft storey (V1b): that
 follows from the example's displacements (storey 1 drifts more than twice
 storey 2) and is not discussed by the example.
 
-### Why δavg differs when the ends move opposite ways
+### δavg when the ends move opposite ways
 
-The program takes δavg (Eq. 12.8-14) and Δavg (Table 12.3-1) as the mean of
-the absolute values of the two ends. The manual's commentary says that when
-one end moves backwards the average must be algebraic: for δL = -0.40 and
-δR = 1.80 in, δavg = 0.70 in, so A = (1.80 / 0.84)² = 4.6, capped at 3.0;
-the program gives δavg = 1.10 in and A = 1.86. For ends that move the same
-way both readings agree. The test feeds the commentary's displacements to the
-program's check and pins the difference as an `xfail`. Since the program's
-value is lower (unconservative) in that case, this looks worth changing in
-the program.
+The manual's commentary says that when one end moves backwards the average of
+Eq. 12.8-14 and Table 12.3-1 is algebraic: for δL = -0.40 and δR = 1.80 in,
+δavg = 0.70 in, so A = (1.80 / 0.84)² = 4.6, capped at 3.0. The program took
+the mean of the absolute values (1.10 in, A = 1.86, unconservative) until the
+validation; it now takes the algebraic average (a pure rotation, average zero,
+is an unbounded ratio: extreme torsional irregularity).
 
 ## Vol. 1, Design Example 18: soft storey, vertical irregularity types 1a and 1b
 
@@ -634,7 +704,7 @@ also fed to the same check (`core.storey_checks.scale_check`).
 | Model: Vt, factor X | — | 7125 kips, 1.063 (7-10 would need none: 0.85 V = 6440 < Vt) | — | the manual's building is not given |
 | Model: Vt, factor Y | — | 10,400 kips, 1.0 | — | |
 | Drift scaling Cd / Ie and the 0.85 Cs W floor (Eq. 12.8-6) | 3.33, no extra factor (pp. 110-111) | — | — | the program does not scale modal drifts; the manual prints 0.55 S1 (Cs = 0.0620) where Eq. 12.8-6 has 0.5 S1 (0.0563): no effect on the result |
-| Scale factor check when the case's scale factor holds Ie / R | — | asks for 1.0 | ✗ | see below |
+| Scale factor check when the case's scale factor holds Ie / R | 0.1875 × 1.063 | 0.199 | ✓ | see below |
 
 ### Why the factors are the manual's over 0.85
 
@@ -647,17 +717,13 @@ manual rounds it to 0.86 s and Cs to 0.087.
 
 ### The scale factor convention
 
-`scale_check` takes the response spectrum case's scale factor as the code
-scaling only (*Needed* = max(1, V / Vt unscaled), Vt unscaled = Vt / scale
-factor): the case's spectrum must already be the design spectrum, divided by
-R / Ie, as in this model. If the engineer follows the note of p. 109 the other
-way (elastic spectrum, R / Ie in the case's scale factor, Ie / R = 0.1875, the
-usual practice in other programs), the check reports *Needed* = 1.0 and status
-"Scale", and **Apply scale factors** would write 1.0 into the case, dropping
-the R / Ie reduction (forces 5.3 times too large). The right factor there is
-0.1875 × 1.063 = 0.199. The help page (`design.storey_checks`) does not say
-which convention the check assumes. Pinned as an `xfail` in
-`tests/integration/test_seaoc_v1_e37_rs_scaling.py`.
+`scale_check` multiplies the case's scale factor by max(1, V / Vt), so
+whatever the factor already holds stays in it. With the design spectrum (R / Ie
+already applied) that is the plain code factor; with the elastic spectrum and
+Ie / R = 0.1875 typed as the scale factor (the note of p. 109) it is
+0.1875 × 1.063 = 0.199. Before the validation the check took the case's factor
+as the code scaling only and asked for 1.0 in the second case, which **Apply
+scale factors** would have written into the case, dropping R / Ie.
 
 ## Vol. 1, Design Example 44: storey drift limit with ρ
 
