@@ -22,6 +22,9 @@ refused instead of silently downgraded).
   Eq. 18.10.6.2b) or by stress (18.10.6.3), their length, hoops and spacing,
   the end ties of 18.10.6.5 and sliding at the base (22.9). SEAOC Vol. 3
   Design Example 1 (`examples/seaoc_v3_e1_wall`) is the validation case.
+  Design → Concrete Walls defines each wall from the selected frame members,
+  edits its section and bars, and shows every wall, its members and each
+  check with its clause.
 - **SEAOC validation examples.** `examples/seaoc_*` rebuild worked examples of
   the 2012 IBC SEAOC Structural/Seismic Design Manual, starting with Vol. 4
   Design Example 1 (six-storey steel special moment frame with RBS

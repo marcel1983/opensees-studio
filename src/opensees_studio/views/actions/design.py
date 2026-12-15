@@ -46,6 +46,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     # Concrete and foundations.
     _design("concrete_check", "Co&ncrete Frame Check (ACI 318-19)…"),
     _design("concrete_design", "Concrete &Reinforcement Design (ACI 318-19)…"),
+    _design("concrete_walls", "Concrete &Walls (ACI 318-19 18.10)…"),
     _design("concrete_tank", "Concrete &Tank Reinforcement (ACI 350-20)…"),
     _design("footings", "&Footings (ACI 318-19, Soil)…"),
     _design("footing_pressures", "Footing &Pressure Plan…"),
@@ -57,6 +58,7 @@ CONCRETE_MENU = tuple(
     for name in (
         "concrete_check",
         "concrete_design",
+        "concrete_walls",
         "concrete_tank",
         "footings",
         "footing_pressures",
