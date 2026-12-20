@@ -166,7 +166,9 @@ refused instead of silently downgraded).
   from a database (W, HSS, L… with `FILE "AISC15"`) are looked up in the AISC
   v16 table, channels, angles, double angles and tees given by their
   dimensions are built from their plates, rods and circles need only their
-  diameter, and a point's third coordinate puts it below its storey. Ramps,
+  diameter, and a point's third coordinate puts it below its storey. A joint
+  only pinned members reach has its rotations held, and a joint no element
+  reaches is removed, so the model solves where ETABS drops those DOFs. Ramps,
   null areas, deck weights, soil springs under floors, cold-formed and code
   spectra are counted and reported. Written from the text format alone,
   without CSI software, and checked against the key names of real models (no

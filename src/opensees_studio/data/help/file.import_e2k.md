@@ -68,6 +68,14 @@ angles, end releases, loads, cases and combinations behave exactly as there.
   spectrum cases** in one direction, CQC or SRSS, on a tabulated spectrum
   function (its periods and values times the case's scale factor).
 
+# Joints nothing is stiff in
+ETABS drops a degree of freedom that nothing is stiff in; OpenSees cannot. So a
+joint that only pinned members (bracing rods, ties, a beam released at both
+ends) or trusses reach has its rotations held (it carries no moment there
+anyway; one tied by a rigid diaphragm keeps its rotation about Z), and a joint
+no element reaches (a support under a wall or a footing that was not imported)
+is removed with its loads. The log counts both.
+
 # What does not
 Ramps and null areas, the weight of a deck, soil springs under a floor,
 cold-formed, Section Designer, nonprismatic and auto select sections, shapes

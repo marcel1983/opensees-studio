@@ -54,6 +54,7 @@ from opensees_studio.core.aisc import AISCShape, load_shapes
 from opensees_studio.core.storeys import Storey
 from opensees_studio.core.units import UnitSystem
 from opensees_studio.services.etabs_floors import apply_floors
+from opensees_studio.services.etabs_joints import hold_free_joints
 from opensees_studio.services.sap2000_text import (
     LENGTH_UNITS,
     S2kFile,
@@ -722,9 +723,9 @@ class _Builder:
     # ── areas ──
     def shell_props(self) -> dict[str, dict[str, str]]:
         merged: dict[str, dict[str, str]] = {}
-        for r in self.e2k.records("SHELL PROPERTIES", "SHELLPROP") + self.e2k.records(
-            "WALL/SLAB/DECK PROPERTIES", "SHELLPROP"
-        ):
+        # SLAB, DECK and WALL PROPERTIES (2016 on), SHELL PROPERTIES, WALL/SLAB/DECK PROPERTIES (9.x).
+        records = [r for rs in self.e2k.sections.values() for r in rs if r.keyword == "SHELLPROP"]
+        for r in records:
             if r.names:
                 merged.setdefault(r.names[0], {}).update(r.values)
         return merged
@@ -1238,6 +1239,9 @@ def e2k_to_project(e2k: E2kFile, *, units: UnitSystem | None = None) -> EtabsImp
     )
     for key, n in floor_dropped.items():
         builder.dropped[key] += n
+    joint_notes, joint_dropped = hold_free_joints(result.project)
+    floor_notes += joint_notes
+    builder.dropped.update(joint_dropped)
     for key, n in builder.dropped.items():
         result.dropped[key] += n
     result.notes.extend(floor_notes)

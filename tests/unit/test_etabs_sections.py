@@ -100,6 +100,7 @@ $ POINT COORDINATES
   POINT "1" 0 0
   POINT "4" 0 0 1.5
   POINT "2" 4 0
+  POINT "5" 8 0
 $ LINE CONNECTIVITIES
   LINE "C1" COLUMN "1" "4" 1
   LINE "C2" COLUMN "4" "1" 0
@@ -107,10 +108,13 @@ $ LINE CONNECTIVITIES
   LINE "B2" BEAM "4" "2" 0
   LINE "B3" BEAM "1" "2" 1
   LINE "D1" BRACE "1" "2" 1
+  LINE "R1" BEAM "2" "5" 0
 $ POINT ASSIGNS
   POINTASSIGN "1" "Base" RESTRAINT "UX UY UZ RX RY RZ"
   POINTASSIGN "2" "Base" RESTRAINT "UX UY UZ RX RY RZ"
+  POINTASSIGN "5" "S1" RESTRAINT "UX UY UZ"
 $ LINE ASSIGNS
+  LINEASSIGN "R1" "S1" SECTION "P" RELEASE "TI M2I M2J M3I M3J"
   LINEASSIGN "C1" "S1" SECTION "L"
   LINEASSIGN "C2" "S1" SECTION "2L"
   LINEASSIGN "B1" "S1" SECTION "C"
@@ -129,7 +133,8 @@ def test_a_third_coordinate_puts_the_point_below_its_storey() -> None:
 
 def test_plate_sections_are_built_from_their_plates() -> None:
     imported = _import(OFFSETS)
-    assert not imported.dropped
+    # Point 2 is held at the base, but only the brace's top reaches point 2 (on S1).
+    assert imported.dropped == {"joint no element reaches (removed)": 1}
     sections = {s.name: s for s in imported.project.sections}
     angle = 0.1 * 0.01 + 0.09 * 0.01
     assert pytest.approx(angle) == sections["L"].A
@@ -149,3 +154,13 @@ def test_plate_sections_are_built_from_their_plates() -> None:
     assert i33 in (pytest.approx(tee.Iz), pytest.approx(tee.Iy))
     r_o, r_i = 0.0381 / 2, 0.0381 / 2 - 0.003
     assert pytest.approx(math.pi * (r_o**2 - r_i**2)) == sections["P"].A
+
+
+def test_a_joint_only_pinned_members_reach_has_its_rotations_held() -> None:
+    imported = _import(OFFSETS)
+    project = imported.project
+    tip = next(n for n in project.nodes if n.coords == (8.0, 0.0, 6.0))
+    assert tip.restraint == (True, True, True, True, True, True)
+    others = [n for n in project.nodes if n.coords[2] > 0 and n is not tip]
+    assert not any(any(n.restraint[3:]) for n in others)
+    assert any("rotations held" in note for note in imported.notes)
