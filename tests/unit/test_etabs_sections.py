@@ -1,0 +1,151 @@
+"""ETABS frame sections taken from a database (``SHAPE "W14X48" FILE "AISC15"``) and circles.
+
+The model text is written here by hand: two columns, a beam and a brace in
+kN and metres, each on a different kind of section.
+"""
+
+from __future__ import annotations
+
+import math
+
+import pytest
+
+from opensees_studio.core.sections import TubeShape, WideFlangeShape
+from opensees_studio.services.etabs_text import e2k_to_project, library_shape, parse_e2k
+
+INCH = 0.0254
+
+TEXT = """$ CONTROLS
+  UNITS "KN" "M" "C"
+$ STORIES - IN SEQUENCE FROM TOP
+  STORY "S1" HEIGHT 3
+  STORY "Base" ELEV 0
+$ MATERIAL PROPERTIES
+  MATERIAL "A36" TYPE "Steel" WEIGHTPERVOLUME 76.97
+  MATERIAL "A36" SYMTYPE "Isotropic" E 199948000 U 0.3
+$ FRAME SECTIONS
+  FRAMESECTION "W14X48" MATERIAL "A36" SHAPE "W14X48" FILE "AISC15"
+  FRAMESECTION "Tubo" MATERIAL "A36" SHAPE "HSS6X6X3/8" FILE "AISC15"
+  FRAMESECTION "Rod" MATERIAL "A36" SHAPE "Steel Rod" D 0.025
+  FRAMESECTION "Col" MATERIAL "A36" SHAPE "Concrete Circle" D 0.5
+$ POINT COORDINATES
+  POINT "1" 0 0
+  POINT "2" 6 0
+$ LINE CONNECTIVITIES
+  LINE "C1" COLUMN "1" "1" 1
+  LINE "C2" COLUMN "2" "2" 1
+  LINE "B1" BEAM "1" "2" 0
+  LINE "D1" BRACE "1" "2" 1
+$ POINT ASSIGNS
+  POINTASSIGN "1" "Base" RESTRAINT "UX UY UZ RX RY RZ"
+  POINTASSIGN "2" "Base" RESTRAINT "UX UY UZ RX RY RZ"
+$ LINE ASSIGNS
+  LINEASSIGN "C1" "S1" SECTION "Col"
+  LINEASSIGN "C2" "S1" SECTION "Tubo"
+  LINEASSIGN "B1" "S1" SECTION "W14X48"
+  LINEASSIGN "D1" "S1" SECTION "Rod"
+"""
+
+
+@pytest.fixture(scope="module")
+def sections():  # type: ignore[no-untyped-def]
+    imported = e2k_to_project(parse_e2k(TEXT))
+    assert not imported.dropped
+    return {s.name: s for s in imported.project.sections}
+
+
+def test_a_shape_name_is_found_in_the_aisc_table() -> None:
+    hss = library_shape("HSS6X6X3/8")
+    assert hss is not None and hss.name == "HSS6X6X3_8"
+    assert library_shape("w14x48") is not None
+    assert library_shape("NOT A SHAPE") is None
+
+
+def test_a_database_w_shape_keeps_its_published_properties(sections) -> None:  # type: ignore[no-untyped-def]
+    w = sections["W14X48"]
+    assert pytest.approx(14.1 * INCH**2) == w.A
+    assert max(w.Iz, w.Iy) == pytest.approx(484 * INCH**4)
+    assert isinstance(w.shape, WideFlangeShape)
+
+
+def test_a_database_tube_is_drawn_as_a_tube(sections) -> None:  # type: ignore[no-untyped-def]
+    assert isinstance(sections["Tubo"].shape, TubeShape)
+
+
+def test_a_circle_needs_only_its_diameter(sections) -> None:  # type: ignore[no-untyped-def]
+    for name, d in (("Col", 0.5), ("Rod", 0.025)):
+        assert pytest.approx(math.pi * d * d / 4) == sections[name].A
+        assert sections[name].Iz == pytest.approx(math.pi * d**4 / 64)
+
+
+def _import(text: str):  # type: ignore[no-untyped-def]
+    return e2k_to_project(parse_e2k(text))
+
+
+OFFSETS = """$ CONTROLS
+  UNITS "KN" "M" "C"
+$ STORIES - IN SEQUENCE FROM TOP
+  STORY "S1" HEIGHT 6
+  STORY "Base" ELEV 0
+$ MATERIAL PROPERTIES
+  MATERIAL "A36" TYPE "Steel" WEIGHTPERVOLUME 76.97
+  MATERIAL "A36" SYMTYPE "Isotropic" E 199948000 U 0.3
+$ FRAME SECTIONS
+  FRAMESECTION "L" MATERIAL "A36" SHAPE "Steel Angle" D 0.1 B 0.1 TF 0.01 TW 0.01
+  FRAMESECTION "2L" MATERIAL "A36" SHAPE "Steel Double Angle" D 0.1 B 0.1 TF 0.01 TW 0.01 DIS 0.01
+  FRAMESECTION "C" MATERIAL "A36" SHAPE "Steel Channel" D 0.2 B 0.075 TF 0.01 TW 0.006
+  FRAMESECTION "T" MATERIAL "A36" SHAPE "Steel Tee" D 0.2 B 0.15 TF 0.012 TW 0.008
+  FRAMESECTION "P" MATERIAL "A36" SHAPE "Steel Pipe" D 0.0381 T 0.003
+$ POINT COORDINATES
+  POINT "1" 0 0
+  POINT "4" 0 0 1.5
+  POINT "2" 4 0
+$ LINE CONNECTIVITIES
+  LINE "C1" COLUMN "1" "4" 1
+  LINE "C2" COLUMN "4" "1" 0
+  LINE "B1" BEAM "1" "2" 0
+  LINE "B2" BEAM "4" "2" 0
+  LINE "B3" BEAM "1" "2" 1
+  LINE "D1" BRACE "1" "2" 1
+$ POINT ASSIGNS
+  POINTASSIGN "1" "Base" RESTRAINT "UX UY UZ RX RY RZ"
+  POINTASSIGN "2" "Base" RESTRAINT "UX UY UZ RX RY RZ"
+$ LINE ASSIGNS
+  LINEASSIGN "C1" "S1" SECTION "L"
+  LINEASSIGN "C2" "S1" SECTION "2L"
+  LINEASSIGN "B1" "S1" SECTION "C"
+  LINEASSIGN "B2" "S1" SECTION "T"
+  LINEASSIGN "D1" "S1" SECTION "P"
+"""
+
+
+def test_a_third_coordinate_puts_the_point_below_its_storey() -> None:
+    project = _import(OFFSETS).project
+    z = {n.id: n.coords[2] for n in project.nodes}
+    spans = sorted((z[e.nodes[0]], z[e.nodes[1]]) for e in project.elements if len(e.nodes) == 2)
+    # C1 from the base up to 1.5 below S1, C2 on up to S1.
+    assert (0.0, 4.5) in spans and (4.5, 6.0) in spans
+
+
+def test_plate_sections_are_built_from_their_plates() -> None:
+    imported = _import(OFFSETS)
+    assert not imported.dropped
+    sections = {s.name: s for s in imported.project.sections}
+    angle = 0.1 * 0.01 + 0.09 * 0.01
+    assert pytest.approx(angle) == sections["L"].A
+    assert pytest.approx(2 * angle) == sections["2L"].A
+    assert pytest.approx(0.2 * 0.006 + 2 * 0.069 * 0.01) == sections["C"].A
+    assert pytest.approx(0.15 * 0.012 + 0.188 * 0.008) == sections["T"].A
+    # The tee about the axis across its depth, through the centroid of both plates.
+    flange, web = 0.15 * 0.012, 0.188 * 0.008
+    yc = (flange * 0.194 + web * 0.094) / (flange + web)
+    i33 = (
+        0.15 * 0.012**3 / 12
+        + flange * (0.194 - yc) ** 2
+        + 0.008 * 0.188**3 / 12
+        + web * (0.094 - yc) ** 2
+    )
+    tee = sections["T"]
+    assert i33 in (pytest.approx(tee.Iz), pytest.approx(tee.Iy))
+    r_o, r_i = 0.0381 / 2, 0.0381 / 2 - 0.003
+    assert pytest.approx(math.pi * (r_o**2 - r_i**2)) == sections["P"].A

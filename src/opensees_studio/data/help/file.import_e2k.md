@@ -33,8 +33,15 @@ angles, end releases, loads, cases and combinations behave exactly as there.
 - **Storeys** with their elevations, as the project's storeys, and the **grid
   lines**.
 - **Materials** (E, Poisson's ratio, weight, thermal coefficient, Fy, Fu) and
-  **frame sections** by shape (I/wide flange, channel, angle, tube, pipe,
-  rectangle, circle) or by their property values.
+  **frame sections** by shape (I/wide flange, channel, angle, double angle,
+  tee, tube, pipe, rod, rectangle, circle) or by their property values. A
+  section taken from a database (`SHAPE "W14X48" FILE "AISC15"`, HSS, L…) is
+  looked up by its shape name in the AISC v16 table and keeps the published
+  area, inertias and torsion constant. Channels, angles and tees given by their
+  dimensions are built from their plates.
+- **Points below their storey**: a point's third coordinate puts it that far
+  below the storey it is placed on, so a column can stop or start between
+  storeys.
 - **Restraints** and **rigid diaphragms**: the points of a storey that share a
   `DIAPH` assignment, and every joint of a storey inside a floor that has one,
   become one rigid diaphragm.
@@ -62,7 +69,9 @@ angles, end releases, loads, cases and combinations behave exactly as there.
   function (its periods and values times the case's scale factor).
 
 # What does not
-Ramps and null areas, the weight of a deck, floors and walls with other than
-the shapes above, code spectra (ASCE 7, Eurocode…: define them in
+Ramps and null areas, the weight of a deck, soil springs under a floor,
+cold-formed, Section Designer, nonprismatic and auto select sections, shapes
+that are not in the AISC table (CISC, Eurocode…), floors and walls with other
+than the shapes above, code spectra (ASCE 7, Eurocode…: define them in
 Define → Response Spectra and add the case by hand), Ritz modal cases, springs,
 links and design settings are counted in the log as not imported.

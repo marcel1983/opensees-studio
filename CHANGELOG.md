@@ -162,9 +162,15 @@ refused instead of silently downgraded).
   `Slab self weight`, in every static case that carries self weight), go to the
   beams of the framed bays it covers as floor loads, and its diaphragm takes
   every joint of the storey inside it. The mass source, eigen modal cases and
-  response spectrum cases on a tabulated spectrum come across too. Ramps, null
-  areas, deck weights and code spectra are counted and reported. Written from
-  the text format alone, without CSI software (#447).
+  response spectrum cases on a tabulated spectrum come across too. Sections
+  from a database (W, HSS, L… with `FILE "AISC15"`) are looked up in the AISC
+  v16 table, channels, angles, double angles and tees given by their
+  dimensions are built from their plates, rods and circles need only their
+  diameter, and a point's third coordinate puts it below its storey. Ramps,
+  null areas, deck weights, soil springs under floors, cold-formed and code
+  spectra are counted and reported. Written from the text format alone,
+  without CSI software, and checked against the key names of real models (no
+  file ETABS saved is in the repository) (#447).
 - **Energy balance of a time history.** A transient case can record the input,
   kinetic, deformation (strain plus hysteretic) and damping energy at every
   step (Record the energy balance). Display → Time History → Energy balance

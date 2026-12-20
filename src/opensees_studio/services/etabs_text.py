@@ -1,8 +1,10 @@
 """Import an ETABS text file (``.e2k``) as a new project.
 
 Written from the published description of the ETABS text format, by hand: no
-file ETABS generated is in the repository or was used to write it, the same
-clean-room rule as :mod:`services.sap2000_text`.
+file ETABS generated is in the repository, the same clean-room rule as
+:mod:`services.sap2000_text`. The key names of the area, mass source,
+function and case records were then checked against real models on the
+user's own computer, locally, as the SAP2000 tables are; none was copied in.
 
 An ``.e2k`` file is a list of sections, each opened by a ``$ NAME`` line, whose
 records are a keyword followed by quoted names and ``KEY value`` pairs. What
@@ -45,16 +47,20 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 
+from opensees_studio.core.aisc import AISCShape, load_shapes
 from opensees_studio.core.storeys import Storey
 from opensees_studio.core.units import UnitSystem
 from opensees_studio.services.etabs_floors import apply_floors
 from opensees_studio.services.sap2000_text import (
+    LENGTH_UNITS,
     S2kFile,
     S2kRow,
     Sap2000Import,
     Sap2000TextError,
+    parse_units,
     s2k_to_project,
     unit_scale,
 )
@@ -83,8 +89,18 @@ _SHAPES = {
     "RECTANGULAR": "Rectangular",
     "CONCRETE CIRCLE": "Circle",
     "CIRCLE": "Circle",
+    "STEEL ROD": "Circle",
+    "STEEL CHANNEL": "Channel",
+    "STEEL ANGLE": "Angle",
+    "STEEL TEE": "Tee",
+    "STEEL DOUBLE ANGLE": "Double Angle",
+    "STEEL BOX": "Box/Tube",
+    "ROD": "Circle",
     "GENERAL": "General",
 }
+
+#: Shapes whose properties the SAP2000 translator computes from the dimensions.
+_FROM_DIMENSIONS = frozenset({"I/Wide Flange", "Box/Tube", "Pipe", "Rectangular"})
 
 #: ETABS section dimensions → SAP2000 field names.
 _SECTION_KEYS = {
@@ -273,6 +289,7 @@ class MassSourceSpec:
 
     name: str
     elements: bool = True
+    vertical: bool = False
     #: Whether the patterns count; None when the file does not say (they count).
     loads: bool | None = None
     patterns: list[tuple[str, float]] = field(default_factory=list)
@@ -301,6 +318,90 @@ def inside(point: tuple[float, float], outline: list[tuple[float, float]], tol: 
     return crossings % 2 == 1
 
 
+#: AISC families as the SAP2000 shapes the translator draws.
+_LIBRARY_SHAPES = {
+    "W": "I/Wide Flange",
+    "HP": "I/Wide Flange",
+    "M": "I/Wide Flange",
+    "S": "I/Wide Flange",
+    "HSS": "Box/Tube",
+    "HSS_R": "Pipe",
+    "PIPE": "Pipe",
+}
+"""Other families (channels, angles, tees) keep their published properties as a
+general section: the translator draws only these four shapes."""
+
+
+@lru_cache(maxsize=1)
+def _library_index() -> dict[str, AISCShape]:
+    return {name.upper(): shape for name, shape in load_shapes().items()}
+
+
+def library_shape(text: str) -> AISCShape | None:
+    """The AISC v16 shape a section or shape name stands for (``HSS6X6X3/8``), or None."""
+    key = re.sub(r"[/.\-]", "_", text.strip().upper().replace(" ", ""))
+    return _library_index().get(key) if key else None
+
+
+_PLATES = frozenset({"Channel", "Angle", "Tee", "Double Angle"})
+
+
+def _plate_props(shape: str, v: dict[str, str]) -> dict[str, str] | None:
+    """Properties of a channel, angle, tee or double angle made of its rectangular plates.
+
+    ``y`` runs along the depth D (local 2), ``z`` along the width B (local 3);
+    I33 is about the axis across the depth, I22 about the one along it, both
+    through the centroid (an angle's geometric axes, as SAP2000 lists them).
+    J is the thin-plate sum of b t³ / 3. AS2 is the web, AS3 5/6 of the flanges.
+    """
+    try:
+        d, b = float(v["D"]), float(v["B"])
+        tf, tw = float(v.get("TF", v.get("T", "0"))), float(v.get("TW", v.get("T", "0")))
+    except (KeyError, ValueError):
+        return None
+    if min(d, b, tf, tw) <= 0:
+        return None
+    # (y0, y1, z0, z1) of every plate; webs first.
+    if shape == "Channel":
+        webs = [(0.0, d, 0.0, tw)]
+        flanges = [(0.0, tf, tw, b), (d - tf, d, tw, b)]
+    elif shape == "Tee":
+        webs = [(0.0, d - tf, (b - tw) / 2, (b + tw) / 2)]
+        flanges = [(d - tf, d, 0.0, b)]
+    else:  # an angle, and each half of a double angle
+        gap = float(v.get("DIS", "0")) if shape == "Double Angle" else 0.0
+        webs = [(0.0, d, gap / 2, gap / 2 + tw)]
+        flanges = [(0.0, tf, gap / 2 + tw, gap / 2 + b)]
+        if shape == "Double Angle":
+            webs += [(y0, y1, -z1, -z0) for y0, y1, z0, z1 in webs]
+            flanges += [(y0, y1, -z1, -z0) for y0, y1, z0, z1 in flanges]
+    plates = webs + flanges
+    area = sum((y1 - y0) * (z1 - z0) for y0, y1, z0, z1 in plates)
+    yc = sum((y1 - y0) * (z1 - z0) * (y0 + y1) / 2 for y0, y1, z0, z1 in plates) / area
+    zc = sum((y1 - y0) * (z1 - z0) * (z0 + z1) / 2 for y0, y1, z0, z1 in plates) / area
+    i33 = sum(
+        (z1 - z0) * (y1 - y0) ** 3 / 12 + (y1 - y0) * (z1 - z0) * ((y0 + y1) / 2 - yc) ** 2
+        for y0, y1, z0, z1 in plates
+    )
+    i22 = sum(
+        (y1 - y0) * (z1 - z0) ** 3 / 12 + (y1 - y0) * (z1 - z0) * ((z0 + z1) / 2 - zc) ** 2
+        for y0, y1, z0, z1 in plates
+    )
+    j = sum(max(y1 - y0, z1 - z0) * min(y1 - y0, z1 - z0) ** 3 / 3 for y0, y1, z0, z1 in plates)
+    as2 = sum((y1 - y0) * (z1 - z0) for y0, y1, z0, z1 in webs)
+    as3 = 5 / 6 * sum((y1 - y0) * (z1 - z0) for y0, y1, z0, z1 in flanges)
+    values = {"AREA": area, "I33": i33, "I22": i22, "J": j, "AS2": as2, "AS3": as3}
+    return {k: repr(x) for k, x in values.items()}
+
+
+def _circle(d: float) -> dict[str, str]:
+    """A solid circle's properties from its diameter, as the SAP2000 table names them."""
+    a = math.pi * d * d / 4
+    i = math.pi * d**4 / 64
+    values = {"AREA": a, "I33": i, "I22": i, "J": 2 * i, "AS2": 0.9 * a, "AS3": 0.9 * a}
+    return {k: repr(v) for k, v in values.items()}
+
+
 def _thickness(prop: dict[str, str]) -> float:
     """A shell property's thickness, whichever key the file uses for it."""
     for key in ("WALLTHICKNESS", "SLABTHICKNESS", "THICKNESS", "SLABDEPTH", "TM"):
@@ -327,6 +428,7 @@ class _Builder:
         self.weights: dict[str, float] = {}
         self.self_weight: dict[str, float] = {}
         self.mass: MassSourceSpec | None = None
+        self.length_unit = "in"
 
     def row(self, table: str, line: int, **values: object) -> None:
         text = {k: str(v) for k, v in values.items()}
@@ -356,11 +458,14 @@ class _Builder:
         self.order = [name for name, _z in levels]
         self.units()
         self.grids()
-        self.points = {
-            r.names[0]: (float(r.numbers[0]), float(r.numbers[1]))
+        records = [
+            r
             for r in self.e2k.records("POINT COORDINATES", "POINT")
             if r.names and len(r.numbers) >= 2
-        }
+        ]
+        self.points = {r.names[0]: (float(r.numbers[0]), float(r.numbers[1])) for r in records}
+        # A third number puts the point that far below the storey it is placed on.
+        self.drop_below = {r.names[0]: float(r.numbers[2]) for r in records if len(r.numbers) > 2}
         self.materials()
         self.sections()
         self.patterns()
@@ -385,6 +490,10 @@ class _Builder:
             force, length = record.names[0], record.names[1]
             temp = record.names[2] if len(record.names) > 2 else "C"
         self.row("PROGRAM CONTROL", 0, ProgramName="ETABS", CurrUnits=f"{force}, {length}, {temp}")
+        try:
+            self.length_unit = parse_units(f"{force}, {length}")[1]
+        except Sap2000TextError:
+            self.length_unit = "in"  # s2k_to_project refuses the units with its own message
 
     def grids(self) -> None:
         for r in self.e2k.records("GRIDS", "GRID"):
@@ -432,7 +541,25 @@ class _Builder:
         for name, v in merged.items():
             shape = _SHAPES.get(v.get("SHAPE", "").upper())
             if shape is None:
-                self.dropped[f"frame section of shape {v.get('SHAPE', '?')!r}"] += 1
+                library = library_shape(v.get("SHAPE", "")) or library_shape(name)
+                if library is None:
+                    self.dropped[f"frame section of shape {v.get('SHAPE', '?')!r}"] += 1
+                    continue
+                self.library_section(name, v, library, lines[name])
+                continue
+            if shape == "Circle":
+                # The translator has no circle: its properties make a general section.
+                shape = "General"
+                if "D" in v and "AREA" not in v:
+                    v = {**v, **_circle(float(v["D"]))}
+            if shape in _PLATES and "AREA" not in v:
+                plates = _plate_props(shape, v)
+                if plates is not None:
+                    v = {**v, **plates}
+                    shape = "General"
+            if shape not in _FROM_DIMENSIONS and "AREA" not in v:
+                # The translator computes properties only for these shapes.
+                self.dropped[f"{v.get('SHAPE')} section given by its dimensions only"] += 1
                 continue
             self.section_shape[name] = shape
             fields = {
@@ -443,10 +570,57 @@ class _Builder:
             for key, sap in _SECTION_KEYS.items():
                 if key in v:
                     fields[sap] = v[key]
+            if "T" in v and shape in ("Pipe", "Box/Tube"):
+                # One wall thickness: both plates of a tube, the wall of a pipe.
+                fields.setdefault("tw", v["T"])
+                if shape == "Box/Tube":
+                    fields.setdefault("tf", v["T"])
             if shape in ("I/Wide Flange",):
                 fields.setdefault("t2b", fields.get("t2", "0"))
                 fields.setdefault("tfb", fields.get("tf", "0"))
             self.row("FRAME SECTION PROPERTIES 01 - GENERAL", lines[name], **fields)
+
+    def library_section(self, name: str, v: dict[str, str], shape: AISCShape, line: int) -> None:
+        """A section named after an AISC shape (``SHAPE "W14X48" FILE "AISC15"``).
+
+        The dimensions and the published properties (area, inertias, torsion
+        constant) come from the AISC v16 table, in inches, scaled to the file's
+        length unit; the shear areas follow the profile, as SAP2000's do.
+        """
+        f = 0.0254 / LENGTH_UNITS[self.length_unit]
+        sap = _LIBRARY_SHAPES.get(shape.family, "General")
+        d = shape.d if shape.d is not None else shape.od or 0.0
+        b = shape.bf if shape.bf is not None else shape.od or 0.0
+        t = shape.tnom or 0.0
+        tf = shape.tf if shape.tf is not None else t
+        tw = shape.tw if shape.tw is not None else t
+        if shape.family in ("PIPE", "HSS_R"):
+            as2 = as3 = shape.area / 2
+        elif shape.family == "HSS":
+            as2, as3 = 2 * d * t, 2 * b * t
+        elif shape.family == "L":
+            as2, as3 = d * tf, b * tf
+        else:
+            as2, as3 = d * tw, 5 / 3 * b * tf
+        iy = shape.iy if shape.iy is not None else shape.ix
+        self.section_shape[name] = sap
+        self.row(
+            "FRAME SECTION PROPERTIES 01 - GENERAL",
+            line,
+            SectionName=name,
+            Material=v.get("MATERIAL", ""),
+            Shape=sap,
+            t3=d * f,
+            t2=b * f,
+            tf=tf * f,
+            tw=tw * f,
+            Area=shape.area * f**2,
+            I33=shape.ix * f**4,
+            I22=iy * f**4,
+            TorsConst=(shape.j or 0.0) * f**4,
+            AS2=as2 * f**2,
+            AS3=as3 * f**2,
+        )
 
     def patterns(self) -> None:
         for r in self.e2k.records("LOAD PATTERNS", "LOADPATTERN"):
@@ -471,7 +645,7 @@ class _Builder:
                 raise EtabsTextError(f"Line {line}: storey {storey!r} is not defined.")
             name = f"{point}@{storey}"
             x, y = self.points[point]
-            z = self.elevation[storey]
+            z = self.elevation[storey] - self.drop_below.get(point, 0.0)
             self.joints[key] = name
             self.row(
                 "JOINT COORDINATES",
@@ -612,9 +786,11 @@ class _Builder:
         prop: dict[str, str] | None,
         values: dict[str, str],
     ) -> None:
-        if any(offsets):
-            self.dropped["sloped floor (points on more than one storey)"] += 1
+        if any(offsets) or any(self.drop_below.get(p, 0.0) for p in points):
+            self.dropped["sloped floor (points on more than one level)"] += 1
             return
+        if "SPRINGPROP" in values:
+            self.dropped["area spring under a floor (soil springs)"] += 1
         weight = 0.0
         if prop is not None:
             thickness = _thickness(prop)
@@ -743,6 +919,12 @@ class _Builder:
     def mass_source(self) -> None:
         merged: dict[str, MassSourceSpec] = {}
         default = ""
+        for r in self.e2k.records("MASS SOURCE", "MASSSOURCELOAD"):
+            # MASSSOURCELOAD "MsSrc1" "Dead" 1: the source, a load pattern and its factor.
+            if len(r.names) >= 2:
+                spec = merged.setdefault(r.names[0], MassSourceSpec(name=r.names[0]))
+                factor = float(r.numbers[0]) if r.numbers else 1.0
+                spec.patterns.append((r.names[1], factor))
         for r in self.e2k.records("MASS SOURCE", "MASSSOURCE"):
             name = r.names[0] if r.names else ""
             spec = merged.setdefault(name, MassSourceSpec(name=name))
@@ -751,6 +933,8 @@ class _Builder:
                     spec.elements = _yes(value)
                 elif key in ("INCLUDELOADS", "SOURCELOADS", "LOADS"):
                     spec.loads = _yes(value)
+                elif key == "INCLUDEVERTICALMASS":
+                    spec.vertical = _yes(value)
                 elif key == "ISDEFAULT" and _yes(value):
                     default = name
                 elif key in ("LOADPAT", "LOAD"):
@@ -772,7 +956,16 @@ class _Builder:
             name = r.names[0]
             merged.setdefault(name, {}).update(r.values)
             lines.setdefault(name, r.line)
-            periods = [v for k, v in r.pairs if k in ("TIMEVAL", "PERIOD", "TIME")]
+            for key, text in r.pairs:
+                numbers = text.split()
+                if key == "TIMEVAL" and len(numbers) > 1:
+                    # TIMEVAL "0  1  1  1": period, value, period, value… in one string.
+                    points.setdefault(name, []).extend(
+                        zip(numbers[::2], numbers[1::2], strict=False)
+                    )
+            periods = [
+                v for k, v in r.pairs if k in ("TIMEVAL", "PERIOD", "TIME") and " " not in v.strip()
+            ]
             ordinates = [v for k, v in r.pairs if k in ("VALUE", "ACCEL", "VAL")]
             points.setdefault(name, []).extend(zip(periods, ordinates, strict=False))
         self.missing_functions: set[str] = set()

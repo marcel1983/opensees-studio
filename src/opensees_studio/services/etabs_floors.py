@@ -222,4 +222,8 @@ def _set_mass_source(
         if factor > 0:
             entries.append(MassSourcePattern(pattern_id=slab_id, factor=factor))
     if entries:
-        project.mass_source = MassSource(element_self_mass=False, patterns=entries)
+        project.mass_source = MassSource(
+            element_self_mass=False,
+            patterns=entries,
+            include_vertical=mass.vertical if mass is not None else False,
+        )
