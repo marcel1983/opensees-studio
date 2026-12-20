@@ -1,8 +1,8 @@
 ---
 title: File → Import → ETABS Text (.e2k)
 group: File
-summary: A building saved as ETABS text, with its storeys, frames, diaphragms, loads, cases and combinations, as a new project.
-see_also: file.import_s2k, define.storeys, file.open
+summary: A building saved as ETABS text, with its storeys, frames, walls, floor loads, diaphragms, mass source, cases and combinations, as a new project.
+see_also: file.import_s2k, define.storeys, assign.floor_load, define.mass_source, file.open
 order: 295
 ---
 
@@ -36,12 +36,33 @@ angles, end releases, loads, cases and combinations behave exactly as there.
   **frame sections** by shape (I/wide flange, channel, angle, tube, pipe,
   rectangle, circle) or by their property values.
 - **Restraints** and **rigid diaphragms**: the points of a storey that share a
-  `DIAPH` assignment become one rigid diaphragm.
+  `DIAPH` assignment, and every joint of a storey inside a floor that has one,
+  become one rigid diaphragm.
+- **Walls** (`PANEL` areas of four points): each storey of a wall becomes a
+  shell with the thickness and material of its wall property, which Run meshes
+  into shells of at most 1 m, so the beams and columns along it connect. Its
+  uniform loads (global X, Y, Z, gravity or local 3) come along.
+- **Floors** (`FLOOR` areas) are not modelled as shells. Each floor finds the
+  bays it covers that beams close on four sides and becomes their **floor
+  loads** (Assign → Area → Floor Load to Frames, two-way): its uniform gravity
+  loads and its load sets go into their load patterns, and the slab's own
+  weight (thickness times the material's weight) into the load pattern
+  `Slab self weight`, which joins every static case whose patterns carry self
+  weight, scaled the same way. A floor not covered whole by framed bays loses
+  the load of the rest, and the log says how many.
 - **Load patterns**, **point forces**, **uniform, trapezoidal and point frame
   loads** (gravity, global or local directions), **linear static load cases**
   and **linear-add combinations**.
+- **The mass source**: its load patterns and factors, plus the slab weight
+  (once if it counts the elements' mass, plus each pattern's factor times its
+  self weight multiplier). Frames and walls carry their own mass from their
+  material either way.
+- **Modal cases** (eigen, with their number of modes) and **response
+  spectrum cases** in one direction, CQC or SRSS, on a tabulated spectrum
+  function (its periods and values times the case's scale factor).
 
 # What does not
-Floors and walls (`AREA` objects) and their loads, springs, links, modal and
-spectrum cases and design settings are counted in the log as not imported. Add
-the floor loads with Assign → Area → Floor Load to Frames, or model the slab with shells.
+Ramps and null areas, the weight of a deck, floors and walls with other than
+the shapes above, code spectra (ASCE 7, Eurocode…: define them in
+Define → Response Spectra and add the case by hand), Ritz modal cases, springs,
+links and design settings are counted in the log as not imported.

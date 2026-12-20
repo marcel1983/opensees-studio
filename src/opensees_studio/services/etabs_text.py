@@ -21,15 +21,27 @@ axes, releases, loads, cases and combinations then behave exactly as in the
 SAP2000 import. The storeys become the project's storeys and each storey's
 diaphragm a rigid diaphragm.
 
+An area is placed the same way (``AREA "W1" PANEL 4 "1" "6" "6" "1" 1 1 0 0``:
+the point count, the points, and how many storeys below each point is). A wall
+(``PANEL``) of four points becomes a SAP2000 shell area on its ``SHELLPROP``.
+A floor (``FLOOR``) is not modelled: it is kept as a :class:`Floor` with its
+outline, its uniform loads and its slab weight, and
+:mod:`services.etabs_floors` hands those to the framed bays it covers once the
+project exists; a floor's ``DIAPH`` takes every joint of its storey inside it.
+
 Sections read: CONTROLS (units), STORIES, GRIDS, DIAPHRAGM NAMES, MATERIAL
-PROPERTIES, FRAME SECTIONS, POINT COORDINATES, LINE CONNECTIVITIES, POINT
-ASSIGNS, LINE ASSIGNS, LOAD PATTERNS, POINT OBJECT LOADS, FRAME OBJECT LOADS,
-LOAD CASES and LOAD COMBINATIONS. Areas (floors, walls) and their loads are
-counted and reported, not imported.
+PROPERTIES, FRAME SECTIONS, SHELL PROPERTIES (or WALL/SLAB/DECK PROPERTIES),
+POINT COORDINATES, LINE CONNECTIVITIES, AREA CONNECTIVITIES, POINT ASSIGNS,
+LINE ASSIGNS, AREA ASSIGNS, LOAD PATTERNS, POINT OBJECT LOADS, FRAME OBJECT
+LOADS, SHELL (or AREA) OBJECT LOADS with SHELL UNIFORM LOAD SETS, MASS SOURCE,
+FUNCTIONS (tabulated spectra), LOAD CASES (linear static, modal eigen,
+response spectrum) and LOAD COMBINATIONS. Ramps, null areas, deck weights and
+code spectra are counted and reported, not imported.
 """
 
 from __future__ import annotations
 
+import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
@@ -37,6 +49,7 @@ from pathlib import Path
 
 from opensees_studio.core.storeys import Storey
 from opensees_studio.core.units import UnitSystem
+from opensees_studio.services.etabs_floors import apply_floors
 from opensees_studio.services.sap2000_text import (
     S2kFile,
     S2kRow,
@@ -128,6 +141,8 @@ class E2kRecord:
     numbers: list[str]
     line: int
     kind: str = ""
+    #: Every ``KEY value`` pair in order, repeated keys included (a function's points).
+    pairs: list[tuple[str, str]] = field(default_factory=list)
 
 
 @dataclass
@@ -153,6 +168,7 @@ def _record(line: str, number: int) -> E2kRecord | None:
     names: list[str] = []
     values: dict[str, str] = {}
     numbers: list[str] = []
+    pairs: list[tuple[str, str]] = []
     kind = ""
     i = 1
     while i < len(tokens):
@@ -165,9 +181,10 @@ def _record(line: str, number: int) -> E2kRecord | None:
             numbers.append(token)
         elif i + 1 < len(tokens):
             values[token.upper()] = tokens[i + 1].strip('"')
+            pairs.append((token.upper(), tokens[i + 1].strip('"')))
             i += 1
         i += 1
-    return E2kRecord(keyword, names, values, numbers, number, kind)
+    return E2kRecord(keyword, names, values, numbers, number, kind, pairs)
 
 
 def parse_e2k(text: str, path: Path | str = "model.e2k") -> E2kFile:
@@ -226,6 +243,76 @@ class EtabsImport:
         return f"{len(self.storeys)} storeys, {self.result.summary()}"
 
 
+@dataclass
+class Floor:
+    """A floor object placed on a storey: its outline in plan and what it carries.
+
+    Lengths and loads are in the file's units; :mod:`services.etabs_floors` hands
+    them to the frames around the floor once the project exists.
+    """
+
+    name: str
+    storey: str
+    outline: list[tuple[float, float]]
+    #: Weight per area of the slab itself (thickness times unit weight), or 0.
+    self_weight: float = 0.0
+    diaphragm: str = ""
+    #: (load pattern, load per area acting downward).
+    loads: list[tuple[str, float]] = field(default_factory=list)
+
+    @property
+    def tolerance(self) -> float:
+        xs = [x for x, _ in self.outline]
+        ys = [y for _, y in self.outline]
+        return 1e-6 * max(max(xs) - min(xs), max(ys) - min(ys), 1e-12)
+
+
+@dataclass
+class MassSourceSpec:
+    """The file's mass source: element self mass, and load patterns with factors."""
+
+    name: str
+    elements: bool = True
+    #: Whether the patterns count; None when the file does not say (they count).
+    loads: bool | None = None
+    patterns: list[tuple[str, float]] = field(default_factory=list)
+
+    @property
+    def counted_patterns(self) -> list[tuple[str, float]]:
+        return self.patterns if self.loads is not False else []
+
+
+def inside(point: tuple[float, float], outline: list[tuple[float, float]], tol: float) -> bool:
+    """Whether ``point`` lies inside the polygon ``outline`` or on its edges."""
+    x, y = point
+    n = len(outline)
+    for k in range(n):
+        (x1, y1), (x2, y2) = outline[k], outline[(k + 1) % n]
+        dx, dy = x2 - x1, y2 - y1
+        length2 = dx * dx + dy * dy
+        t = 0.0 if length2 == 0 else max(0.0, min(1.0, ((x - x1) * dx + (y - y1) * dy) / length2))
+        if math.hypot(x - (x1 + t * dx), y - (y1 + t * dy)) <= tol:
+            return True
+    crossings = 0
+    for k in range(n):
+        (x1, y1), (x2, y2) = outline[k], outline[(k + 1) % n]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            crossings += 1
+    return crossings % 2 == 1
+
+
+def _thickness(prop: dict[str, str]) -> float:
+    """A shell property's thickness, whichever key the file uses for it."""
+    for key in ("WALLTHICKNESS", "SLABTHICKNESS", "THICKNESS", "SLABDEPTH", "TM"):
+        if key in prop:
+            return float(prop[key])
+    return 0.0
+
+
+def _yes(text: str) -> bool:
+    return text.strip().lower() in ("yes", "true", "1")
+
+
 class _Builder:
     """Places every object on its storeys and writes the SAP2000 tables."""
 
@@ -235,6 +322,11 @@ class _Builder:
         self.dropped: Counter[str] = Counter()
         self.notes: list[str] = []
         self.joints: dict[tuple[str, str], str] = {}
+        self.floors: list[Floor] = []
+        self.walls: dict[tuple[str, str], str] = {}
+        self.weights: dict[str, float] = {}
+        self.self_weight: dict[str, float] = {}
+        self.mass: MassSourceSpec | None = None
 
     def row(self, table: str, line: int, **values: object) -> None:
         text = {k: str(v) for k, v in values.items()}
@@ -273,18 +365,15 @@ class _Builder:
         self.sections()
         self.patterns()
         self.lines()
-        self.point_assigns()
+        self.areas()
         self.point_loads()
+        self.point_assigns()
         self.frame_loads()
+        self.area_loads()
+        self.mass_source()
+        self.functions()
         self.cases()
         self.combinations()
-        for keyword in ("AREA",):
-            n = len(self.e2k.records("AREA CONNECTIVITIES", keyword))
-            if n:
-                self.dropped["area object (floor or wall)"] += n
-        n = len(self.e2k.records("SHELL OBJECT LOADS"))
-        if n:
-            self.dropped["area load"] += n
         return levels
 
     def units(self) -> None:
@@ -320,6 +409,8 @@ class _Builder:
         for name, v in merged.items():
             kind = v.get("TYPE", "Steel").capitalize()
             self.row("MATERIAL PROPERTIES 01 - GENERAL", lines[name], Material=name, Type=kind)
+            if "WEIGHTPERVOLUME" in v:
+                self.weights[name] = float(v["WEIGHTPERVOLUME"])
             basic = {"Material": name}
             for key, sap in (("WEIGHTPERVOLUME", "UnitWeight"), ("E", "E1"), ("U", "U12")):
                 if key in v:
@@ -362,6 +453,7 @@ class _Builder:
             if not r.names:
                 continue
             kind = _PATTERN_TYPES.get(r.values.get("TYPE", "").upper(), "Other")
+            self.self_weight[r.names[0]] = float(r.values.get("SELFWEIGHT", "0"))
             self.row(
                 "LOAD PATTERN DEFINITIONS",
                 r.line,
@@ -453,6 +545,257 @@ class _Builder:
                     PartialFix="No",
                 )
 
+    # ── areas ──
+    def shell_props(self) -> dict[str, dict[str, str]]:
+        merged: dict[str, dict[str, str]] = {}
+        for r in self.e2k.records("SHELL PROPERTIES", "SHELLPROP") + self.e2k.records(
+            "WALL/SLAB/DECK PROPERTIES", "SHELLPROP"
+        ):
+            if r.names:
+                merged.setdefault(r.names[0], {}).update(r.values)
+        return merged
+
+    def areas(self) -> None:
+        """Walls (``PANEL``) become SAP2000 shell areas; floors are kept as :class:`Floor`."""
+        connectivity = {
+            r.names[0]: r for r in self.e2k.records("AREA CONNECTIVITIES", "AREA") if r.names
+        }
+        props = self.shell_props()
+        assigns: dict[tuple[str, str], dict[str, str]] = {}
+        lines: dict[tuple[str, str], int] = {}
+        for a in self.e2k.records("AREA ASSIGNS", "AREAASSIGN"):
+            if len(a.names) >= 2:
+                assigns.setdefault((a.names[0], a.names[1]), {}).update(a.values)
+                lines.setdefault((a.names[0], a.names[1]), a.line)
+        placed = {area for area, _ in assigns}
+        unplaced = sum(name not in placed for name in connectivity)
+        if unplaced:
+            self.dropped["area object placed on no storey"] += unplaced
+        emitted: set[str] = set()
+        for (area, storey), values in assigns.items():
+            line = lines[(area, storey)]
+            c = connectivity.get(area)
+            if c is None:
+                raise EtabsTextError(f"Line {line}: area {area!r} is not defined.")
+            if storey not in self.elevation:
+                raise EtabsTextError(f"Line {line}: storey {storey!r} is not defined.")
+            count = int(float(c.numbers[0])) if c.numbers else len(c.names) - 1
+            points = c.names[1 : 1 + count]
+            offsets = [int(float(n)) for n in c.numbers[1 : 1 + count]]
+            offsets += [0] * (len(points) - len(offsets))
+            if len(points) < 3 or len(points) != count:
+                self.dropped["area object with fewer than three points"] += 1
+                continue
+            for point in points:
+                if point not in self.points:
+                    raise EtabsTextError(f"Line {line}: point {point!r} has no coordinates.")
+            prop_name = values.get("SECTION", "")
+            prop = props.get(prop_name)
+            kind = c.kind or "FLOOR"
+            if kind == "FLOOR":
+                self.floor(area, storey, points, offsets, prop, values)
+            elif kind == "PANEL":
+                if self.wall(area, storey, points, offsets, prop_name, prop, line) and (
+                    prop_name not in emitted
+                ):
+                    emitted.add(prop_name)
+                    self.shell_section(prop_name, prop or {}, line)
+            else:
+                self.dropped[f"{kind.lower()} area object"] += 1
+
+    def floor(
+        self,
+        area: str,
+        storey: str,
+        points: list[str],
+        offsets: list[int],
+        prop: dict[str, str] | None,
+        values: dict[str, str],
+    ) -> None:
+        if any(offsets):
+            self.dropped["sloped floor (points on more than one storey)"] += 1
+            return
+        weight = 0.0
+        if prop is not None:
+            thickness = _thickness(prop)
+            material = prop.get("MATERIAL", "")
+            if prop.get("PROPTYPE", "").upper() == "DECK":
+                self.dropped["deck self weight (only slab weights are computed)"] += 1
+            elif thickness and material in self.weights:
+                weight = thickness * self.weights[material]
+        self.floors.append(
+            Floor(
+                name=area,
+                storey=storey,
+                outline=[self.points[p] for p in points],
+                self_weight=weight,
+                diaphragm=values.get("DIAPH", ""),
+            )
+        )
+
+    def wall(
+        self,
+        area: str,
+        storey: str,
+        points: list[str],
+        offsets: list[int],
+        prop_name: str,
+        prop: dict[str, str] | None,
+        line: int,
+    ) -> bool:
+        if len(points) != 4:
+            self.dropped["wall with other than four points"] += 1
+            return False
+        if prop is None or not _thickness(prop):
+            self.dropped["wall without a section with a thickness"] += 1
+            return False
+        joints = [
+            self.joint(point, self.storey_down(storey, offset, line), line)
+            for point, offset in zip(points, offsets, strict=True)
+        ]
+        if len(set(joints)) != 4:
+            self.dropped["wall with other than four points"] += 1
+            return False
+        name = f"{area}@{storey}"
+        self.walls[(area, storey)] = name
+        self.row(
+            "CONNECTIVITY - AREA",
+            line,
+            Area=name,
+            NumJoints=4,
+            **{f"Joint{k}": joint for k, joint in enumerate(joints, start=1)},
+        )
+        self.row("AREA SECTION ASSIGNMENTS", line, Area=name, Section=prop_name, MatProp="Default")
+        return True
+
+    def shell_section(self, name: str, prop: dict[str, str], line: int) -> None:
+        modelling = prop.get("MODELINGTYPE", prop.get("TYPE", "ShellThin")).replace(" ", "").upper()
+        kind = {"SHELLTHICK": "Shell-Thick", "MEMBRANE": "Membrane", "PLATETHIN": "Plate-Thin"}
+        self.row(
+            "AREA SECTION PROPERTIES",
+            line,
+            Section=name,
+            Material=prop.get("MATERIAL", ""),
+            AreaType="Shell",
+            Type=kind.get(modelling, "Shell-Thin"),
+            Thickness=_thickness(prop),
+        )
+
+    def area_loads(self) -> None:
+        """Uniform loads on floors (kept on the floor) and on walls (shell loads)."""
+        sets: dict[str, list[tuple[str, float]]] = {}
+        for r in self.e2k.records("SHELL UNIFORM LOAD SETS", "SHELLUNIFORMLOADSET"):
+            pattern = r.values.get("LOADPAT", r.values.get("LC"))
+            value = r.values.get("VALUE", r.values.get("FVAL", r.values.get("LOADVALUE")))
+            if r.names and pattern and value is not None:
+                sets.setdefault(r.names[0], []).append((pattern, float(value)))
+        floors = {(f.name, f.storey): f for f in self.floors}
+        records = [
+            r
+            for section in ("SHELL OBJECT LOADS", "AREA OBJECT LOADS")
+            for r in self.e2k.records(section)
+            if r.keyword in ("AREALOAD", "SHELLLOAD", "SHELLUNIFORMLOAD")
+        ]
+        for r in records:
+            if len(r.names) < 2:
+                continue
+            kind = r.values.get("TYPE", "UNIFF").upper()
+            if kind == "UNIFF" and "LC" in r.values:
+                loads = [(r.values["LC"], float(r.values.get("FVAL", "0")))]
+            elif kind == "UNIFLOADSET":
+                loads = sets.get(r.names[2] if len(r.names) > 2 else "", [])
+                if not loads:
+                    self.dropped["area load set that is not defined"] += 1
+                    continue
+            else:
+                self.dropped[f"area load of type {kind}"] += 1
+                continue
+            key = (r.names[0], r.names[1])
+            direction = r.values.get("DIR", "GRAV").upper()
+            if key in floors:
+                if direction in ("GRAV", "GRAVITY"):
+                    sign = 1.0
+                elif direction == "Z":
+                    sign = -1.0
+                else:
+                    self.dropped[f"floor load along {direction}"] += 1
+                    continue
+                floors[key].loads += [(pattern, sign * value) for pattern, value in loads]
+            elif key in self.walls:
+                system, sap_dir = _DIRECTIONS.get(direction, ("", ""))
+                if not system:
+                    self.dropped[f"wall load along {direction}"] += 1
+                    continue
+                for pattern_name, load in loads:
+                    self.row(
+                        "AREA LOADS - UNIFORM",
+                        r.line,
+                        Area=self.walls[key],
+                        LoadPat=pattern_name,
+                        CoordSys=system,
+                        Dir=sap_dir,
+                        UnifLoad=load,
+                    )
+            else:
+                self.dropped["area load on an area that was not imported"] += 1
+
+    # ── mass source and functions ──
+    def mass_source(self) -> None:
+        merged: dict[str, MassSourceSpec] = {}
+        default = ""
+        for r in self.e2k.records("MASS SOURCE", "MASSSOURCE"):
+            name = r.names[0] if r.names else ""
+            spec = merged.setdefault(name, MassSourceSpec(name=name))
+            for key, value in r.pairs:
+                if key in ("INCLUDEELEMENTS", "SOURCEELEMENTS", "ELEMENTS", "SELFMASS"):
+                    spec.elements = _yes(value)
+                elif key in ("INCLUDELOADS", "SOURCELOADS", "LOADS"):
+                    spec.loads = _yes(value)
+                elif key == "ISDEFAULT" and _yes(value):
+                    default = name
+                elif key in ("LOADPAT", "LOAD"):
+                    spec.patterns.append((value, float(r.values.get("SF", "1"))))
+        if merged:
+            self.mass = merged.get(default) or next(iter(merged.values()))
+            if len(merged) > 1:
+                self.notes.append(
+                    f"The file has {len(merged)} mass sources: the import uses {self.mass.name!r}."
+                )
+
+    def functions(self) -> None:
+        merged: dict[str, dict[str, str]] = {}
+        points: dict[str, list[tuple[str, str]]] = {}
+        lines: dict[str, int] = {}
+        for r in self.e2k.records("FUNCTIONS", "FUNCTION"):
+            if not r.names:
+                continue
+            name = r.names[0]
+            merged.setdefault(name, {}).update(r.values)
+            lines.setdefault(name, r.line)
+            periods = [v for k, v in r.pairs if k in ("TIMEVAL", "PERIOD", "TIME")]
+            ordinates = [v for k, v in r.pairs if k in ("VALUE", "ACCEL", "VAL")]
+            points.setdefault(name, []).extend(zip(periods, ordinates, strict=False))
+        self.missing_functions: set[str] = set()
+        for name, header in merged.items():
+            if header.get("FUNCTYPE", "SPECTRUM").upper() != "SPECTRUM":
+                continue
+            if len(points.get(name, [])) < 2:
+                self.missing_functions.add(name)
+                self.dropped[
+                    f"spectrum function of type {header.get('SPECTYPE', 'unknown')} "
+                    "(only tabulated user spectra)"
+                ] += 1
+                continue
+            for period, accel in points[name]:
+                self.row(
+                    "FUNCTION - RESPONSE SPECTRUM - USER",
+                    lines[name],
+                    Name=name,
+                    Period=period,
+                    Accel=accel,
+                    DampRatio=header.get("DAMPRATIO", "0.05"),
+                )
+
     def point_assigns(self) -> None:
         diaphragms: dict[str, list[str]] = {}
         for a in self.e2k.records("POINT ASSIGNS", "POINTASSIGN"):
@@ -477,6 +820,18 @@ class _Builder:
                 )
             if "DIAPH" in a.values:
                 diaphragms.setdefault(f"{a.values['DIAPH']}@{storey}", []).append(joint)
+        # A floor's diaphragm holds every joint of its storey inside or on its outline.
+        for floor in self.floors:
+            if not floor.diaphragm:
+                continue
+            members = diaphragms.setdefault(f"{floor.diaphragm}@{floor.storey}", [])
+            for (point, storey), joint in self.joints.items():
+                if (
+                    storey == floor.storey
+                    and joint not in members
+                    and inside(self.points[point], floor.outline, floor.tolerance)
+                ):
+                    members.append(joint)
         for name, joints in diaphragms.items():
             self.row(
                 "CONSTRAINT DEFINITIONS - DIAPHRAGM", 0, Name=name, CoordSys="GLOBAL", Axis="Z"
@@ -565,22 +920,81 @@ class _Builder:
                 self.dropped[f"frame load of type {kind}"] += 1
 
     def cases(self) -> None:
+        """Linear static, modal (eigen) and response spectrum cases as SAP2000 tables."""
+        merged: dict[str, dict[str, str]] = {}
+        lines: dict[str, int] = {}
+        loads: dict[str, list[E2kRecord]] = {}
+        accels: dict[str, list[E2kRecord]] = {}
         for r in self.e2k.records("LOAD CASES", "LOADCASE"):
             if not r.names:
                 continue
             name = r.names[0]
-            if "TYPE" in r.values:
-                kind = r.values["TYPE"].upper()
-                sap = "LinStatic" if kind == "LINEAR STATIC" else r.values["TYPE"]
-                self.row("LOAD CASE DEFINITIONS", r.line, Case=name, Type=sap, InitialCond="Zero")
+            merged.setdefault(name, {}).update(r.values)
+            lines.setdefault(name, r.line)
             if "LOADPAT" in r.values:
+                loads.setdefault(name, []).append(r)
+            if "ACCEL" in r.values:
+                accels.setdefault(name, []).append(r)
+        for name, values in merged.items():
+            line = lines[name]
+            kind = values.get("TYPE", "").upper()
+            if kind == "LINEAR STATIC":
+                self.row("LOAD CASE DEFINITIONS", line, Case=name, Type="LinStatic")
+                for r in loads.get(name, []):
+                    self.row(
+                        "CASE - STATIC 1 - LOAD ASSIGNMENTS",
+                        r.line,
+                        Case=name,
+                        LoadType="Load pattern",
+                        LoadName=r.values["LOADPAT"],
+                        LoadSF=r.values.get("SF", "1"),
+                    )
+            elif kind.startswith("MODAL"):
+                self.row("LOAD CASE DEFINITIONS", line, Case=name, Type="LinModal")
+                modes = values.get("MAXMODES", values.get("NUMMODES"))
+                if modes is None:
+                    modes = "12"
+                    self.notes.append(f"Modal case {name!r} gives no number of modes: 12 are used.")
                 self.row(
-                    "CASE - STATIC 1 - LOAD ASSIGNMENTS",
-                    r.line,
+                    "CASE - MODAL 1 - GENERAL",
+                    line,
                     Case=name,
-                    LoadType="Load pattern",
-                    LoadName=r.values["LOADPAT"],
-                    LoadSF=r.values.get("SF", "1"),
+                    ModeType="Ritz" if "RITZ" in kind else "Eigen",
+                    MaxNumModes=modes,
+                )
+            elif kind == "RESPONSE SPECTRUM":
+                used = {
+                    r.values.get("FUNC", r.values.get("FUNCTION", "")) for r in accels.get(name, [])
+                }
+                if used and used <= self.missing_functions:
+                    self.dropped["spectrum case on a function that was not imported"] += 1
+                    continue
+                self.row("LOAD CASE DEFINITIONS", line, Case=name, Type="LinRespSpec")
+                general = {
+                    "Case": name,
+                    "ModalCase": values.get("MODALCASE", ""),
+                    "ModalCombo": values.get("MODALCOMBO", "CQC"),
+                    "EccenRatio": values.get("ECCENRATIO", values.get("DIAPHECCEN", "0")),
+                }
+                damping = values.get("CONSTDAMP", values.get("DAMPRATIO"))
+                if damping is not None:
+                    general["ConstDamp"] = damping
+                self.row("CASE - RESPONSE SPECTRUM 1 - GENERAL", line, **general)
+                for r in accels.get(name, []):
+                    self.row(
+                        "CASE - RESPONSE SPECTRUM 2 - LOAD ASSIGNMENTS",
+                        r.line,
+                        Case=name,
+                        LoadType="Acceleration",
+                        LoadName=r.values["ACCEL"],
+                        CoordSys="GLOBAL",
+                        Function=r.values.get("FUNC", r.values.get("FUNCTION", "")),
+                        TransAccSF=r.values.get("SF", "0"),
+                        Angle=r.values.get("ANGLE", "0"),
+                    )
+            else:
+                self.row(
+                    "LOAD CASE DEFINITIONS", line, Case=name, Type=values.get("TYPE", "untyped")
                 )
 
     def combinations(self) -> None:
@@ -626,9 +1040,15 @@ def e2k_to_project(e2k: E2kFile, *, units: UnitSystem | None = None) -> EtabsImp
         for k, (name, z) in enumerate(levels[1:], start=1)
     ]
     result.project.storeys = storeys
+    floor_notes, floor_dropped = apply_floors(
+        result, builder.floors, builder.elevation, builder.mass, builder.self_weight
+    )
+    for key, n in floor_dropped.items():
+        builder.dropped[key] += n
     for key, n in builder.dropped.items():
         result.dropped[key] += n
-    notes = [*builder.notes]
+    result.notes.extend(floor_notes)
+    notes = [*builder.notes, *result.notes]
     return EtabsImport(result=result, storeys=storeys, notes=notes, dropped=builder.dropped)
 
 

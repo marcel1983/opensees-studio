@@ -45,9 +45,9 @@ def test_the_fixture_becomes_a_storeyed_frame() -> None:
     assert {node.coords[2] for node in project.nodes} == {0.0, 168.0, 312.0}
     assert len(project.diaphragms) == 1
     assert "kip" in imported.source_units.lower()
-    assert imported.dropped["area object (floor or wall)"] == 1
-    assert imported.dropped["area load"] == 1
-    assert "Not imported: 1 area load, 1 area object" in imported.summary()
+    assert not imported.dropped
+    live = next(p for p in project.load_patterns if p.name == "Live")
+    assert [load.value for load in live.floor_loads] == [0.0003]  # one framed bay
 
 
 def test_cases_patterns_and_combinations_come_across() -> None:

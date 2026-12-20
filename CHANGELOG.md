@@ -156,8 +156,15 @@ refused instead of silently downgraded).
   drawn on storeys: points and lines placed on each storey become joints and
   frames, with the storeys, grid lines, rigid diaphragms, materials, frame
   sections, local axes, releases, point and frame loads, linear static cases
-  and combinations. Floors, walls and their loads are reported as not
-  imported. Written from the text format alone, without CSI software (#447).
+  and combinations. Each storey of a wall is a shell that Run meshes into
+  pieces of at most 1 m, with its uniform loads. A floor is not modelled: its
+  uniform loads and load sets, and its slab's own weight (as the load pattern
+  `Slab self weight`, in every static case that carries self weight), go to the
+  beams of the framed bays it covers as floor loads, and its diaphragm takes
+  every joint of the storey inside it. The mass source, eigen modal cases and
+  response spectrum cases on a tabulated spectrum come across too. Ramps, null
+  areas, deck weights and code spectra are counted and reported. Written from
+  the text format alone, without CSI software (#447).
 - **Energy balance of a time history.** A transient case can record the input,
   kinetic, deformation (strain plus hysteretic) and damping energy at every
   step (Record the energy balance). Display → Time History → Energy balance
@@ -330,6 +337,11 @@ refused instead of silently downgraded).
   the opening) are explained there and pinned in the tests.
 
 ### Fixed
+
+- **SAP2000 import: a case's scale factor on area loads.** A SAP2000 static
+  case that applies a load pattern with a factor other than 1 made a copy of
+  the pattern with every frame and joint load scaled but its area pressures
+  and floor loads left as they were; they are scaled now.
 
 - **OCBF brace slenderness (AISC 341 F1.5b) only for V braces.** The
   `4 sqrt(E/Fy)` limit is for braces in V or inverted-V configurations; it was
