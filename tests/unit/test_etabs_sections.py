@@ -164,3 +164,25 @@ def test_a_joint_only_pinned_members_reach_has_its_rotations_held() -> None:
     others = [n for n in project.nodes if n.coords[2] > 0 and n is not tip]
     assert not any(any(n.restraint[3:]) for n in others)
     assert any("rotations held" in note for note in imported.notes)
+
+
+def test_a_tie_ending_on_a_beam_span_does_not_hold_the_beam() -> None:
+    # R2 ends on beam B1's span (x = 2): Run divides B1 there, so that joint keeps
+    # its rotations although only the pinned tie reaches it now.
+    text = (
+        OFFSETS.replace('  POINT "5" 8 0\n', '  POINT "5" 8 0\n  POINT "6" 2 0\n  POINT "7" 2 3\n')
+        .replace(
+            '  LINE "R1" BEAM "2" "5" 0\n',
+            '  LINE "R1" BEAM "2" "5" 0\n  LINE "R2" BEAM "6" "7" 0\n',
+        )
+        .replace(
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n',
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n'
+            '  LINEASSIGN "R2" "S1" SECTION "P" RELEASE "TI M2I M2J M3I M3J"\n',
+        )
+    )
+    project = _import(text).project
+    on_span = next(n for n in project.nodes if n.coords == (2.0, 0.0, 6.0))
+    far_end = next(n for n in project.nodes if n.coords == (2.0, 3.0, 6.0))
+    assert not any(on_span.restraint[3:])
+    assert all(far_end.restraint[3:])

@@ -4,6 +4,10 @@ ETABS drops a degree of freedom that nothing is stiff in; OpenSees refuses the
 model instead (a singular stiffness matrix). Two kinds come out of a real
 building model:
 
+Both are judged on the frames Run builds: a frame another one ends on is
+divided there first (:func:`core.mesh.pre_run_auto_mesh`), as ETABS meshes at
+intersections, so a tie that ends on a beam's span leaves the beam's joint free.
+
 - A joint every frame reaches pinned (bracing rods, tension ties, a beam
   pinned at both ends; ``RELEASE "TI M2I M2J M3I M3J"``) or that only trusses
   reach has no stiffness in rotation. Its rotations are held: they carry no
@@ -23,6 +27,7 @@ from typing import TYPE_CHECKING
 from opensees_studio.core.diaphragms import constrained_node_ids, rigid_diaphragms
 from opensees_studio.core.geometry.elements import CorotTrussElement, FrameMember, TrussElement
 from opensees_studio.core.loads import PlainLoadPattern
+from opensees_studio.core.mesh import pre_run_auto_mesh
 
 if TYPE_CHECKING:
     from opensees_studio.core.project import Project
@@ -45,8 +50,13 @@ def hold_free_joints(project: Project) -> tuple[list[str], Counter[str]]:
     dropped: Counter[str] = Counter()
     if project.ndm != 3:
         return notes, dropped
+    # Run divides a frame where another one ends on its span (core.mesh), so the
+    # joints are judged on the frames Run will build, not on the ones drawn.
+    plan = pre_run_auto_mesh(project)
+    removed = set(plan.removed_element_ids)
+    elements = [e for e in project.elements if e.id not in removed] + list(plan.new_elements)
     reached: dict[int, list[bool]] = {}
-    for element in project.elements:
+    for element in elements:
         nodes = tuple(getattr(element, "nodes", ()))
         for k, nid in enumerate(nodes):
             end = "i" if k == 0 else "j"
