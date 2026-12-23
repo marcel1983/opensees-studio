@@ -231,19 +231,6 @@ def _coords(node_id: int, lookup: dict[int, Node]) -> np.ndarray:
     return np.asarray(lookup[node_id].coords, dtype=float)
 
 
-def _segment_parameter(
-    point: np.ndarray, start: np.ndarray, end: np.ndarray
-) -> tuple[float, float]:
-    """``(t, distance)`` of ``point`` on the segment ``start`` -> ``end``."""
-    direction = end - start
-    length_squared = float(direction @ direction)
-    if length_squared <= 0.0:
-        return 0.0, float(np.linalg.norm(point - start))
-    t = float((point - start) @ direction) / length_squared
-    closest = start + min(max(t, 0.0), 1.0) * direction
-    return t, float(np.linalg.norm(point - closest))
-
-
 def _closest_between_segments(
     p0: np.ndarray, p1: np.ndarray, q0: np.ndarray, q1: np.ndarray
 ) -> tuple[float, float, float]:
@@ -263,6 +250,45 @@ def _closest_between_segments(
     t = min(max((b * s + e) / c, 0.0), 1.0) if c > 1e-18 else 0.0
     distance = float(np.linalg.norm((p0 + s * u) - (q0 + t * v)))
     return s, t, distance
+
+
+def _cell_size(ends: np.ndarray, tolerance: float) -> float:
+    """Side of the cells of a :class:`_Cells` grid: about one bar long."""
+    lengths = np.linalg.norm(ends[:, 1] - ends[:, 0], axis=1)
+    typical = float(np.median(lengths)) if len(lengths) else 1.0
+    return max(typical, 10.0 * tolerance, 1e-12)
+
+
+class _Cells:
+    """A uniform grid of boxes, so a bar is compared only with what is near it.
+
+    Without it a model of tens of thousands of bars compares every bar with every
+    node and every other bar, which takes minutes.
+    """
+
+    def __init__(self, size: float) -> None:
+        self.size = size
+        self.items: dict[tuple[int, int, int], list[int]] = defaultdict(list)
+
+    def keys(self, low: np.ndarray, high: np.ndarray) -> list[tuple[int, int, int]]:
+        first = np.floor(low / self.size).astype(int)
+        last = np.floor(high / self.size).astype(int)
+        return [
+            (i, j, k)
+            for i in range(first[0], last[0] + 1)
+            for j in range(first[1], last[1] + 1)
+            for k in range(first[2], last[2] + 1)
+        ]
+
+    def add(self, item: int, low: np.ndarray, high: np.ndarray) -> None:
+        for key in self.keys(low, high):
+            self.items[key].append(item)
+
+    def near(self, low: np.ndarray, high: np.ndarray) -> set[int]:
+        found: set[int] = set()
+        for key in self.keys(low, high):
+            found.update(self.items.get(key, ()))
+        return found
 
 
 def _bar_like(element: Any) -> bool:
@@ -425,24 +451,41 @@ def split_bars_at_nodes(
     """
     state = working or _Working(project)
     lookup = {node.id: node for node in state.nodes}
-    candidates = [node for node in state.nodes]
-    split = 0
-    for element in [
+    all_ids = np.array([node.id for node in state.nodes], dtype=int)
+    all_points = np.array([node.coords for node in state.nodes], dtype=float).reshape(-1, 3)
+    bars = [
         element
         for element in state.elements
         if element.id not in state.removed
         and _bar_like(element)
         and (element_ids is None or element.id in element_ids)
-    ]:
-        start, end = _coords(element.nodes[0], lookup), _coords(element.nodes[1], lookup)
-        hits: list[tuple[float, int]] = []
-        for node in candidates:
-            if node.id in element.nodes:
-                continue
-            point = np.asarray(node.coords, dtype=float)
-            t, distance = _segment_parameter(point, start, end)
-            if distance <= tolerance and tolerance < t < 1.0 - tolerance:
-                hits.append((t, node.id))
+    ]
+    ends = np.array(
+        [[_coords(e.nodes[0], lookup), _coords(e.nodes[1], lookup)] for e in bars], dtype=float
+    ).reshape(-1, 2, 3)
+    cells = _Cells(_cell_size(ends, tolerance))
+    for index, point in enumerate(all_points):
+        cells.add(index, point, point)
+    split = 0
+    for element, (start, end) in zip(bars, ends, strict=True):
+        direction = end - start
+        length = float(np.linalg.norm(direction))
+        if length <= 2.0 * tolerance:
+            continue
+        near = sorted(
+            cells.near(np.minimum(start, end) - tolerance, np.maximum(start, end) + tolerance)
+        )
+        ids, points = all_ids[near], all_points[near].reshape(-1, 3)
+        # Its position t along the bar and its distance to it, for every node near.
+        # The ends are kept clear by a *length* (the tolerance over the bar's length
+        # in t), so the test means the same in millimetres and in metres.
+        t = (points - start) @ direction / (length * length)
+        closest = start + np.clip(t, 0.0, 1.0)[:, None] * direction
+        distance = np.linalg.norm(points - closest, axis=1)
+        margin = tolerance / length
+        inside = (distance <= tolerance) & (t > margin) & (t < 1.0 - margin)
+        inside &= ~np.isin(ids, element.nodes)
+        hits = [(float(t[k]), int(ids[k])) for k in np.flatnonzero(inside)]
         if not hits:
             continue
         chain = [element.nodes[0]]
@@ -481,16 +524,35 @@ def split_bars_at_crossings(
         and (element_ids is None or element.id in element_ids)
     ]
     cuts: dict[int, list[tuple[float, int]]] = defaultdict(list)
+    ends = np.array(
+        [[_coords(e.nodes[0], lookup), _coords(e.nodes[1], lookup)] for e in bars], dtype=float
+    ).reshape(-1, 2, 3)
+    low = ends.min(axis=1) - tolerance
+    high = ends.max(axis=1) + tolerance
+    lengths = np.linalg.norm(ends[:, 1] - ends[:, 0], axis=1)
+    cells = _Cells(_cell_size(ends, tolerance))
+    for index in range(len(bars)):
+        cells.add(index, low[index], high[index])
     for index, first in enumerate(bars):
-        for second in bars[index + 1 :]:
+        # Only the bars whose boxes overlap this one's can cross it.
+        found = np.array(sorted(cells.near(low[index], high[index])), dtype=int)
+        found = found[found > index]
+        overlap = np.all(low[found] <= high[index], axis=1) & np.all(
+            high[found] >= low[index], axis=1
+        )
+        for other in found[overlap]:
+            second = bars[int(other)]
             if set(first.nodes) & set(second.nodes):
                 continue  # already share a node: they meet at it
-            a0, a1 = _coords(first.nodes[0], lookup), _coords(first.nodes[1], lookup)
-            b0, b1 = _coords(second.nodes[0], lookup), _coords(second.nodes[1], lookup)
+            a0, a1 = ends[index]
+            b0, b1 = ends[int(other)]
             s, t, distance = _closest_between_segments(a0, a1, b0, b1)
-            if distance > tolerance or not (tolerance < s < 1 - tolerance):
+            # The ends are kept clear by a length, as in split_bars_at_nodes.
+            margin_s = tolerance / lengths[index] if lengths[index] > 0 else 1.0
+            margin_t = tolerance / lengths[int(other)] if lengths[int(other)] > 0 else 1.0
+            if distance > tolerance or not (margin_s < s < 1 - margin_s):
                 continue
-            if not (tolerance < t < 1 - tolerance):
+            if not (margin_t < t < 1 - margin_t):
                 continue
             point = (a0 + s * (a1 - a0) + b0 + t * (b1 - b0)) / 2.0
             node_id = state.node_at(tuple(point), tolerance)

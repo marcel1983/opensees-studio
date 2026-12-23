@@ -104,3 +104,21 @@ def hold_free_joints(project: Project) -> tuple[list[str], Counter[str]]:
         pattern.imposed_displacements = moved
     dropped["joint no element reaches (removed)"] += len(orphans)
     return notes, +dropped
+
+
+def vertical_support_note(project: Project) -> str | None:
+    """Say so when nothing holds the model up: every result would be meaningless.
+
+    ETABS models often stand on soil springs under their footings, which the
+    import does not bring; the supports left may hold only the horizontal
+    directions, and OpenSees solves such a model without complaint.
+    """
+    if project.area_springs or project.line_springs or project.edge_springs:
+        return None
+    if any(node.restraint[2] or node.spring[2] > 0 for node in project.nodes):
+        return None
+    return (
+        "No joint is held vertically: the model has no vertical support, so its "
+        "results mean nothing. Add joint restraints or springs "
+        "before Run; soil springs under floors are not imported."
+    )

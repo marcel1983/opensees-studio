@@ -197,7 +197,8 @@ refused instead of silently downgraded).
   only pinned members reach has its rotations held, and a joint no element
   reaches is removed, so the model solves where ETABS drops those DOFs. Ramps,
   null areas, deck weights, soil springs under floors, cold-formed and code
-  spectra are counted and reported. Written from the text format alone,
+  spectra are counted and reported, and the log says so when no joint is held
+  vertically. Written from the text format alone,
   without CSI software, and checked against the key names of real models (no
   file ETABS saved is in the repository) (#447).
 - **Energy balance of a time history.** A transient case can record the input,
@@ -377,6 +378,13 @@ refused instead of silently downgraded).
   case that applies a load pattern with a factor other than 1 made a copy of
   the pattern with every frame and joint load scaled but its area pressures
   and floor loads left as they were; they are scaled now.
+- **Run's auto-mesh in a model drawn in millimetres.** A frame whose end lands
+  on another one's span, or two frames that cross, were not divided in a model
+  in millimetres or inches (the tolerance that keeps the ends clear was taken
+  as a fraction of the bar instead of a length), so the joint stayed
+  unconnected and the analysis could fail with a singular matrix. The search is
+  also much faster on large models: tens of thousands of frames now take
+  seconds, not minutes.
 
 - **OCBF brace slenderness (AISC 341 F1.5b) only for V braces.** The
   `4 sqrt(E/Fy)` limit is for braces in V or inverted-V configurations; it was

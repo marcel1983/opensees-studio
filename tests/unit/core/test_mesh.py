@@ -342,6 +342,46 @@ def test_a_node_slightly_off_a_bar_splits_it_within_the_tolerance() -> None:
     assert split_bars_at_nodes(project, {1}, tolerance=1e-6).is_empty
 
 
+def test_the_tolerance_is_a_length_in_a_millimetre_model() -> None:
+    """A 6 m beam drawn in millimetres with a column landing at mid span.
+
+    The tolerance is a length (40 mm here), so it keeps a 40 mm stretch clear at
+    each end, not 40 times the bar's length.
+    """
+    project = _bar_project(6000.0)
+    project.nodes.extend(
+        [Node(id=3, coords=(3000.0, 0.0, 0.0)), Node(id=4, coords=(5990.0, 0.0, 0.0))]
+    )
+
+    plan = split_bars_at_nodes(project, {1}, tolerance=40.0)
+
+    # The node 10 mm from the end is within the tolerance of it: no split there.
+    assert [element.nodes for element in plan.new_elements] == [(1, 3), (3, 2)]
+
+
+def test_bars_crossing_in_a_millimetre_model_are_split() -> None:
+    project = Project(
+        ndm=3,
+        ndf=6,
+        nodes=[
+            Node(id=1, coords=(0.0, -5000.0, 0.0)),
+            Node(id=2, coords=(0.0, 5000.0, 0.0)),
+            Node(id=3, coords=(-5000.0, 0.0, 0.0)),
+            Node(id=4, coords=(5000.0, 0.0, 0.0)),
+        ],
+        sections=[_frame_section()],
+        elements=[
+            ElasticBeamColumn(id=1, nodes=(1, 2), section_id=1),
+            ElasticBeamColumn(id=2, nodes=(3, 4), section_id=1),
+        ],
+    )
+
+    plan = split_bars_at_crossings(project, {1, 2}, tolerance=40.0)
+
+    assert plan.removed_element_ids == [1, 2]
+    assert len(plan.new_nodes) == 1
+
+
 def test_crossing_bars_are_split_at_the_crossing() -> None:
     project = Project(
         ndm=3,

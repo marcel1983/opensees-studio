@@ -76,6 +76,11 @@ anyway; one tied by a rigid diaphragm keeps its rotation about Z), and a joint
 no element reaches (a support under a wall or a footing that was not imported)
 is removed with its loads. The log counts both.
 
+When no joint is held vertically (a model that stands on soil springs under its
+footings keeps only supports in X and Y once those springs are left out), the
+log says the model has no vertical support: add joint restraints or springs
+before Run, or the results mean nothing.
+
 # What does not
 Ramps and null areas, the weight of a deck, soil springs under a floor,
 cold-formed, Section Designer, nonprismatic and auto select sections, shapes

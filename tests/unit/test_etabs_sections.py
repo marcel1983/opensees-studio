@@ -186,3 +186,12 @@ def test_a_tie_ending_on_a_beam_span_does_not_hold_the_beam() -> None:
     far_end = next(n for n in project.nodes if n.coords == (2.0, 3.0, 6.0))
     assert not any(on_span.restraint[3:])
     assert all(far_end.restraint[3:])
+
+
+def test_a_model_nothing_holds_up_is_said_so() -> None:
+    # Supports that hold only the horizontal directions, as a model standing on
+    # soil springs under its footings is left once those are not imported.
+    held = '"UX UY UZ RX RY RZ"'
+    imported = _import(OFFSETS.replace(held, '"UX UY"').replace('RESTRAINT "UX UY UZ"', ""))
+    assert any("no vertical support" in note for note in imported.notes)
+    assert not any("no vertical support" in note for note in _import(OFFSETS).notes)
