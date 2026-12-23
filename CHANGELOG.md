@@ -24,9 +24,24 @@ refused instead of silently downgraded).
   do not change, and no bundled example uses a zee. In a project already
   saved, the analysis keeps the stored section properties and the design check uses
   the corrected ones; pick the section again to update both. Found by the Verification Manual.
+- **Results changed: reaction totals of a joint with a restraint and a spring.**
+  The reaction of such a joint (a footing fixed in plan on a vertical spring)
+  already carries its spring, and the reaction totals per case and combination
+  added the spring a second time: a 6 m beam under 20 kN/m gave 180 kN instead of
+  120 kN. The reaction of each joint, the forces and the displacements were right.
+  Found by the Verification Manual.
+- **The report's support reactions leave no support out.** Joints held only by
+  springs were missing from the table of support reactions, from its sum and from
+  the count of supported joints.
 
 ### Changed
 
+- **Verification Manual: reports.** Ten new cases (R-01 to R-10) read the finished
+  files back and compare their numbers with closed forms or with the stored
+  results: the report (static, modal, spectrum and storey results, steel and
+  concrete ratios) in every unit system, in Word and in Spanish; the calculation
+  memory in its four formats and two languages; and the results workbook in .xlsx
+  and .ods.
 - **Verification Manual as quality control.** `docs/verification-manual.md` is
   organised as Analysis (linear static, nonlinear static, linear dynamic,
   nonlinear dynamic), Design by material and Reports, with a coverage table that
