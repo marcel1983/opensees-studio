@@ -43,9 +43,10 @@ code spectra are counted and reported, not imported.
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
@@ -54,13 +55,9 @@ from opensees_studio.core.aisc import AISCShape, load_shapes
 from opensees_studio.core.analysis import StaticCase
 from opensees_studio.core.loads import PlainLoadPattern
 from opensees_studio.core.storeys import Storey
-from opensees_studio.core.units import UnitSystem, metres_per_unit
+from opensees_studio.core.units import UnitSystem
 from opensees_studio.services.etabs_floors import apply_floors
-from opensees_studio.services.etabs_joints import (
-    hold_free_joints,
-    near_joints_note,
-    vertical_support_note,
-)
+from opensees_studio.services.etabs_joints import hold_free_joints, vertical_support_note
 from opensees_studio.services.sap2000_text import (
     LENGTH_UNITS,
     S2kFile,
@@ -136,6 +133,10 @@ _PATTERN_TYPES = {
     "WIND": "Wind",
     "SNOW": "Snow",
 }
+
+#: Joints closer than this (in metres) become one, as ETABS joins them: a post
+#: drawn 2 or 3 mm off its beam is otherwise a loose member in OpenSees.
+MERGE_JOINT_METRES = 0.005
 
 #: Pattern types whose loads ETABS usually generates (automatic lateral loads).
 _LATERAL_TYPES = frozenset({"SEISMIC", "QUAKE", "WIND", "NOTIONAL"})
@@ -443,6 +444,11 @@ class _Builder:
         self.self_weight: dict[str, float] = {}
         #: Seismic, wind and notional patterns: ETABS often fills them itself.
         self.lateral: set[str] = set()
+        #: Joints by cell of the merge tolerance, and how many were merged.
+        self.joint_cells: defaultdict[
+            tuple[int, int, int], list[tuple[tuple[float, float, float], str]]
+        ] = defaultdict(list)
+        self.merged_joints = 0
         self.mass: MassSourceSpec | None = None
         self.length_unit = "in"
 
@@ -654,6 +660,27 @@ class _Builder:
                 SelfWtMult=r.values.get("SELFWEIGHT", "0"),
             )
 
+    def joint_near(self, point: tuple[float, float, float]) -> str | None:
+        """The joint already within :data:`MERGE_JOINT_METRES` of ``point``, if any."""
+        tolerance = self.merge_tolerance()
+        i, j, k = self.joint_cell(point)
+        for key in itertools.product((i - 1, i, i + 1), (j - 1, j, j + 1), (k - 1, k, k + 1)):
+            for other, name in self.joint_cells.get(key, ()):
+                if all(abs(a - b) <= tolerance for a, b in zip(other, point, strict=True)):
+                    return name
+        return None
+
+    def merge_tolerance(self) -> float:
+        return MERGE_JOINT_METRES / LENGTH_UNITS.get(self.length_unit, 1.0)
+
+    def joint_cell(self, point: tuple[float, float, float]) -> tuple[int, int, int]:
+        step = self.merge_tolerance()
+        return (
+            math.floor(point[0] / step),
+            math.floor(point[1] / step),
+            math.floor(point[2] / step),
+        )
+
     def joint(self, point: str, storey: str, line: int) -> str:
         key = (point, storey)
         if key not in self.joints:
@@ -664,7 +691,14 @@ class _Builder:
             name = f"{point}@{storey}"
             x, y = self.points[point]
             z = self.elevation[storey] - self.drop_below.get(point, 0.0)
+            near = self.joint_near((x, y, z))
+            if near is not None:
+                # Drawn a few millimetres off another joint: ETABS joins them.
+                self.joints[key] = near
+                self.merged_joints += 1
+                return near
             self.joints[key] = name
+            self.joint_cells[self.joint_cell((x, y, z))].append(((x, y, z), name))
             self.row(
                 "JOINT COORDINATES",
                 line,
@@ -709,6 +743,9 @@ class _Builder:
             point_i, point_j = c.names[1], c.names[2]
             joint_i = self.joint(point_i, self.storey_down(storey, down, a.line), a.line)
             joint_j = self.joint(point_j, storey, a.line)
+            if joint_i == joint_j:
+                self.dropped["member shorter than 5 mm (its ends merged)"] += 1
+                continue
             name = f"{line_name}@{storey}"
             self.frames[(line_name, storey)] = name
             self.row("CONNECTIVITY - FRAME", a.line, Frame=name, JointI=joint_i, JointJ=joint_j)
@@ -1280,9 +1317,11 @@ def e2k_to_project(e2k: E2kFile, *, units: UnitSystem | None = None) -> EtabsImp
     floor_notes += joint_notes
     if (support := vertical_support_note(result.project)) is not None:
         floor_notes.append(support)
-    near = near_joints_note(result.project, metres_per_unit(result.project.meta.units))
-    if near is not None:
-        floor_notes.append(near)
+    if builder.merged_joints:
+        floor_notes.append(
+            f"{builder.merged_joints} joint(s) within 5 mm of another one were merged "
+            "with it, as ETABS joins them."
+        )
     for pattern in result.project.load_patterns:
         if pattern.name in builder.lateral and _is_empty(pattern):
             builder.dropped["automatic seismic, wind or notional load (pattern left empty)"] += 1

@@ -197,11 +197,10 @@ def test_a_model_nothing_holds_up_is_said_so() -> None:
     assert not any("no vertical support" in note for note in _import(OFFSETS).notes)
 
 
-def test_joints_a_few_millimetres_apart_are_pointed_out() -> None:
-    # A post drawn 3 mm off point 2, from the base up to S1: its top is 3 mm
-    # from the end of B1 (point 2 at the base is removed: nothing reaches it).
-    text = (
-        OFFSETS.replace('  POINT "5" 8 0\n', '  POINT "5" 8 0\n  POINT "6" 4.003 0\n')
+def _post(x: float) -> str:
+    """OFFSETS with a post at (x, 0) from the base up to S1."""
+    return (
+        OFFSETS.replace('  POINT "5" 8 0\n', f'  POINT "5" 8 0\n  POINT "6" {x} 0\n')
         .replace(
             '  LINE "R1" BEAM "2" "5" 0\n',
             '  LINE "R1" BEAM "2" "5" 0\n  LINE "C3" COLUMN "6" "6" 1\n',
@@ -211,6 +210,28 @@ def test_joints_a_few_millimetres_apart_are_pointed_out() -> None:
             '  LINEASSIGN "C1" "S1" SECTION "L"\n  LINEASSIGN "C3" "S1" SECTION "P"\n',
         )
     )
-    notes = _import(text).notes
-    assert any(note.startswith("1 joint(s) lie within 5 mm") for note in notes), notes
-    assert not any("within 5 mm" in note for note in _import(OFFSETS).notes)
+
+
+def test_joints_a_few_millimetres_apart_are_merged() -> None:
+    # The post is drawn 3 mm off point 2: its top joins the end of B1, and its
+    # base joins point 2's support.
+    imported = _import(_post(4.003))
+    assert any(note.startswith("2 joint(s) within 5 mm") for note in imported.notes)
+    nodes = {n.coords for n in imported.project.nodes}
+    assert (4.003, 0.0, 6.0) not in nodes and (4.0, 0.0, 6.0) in nodes
+    assert "joint(s) within 5 mm" not in " ".join(_import(_post(4.01)).notes)
+
+
+def test_a_member_shorter_than_the_merge_is_dropped() -> None:
+    text = (
+        OFFSETS.replace('  POINT "5" 8 0\n', '  POINT "5" 8 0\n  POINT "6" 8.002 0\n')
+        .replace(
+            '  LINE "R1" BEAM "2" "5" 0\n',
+            '  LINE "R1" BEAM "2" "5" 0\n  LINE "R2" BEAM "5" "6" 0\n',
+        )
+        .replace(
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n',
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n  LINEASSIGN "R2" "S1" SECTION "P"\n',
+        )
+    )
+    assert _import(text).dropped["member shorter than 5 mm (its ends merged)"] == 1

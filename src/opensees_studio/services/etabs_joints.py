@@ -25,7 +25,6 @@ from collections import Counter
 from typing import TYPE_CHECKING
 
 from opensees_studio.core.diaphragms import constrained_node_ids, rigid_diaphragms
-from opensees_studio.core.duplicates import find_node_clusters
 from opensees_studio.core.geometry.elements import CorotTrussElement, FrameMember, TrussElement
 from opensees_studio.core.loads import PlainLoadPattern
 from opensees_studio.core.mesh import pre_run_auto_mesh
@@ -122,26 +121,4 @@ def vertical_support_note(project: Project) -> str | None:
         "No joint is held vertically: the model has no vertical support, so its "
         "results mean nothing. Add joint restraints or springs "
         "before Run; soil springs under floors are not imported."
-    )
-
-
-#: Joints closer than this (in metres) are almost certainly meant to be one.
-NEAR_JOINT_METRES = 0.005
-
-
-def near_joints_note(project: Project, metres_per_unit: float) -> str | None:
-    """Say how many joints sit a few millimetres apart without being joined.
-
-    ETABS drawings often leave a post 2 or 3 mm off the beam it stands on; ETABS
-    joins them, OpenSees sees a loose member. Merge Joints joins them on request.
-    """
-    tolerance = NEAR_JOINT_METRES / metres_per_unit
-    mergeable, _ = find_node_clusters(project, tolerance=tolerance)
-    if not mergeable:
-        return None
-    count = sum(len(cluster.duplicate_ids) for cluster in mergeable)
-    return (
-        f"{count} joint(s) lie within 5 mm of another one without being joined, so "
-        "what they carry may hang loose. Edit → Merge Joints with a tolerance of "
-        "5 mm joins them."
     )
