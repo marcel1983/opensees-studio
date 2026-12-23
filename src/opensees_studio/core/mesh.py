@@ -127,21 +127,33 @@ class _Working:
         self._node_by_id: dict[int, Node] = {node.id: node for node in self.nodes}
         self._by_cell: dict[tuple[int, int, int], list[int]] = defaultdict(list)
         self._points: dict[int, Point3] = {}
+        #: Side of the cells of the node table: never below the largest tolerance
+        #: asked so far, so a node is always in a cell next to the one searched.
+        self._step = COINCIDENT_TOLERANCE
         for node in self.nodes:
             self._index(node.id, node.coords)
 
     # ── node table ──────────────────────────────────────────────────
-    def _cell(self, point: Point3, tolerance: float) -> tuple[int, int, int]:
-        step = tolerance or 1.0
+    def _cell(self, point: Point3) -> tuple[int, int, int]:
+        step = self._step
         return (
             math.floor(point[0] / step),
             math.floor(point[1] / step),
             math.floor(point[2] / step),
         )
 
-    def _index(self, node_id: int, point: Point3, tolerance: float = COINCIDENT_TOLERANCE) -> None:
-        self._by_cell[self._cell(point, tolerance)].append(node_id)
+    def _index(self, node_id: int, point: Point3) -> None:
+        self._by_cell[self._cell(point)].append(node_id)
         self._points[node_id] = point
+
+    def _widen(self, tolerance: float) -> None:
+        """Rebuild the node table with cells at least ``tolerance`` wide."""
+        if tolerance <= self._step:
+            return
+        self._step = tolerance
+        self._by_cell = defaultdict(list)
+        for node_id, point in self._points.items():
+            self._by_cell[self._cell(point)].append(node_id)
 
     def node_at(
         self,
@@ -159,7 +171,8 @@ class _Working:
         not do: interior mesh nodes are free (nothing is inherited), and a node
         created at a crossing of two members is free (a crossing is not a support).
         """
-        cell = self._cell(point, tolerance)
+        self._widen(tolerance)
+        cell = self._cell(point)
         for dx in (-1, 0, 1):
             for dy in (-1, 0, 1):
                 for dz in (-1, 0, 1):
@@ -184,7 +197,7 @@ class _Working:
         self.nodes.append(node)
         self._node_by_id[node.id] = node
         self.added_nodes[node.id] = node
-        self._index(node.id, point, tolerance)
+        self._index(node.id, point)
         return node.id
 
     def replace(self, element: Any, chunks: list[list[int]]) -> None:
@@ -289,6 +302,20 @@ class _Cells:
         for key in self.keys(low, high):
             found.update(self.items.get(key, ()))
         return found
+
+
+def _chain(first: int, last: int, hits: list[tuple[float, int]]) -> list[int]:
+    """The nodes of a bar split at ``hits`` (position along it, node), in order.
+
+    Several crossings can land on one node; a node appears once, and never as a
+    piece from a node to itself.
+    """
+    chain = [first]
+    for _, node_id in sorted(hits):
+        if node_id not in chain and node_id != last:
+            chain.append(node_id)
+    chain.append(last)
+    return chain
 
 
 def _bar_like(element: Any) -> bool:
@@ -488,9 +515,7 @@ def split_bars_at_nodes(
         hits = [(float(t[k]), int(ids[k])) for k in np.flatnonzero(inside)]
         if not hits:
             continue
-        chain = [element.nodes[0]]
-        chain.extend(node_id for _, node_id in sorted(hits))
-        chain.append(element.nodes[1])
+        chain = _chain(element.nodes[0], element.nodes[1], hits)
         if len(chain) <= 2:
             continue
         state.replace(element, [[chain[i], chain[i + 1]] for i in range(len(chain) - 1)])
@@ -564,7 +589,7 @@ def split_bars_at_crossings(
         hits = cuts.get(element.id)
         if not hits:
             continue
-        chain = [element.nodes[0], *(node_id for _, node_id in sorted(hits)), element.nodes[1]]
+        chain = _chain(element.nodes[0], element.nodes[1], hits)
         if len(chain) <= 2:
             continue
         state.replace(element, [[chain[i], chain[i + 1]] for i in range(len(chain) - 1)])

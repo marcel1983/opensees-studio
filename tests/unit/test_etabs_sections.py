@@ -195,3 +195,22 @@ def test_a_model_nothing_holds_up_is_said_so() -> None:
     imported = _import(OFFSETS.replace(held, '"UX UY"').replace('RESTRAINT "UX UY UZ"', ""))
     assert any("no vertical support" in note for note in imported.notes)
     assert not any("no vertical support" in note for note in _import(OFFSETS).notes)
+
+
+def test_joints_a_few_millimetres_apart_are_pointed_out() -> None:
+    # A post drawn 3 mm off point 2, from the base up to S1: its top is 3 mm
+    # from the end of B1 (point 2 at the base is removed: nothing reaches it).
+    text = (
+        OFFSETS.replace('  POINT "5" 8 0\n', '  POINT "5" 8 0\n  POINT "6" 4.003 0\n')
+        .replace(
+            '  LINE "R1" BEAM "2" "5" 0\n',
+            '  LINE "R1" BEAM "2" "5" 0\n  LINE "C3" COLUMN "6" "6" 1\n',
+        )
+        .replace(
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n',
+            '  LINEASSIGN "C1" "S1" SECTION "L"\n  LINEASSIGN "C3" "S1" SECTION "P"\n',
+        )
+    )
+    notes = _import(text).notes
+    assert any(note.startswith("1 joint(s) lie within 5 mm") for note in notes), notes
+    assert not any("within 5 mm" in note for note in _import(OFFSETS).notes)

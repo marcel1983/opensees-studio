@@ -75,3 +75,20 @@ def test_an_assignment_to_an_undefined_line_is_refused(tmp_path: Path) -> None:
     path.write_text(text, encoding="utf-8")
     with pytest.raises(EtabsTextError, match="'D9' is not defined"):
         import_e2k(path)
+
+
+def test_imported_static_cases_use_umfpack() -> None:
+    project = import_e2k(FIXTURE).project
+    assert {case.system for case in project.analyses} == {"UmfPack"}
+
+
+def test_an_automatic_lateral_load_left_empty_is_counted(tmp_path: Path) -> None:
+    key = "automatic seismic, wind or notional load (pattern left empty)"
+    assert key not in import_e2k(FIXTURE).dropped  # EQX has its point loads
+    text = FIXTURE.read_text(encoding="utf-8")
+    text = text.replace('LC "EQX"  FX 20', 'LC "Live"  FX 20').replace(
+        'LC "EQX"  FX 10', 'LC "Live"  FX 10'
+    )
+    path = tmp_path / "auto.e2k"
+    path.write_text(text, encoding="utf-8")
+    assert import_e2k(path).dropped[key] == 1

@@ -51,10 +51,16 @@ from functools import lru_cache
 from pathlib import Path
 
 from opensees_studio.core.aisc import AISCShape, load_shapes
+from opensees_studio.core.analysis import StaticCase
+from opensees_studio.core.loads import PlainLoadPattern
 from opensees_studio.core.storeys import Storey
-from opensees_studio.core.units import UnitSystem
+from opensees_studio.core.units import UnitSystem, metres_per_unit
 from opensees_studio.services.etabs_floors import apply_floors
-from opensees_studio.services.etabs_joints import hold_free_joints, vertical_support_note
+from opensees_studio.services.etabs_joints import (
+    hold_free_joints,
+    near_joints_note,
+    vertical_support_note,
+)
 from opensees_studio.services.sap2000_text import (
     LENGTH_UNITS,
     S2kFile,
@@ -130,6 +136,13 @@ _PATTERN_TYPES = {
     "WIND": "Wind",
     "SNOW": "Snow",
 }
+
+#: Pattern types whose loads ETABS usually generates (automatic lateral loads).
+_LATERAL_TYPES = frozenset({"SEISMIC", "QUAKE", "WIND", "NOTIONAL"})
+
+#: The solver of an imported static case: an ETABS model has thousands of joints
+#: and released members, where BandGeneral takes minutes per case.
+IMPORTED_SYSTEM = "UmfPack"
 
 #: A load direction: (coordinate system, SAP2000 Dir).
 _DIRECTIONS = {
@@ -428,6 +441,8 @@ class _Builder:
         self.walls: dict[tuple[str, str], str] = {}
         self.weights: dict[str, float] = {}
         self.self_weight: dict[str, float] = {}
+        #: Seismic, wind and notional patterns: ETABS often fills them itself.
+        self.lateral: set[str] = set()
         self.mass: MassSourceSpec | None = None
         self.length_unit = "in"
 
@@ -629,6 +644,8 @@ class _Builder:
                 continue
             kind = _PATTERN_TYPES.get(r.values.get("TYPE", "").upper(), "Other")
             self.self_weight[r.names[0]] = float(r.values.get("SELFWEIGHT", "0"))
+            if r.values.get("TYPE", "").upper() in _LATERAL_TYPES:
+                self.lateral.add(r.names[0])
             self.row(
                 "LOAD PATTERN DEFINITIONS",
                 r.line,
@@ -1217,6 +1234,26 @@ class _Builder:
             )
 
 
+def _is_empty(pattern: object) -> bool:
+    """A plain pattern with no load and no self weight."""
+    if not isinstance(pattern, PlainLoadPattern) or pattern.self_weight:
+        return False
+    return not any(
+        getattr(pattern, field)
+        for field in (
+            "nodal_loads",
+            "element_loads",
+            "point_loads",
+            "distributed_loads",
+            "surface_loads",
+            "floor_loads",
+            "imposed_displacements",
+            "temperature_loads",
+            "tendon_loads",
+        )
+    )
+
+
 def e2k_to_project(e2k: E2kFile, *, units: UnitSystem | None = None) -> EtabsImport:
     """Translate a parsed ``.e2k`` into a new project (see the module docstring)."""
     builder = _Builder(e2k)
@@ -1243,6 +1280,15 @@ def e2k_to_project(e2k: E2kFile, *, units: UnitSystem | None = None) -> EtabsImp
     floor_notes += joint_notes
     if (support := vertical_support_note(result.project)) is not None:
         floor_notes.append(support)
+    near = near_joints_note(result.project, metres_per_unit(result.project.meta.units))
+    if near is not None:
+        floor_notes.append(near)
+    for pattern in result.project.load_patterns:
+        if pattern.name in builder.lateral and _is_empty(pattern):
+            builder.dropped["automatic seismic, wind or notional load (pattern left empty)"] += 1
+    for k, case in enumerate(result.project.analyses):
+        if isinstance(case, StaticCase) and case.system == "BandGeneral":
+            result.project.analyses[k] = case.model_copy(update={"system": IMPORTED_SYSTEM})
     builder.dropped.update(joint_dropped)
     for key, n in builder.dropped.items():
         result.dropped[key] += n

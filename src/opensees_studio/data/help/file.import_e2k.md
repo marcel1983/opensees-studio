@@ -79,7 +79,15 @@ is removed with its loads. The log counts both.
 When no joint is held vertically (a model that stands on soil springs under its
 footings keeps only supports in X and Y once those springs are left out), the
 log says the model has no vertical support: add joint restraints or springs
-before Run, or the results mean nothing.
+before Run, or the results mean nothing. When joints lie within 5 mm of each
+other without being joined (a post drawn a few millimetres off its beam), the log
+counts them: Edit → Merge Joints with a 5 mm tolerance joins them.
+
+Imported static cases solve with UmfPack: BandGeneral takes minutes per case
+on a building of thousands of joints. A seismic, wind or notional pattern that
+ETABS fills with its automatic lateral loads arrives empty, and the log counts
+it: define those loads here (Define → Seismic Loads, Define → Wind Loads)
+before Run.
 
 # What does not
 Ramps and null areas, the weight of a deck, soil springs under a floor,

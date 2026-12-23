@@ -198,7 +198,9 @@ refused instead of silently downgraded).
   reaches is removed, so the model solves where ETABS drops those DOFs. Ramps,
   null areas, deck weights, soil springs under floors, cold-formed and code
   spectra are counted and reported, and the log says so when no joint is held
-  vertically. Written from the text format alone,
+  vertically, when joints lie within 5 mm of each other unjoined and when a
+  seismic, wind or notional pattern (ETABS automatic loads) arrives empty.
+  Imported static cases solve with UmfPack. Written from the text format alone,
   without CSI software, and checked against the key names of real models (no
   file ETABS saved is in the repository) (#447).
 - **Energy balance of a time history.** A transient case can record the input,
@@ -384,7 +386,9 @@ refused instead of silently downgraded).
   as a fraction of the bar instead of a length), so the joint stayed
   unconnected and the analysis could fail with a singular matrix. The search is
   also much faster on large models: tens of thousands of frames now take
-  seconds, not minutes.
+  seconds, not minutes. Several crossings at one point no longer leave a
+  piece from a joint to itself, and a crossing next to an existing joint
+  reuses it instead of laying a new one on top without joining them.
 
 - **OCBF brace slenderness (AISC 341 F1.5b) only for V braces.** The
   `4 sqrt(E/Fy)` limit is for braces in V or inverted-V configurations; it was

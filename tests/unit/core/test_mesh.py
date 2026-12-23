@@ -382,6 +382,41 @@ def test_bars_crossing_in_a_millimetre_model_are_split() -> None:
     assert len(plan.new_nodes) == 1
 
 
+def _star(*, extra: list[Node] | None = None) -> Project:
+    """Three bars through the origin (in millimetres), and maybe loose nodes."""
+    ends = [((-5000.0, 0.0), (5000.0, 0.0)), ((0.0, -5000.0), (0.0, 5000.0))]
+    ends.append(((-4000.0, -3000.0), (4000.0, 3000.0)))
+    nodes, elements = [], []
+    for k, (a, b) in enumerate(ends):
+        nodes += [Node(id=2 * k + 1, coords=(*a, 0.0)), Node(id=2 * k + 2, coords=(*b, 0.0))]
+        elements.append(ElasticBeamColumn(id=k + 1, nodes=(2 * k + 1, 2 * k + 2), section_id=1))
+    return Project(
+        ndm=3,
+        ndf=6,
+        nodes=nodes + (extra or []),
+        sections=[_frame_section()],
+        elements=elements,
+    )
+
+
+def test_bars_crossing_at_one_point_are_split_once_there() -> None:
+    plan = split_bars_at_crossings(_star(), {1, 2, 3}, tolerance=40.0)
+
+    assert len(plan.new_nodes) == 1
+    assert len(plan.new_elements) == 6
+    assert all(element.nodes[0] != element.nodes[1] for element in plan.new_elements)
+
+
+def test_a_crossing_reuses_a_node_already_there() -> None:
+    # A loose node 10 mm from the crossing: within the 40 mm tolerance.
+    plan = split_bars_at_crossings(
+        _star(extra=[Node(id=7, coords=(10.0, 10.0, 0.0))]), {1, 2, 3}, tolerance=40.0
+    )
+
+    assert plan.new_nodes == []
+    assert sum(1 for element in plan.new_elements if 7 in element.nodes) == 6
+
+
 def test_crossing_bars_are_split_at_the_crossing() -> None:
     project = Project(
         ndm=3,
