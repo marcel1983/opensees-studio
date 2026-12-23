@@ -15,6 +15,16 @@ from opensees_studio.services.verification.base import (
     run_case,
     static,
 )
+from opensees_studio.services.verification.references import navier_plate_coefficient
+from opensees_studio.services.verification.sources import (
+    AISC_360_16,
+    AWC_DA6,
+    MACNEAL_HARDER,
+    PLACE_ONLY,
+    TIMOSHENKO_I,
+    TIMOSHENKO_PLATES,
+    Citation,
+)
 
 
 def _cantilever_tip() -> list[Check]:
@@ -372,7 +382,7 @@ def _plate_of(kind: str) -> list[Check]:
             f"Centre deflection (0.00406 q a⁴ / D){label}",
             "m",
             -float(r.node_disp[centre][-1][2]),
-            0.00406235 * q * a**4 / D,
+            navier_plate_coefficient() * q * a**4 / D,
             1e-2,
         )
     ]
@@ -632,6 +642,15 @@ CASES: list[Case] = [
         "Euler-Bernoulli beam theory: δ = PL³/3EI, θ = PL²/2EI.",
         "2D cantilever, L = 4 m, one elastic beam-column; P = 10 kN down at the tip.",
         _cantilever_tip,
+        source=(
+            Citation(
+                AWC_DA6,
+                item="Figure 13",
+                page="10",
+                checked=PLACE_ONLY,
+            ),
+        ),
+        read="case *Static*: displacement Uz and rotation Ry of joint N2; reactions Fz and My of joint N1",
     ),
     Case(
         "V-02",
@@ -640,6 +659,15 @@ CASES: list[Case] = [
         "δ = wL⁴/8EI, M = wL²/2.",
         "2D cantilever, L = 4 m in 4 members, w = 5 kN/m as element loads.",
         _cantilever_udl,
+        source=(
+            Citation(
+                AWC_DA6,
+                item="Figure 12",
+                page="9",
+                checked=PLACE_ONLY,
+            ),
+        ),
+        read="case *Static*: displacement Uz of joint N5; reactions Fz and My of joint N1",
     ),
     Case(
         "V-03",
@@ -648,6 +676,15 @@ CASES: list[Case] = [
         "δ = 5wL⁴/384EI, R = wL/2, θ = wL³/24EI.",
         "2D beam, L = 6 m in 2 members, pin and roller, w = 8 kN/m.",
         _simply_supported_udl,
+        source=(
+            Citation(
+                AWC_DA6,
+                item="Figure 1",
+                page="4",
+                checked=PLACE_ONLY,
+            ),
+        ),
+        read="case *Static*: displacement Uz of joint N2; reaction Fz and rotation Ry of joint N1",
     ),
     Case(
         "V-04",
@@ -656,6 +693,15 @@ CASES: list[Case] = [
         "δ = wL⁴/384EI, M = wL²/12.",
         "2D beam, L = 6 m in 2 members, both ends fixed, w = 8 kN/m.",
         _fixed_fixed_udl,
+        source=(
+            Citation(
+                AWC_DA6,
+                item="Figure 23",
+                page="15",
+                checked=PLACE_ONLY,
+            ),
+        ),
+        read="case *Static*: displacement Uz of joint N2; reaction My of joint N1 and Fz of joint N3",
     ),
     Case(
         "V-05",
@@ -665,6 +711,8 @@ CASES: list[Case] = [
         "2D cantilever 0.2 × 0.5 m, L = 1 m, section with a shear area "
         "(run as `ElasticTimoshenkoBeam`).",
         _timoshenko_cantilever,
+        source=(),
+        read="case *Static*: displacement Uz of joint N2",
     ),
     Case(
         "V-06",
@@ -673,6 +721,8 @@ CASES: list[Case] = [
         "δy = FyL³/3EIz, δz = FzL³/3EIy, φ = TL/GJ.",
         "3D cantilever along X, L = 3 m, Iz = 3 Iy; tip loads along Y and Z and a torque.",
         _cantilever_3d,
+        source=(),
+        read="case *Static*: displacements Uy and Uz and rotation Rx of joint N2",
     ),
     Case(
         "V-07",
@@ -681,6 +731,15 @@ CASES: list[Case] = [
         "Statics: N = P/(2 sin θ); virtual work: δ = PL/(2EA sin²θ).",
         "2D truss (ndf = 2), span 4 m, rise 1.5 m, P = 50 kN at the apex.",
         _two_bar_truss,
+        source=(
+            Citation(
+                TIMOSHENKO_I,
+                item="problem 2",
+                page="10",
+                checked="ANSYS Verification Manual VM4, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Static*: displacement Uz of joint N3; reactions Fx and Fz of joint N1",
     ),
     Case(
         "V-08",
@@ -689,6 +748,8 @@ CASES: list[Case] = [
         "V = 12EIΔ/L³, M = 6EIΔ/L².",
         "2D fixed-fixed beam, L = 5 m in 2 members; the right support settles Δ = 10 mm.",
         _settlement,
+        source=(),
+        read="case *Static*: displacement Uz of joints N2 and N3; reactions Fz and My of joint N1",
     ),
     Case(
         "V-17",
@@ -698,6 +759,9 @@ CASES: list[Case] = [
         "2D member, L = 4 m in two members, ΔT = 30 °C and a gradient of 100 °C/m "
         "across local y, α = 1.2e-5; once as a cantilever, once fixed at both ends.",
         _thermal,
+        source=(),
+        read="case *Heat*: model a, displacements Ux and Uz of joint N3; model b, axial force and moment M3 of member B1",
+        models=("free end", "held at both ends"),
     ),
     Case(
         "V-16",
@@ -708,24 +772,50 @@ CASES: list[Case] = [
         "2D beam, two spans of 8 m in four members, a unit load walked over 33 stops; "
         "a vehicle of two 100 kN axles 2 m apart moved across both ways.",
         _influence_lines,
+        source=(
+            Citation(
+                AWC_DA6,
+                item="Figures 27 and 28",
+                page="17",
+                checked=PLACE_ONLY,
+            ),
+        ),
+        read="case *IL*: influence lines of the reaction Fz of joints N1 and N3 (Display → Influence Line), and the vehicle of two axles entered there",
     ),
     Case(
         "V-14",
         "Simply supported square plate, uniform pressure",
         "Shells",
         "Timoshenko & Woinowsky-Krieger, *Theory of Plates and Shells*, Table 8 "
-        "(ν = 0.3): w = 0.00406 qa⁴/D.",
+        "(ν = 0.3): w = 0.00406 qa⁴/D; more digits from Navier's double series, summed without OpenSees.",
         "2 × 2 m plate, h = 20 mm, 16 × 16 `ShellMITC4`, all edges simply supported, q = 1 kPa.",
         _plate,
+        source=(
+            Citation(
+                TIMOSHENKO_PLATES,
+                item="Table 8",
+                checked="BuildSoft Diamonds, *Validation: square plate under uniform load*, which cites the table and the coefficient",
+            ),
+        ),
+        read="case *q*: displacement Uz of joint N145, the centre",
     ),
     Case(
         "V-18",
         "Simply supported plate with DKGQ and DKGT shells",
         "Shells",
-        "Timoshenko & Woinowsky-Krieger, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D.",
+        "Timoshenko & Woinowsky-Krieger, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D; more digits from Navier's double series, summed without OpenSees.",
         "The V-14 plate, 16 × 16 `ShellDKGQ`, and the same grid split into 512 `ShellDKGT` "
         "triangles.",
         _plate_dkg,
+        source=(
+            Citation(
+                TIMOSHENKO_PLATES,
+                item="Table 8",
+                checked="as V-14",
+            ),
+        ),
+        read="case *q*: displacement Uz of joint N145, the centre",
+        models=("ShellDKGQ", "ShellDKGT"),
     ),
     Case(
         "V-19",
@@ -733,10 +823,19 @@ CASES: list[Case] = [
         "Shells",
         "MacNeal & Harder (1985), *A proposed standard set of problems to test finite "
         "element accuracy*: vertical deflection 0.3024 at the midspan of the free edge.",
-        "Cylindrical roof R = 25, L = 50, 80° arc, t = 0.25, E = 4.32e8, ν = 0, weight 90 "
+        "Any consistent units: cylindrical roof R = 25, L = 50, 80° arc, t = 0.25, E = 4.32e8, ν = 0, weight 90 "
         "per unit area; rigid diaphragms at both ends, free straight edges; 16 × 16 shells, "
         "`ShellDKGQ` (2 %) and `ShellMITC4` (5 %).",
         _scordelis_lo,
+        source=(
+            Citation(
+                MACNEAL_HARDER,
+                item="Scordelis-Lo roof",
+                checked="Altair OptiStruct verification of the Scordelis-Lo roof, which cites the paper and the value 0.3024",
+            ),
+        ),
+        read="case *Weight*: displacement Uz of joint N9, the middle of a free edge",
+        models=("ShellDKGQ", "ShellMITC4"),
     ),
     Case(
         "V-20",
@@ -750,6 +849,8 @@ CASES: list[Case] = [
         "finished; one stage per storey. The 1e-3 tolerance covers each storey being cast "
         "h + Δ long to meet its design level.",
         _staged_column,
+        source=(),
+        read="case *Storey by storey*, last stage: displacement Uz of joints N2 to N5, measured since each level was built",
     ),
     Case(
         "V-23",
@@ -759,6 +860,8 @@ CASES: list[Case] = [
         "2D cantilever, L = 4 m; case 3 starts from case 2, which starts from case 1; "
         "100, 20 and 1 kN at the tip.",
         _chained_cases,
+        source=(),
+        read="case *Case 3*: reaction Fz of joint N1 and displacement Uz of joint N2",
     ),
     Case(
         "V-24",
@@ -769,5 +872,12 @@ CASES: list[Case] = [
         "2D cantilever, L = 4 m, D = 5 kN/m and L = 10 kN at the tip: as the combination of two "
         "cases, and as one case with pattern factors and a stiffness factor of 0.8.",
         _factored_combination,
+        source=(
+            Citation(
+                AISC_360_16,
+                item="Section C2.3",
+            ),
+        ),
+        read="combination *1.2D+1.6L*; case *0.8E*: reaction My of joint N1 and displacement Uz of joint N2",
     ),
 ]

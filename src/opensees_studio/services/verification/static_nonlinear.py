@@ -8,6 +8,12 @@ from typing import Any
 import numpy as np
 
 from opensees_studio.services.verification.base import Case, Check, E, frame_2d, run_case, static
+from opensees_studio.services.verification.sources import (
+    CRANDALL_DAHL,
+    FIB_MC2010,
+    TIMOSHENKO_II,
+    Citation,
+)
 
 
 def _p_delta() -> list[Check]:
@@ -517,12 +523,13 @@ def _tension_only_brace() -> list[Check]:
             ElasticSection(id=1, name="Column", E=E, A=0.02, Iz=1e-5),
             ElasticSection(id=2, name="Rod", E=E, A=area, Iz=1e-9),
         ],
+        # Whole rods: the application would otherwise join them where they cross.
         elements=[
             ElasticBeamColumn(id=1, nodes=(1, 3), section_id=1),
             ElasticBeamColumn(id=2, nodes=(2, 4), section_id=1),
             ElasticBeamColumn(id=3, nodes=(3, 4), section_id=1, releases=pinned),
-            ElasticBeamColumn(id=4, nodes=(1, 4), section_id=2, tension_only=True),
-            ElasticBeamColumn(id=5, nodes=(2, 3), section_id=2, tension_only=True),
+            ElasticBeamColumn(id=4, nodes=(1, 4), section_id=2, tension_only=True, auto_mesh=False),
+            ElasticBeamColumn(id=5, nodes=(2, 3), section_id=2, tension_only=True, auto_mesh=False),
         ],
         time_series=[LinearTimeSeries(id=1, name="Ramp")],
         load_patterns=[
@@ -585,17 +592,21 @@ CASES: list[Case] = [
         "2D column, L = 5 m in 10 members with the `PDelta` transformation; P = 0.3 Pcr "
         "and H = 1 kN at the top, Newton in 10 steps.",
         _p_delta,
+        source=(),
+        read="case *Static*, last step: displacement Ux of joint N11",
     ),
     Case(
         "V-22",
         "Large rotation: cantilever bent into a quarter circle",
         "Nonlinear geometry",
-        "Elastica under a tip moment (MacNeal & Harder 1985, NAFEMS large-rotation tests): "
+        "Pure bending of an inextensible elastic bar: "
         "the bar bends into an arc of curvature M/EI; with θ = M L / EI the tip is at "
         "(L sin θ / θ, L (1 - cos θ) / θ).",
         "2D cantilever, L = 1 m in 20 corotational elastic members, a tip moment "
         "M = π EI / (2 L) (θ = 90°) in 20 Newton steps.",
         _elastica,
+        source=(),
+        read="case *Static*, last step: displacements Ux and Uz and rotation Ry of joint N21",
     ),
     Case(
         "V-15",
@@ -608,6 +619,15 @@ CASES: list[Case] = [
         "force-based element no longer converges its section state: give a perfectly "
         "plastic material a little hardening for large drifts.",
         _plastic_moment,
+        source=(
+            Citation(
+                TIMOSHENKO_II,
+                item="article 64",
+                page="349",
+                checked="ANSYS Verification Manual VM24, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Push*, last step: base shear times the height of 3 m",
     ),
     Case(
         "V-21",
@@ -620,6 +640,15 @@ CASES: list[Case] = [
         "case, 400 geometric time steps (`TDConcreteMC10`). The 2 % tolerance covers the "
         "explicit time integration of the material.",
         _creep_column,
+        source=(
+            Citation(
+                FIB_MC2010,
+                item="5.1.9.4, equations 5.1-61 and 5.1-63 to 5.1-71 (creep), 5.1-76 to 5.1-82 (shrinkage)",
+                checked="documentation of the fib *structuralcodes* library, which numbers the equations it programs",
+            ),
+        ),
+        read="case *Sustained*, last step: displacement Uz of joint N2 over the height of 3 m",
+        models=("creep only", "creep and shrinkage"),
     ),
     Case(
         "V-25",
@@ -629,6 +658,16 @@ CASES: list[Case] = [
         "2D column, L = 6 m in 16 members, a unit load on top, linear buckling case, four pairs "
         "of end conditions.",
         _euler_columns,
+        source=(
+            Citation(
+                TIMOSHENKO_II,
+                item="article 29 (hinged ends)",
+                page="148",
+                checked="ANSYS Verification Manual VM127, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Buckling*: load factor of mode 1, the load on top being 1 N",
+        models=("pinned-pinned", "fixed-free", "fixed-pinned", "fixed-fixed"),
     ),
     Case(
         "V-26",
@@ -639,6 +678,15 @@ CASES: list[Case] = [
         "Three bars of 10 cm², θ = 45°, elastic-perfectly plastic (fy = 250 MPa), pushed to 4 times "
         "the displacement at first yield.",
         _three_bar_truss,
+        source=(
+            Citation(
+                CRANDALL_DAHL,
+                item="problem 5.31",
+                page="234",
+                checked="ANSYS Verification Manual VM11, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Push*: axial forces of bars B1, B2 and B3 against the displacement Uz of joint N1; the load is N2 + 2 N1 cos 45°",
     ),
     Case(
         "V-27",
@@ -649,6 +697,8 @@ CASES: list[Case] = [
         "Fixed-base portal, h = 3 m, L = 6 m, a hinge of Mp = 200 kN·m at both ends of each "
         "column, pushed to 200 mm (drift 6.7 %).",
         _portal_collapse,
+        source=(),
+        read="case *Push*: base shear against the displacement Ux of joint N2",
     ),
     Case(
         "V-28",
@@ -659,6 +709,8 @@ CASES: list[Case] = [
         "Half of a two-bar truss (half span 2 m, rise 0.4 m, 10 cm²) with a corotational bar, "
         "pushed by displacement control through the limit point to 2.2 times the rise.",
         _snap_through,
+        source=(),
+        read="case *Push*: vertical force of bar B1 against the displacement Uz of joint N2",
     ),
     Case(
         "V-29",
@@ -667,5 +719,7 @@ CASES: list[Case] = [
         "Statics: one diagonal carries H / cos θ, the other nothing; drift by virtual work.",
         "One bay 4 × 3 m, hinged bases, two rods of 10 cm² marked tension only, H = 50 kN.",
         _tension_only_brace,
+        source=(),
+        read="case *H*: axial forces of the diagonals B4 and B5, reaction Fz of joint N1, displacement Ux of joint N3",
     ),
 ]

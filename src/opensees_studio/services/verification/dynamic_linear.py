@@ -16,6 +16,12 @@ from opensees_studio.services.verification.base import (
     spring_mass,
 )
 from opensees_studio.services.verification.references import ground_acceleration, piecewise_exact
+from opensees_studio.services.verification.sources import (
+    NIGAM_JENNINGS,
+    THOMSON,
+    WILSON_CQC,
+    Citation,
+)
 
 
 def sdof_project() -> tuple[Any, float, float]:
@@ -301,6 +307,15 @@ CASES: list[Case] = [
         "T = 2π √(m/k), k = 3EI/L³.",
         "Massless 2D cantilever column, L = 3 m, with m = 5 t lumped at the top (lateral).",
         _sdof_period,
+        source=(
+            Citation(
+                THOMSON,
+                item="example 1.2-2",
+                page="6",
+                checked="ANSYS Verification Manual VM45, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Modal*: period of mode 1",
     ),
     Case(
         "V-11",
@@ -309,6 +324,8 @@ CASES: list[Case] = [
         "f = (βL)²/(2πL²) √(EI/ρA), βL = 1.8751, 4.6941.",
         "2D steel cantilever 0.1 × 0.2 m, L = 4 m in 20 members, consistent mass.",
         _cantilever_modes,
+        source=(),
+        read="case *Modal*: frequencies of modes 1 and 2",
     ),
     Case(
         "V-12",
@@ -318,6 +335,15 @@ CASES: list[Case] = [
         "The V-10 oscillator, F = 10 kN applied at t = 0, Newmark average acceleration, "
         "Δt = T/400.",
         _step_load,
+        source=(
+            Citation(
+                THOMSON,
+                item="article 4.3",
+                page="102",
+                checked="ANSYS Verification Manual VM75, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Step*: history of the displacement Ux of joint N2",
     ),
     Case(
         "V-13",
@@ -326,6 +352,8 @@ CASES: list[Case] = [
         "u = Sa/ω², V = m·Sa.",
         "The V-10 oscillator under a flat spectrum Sa = 3 m/s² in X.",
         _spectrum_sdof,
+        source=(),
+        read="case *RSX*: displacement Ux of joint N2, reaction Fx of joint N1",
     ),
     Case(
         "V-30",
@@ -335,6 +363,15 @@ CASES: list[Case] = [
         "The V-10 oscillator pulled by 10 kN (static preload) and released; ζ = 5 % as "
         "stiffness-proportional Rayleigh damping, five cycles.",
         _damped_free_vibration,
+        source=(
+            Citation(
+                THOMSON,
+                item="example 2.3-1",
+                page="45",
+                checked="ANSYS Verification Manual VM72, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Free vibration*: history of the displacement Ux of joint N2",
     ),
     Case(
         "V-31",
@@ -344,15 +381,27 @@ CASES: list[Case] = [
         "The V-10 oscillator under F sin ωt, F = 10 kN, ζ = 5 % as mass-proportional Rayleigh "
         "damping, run until the transient has died out.",
         _harmonic_load,
+        source=(),
+        read="case *Harmonic*: history of the displacement Ux of joint N2, its amplitude in the last cycle",
+        models=("half the natural frequency", "resonance", "twice the natural frequency"),
     ),
     Case(
         "V-32",
         "Two-storey shear building: modes, SRSS and CQC",
         "Dynamics, response spectrum",
-        "ω² = (k/m)(3 ∓ √5)/2; base shear of a mode Mn Sa; SRSS, and CQC with the Der Kiureghian "
-        "correlation for equal damping.",
+        "ω² = (k/m)(3 ∓ √5)/2; base shear of a mode Mn Sa; SRSS, and CQC with the "
+        "correlation for equal damping of Wilson, Der Kiureghian and Bayo.",
         "Two masses of 20 t on two springs of 8 MN/m, flat spectrum Sa = 3 m/s², ζ = 5 %.",
         _two_storey_spectrum,
+        source=(
+            Citation(
+                WILSON_CQC,
+                item="equation 14",
+                page="191",
+                checked="read in the copy of the paper that the US NRC publishes (ML060870067); its scan is poor, so the formula itself could not be read in full",
+            ),
+        ),
+        read="case *Modal*: periods; cases *SRSS* and *CQC*: reaction Fx of joint N1",
     ),
     Case(
         "V-33",
@@ -363,5 +412,13 @@ CASES: list[Case] = [
         "T = 0.5 s, ζ = 5 %, 12 s of a synthetic record (five sines under an envelope, peak about "
         "0.3 g, Δt = 0.01 s) as uniform excitation, Newmark with Δt = 1 ms.",
         _elastic_ground_motion,
+        source=(
+            Citation(
+                NIGAM_JENNINGS,
+                page="909-922",
+                checked="library record of the California Institute of Technology (the paper itself was not read)",
+            ),
+        ),
+        read="case *Quake*: histories of the displacement and velocity Ux of joint N2",
     ),
 ]

@@ -49,5 +49,6 @@ CASES: list[Case] = [
         "Every limit state and calculation step of the member check appears in the memory.",
         "The D-05 beam, rendered as the English HTML calculation memory.",
         _aisc_memory_check,
+        source=(),
     ),
 ]

@@ -12,10 +12,16 @@ import pytest
 
 pytest.importorskip("openseespy")
 
-from tools.verification_manual import MANUAL
+from tools.verification_manual import MANUAL, MODELS
 
-from opensees_studio.services.verification import manual
+from opensees_studio.core.mesh import pre_run_auto_mesh
+from opensees_studio.core.model_check import check_model
+from opensees_studio.services import load_project
+from opensees_studio.services.verification import manual, models
 from opensees_studio.services.verification.base import Case, Outcome
+
+WITH_MODELS = [case for case in manual.CASES if case.read]
+FILES = [name for case in WITH_MODELS for name in models.file_names(case)]
 
 
 @pytest.fixture(scope="module")
@@ -47,3 +53,25 @@ def test_the_manual_is_up_to_date(outcomes: list[Outcome]) -> None:
 def test_case_keys_are_unique() -> None:
     keys = [case.key for case in manual.CASES]
     assert len(keys) == len(set(keys))
+
+
+def test_every_analysis_case_has_a_model_to_open() -> None:
+    analysis = [c for s in manual.SECTIONS if s.area == "Analysis" for c in s.cases]
+    assert [case.key for case in analysis if not case.read] == []
+    assert sorted(path.name for path in MODELS.glob("*.osmodel")) == sorted(FILES)
+
+
+@pytest.mark.parametrize("case", WITH_MODELS, ids=[case.key for case in WITH_MODELS])
+def test_the_files_are_the_models_the_case_solves(case: Case) -> None:
+    stale = models.stale_models(models.build_models(case), MODELS)
+    assert not stale, f"{stale}: run `python tools/verification_manual.py --write`."
+
+
+@pytest.mark.parametrize("name", FILES)
+def test_a_file_runs_in_the_application_as_it_is(name: str) -> None:
+    """Run neither splits its members nor finds it unstable, so the numbers are the manual's."""
+    project = load_project(MODELS / name)
+    assert project.analyses
+    assert pre_run_auto_mesh(project).is_empty
+    if not name.startswith("V-36"):  # a pendulum is a mechanism, and that is the case
+        assert not check_model(project).has_errors

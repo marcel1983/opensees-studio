@@ -303,6 +303,12 @@ no tiene caso todavía:
   columna de ACI 318-19.
 - **Reportes**: la memoria de cálculo imprime cada estado límite y cada paso.
 
+Cada caso de análisis trae su modelo en
+[`examples/verification/`](examples/verification): se abre el archivo, se corre y
+se compara con el manual, que dice dónde leer cada cantidad. Cada caso cita su
+fuente (obra, edición, ejemplo o ecuación, página) y dice cómo se confirmó la
+cita; la que nadie comparó todavía con la publicación queda marcada.
+
 Se genera a partir de corridas reales (`tools/verification_manual.py`; los casos
 están en `opensees_studio.services.verification`), y la integración continua falla
 si un caso se sale de su tolerancia o si el archivo quedó desactualizado.

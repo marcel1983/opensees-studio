@@ -10,11 +10,24 @@ independently; the relative error must stay within the tolerance shown. CI
 regenerates this file and fails when a tolerance is exceeded or the file is out
 of date (`tests/integration/test_verification_manual.py`).
 
-Units are SI (m, N, kg, s) for the V cases and kip-inch for the D (design)
+Units are SI (m, N, kg, s) for the V cases and D-15, and kip-inch for the other D (design)
 cases, as in the AISC examples. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
 **52 of 52 cases pass.**
+
+## How to check a case yourself
+
+Every analysis case, and the design cases that start from an analysis, come with
+their models in [examples/verification](../examples/verification): open the file
+of the case (File → Open), press Run and compare what *Where to read it* names with
+the table of the case. A joint is `N` and its number, a member `B` and its number.
+
+36 of the 52 cases cite a publication; the others are closed forms,
+independent computations or statics that can be derived by hand. Each citation says how
+it was confirmed: read in the publication, or through another published verification
+that cites it. A citation that nobody has compared with the publication yet says
+so (⚠️): V-24, D-05, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15.
 
 ## Coverage
 
@@ -67,6 +80,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Euler-Bernoulli beam theory: δ = PL³/3EI, θ = PL²/2EI.
 
+**Source.** American Wood Council, *Beam Design Formulas with Shear and Moment Diagrams*, Design Aid No. 6, 2007, Figure 13, p. 10. *Found in the publication; the formula itself was not compared.*
+
+**Open it.** [V-01_cantilever-with-a-tip-load.osmodel](../examples/verification/V-01_cantilever-with-a-tip-load.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz and rotation Ry of joint N2; reactions Fz and My of joint N1.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Tip deflection | m | 0.0133333 | 0.0133333 | < 1e-06 | 1e-09 | ✅ |
@@ -82,6 +101,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** δ = wL⁴/8EI, M = wL²/2.
 
+**Source.** American Wood Council, *Beam Design Formulas with Shear and Moment Diagrams*, Design Aid No. 6, 2007, Figure 12, p. 9. *Found in the publication; the formula itself was not compared.*
+
+**Open it.** [V-02_cantilever-with-a-uniform-load.osmodel](../examples/verification/V-02_cantilever-with-a-uniform-load.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joint N5; reactions Fz and My of joint N1.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Tip deflection | m | 0.01 | 0.01 | < 1e-06 | 1e-09 | ✅ |
@@ -95,6 +120,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 2D beam, L = 6 m in 2 members, pin and roller, w = 8 kN/m.
 
 **Reference.** δ = 5wL⁴/384EI, R = wL/2, θ = wL³/24EI.
+
+**Source.** American Wood Council, *Beam Design Formulas with Shear and Moment Diagrams*, Design Aid No. 6, 2007, Figure 1, p. 4. *Found in the publication; the formula itself was not compared.*
+
+**Open it.** [V-03_simply-supported-beam-uniform-load.osmodel](../examples/verification/V-03_simply-supported-beam-uniform-load.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joint N2; reaction Fz and rotation Ry of joint N1.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -110,6 +141,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** δ = wL⁴/384EI, M = wL²/12.
 
+**Source.** American Wood Council, *Beam Design Formulas with Shear and Moment Diagrams*, Design Aid No. 6, 2007, Figure 23, p. 15. *Found in the publication; the formula itself was not compared.*
+
+**Open it.** [V-04_fixed-fixed-beam-uniform-load.osmodel](../examples/verification/V-04_fixed-fixed-beam-uniform-load.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joint N2; reaction My of joint N1 and Fz of joint N3.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Midspan deflection | m | 0.0016875 | 0.0016875 | < 1e-06 | 1e-09 | ✅ |
@@ -124,6 +161,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** δ = PL³/3EI + PL/(G·As), As = 5/6 bh.
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-05_timoshenko-cantilever.osmodel](../examples/verification/V-05_timoshenko-cantilever.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joint N2.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Tip deflection (bending + shear) | m | 9.55844e-05 | 9.55844e-05 | < 1e-06 | 1e-09 | ✅ |
@@ -135,6 +178,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 3D cantilever along X, L = 3 m, Iz = 3 Iy; tip loads along Y and Z and a torque.
 
 **Reference.** δy = FyL³/3EIz, δz = FzL³/3EIy, φ = TL/GJ.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-06_3d-cantilever-biaxial-bending-and-torsion.osmodel](../examples/verification/V-06_3d-cantilever-biaxial-bending-and-torsion.osmodel).
+
+**Where to read it.** case *Static*: displacements Uy and Uz and rotation Rx of joint N2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -150,6 +199,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Statics: N = P/(2 sin θ); virtual work: δ = PL/(2EA sin²θ).
 
+**Source.** S. Timoshenko, *Strength of Materials, Part I: Elementary Theory and Problems*, 3rd ed., Van Nostrand, 1955, problem 2, p. 10. *Confirmed through: ANSYS Verification Manual VM4, which cites it for the same kind of problem.*
+
+**Open it.** [V-07_two-bar-truss.osmodel](../examples/verification/V-07_two-bar-truss.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joint N3; reactions Fx and Fz of joint N1.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Apex deflection | m | 0.000868056 | 0.000868056 | < 1e-06 | 1e-09 | ✅ |
@@ -163,6 +218,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 2D fixed-fixed beam, L = 5 m in 2 members; the right support settles Δ = 10 mm.
 
 **Reference.** V = 12EIΔ/L³, M = 6EIΔ/L².
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-08_support-settlement.osmodel](../examples/verification/V-08_support-settlement.osmodel).
+
+**Where to read it.** case *Static*: displacement Uz of joints N2 and N3; reactions Fz and My of joint N1.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -179,6 +240,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Free member: δ = α ΔT L, w = α g L²/2. Member held at both ends: N = EA α ΔT, M = EI α g.
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-17a_free-end.osmodel](../examples/verification/V-17a_free-end.osmodel) (free end), [V-17b_held-at-both-ends.osmodel](../examples/verification/V-17b_held-at-both-ends.osmodel) (held at both ends).
+
+**Where to read it.** case *Heat*: model a, displacements Ux and Uz of joint N3; model b, axial force and moment M3 of member B1.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Free end: elongation α ΔT L | m | 0.00144 | 0.00144 | < 1e-06 | 1e-09 | ✅ |
@@ -194,6 +261,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Müller-Breslau: R_B = x (3L² - x²)/(2L³), 11/16 at mid first span; R_A = 1 - x/(2L) - R_B/2 (moments about the far support).
 
+**Source.** American Wood Council, *Beam Design Formulas with Shear and Moment Diagrams*, Design Aid No. 6, 2007, Figures 27 and 28, p. 17. *Found in the publication; the formula itself was not compared.*
+
+**Open it.** [V-16_influence-lines-of-a-two-span-continuous-beam.osmodel](../examples/verification/V-16_influence-lines-of-a-two-span-continuous-beam.osmodel).
+
+**Where to read it.** case *IL*: influence lines of the reaction Fz of joints N1 and N3 (Display → Influence Line), and the vehicle of two axles entered there.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Middle reaction, load at mid first span (11/16) | - | 0.6875 | 0.6875 | < 1e-06 | 1e-09 | ✅ |
@@ -206,7 +279,13 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** 2 × 2 m plate, h = 20 mm, 16 × 16 `ShellMITC4`, all edges simply supported, q = 1 kPa.
 
-**Reference.** Timoshenko & Woinowsky-Krieger, *Theory of Plates and Shells*, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D.
+**Reference.** Timoshenko & Woinowsky-Krieger, *Theory of Plates and Shells*, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D; more digits from Navier's double series, summed without OpenSees.
+
+**Source.** S. Timoshenko and S. Woinowsky-Krieger, *Theory of Plates and Shells*, 2nd ed., McGraw-Hill, 1959, Table 8. *Confirmed through: BuildSoft Diamonds, *Validation: square plate under uniform load*, which cites the table and the coefficient.*
+
+**Open it.** [V-14_simply-supported-square-plate-uniform-pressure.osmodel](../examples/verification/V-14_simply-supported-square-plate-uniform-pressure.osmodel).
+
+**Where to read it.** case *q*: displacement Uz of joint N145, the centre.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -218,7 +297,13 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** The V-14 plate, 16 × 16 `ShellDKGQ`, and the same grid split into 512 `ShellDKGT` triangles.
 
-**Reference.** Timoshenko & Woinowsky-Krieger, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D.
+**Reference.** Timoshenko & Woinowsky-Krieger, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D; more digits from Navier's double series, summed without OpenSees.
+
+**Source.** S. Timoshenko and S. Woinowsky-Krieger, *Theory of Plates and Shells*, 2nd ed., McGraw-Hill, 1959, Table 8. *Confirmed through: as V-14.*
+
+**Open it.** [V-18a_shelldkgq.osmodel](../examples/verification/V-18a_shelldkgq.osmodel) (ShellDKGQ), [V-18b_shelldkgt.osmodel](../examples/verification/V-18b_shelldkgt.osmodel) (ShellDKGT).
+
+**Where to read it.** case *q*: displacement Uz of joint N145, the centre.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -229,9 +314,15 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 ### V-19 — Scordelis-Lo roof
 
-**Model.** Cylindrical roof R = 25, L = 50, 80° arc, t = 0.25, E = 4.32e8, ν = 0, weight 90 per unit area; rigid diaphragms at both ends, free straight edges; 16 × 16 shells, `ShellDKGQ` (2 %) and `ShellMITC4` (5 %).
+**Model.** Any consistent units: cylindrical roof R = 25, L = 50, 80° arc, t = 0.25, E = 4.32e8, ν = 0, weight 90 per unit area; rigid diaphragms at both ends, free straight edges; 16 × 16 shells, `ShellDKGQ` (2 %) and `ShellMITC4` (5 %).
 
 **Reference.** MacNeal & Harder (1985), *A proposed standard set of problems to test finite element accuracy*: vertical deflection 0.3024 at the midspan of the free edge.
+
+**Source.** R. H. MacNeal and R. L. Harder, *A proposed standard set of problems to test finite element accuracy*, Finite Elements in Analysis and Design 1 (1985) 3-20, Scordelis-Lo roof. *Confirmed through: Altair OptiStruct verification of the Scordelis-Lo roof, which cites the paper and the value 0.3024.*
+
+**Open it.** [V-19a_shelldkgq.osmodel](../examples/verification/V-19a_shelldkgq.osmodel) (ShellDKGQ), [V-19b_shellmitc4.osmodel](../examples/verification/V-19b_shellmitc4.osmodel) (ShellMITC4).
+
+**Where to read it.** case *Weight*: displacement Uz of joint N9, the middle of a free edge.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -245,6 +336,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** Four storeys of 3 m, EA = 200 GPa × 0.16 m², 500 kN applied at each level as it is finished; one stage per storey. The 1e-3 tolerance covers each storey being cast h + Δ long to meet its design level.
 
 **Reference.** Each level is built at its design position after the storeys below have shortened; it then shortens only under the loads applied after it exists: Δk = k (N - k + 1) P h / EA, largest at mid-height (a one-shot analysis puts the largest at the top).
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-20_column-built-storey-by-storey.osmodel](../examples/verification/V-20_column-built-storey-by-storey.osmodel).
+
+**Where to read it.** case *Storey by storey*, last stage: displacement Uz of joints N2 to N5, measured since each level was built.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -260,6 +357,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Superposition: V = P1 + P2 + P3, δ = VL³/3EI. The oldest load of the chain must still act.
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-23_three-static-cases-in-a-chain.osmodel](../examples/verification/V-23_three-static-cases-in-a-chain.osmodel).
+
+**Where to read it.** case *Case 3*: reaction Fz of joint N1 and displacement Uz of joint N2.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Base shear of the third case | N | 121000 | 121000 | < 1e-06 | 1e-09 | ✅ |
@@ -272,6 +375,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 2D cantilever, L = 4 m, D = 5 kN/m and L = 10 kN at the tip: as the combination of two cases, and as one case with pattern factors and a stiffness factor of 0.8.
 
 **Reference.** M = 1.2 wL²/2 + 1.6 PL, δ = 1.2 wL⁴/8EI + 1.6 PL³/3EI; with 0.8 E the same moment and δ / 0.8 (AISC 360 C2.3).
+
+**Source.** ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Section C2.3. ⚠️ *Not compared with the publication yet.*
+
+**Open it.** [V-24_factored-combination-and-reduced-stiffness.osmodel](../examples/verification/V-24_factored-combination-and-reduced-stiffness.osmodel).
+
+**Where to read it.** combination *1.2D+1.6L*; case *0.8E*: reaction My of joint N1 and displacement Uz of joint N2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -304,6 +413,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Beam-column: δ = H (tan kL - kL)/(P k), k = √(P/EI).
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-09_p-cantilever-column-under-axial-load.osmodel](../examples/verification/V-09_p-cantilever-column-under-axial-load.osmodel).
+
+**Where to read it.** case *Static*, last step: displacement Ux of joint N11.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Tip drift with P = 0.3 Pcr | m | 0.003702 | 0.00370524 | 8.8e-04 | 2e-03 | ✅ |
@@ -315,7 +430,13 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** 2D cantilever, L = 1 m in 20 corotational elastic members, a tip moment M = π EI / (2 L) (θ = 90°) in 20 Newton steps.
 
-**Reference.** Elastica under a tip moment (MacNeal & Harder 1985, NAFEMS large-rotation tests): the bar bends into an arc of curvature M/EI; with θ = M L / EI the tip is at (L sin θ / θ, L (1 - cos θ) / θ).
+**Reference.** Pure bending of an inextensible elastic bar: the bar bends into an arc of curvature M/EI; with θ = M L / EI the tip is at (L sin θ / θ, L (1 - cos θ) / θ).
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-22_large-rotation-cantilever-bent-into-a-quarter-circle.osmodel](../examples/verification/V-22_large-rotation-cantilever-bent-into-a-quarter-circle.osmodel).
+
+**Where to read it.** case *Static*, last step: displacements Ux and Uz and rotation Ry of joint N21.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -331,6 +452,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Mp = fy·b·h²/4.
 
+**Source.** S. Timoshenko, *Strength of Materials, Part II: Advanced Theory and Problems*, 3rd ed., Van Nostrand, 1956, article 64, p. 349. *Confirmed through: ANSYS Verification Manual VM24, which cites it for the same kind of problem.*
+
+**Open it.** [V-15_plastic-moment-of-a-rectangle.osmodel](../examples/verification/V-15_plastic-moment-of-a-rectangle.osmodel).
+
+**Where to read it.** case *Push*, last step: base shear times the height of 3 m.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Base moment at 8 yield drifts (fy b h² / 4) | N·m | 4.68613e+06 | 4.6875e+06 | 2.9e-04 | 1e-03 | ✅ |
@@ -342,6 +469,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** A bar of C30/37 (fcm = 38 MPa, RH 60 %, h0 = 200 mm, cement 42.5R) cast at day 0, 10 MPa of compression at 28 days held to 10 000 days in a time-dependent staged case, 400 geometric time steps (`TDConcreteMC10`). The 2 % tolerance covers the explicit time integration of the material.
 
 **Reference.** fib Model Code 2010, 5.1.9.4: ε(t) = stress / Eci · (1 + φ(t, t0)) + εcs(t), with basic and drying creep and shrinkage counted from casting.
+
+**Source.** *fib Model Code for Concrete Structures 2010*, 5.1.9.4, equations 5.1-61 and 5.1-63 to 5.1-71 (creep), 5.1-76 to 5.1-82 (shrinkage). *Confirmed through: documentation of the fib *structuralcodes* library, which numbers the equations it programs.*
+
+**Open it.** [V-21a_creep-only.osmodel](../examples/verification/V-21a_creep-only.osmodel) (creep only), [V-21b_creep-and-shrinkage.osmodel](../examples/verification/V-21b_creep-and-shrinkage.osmodel) (creep and shrinkage).
+
+**Where to read it.** case *Sustained*, last step: displacement Uz of joint N2 over the height of 3 m.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -355,6 +488,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 2D column, L = 6 m in 16 members, a unit load on top, linear buckling case, four pairs of end conditions.
 
 **Reference.** Pcr = π²EI/(KL)²; K = 1, 2, 0.699 (tan x = x) and 0.5.
+
+**Source.** S. Timoshenko, *Strength of Materials, Part II: Advanced Theory and Problems*, 3rd ed., Van Nostrand, 1956, article 29 (hinged ends), p. 148. *Confirmed through: ANSYS Verification Manual VM127, which cites it for the same kind of problem.*
+
+**Open it.** [V-25a_pinned-pinned.osmodel](../examples/verification/V-25a_pinned-pinned.osmodel) (pinned-pinned), [V-25b_fixed-free.osmodel](../examples/verification/V-25b_fixed-free.osmodel) (fixed-free), [V-25c_fixed-pinned.osmodel](../examples/verification/V-25c_fixed-pinned.osmodel) (fixed-pinned), [V-25d_fixed-fixed.osmodel](../examples/verification/V-25d_fixed-fixed.osmodel) (fixed-fixed).
+
+**Where to read it.** case *Buckling*: load factor of mode 1, the load on top being 1 N.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -371,6 +510,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Plastic analysis of the classic three-bar truss: the middle bar yields at P = fy A (1 + 2 cos³θ), the truss collapses at P = fy A (1 + 2 cos θ).
 
+**Source.** S. H. Crandall and N. C. Dahl, *An Introduction to the Mechanics of Solids*, McGraw-Hill, 1959, problem 5.31, p. 234. *Confirmed through: ANSYS Verification Manual VM11, which cites it for the same kind of problem.*
+
+**Open it.** [V-26_three-bar-truss-to-collapse.osmodel](../examples/verification/V-26_three-bar-truss-to-collapse.osmodel).
+
+**Where to read it.** case *Push*: axial forces of bars B1, B2 and B3 against the displacement Uz of joint N1; the load is N2 + 2 N1 cos 45°.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Load at first yield, fy A (1 + 2 cos³θ) | N | 426777 | 426777 | < 1e-06 | 1e-06 | ✅ |
@@ -385,6 +530,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Sway mechanism with four hinges: H h = 4 Mp. Elastic stiffness by slope-deflection, axial strains neglected (hence 2 %).
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-27_plastic-collapse-of-a-portal-frame.osmodel](../examples/verification/V-27_plastic-collapse-of-a-portal-frame.osmodel).
+
+**Where to read it.** case *Push*: base shear against the displacement Ux of joint N2.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Elastic sway stiffness (24 EI/h³)(1 + 6k)/(4 + 6k) | N/m | 2.01289e+07 | 2.03175e+07 | 9.3e-03 | 2e-02 | ✅ |
@@ -397,6 +548,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** Half of a two-bar truss (half span 2 m, rise 0.4 m, 10 cm²) with a corotational bar, pushed by displacement control through the limit point to 2.2 times the rise.
 
 **Reference.** von Mises truss: P = EA (L0 - L)/L0 · (a - w)/L per bar; limit load EA (1 - cos^⅔ α)^1.5, reached at cos α' = cos^⅓ α.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-28_snap-through-of-a-shallow-truss.osmodel](../examples/verification/V-28_snap-through-of-a-shallow-truss.osmodel).
+
+**Where to read it.** case *Push*: vertical force of bar B1 against the displacement Uz of joint N2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -412,6 +569,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** One bay 4 × 3 m, hinged bases, two rods of 10 cm² marked tension only, H = 50 kN.
 
 **Reference.** Statics: one diagonal carries H / cos θ, the other nothing; drift by virtual work.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-29_frame-with-tension-only-x-bracing.osmodel](../examples/verification/V-29_frame-with-tension-only-x-bracing.osmodel).
+
+**Where to read it.** case *H*: axial forces of the diagonals B4 and B5, reaction Fz of joint N1, displacement Ux of joint N3.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -443,6 +606,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** T = 2π √(m/k), k = 3EI/L³.
 
+**Source.** W. T. Thomson, *Vibration Theory and Applications*, 2nd printing, Prentice-Hall, 1965, example 1.2-2, p. 6. *Confirmed through: ANSYS Verification Manual VM45, which cites it for the same kind of problem.*
+
+**Open it.** [V-10_sdof-period.osmodel](../examples/verification/V-10_sdof-period.osmodel).
+
+**Where to read it.** case *Modal*: period of mode 1.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Period | s | 0.333216 | 0.333216 | < 1e-06 | 1e-09 | ✅ |
@@ -454,6 +623,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 2D steel cantilever 0.1 × 0.2 m, L = 4 m in 20 members, consistent mass.
 
 **Reference.** f = (βL)²/(2πL²) √(EI/ρA), βL = 1.8751, 4.6941.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-11_cantilever-natural-frequencies.osmodel](../examples/verification/V-11_cantilever-natural-frequencies.osmodel).
+
+**Where to read it.** case *Modal*: frequencies of modes 1 and 2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -468,6 +643,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Undamped step response: u(t) = F/k (1 - cos ωt), peak 2F/k.
 
+**Source.** W. T. Thomson, *Vibration Theory and Applications*, 2nd printing, Prentice-Hall, 1965, article 4.3, p. 102. *Confirmed through: ANSYS Verification Manual VM75, which cites it for the same kind of problem.*
+
+**Open it.** [V-12_sdof-under-a-step-load.osmodel](../examples/verification/V-12_sdof-under-a-step-load.osmodel).
+
+**Where to read it.** case *Step*: history of the displacement Ux of joint N2.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Peak displacement (2 F / k) | m | 0.0112497 | 0.01125 | 2.7e-05 | 1e-03 | ✅ |
@@ -480,6 +661,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** The V-10 oscillator under a flat spectrum Sa = 3 m/s² in X.
 
 **Reference.** u = Sa/ω², V = m·Sa.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-13_response-spectrum-of-an-sdof.osmodel](../examples/verification/V-13_response-spectrum-of-an-sdof.osmodel).
+
+**Where to read it.** case *RSX*: displacement Ux of joint N2, reaction Fx of joint N1.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -494,6 +681,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** u(t) decays by e^(-δ) per cycle, δ = 2πζ/√(1 - ζ²).
 
+**Source.** W. T. Thomson, *Vibration Theory and Applications*, 2nd printing, Prentice-Hall, 1965, example 2.3-1, p. 45. *Confirmed through: ANSYS Verification Manual VM72, which cites it for the same kind of problem.*
+
+**Open it.** [V-30_damped-free-vibration.osmodel](../examples/verification/V-30_damped-free-vibration.osmodel).
+
+**Where to read it.** case *Free vibration*: history of the displacement Ux of joint N2.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Peak after one cycle, u0 e^(-δ) | m | 0.00410669 | 0.0041069 | 5.1e-05 | 1e-03 | ✅ |
@@ -507,6 +700,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Steady amplitude (F/k) / √((1 - r²)² + (2ζr)²), r = 0.5, 1 and 2.
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-31a_half-the-natural-frequency.osmodel](../examples/verification/V-31a_half-the-natural-frequency.osmodel) (half the natural frequency), [V-31b_resonance.osmodel](../examples/verification/V-31b_resonance.osmodel) (resonance), [V-31c_twice-the-natural-frequency.osmodel](../examples/verification/V-31c_twice-the-natural-frequency.osmodel) (twice the natural frequency).
+
+**Where to read it.** case *Harmonic*: history of the displacement Ux of joint N2, its amplitude in the last cycle.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Steady amplitude at half the natural frequency | m | 0.00748344 | 0.00748339 | 6.9e-06 | 2e-03 | ✅ |
@@ -519,7 +718,13 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** Two masses of 20 t on two springs of 8 MN/m, flat spectrum Sa = 3 m/s², ζ = 5 %.
 
-**Reference.** ω² = (k/m)(3 ∓ √5)/2; base shear of a mode Mn Sa; SRSS, and CQC with the Der Kiureghian correlation for equal damping.
+**Reference.** ω² = (k/m)(3 ∓ √5)/2; base shear of a mode Mn Sa; SRSS, and CQC with the correlation for equal damping of Wilson, Der Kiureghian and Bayo.
+
+**Source.** E. L. Wilson, A. Der Kiureghian and E. P. Bayo, *A replacement for the SRSS method in seismic analysis*, Earthquake Engineering and Structural Dynamics 9 (1981) 187-194, equation 14, p. 191. *Confirmed through: read in the copy of the paper that the US NRC publishes (ML060870067); its scan is poor, so the formula itself could not be read in full.*
+
+**Open it.** [V-32_two-storey-shear-building-modes-srss-and-cqc.osmodel](../examples/verification/V-32_two-storey-shear-building-modes-srss-and-cqc.osmodel).
+
+**Where to read it.** case *Modal*: periods; cases *SRSS* and *CQC*: reaction Fx of joint N1.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -535,6 +740,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** T = 0.5 s, ζ = 5 %, 12 s of a synthetic record (five sines under an envelope, peak about 0.3 g, Δt = 0.01 s) as uniform excitation, Newmark with Δt = 1 ms.
 
 **Reference.** Exact solution for a piecewise-linear ground acceleration (Nigam and Jennings 1969), computed without OpenSees.
+
+**Source.** N. C. Nigam and P. C. Jennings, *Calculation of response spectra from strong-motion earthquake records*, Bulletin of the Seismological Society of America 59(2), 1969, p. 909-922. *Confirmed through: library record of the California Institute of Technology (the paper itself was not read).*
+
+**Open it.** [V-33_elastic-oscillator-under-a-ground-motion.osmodel](../examples/verification/V-33_elastic-oscillator-under-a-ground-motion.osmodel).
+
+**Where to read it.** case *Quake*: histories of the displacement and velocity Ux of joint N2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -561,6 +772,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Energy balance (Biggs 1964): ductility μ = 1 / (2 (1 - F/Fy)); after the peak it swings elastically down to um - 2 (Fy - F)/k.
 
+**Source.** J. M. Biggs, *Introduction to Structural Dynamics*, McGraw-Hill, 1964, article 2.7, p. 69. *Confirmed through: ANSYS Verification Manual VM80, which cites it for the same kind of problem.*
+
+**Open it.** [V-34_elastoplastic-oscillator-under-a-sudden-load.osmodel](../examples/verification/V-34_elastoplastic-oscillator-under-a-sudden-load.osmodel).
+
+**Where to read it.** case *Step*: history of the displacement Ux of joint N2; ductility is its peak over Fy/k.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Ductility, 1 / (2 (1 - F/Fy)) | - | 2 | 2 | < 1e-06 | 1e-03 | ✅ |
@@ -573,6 +790,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** T = 1 s, a spring in parallel with a rigid-plastic friction bar of 2 kN (1000 times as stiff as the spring), pulled 100 mm and released.
 
 **Reference.** Each cycle takes 4 Ff/k off the amplitude: a straight line, not an exponential.
+
+**Source.** F. S. Tse, I. E. Morse and R. T. Hinkle, *Mechanical Vibrations*, Allyn and Bacon, 1963, case 1, p. 175. *Confirmed through: ANSYS Verification Manual VM73, which cites it for the same kind of problem.*
+
+**Open it.** [V-35_free-vibration-with-coulomb-friction.osmodel](../examples/verification/V-35_free-vibration-with-coulomb-friction.osmodel).
+
+**Where to read it.** case *Release*: history of the displacement Ux of joint N2.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -588,6 +811,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** T = 4 √(L/g) K(sin θ0/2), 18 % longer than the small-swing period; v = √(2gL) at the bottom.
 
+**Source.** W. T. Thomson, *Vibration Theory and Applications*, 2nd printing, Prentice-Hall, 1965, example 5.4-1, p. 138. *Confirmed through: ANSYS Verification Manual VM91, which cites it for the same kind of problem.*
+
+**Open it.** [V-36_pendulum-released-from-the-horizontal.osmodel](../examples/verification/V-36_pendulum-released-from-the-horizontal.osmodel).
+
+**Where to read it.** case *Swing*: histories of the displacement and velocity of joint N2 (Check Model reports one free motion: it is the swing itself).
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Period, 4 √(L/g) K(sin 45°) | s | 2.36845 | 2.36825 | 8.5e-05 | 1e-03 | ✅ |
@@ -602,6 +831,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Central differences with a step 200 times smaller than the record's, computed without OpenSees; and the energy balance of the run closes.
 
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-37_elastoplastic-oscillator-under-a-ground-motion.osmodel](../examples/verification/V-37_elastoplastic-oscillator-under-a-ground-motion.osmodel).
+
+**Where to read it.** case *Quake*: history of the displacement Ux of joint N2, and the energy balance.
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Ductility demand | - | 3.94657 | 3.94368 | 7.3e-04 | 5e-03 | ✅ |
@@ -615,7 +850,7 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 | Case | Title | Group | Max. error | Verdict |
 |---|---|---|---|---|
-| [D-01](#d-01) | AISC: column available strength | Design, AISC 360-16 | 1.3e-03 | ✅ pass |
+| [D-01](#d-01) | AISC: column available strength | Design, AISC 360-16 | 2.3e-04 | ✅ pass |
 | [D-02](#d-02) | AISC: beam flexural strength and LTB | Design, AISC 360-16 | 3.4e-03 | ✅ pass |
 | [D-03](#d-03) | AISC: web shear strength | Design, AISC 360-16 | 8.8e-04 | ✅ pass |
 | [D-04](#d-04) | AISC: combined axial force and biaxial flexure | Design, AISC 360-16 | 2.5e-03 | ✅ pass |
@@ -635,11 +870,13 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** W14X132, Fy = 50 ksi, Lc = 30 ft about both axes (E3, minor-axis buckling).
 
-**Reference.** AISC *Design Examples* v16.0, Example E.1A; Manual Table 4-1a: 892 kips.
+**Reference.** φcPn = 893 kips (Table 4-1a). Example E.1C computes 892 kips from the equations.
+
+**Source.** AISC, *Design Examples*, v15.1 (AISC 360-16, 15th ed. Manual), Example E.1A (Manual Table 4-1a), p. E-5. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
-| φc Pn, W14X132, Lc = 30 ft | kip | 893.203 | 892 | 1.3e-03 | 2e-03 | ✅ |
+| φc Pn, W14X132, Lc = 30 ft | kip | 893.203 | 893 | 2.3e-04 | 2e-03 | ✅ |
 
 <a id="d-02"></a>
 
@@ -647,14 +884,19 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** W18X50, Fy = 50 ksi; continuously braced, and braced at thirds of a 35 ft span.
 
-**Reference.** AISC *Design Examples* v16.0, Examples F.1-1A and F.1-2A; Manual Table 3-2 (Lp = 5.83 ft, Lr = 16.9 ft).
+**Reference.** φbMn = 379 kip-ft continuously braced; Lp = 5.83 ft, Lr = 16.9 ft and φbMn = 305 kip-ft braced at thirds, computed (the tables of F.1-2A read 302).
+
+**Source.**
+
+- AISC, *Design Examples*, v15.1 (AISC 360-16, 15th ed. Manual), Example F.1-1A (Manual Table 3-2), p. F-7. *Read in the publication.*
+- AISC, *Design Examples*, v15.1 (AISC 360-16, 15th ed. Manual), Example F.1-2B, p. F-11. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Lp | ft | 5.82813 | 5.83 | 3.2e-04 | 2e-03 | ✅ |
 | Lr | ft | 16.9571 | 16.9 | 3.4e-03 | 5e-03 | ✅ |
 | φb Mn, continuously braced (F.1-1A) | kip·ft | 378.75 | 379 | 6.6e-04 | 2e-03 | ✅ |
-| φb Mn, Lb = 11.67 ft, Cb = 1.01 (F.1-2A) | kip·ft | 305.457 | 306 | 1.8e-03 | 3e-03 | ✅ |
+| φb Mn, Lb = 11.67 ft, Cb = 1.01 (F.1-2B) | kip·ft | 305.457 | 305 | 1.5e-03 | 3e-03 | ✅ |
 
 <a id="d-03"></a>
 
@@ -662,7 +904,9 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** W24X62, Fy = 50 ksi (G2.1(a)).
 
-**Reference.** AISC *Design Examples* v16.0, Example G.1A: 306 kips (φv = 1.00).
+**Reference.** φvVn = 306 kips (φv = 1.00); G2.1(a) is the same in AISC 360-16 and 360-22.
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example G.1A, p. G-3. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -674,14 +918,16 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Model.** W14X99, Fy = 50 ksi, Lc = Lb = 14 ft, Pu = 400 kips, Mux = 250 and Muy = 80 kip-ft.
 
-**Reference.** AISC *Design Examples* v16.0, Example H.1A.
+**Reference.** φcPn = 1130 kips, φbMnx = 642 and φbMny = 311 kip-ft, ratio 0.929 (H1-1a).
+
+**Source.** AISC, *Design Examples*, v15.1 (AISC 360-16, 15th ed. Manual), Example H.1B, p. H-4 to H-5. *Confirmed through: Bentley STAAD.Pro verification, *AISC W Shape with axial force and biaxial bending*, which cites the example and its values.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | φc Pn, Lc = 14 ft | kip | 1127.18 | 1130 | 2.5e-03 | 3e-03 | ✅ |
 | φb Mnx, Lb = 14 ft | kip·ft | 642.157 | 642 | 2.5e-04 | 2e-03 | ✅ |
 | φb Mny | kip·ft | 311.159 | 311 | 5.1e-04 | 2e-03 | ✅ |
-| H1-1a ratio, Pr = 400, Mrx = 250, Mry = 80 | - | 0.929462 | 0.928 | 1.6e-03 | 3e-03 | ✅ |
+| H1-1a ratio, Pr = 400, Mrx = 250, Mry = 80 | - | 0.929462 | 0.929 | 5.0e-04 | 3e-03 | ✅ |
 
 <a id="d-05"></a>
 
@@ -690,6 +936,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** Simply supported W18X50, 20 ft, w = 0.22 kip/in, solved by OpenSees and checked by Design → Steel Frame Check with Lb = the span.
 
 **Reference.** M = wL²/8, V = wL/2, Cb = 1.136 for a uniform load (F1-1).
+
+**Source.** ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Equation F1-1. ⚠️ *Not compared with the publication yet.*
+
+**Open it.** [D-05_steel-frame-check-of-a-beam-end-to-end.osmodel](../examples/verification/D-05_steel-frame-check-of-a-beam-end-to-end.osmodel).
+
+**Where to read it.** case *w*, then Design → Steel Frame Check: ratios of member B1.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -704,6 +956,11 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** F2.3: RyFyAg in tension and (1/0.877)FneAg in compression, with Fne from AISC 360 E3 using RyFy.
 
+**Source.**
+
+- ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, Section F2.3. ⚠️ *Not compared with the publication yet.*
+- ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Section E3. ⚠️ *Not compared with the publication yet.*
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Expected tension Ry Fy Ag | kip | 808.5 | 808.5 | < 1e-06 | 1e-09 | ✅ |
@@ -717,6 +974,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** W18X50 brace, Ry = 1.1, Fy = 50 ksi, Lc = 280 in; gusset tp = 0.5 in, double-sided E70 fillet welds.
 
 **Reference.** F2.6c: RyFyAg/alpha_s, P_expected/alpha_s, 1.1RyFyZ/alpha_s and the F2.6c.4 weld leg for 0.6RyFytp/alpha_s with E70 fillets.
+
+**Source.** ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, Section F2.6c. ⚠️ *Not compared with the publication yet.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -733,6 +992,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** F2.6b: min(1.1RyFybZb/alpha_s, 1.1RyΣFycZc/alpha_s).
 
+**Source.** ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, Section F2.6b. ⚠️ *Not compared with the publication yet.*
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Beam expected moment 1.1 Ry Fy Zb / alpha_s | kip-in | 6110.5 | 6110.5 | < 1e-06 | 1e-09 | ✅ |
@@ -747,6 +1008,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** F2.6d: 0.5 min(Mp_top, Mp_bottom)/alpha_s and (Mp_top + Mp_bottom)/(alpha_s Hc).
 
+**Source.** ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, Section F2.6d. ⚠️ *Not compared with the publication yet.*
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Required splice moment 0.5 Mp / alpha_s | kip-in | 4325 | 4325 | < 1e-06 | 1e-09 | ✅ |
@@ -759,6 +1022,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** W18X50 brace, Fy = 50 ksi, Lc = 280 in about the minor axis.
 
 **Reference.** F1.5b: Lc/r <= 4 sqrt(E/Fy) for V and inverted-V braces.
+
+**Source.** ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, Section F1.5b. ⚠️ *Not compared with the publication yet.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -774,6 +1039,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** J2-4, J3-1, J3-6 and J4-5 with the AISC 360 factors.
 
+**Source.** ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Equations J2-4, J3-1, J3-6 and J4-5. ⚠️ *Not compared with the publication yet.*
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Fillet weld nominal J2-4 | kip | 74.2462 | 74.247 | 1.1e-05 | 2e-03 | ✅ |
@@ -788,6 +1055,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** W-shape web with Fy = 50 ksi, tf = 1/2 in., tw = 0.3 in., bf = 6 in., h = 12 in., d = 14 in., lb = 2 in.; sidesway with tw = 1 in., h = 10 in., bf = 8 in., Lb = 100 in.
 
 **Reference.** J10-1 to J10-8 with the AISC 360 factors and the 50% end reductions.
+
+**Source.** ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Equations J10-1 to J10-8. ⚠️ *Not compared with the publication yet.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -807,6 +1076,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** 1/2 in. filler; 1/4 in. weld leg with a 1/8 in. filler; 1000 kip splice; 50 ksi bearing on 2 in.2; f'c = 4 ksi, A1 = 100 in.2 and A2 = 400 in.2.
 
 **Reference.** J5.1/J5.2, J6, J7-1 and J8-2 with the AISC 360 factors; J9 uses the J3 bolt checks.
+
+**Source.** ANSI/AISC 360-16, *Specification for Structural Steel Buildings*, Sections J5 and J6, Equations J7-1 and J8-2. ⚠️ *Not compared with the publication yet.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
@@ -832,6 +1103,12 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 
 **Reference.** Beam: φMn = 0.9 As fy (d - a/2), a = As fy / (0.85 f'c b); Vc = 0.17 √f'c bw d, Vs = Av fyt d / s. Column: P0 = 0.85 f'c (Ag - Ast) + fy Ast and the balanced point of strain compatibility, by hand.
 
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Sections 22.2, 22.4 and 22.5. ⚠️ *Not compared with the publication yet.*
+
+**Open it.** [D-15_aci-318-reinforced-concrete-beam-and-column.osmodel](../examples/verification/D-15_aci-318-reinforced-concrete-beam-and-column.osmodel).
+
+**Where to read it.** case *1.2D+1.6L*, then Design → Concrete Frame Check: ratios of member B1 (the column has no model).
+
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Beam flexure ratio Mu / φMn | - | 1.83844 | 1.83827 | 9.2e-05 | 1e-02 | ✅ |
@@ -854,6 +1131,8 @@ the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
 **Model.** The D-05 beam, rendered as the English HTML calculation memory.
 
 **Reference.** Every limit state and calculation step of the member check appears in the memory.
+
+**Source.** Derived here from the principles named above; no publication is cited.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|

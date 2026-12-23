@@ -13,6 +13,18 @@ from typing import Any
 import numpy as np
 
 
+def navier_plate_coefficient(terms: int = 199) -> float:
+    """Centre deflection of a simply supported square plate under q, over q a⁴ / D.
+
+    Navier's double sine series, odd terms up to ``terms``.
+    """
+    odd = np.arange(1, terms + 1, 2, dtype=float)
+    sign = np.where(odd % 4 == 1, 1.0, -1.0)
+    m, n = np.meshgrid(odd, odd)
+    series = np.outer(sign, sign) / (m * n * (m**2 + n**2) ** 2)
+    return float(16 / math.pi**6 * series.sum())
+
+
 def ground_acceleration() -> tuple[float, Any]:
     """A synthetic record, ``(dt, m/s²)``: five sines under an envelope, 12 s, about 0.3 g."""
     dt = 0.01

@@ -19,6 +19,7 @@ from opensees_studio.services.verification import (
     static_nonlinear,
 )
 from opensees_studio.services.verification.base import Case, Check, Outcome
+from opensees_studio.services.verification.models import file_names
 
 #: Relative errors below this are printed as "< 1e-6" (and are noise).
 _NOISE = 1e-6
@@ -174,6 +175,28 @@ def _section_table(outcomes: list[Outcome]) -> list[str]:
     return lines
 
 
+def _source(case: Case) -> list[str]:
+    if not case.source:
+        return [
+            "**Source.** Derived here from the principles named above; no publication is cited."
+        ]
+    if len(case.source) == 1:
+        return [f"**Source.** {case.source[0].text}"]
+    return ["**Source.**", "", *(f"- {citation.text}" for citation in case.source)]
+
+
+def _open_it(case: Case) -> list[str]:
+    """Links to the files of the case and where the application shows each quantity."""
+    names = file_names(case)
+    if not names:
+        return []
+    links = [
+        f"[{name}](../examples/verification/{name})" + (f" ({label})" if label else "")
+        for name, label in zip(names, case.models, strict=True)
+    ]
+    return ["", f"**Open it.** {', '.join(links)}.", "", f"**Where to read it.** {case.read}."]
+
+
 def _case(outcome: Outcome) -> list[str]:
     case = outcome.case
     lines = [
@@ -185,6 +208,9 @@ def _case(outcome: Outcome) -> list[str]:
         f"**Model.** {case.model}",
         "",
         f"**Reference.** {case.reference}",
+        "",
+        *_source(case),
+        *_open_it(case),
         "",
     ]
     if outcome.error:
@@ -200,6 +226,27 @@ def _case(outcome: Outcome) -> list[str]:
             f"{_value(check.reference, check.reference)} | {_error(check)} | {check.tolerance:.0e} | {mark} |"
         )
     return lines
+
+
+def _how_to_check(outcomes: list[Outcome]) -> list[str]:
+    cases = [o.case for o in outcomes]
+    cited = [case for case in cases if case.source]
+    pending = [case for case in cited if not all(c.checked for c in case.source)]
+    return [
+        "## How to check a case yourself",
+        "",
+        "Every analysis case, and the design cases that start from an analysis, come with",
+        "their models in [examples/verification](../examples/verification): open the file",
+        "of the case (File → Open), press Run and compare what *Where to read it* names with",
+        "the table of the case. A joint is `N` and its number, a member `B` and its number.",
+        "",
+        f"{len(cited)} of the {len(cases)} cases cite a publication; the others are closed forms,",
+        "independent computations or statics that can be derived by hand. Each citation says how",
+        "it was confirmed: read in the publication, or through another published verification",
+        "that cites it. A citation that nobody has compared with the publication yet says",
+        f"so (⚠️): {', '.join(case.key for case in pending) or 'none'}.",
+        "",
+    ]
 
 
 def render(outcomes: list[Outcome]) -> str:
@@ -218,12 +265,13 @@ def render(outcomes: list[Outcome]) -> str:
         "regenerates this file and fails when a tolerance is exceeded or the file is out",
         "of date (`tests/integration/test_verification_manual.py`).",
         "",
-        "Units are SI (m, N, kg, s) for the V cases and kip-inch for the D (design)",
+        "Units are SI (m, N, kg, s) for the V cases and D-15, and kip-inch for the other D (design)",
         "cases, as in the AISC examples. Errors below 1e-6 are floating-point noise",
         "and are printed as `< 1e-6`.",
         "",
         f"**{passed} of {len(outcomes)} cases pass.**",
         "",
+        *_how_to_check(outcomes),
         *_coverage(outcomes),
     ]
     for section in SECTIONS:

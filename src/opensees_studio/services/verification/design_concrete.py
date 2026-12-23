@@ -8,6 +8,10 @@ from typing import Any
 import numpy as np
 
 from opensees_studio.services.verification.base import Case, Check, run_case
+from opensees_studio.services.verification.sources import (
+    ACI_318_19,
+    Citation,
+)
 
 ACI_B, ACI_H, ACI_COVER, ACI_SPAN, ACI_W = 0.3, 0.5, 0.06, 6.0, -60e3
 ACI_FC, ACI_FY = 28e6, 420e6
@@ -176,5 +180,12 @@ CASES: list[Case] = [
         "supported over 6 m under 60 kN/m, solved and checked by Design → Concrete Frame "
         "Check; column with 4 φ20 at 60 mm from the faces.",
         _aci_beam_and_column,
+        source=(
+            Citation(
+                ACI_318_19,
+                item="Sections 22.2, 22.4 and 22.5",
+            ),
+        ),
+        read="case *1.2D+1.6L*, then Design → Concrete Frame Check: ratios of member B1 (the column has no model)",
     ),
 ]

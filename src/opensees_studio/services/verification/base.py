@@ -8,9 +8,15 @@ error accepted.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any
+
+from opensees_studio.services.verification.sources import Citation
+
+#: While ``recording`` runs: every project solved, in order, each one once.
+_solved: list[Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -47,6 +53,12 @@ class Case:
     model: str
     """What is built, in Markdown."""
     run: Callable[[], list[Check]]
+    source: tuple[Citation, ...]
+    """The publications the reference comes from; empty when it is derived here."""
+    read: str = ""
+    """Where the application shows the compared quantities, once the model is open."""
+    models: tuple[str, ...] = ("",)
+    """What tells apart the models the case solves, in the order it solves them."""
 
 
 @dataclass
@@ -67,9 +79,26 @@ G = 77e9  # Pa
 NU = 0.3
 
 
+@contextmanager
+def recording() -> Iterator[list[Any]]:
+    """Collect the projects that :func:`run_case` solves inside the ``with`` block.
+
+    The project itself is kept, not a copy, so at the end it has every case the
+    verification added to it.
+    """
+    global _solved
+    _solved = []
+    try:
+        yield _solved
+    finally:
+        _solved = None
+
+
 def run_case(project: Any, case: Any) -> Any:
     from opensees_studio.services.opensees_runner import OpenSeesRunner
 
+    if _solved is not None and not any(project is known for known in _solved):
+        _solved.append(project)
     project.validate_references()
     return OpenSeesRunner(project).run(case)
 

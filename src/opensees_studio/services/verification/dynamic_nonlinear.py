@@ -11,6 +11,12 @@ from opensees_studio.services.verification.references import (
     elastoplastic_history,
     ground_acceleration,
 )
+from opensees_studio.services.verification.sources import (
+    BIGGS,
+    THOMSON,
+    TSE,
+    Citation,
+)
 
 
 def _elastoplastic_step() -> list[Check]:
@@ -238,6 +244,15 @@ CASES: list[Case] = [
         "T = 0.5 s, elastic-perfectly plastic spring, F = 0.75 Fy applied at t = 0 and held, "
         "undamped, Δt = T/1000.",
         _elastoplastic_step,
+        source=(
+            Citation(
+                BIGGS,
+                item="article 2.7",
+                page="69",
+                checked="ANSYS Verification Manual VM80, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Step*: history of the displacement Ux of joint N2; ductility is its peak over Fy/k",
     ),
     Case(
         "V-35",
@@ -247,6 +262,15 @@ CASES: list[Case] = [
         "T = 1 s, a spring in parallel with a rigid-plastic friction bar of 2 kN (1000 times as "
         "stiff as the spring), pulled 100 mm and released.",
         _friction_decay,
+        source=(
+            Citation(
+                TSE,
+                item="case 1",
+                page="175",
+                checked="ANSYS Verification Manual VM73, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Release*: history of the displacement Ux of joint N2",
     ),
     Case(
         "V-36",
@@ -256,6 +280,15 @@ CASES: list[Case] = [
         "A 100 kg mass on a corotational bar of 1 m, released at θ0 = 90° under gravity, "
         "Δt = T/4000.",
         _pendulum,
+        source=(
+            Citation(
+                THOMSON,
+                item="example 5.4-1",
+                page="138",
+                checked="ANSYS Verification Manual VM91, which cites it for the same kind of problem",
+            ),
+        ),
+        read="case *Swing*: histories of the displacement and velocity of joint N2 (Check Model reports one free motion: it is the swing itself)",
     ),
     Case(
         "V-37",
@@ -266,5 +299,7 @@ CASES: list[Case] = [
         "The V-33 oscillator and record with a yield strength of 1.5 m/s² times the mass, elastic-perfectly "
         "plastic.",
         _elastoplastic_ground_motion,
+        source=(),
+        read="case *Quake*: history of the displacement Ux of joint N2, and the energy balance",
     ),
 ]

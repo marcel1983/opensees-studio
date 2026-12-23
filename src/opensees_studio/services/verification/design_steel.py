@@ -6,6 +6,14 @@ import math
 from typing import Any
 
 from opensees_studio.services.verification.base import Case, Check, run_case
+from opensees_studio.services.verification.sources import (
+    AISC_341_22,
+    AISC_360_16,
+    AISC_EXAMPLES,
+    AISC_EXAMPLES_16,
+    READ,
+    Citation,
+)
 
 _FT = 12.0  # in
 
@@ -81,7 +89,7 @@ def _aisc_compression() -> list[Check]:
     from opensees_studio.core.design.aisc360 import compression
 
     strength = compression(_aisc("W14X132"), _a992(), "LRFD", length_x=30 * _FT, length_y=30 * _FT)
-    return [Check("φc Pn, W14X132, Lc = 30 ft", "kip", strength.available, 892.0, 2e-3)]
+    return [Check("φc Pn, W14X132, Lc = 30 ft", "kip", strength.available, 893.0, 2e-3)]
 
 
 def _aisc_flexure() -> list[Check]:
@@ -96,7 +104,7 @@ def _aisc_flexure() -> list[Check]:
         Check("Lr", "ft", lr / _FT, 16.9, 5e-3),
         Check("φb Mn, continuously braced (F.1-1A)", "kip·ft", braced.available / _FT, 379.0, 2e-3),
         Check(
-            "φb Mn, Lb = 11.67 ft, Cb = 1.01 (F.1-2A)", "kip·ft", ltb.available / _FT, 306.0, 3e-3
+            "φb Mn, Lb = 11.67 ft, Cb = 1.01 (F.1-2B)", "kip·ft", ltb.available / _FT, 305.0, 3e-3
         ),
     ]
 
@@ -125,7 +133,7 @@ def _aisc_interaction() -> list[Check]:
         Check("φc Pn, Lc = 14 ft", "kip", pc, 1130.0, 3e-3),
         Check("φb Mnx, Lb = 14 ft", "kip·ft", mcx / _FT, 642.0, 2e-3),
         Check("φb Mny", "kip·ft", mcy / _FT, 311.0, 2e-3),
-        Check("H1-1a ratio, Pr = 400, Mrx = 250, Mry = 80", "-", ratio, 0.928, 3e-3),
+        Check("H1-1a ratio, Pr = 400, Mrx = 250, Mry = 80", "-", ratio, 0.929, 3e-3),
     ]
 
 
@@ -494,34 +502,69 @@ CASES: list[Case] = [
         "D-01",
         "AISC: column available strength",
         "Design, AISC 360-16",
-        "AISC *Design Examples* v16.0, Example E.1A; Manual Table 4-1a: 892 kips.",
+        "φcPn = 893 kips (Table 4-1a). Example E.1C computes 892 kips from the equations.",
         "W14X132, Fy = 50 ksi, Lc = 30 ft about both axes (E3, minor-axis buckling).",
         _aisc_compression,
+        source=(
+            Citation(
+                AISC_EXAMPLES,
+                item="Example E.1A (Manual Table 4-1a)",
+                page="E-5",
+                checked=READ,
+            ),
+        ),
     ),
     Case(
         "D-02",
         "AISC: beam flexural strength and LTB",
         "Design, AISC 360-16",
-        "AISC *Design Examples* v16.0, Examples F.1-1A and F.1-2A; Manual Table 3-2 "
-        "(Lp = 5.83 ft, Lr = 16.9 ft).",
+        "φbMn = 379 kip-ft continuously braced; Lp = 5.83 ft, Lr = 16.9 ft and "
+        "φbMn = 305 kip-ft braced at thirds, computed (the tables of F.1-2A read 302).",
         "W18X50, Fy = 50 ksi; continuously braced, and braced at thirds of a 35 ft span.",
         _aisc_flexure,
+        source=(
+            Citation(
+                AISC_EXAMPLES, item="Example F.1-1A (Manual Table 3-2)", page="F-7", checked=READ
+            ),
+            Citation(
+                AISC_EXAMPLES,
+                item="Example F.1-2B",
+                page="F-11",
+                checked=READ,
+            ),
+        ),
     ),
     Case(
         "D-03",
         "AISC: web shear strength",
         "Design, AISC 360-16",
-        "AISC *Design Examples* v16.0, Example G.1A: 306 kips (φv = 1.00).",
+        "φvVn = 306 kips (φv = 1.00); G2.1(a) is the same in AISC 360-16 and 360-22.",
         "W24X62, Fy = 50 ksi (G2.1(a)).",
         _aisc_shear,
+        source=(
+            Citation(
+                AISC_EXAMPLES_16,
+                item="Example G.1A",
+                page="G-3",
+                checked=READ,
+            ),
+        ),
     ),
     Case(
         "D-04",
         "AISC: combined axial force and biaxial flexure",
         "Design, AISC 360-16",
-        "AISC *Design Examples* v16.0, Example H.1A.",
+        "φcPn = 1130 kips, φbMnx = 642 and φbMny = 311 kip-ft, ratio 0.929 (H1-1a).",
         "W14X99, Fy = 50 ksi, Lc = Lb = 14 ft, Pu = 400 kips, Mux = 250 and Muy = 80 kip-ft.",
         _aisc_interaction,
+        source=(
+            Citation(
+                AISC_EXAMPLES,
+                item="Example H.1B",
+                page="H-4 to H-5",
+                checked="Bentley STAAD.Pro verification, *AISC W Shape with axial force and biaxial bending*, which cites the example and its values",
+            ),
+        ),
     ),
     Case(
         "D-05",
@@ -531,6 +574,13 @@ CASES: list[Case] = [
         "Simply supported W18X50, 20 ft, w = 0.22 kip/in, solved by OpenSees and checked by "
         "Design → Steel Frame Check with Lb = the span.",
         _aisc_beam_check,
+        source=(
+            Citation(
+                AISC_360_16,
+                item="Equation F1-1",
+            ),
+        ),
+        read="case *w*, then Design → Steel Frame Check: ratios of member B1",
     ),
     Case(
         "D-07",
@@ -540,6 +590,13 @@ CASES: list[Case] = [
         "AISC 360 E3 using RyFy.",
         "W18X50 brace, Ry = 1.1, Fy = 50 ksi, Lc = 280 in about both axes.",
         _aisc_expected_brace,
+        source=(
+            Citation(AISC_341_22, item="Section F2.3"),
+            Citation(
+                AISC_360_16,
+                item="Section E3",
+            ),
+        ),
     ),
     Case(
         "D-08",
@@ -550,6 +607,12 @@ CASES: list[Case] = [
         "W18X50 brace, Ry = 1.1, Fy = 50 ksi, Lc = 280 in; gusset tp = 0.5 in, "
         "double-sided E70 fillet welds.",
         _aisc_brace_connection,
+        source=(
+            Citation(
+                AISC_341_22,
+                item="Section F2.6c",
+            ),
+        ),
     ),
     Case(
         "D-09",
@@ -558,6 +621,12 @@ CASES: list[Case] = [
         "F2.6b: min(1.1RyFybZb/alpha_s, 1.1RyΣFycZc/alpha_s).",
         "W18X50 beam and W14X99 column, Ry = 1.1, Fy = 50 ksi.",
         _aisc_scbf_joint,
+        source=(
+            Citation(
+                AISC_341_22,
+                item="Section F2.6b",
+            ),
+        ),
     ),
     Case(
         "D-10",
@@ -566,6 +635,12 @@ CASES: list[Case] = [
         "F2.6d: 0.5 min(Mp_top, Mp_bottom)/alpha_s and (Mp_top + Mp_bottom)/(alpha_s Hc).",
         "W14X99 column, Fy = 50 ksi, clear height Hc = 144 in.",
         _aisc_column_splice,
+        source=(
+            Citation(
+                AISC_341_22,
+                item="Section F2.6d",
+            ),
+        ),
     ),
     Case(
         "D-11",
@@ -574,6 +649,12 @@ CASES: list[Case] = [
         "F1.5b: Lc/r <= 4 sqrt(E/Fy) for V and inverted-V braces.",
         "W18X50 brace, Fy = 50 ksi, Lc = 280 in about the minor axis.",
         _aisc_ocbf_brace,
+        source=(
+            Citation(
+                AISC_341_22,
+                item="Section F1.5b",
+            ),
+        ),
     ),
     Case(
         "D-12",
@@ -584,6 +665,12 @@ CASES: list[Case] = [
         "1/2 in. plate, 1.5 in. edge distance; block shear with Agv = 6, "
         "Anv = 4.375 and Ant = 1 in.2.",
         _aisc_chapter_j,
+        source=(
+            Citation(
+                AISC_360_16,
+                item="Equations J2-4, J3-1, J3-6 and J4-5",
+            ),
+        ),
     ),
     Case(
         "D-13",
@@ -594,6 +681,12 @@ CASES: list[Case] = [
         "bf = 6 in., h = 12 in., d = 14 in., lb = 2 in.; sidesway with "
         "tw = 1 in., h = 10 in., bf = 8 in., Lb = 100 in.",
         _aisc_chapter_j_concentrated,
+        source=(
+            Citation(
+                AISC_360_16,
+                item="Equations J10-1 to J10-8",
+            ),
+        ),
     ),
     Case(
         "D-14",
@@ -604,5 +697,11 @@ CASES: list[Case] = [
         "splice; 50 ksi bearing on 2 in.2; f'c = 4 ksi, A1 = 100 in.2 and "
         "A2 = 400 in.2.",
         _aisc_chapter_j_fillers,
+        source=(
+            Citation(
+                AISC_360_16,
+                item="Sections J5 and J6, Equations J7-1 and J8-2",
+            ),
+        ),
     ),
 ]

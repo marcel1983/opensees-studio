@@ -1345,8 +1345,14 @@ coverage table that says what is verified and what has no case yet:
   beam and column.
 - **Reports**: the calculation memory prints every limit state and step.
 
+Every analysis case comes with its model in
+[`examples/verification/`](examples/verification): open the file, press Run and
+compare with the manual, which says where to read each quantity. Each case cites
+its source (work, edition, example or equation, page) and says how the citation
+was confirmed; one that nobody has compared with the publication yet is marked.
+
 The file is generated from real runs by `tools/verification_manual.py` (`--write`
-regenerates it; the cases are in `opensees_studio.services.verification`), and CI
+regenerates it and the models; the cases are in `opensees_studio.services.verification`), and CI
 fails when a case leaves its tolerance or the file is stale.
 
 **Results changes are never silent.** Every case of every project in

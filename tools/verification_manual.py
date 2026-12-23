@@ -10,8 +10,11 @@ hand, so a number in it is always the number the current code produces.
 Usage (from the repository root, with the ``opensees`` extra installed)::
 
     python tools/verification_manual.py           # print the summary table
-    python tools/verification_manual.py --write   # regenerate the manual
-    python tools/verification_manual.py --check   # fail on a tolerance or a stale manual
+    python tools/verification_manual.py --write   # regenerate the manual and the models
+    python tools/verification_manual.py --check   # fail on a tolerance or a stale file
+
+The models the cases solve are written to ``examples/verification``, so that
+anybody can open them in the application.
 
 ``tests/integration/test_verification_manual.py`` runs the same check in CI.
 
@@ -26,16 +29,18 @@ import argparse
 import sys
 from pathlib import Path
 
-from opensees_studio.services.verification.manual import render, run_all
+from opensees_studio.services.verification.manual import CASES, render, run_all
+from opensees_studio.services.verification.models import build_models, stale_models, write_models
 
 REPO = Path(__file__).resolve().parents[1]
 MANUAL = REPO / "docs" / "verification-manual.md"
+MODELS = REPO / "examples" / "verification"
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("--write", action="store_true", help="regenerate the manual")
+    mode.add_argument("--write", action="store_true", help="regenerate the manual and the models")
     mode.add_argument("--check", action="store_true", help="fail on a tolerance or a stale manual")
     args = parser.parse_args(argv)
 
@@ -50,7 +55,17 @@ def main(argv: list[str] | None = None) -> int:
         )
         print(f"FAIL {outcome.case.key} {outcome.case.title}: {detail}", file=sys.stderr)
 
+    projects = (
+        {name: project for case in CASES for name, project in build_models(case).items()}
+        if (args.write or args.check) and not failed
+        else {}
+    )
     if args.write:
+        if projects:
+            for path in MODELS.glob("*.osmodel"):
+                if path.name not in projects:
+                    path.unlink()
+            print(f"Wrote {len(write_models(projects, MODELS))} of {len(projects)} models.")
         MANUAL.write_text(text, encoding="utf-8")
         print(
             f"Wrote {MANUAL.relative_to(REPO)} ({len(outcomes) - len(failed)}/{len(outcomes)} pass)."
@@ -65,7 +80,10 @@ def main(argv: list[str] | None = None) -> int:
                 file=sys.stderr,
             )
             return 1
-        return 1 if failed else 0
+        stale = stale_models(projects, MODELS)
+        if stale:
+            print(f"Out of date: {', '.join(stale)}. Run with --write.", file=sys.stderr)
+        return 1 if failed or stale else 0
     for outcome in outcomes:
         worst = max((c.error for c in outcome.checks), default=float("nan"))
         verdict = "pass" if outcome.passed else "FAIL"

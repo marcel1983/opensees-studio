@@ -258,7 +258,9 @@ Scordelis-Lo çatısı, kat kat inşa edilen bir kolon, bir kolonun 10 000 günl
 sünme ve rötresi, ucundaki bir momentle çeyrek daire biçiminde bükülen bir
 konsol (büyük dönmeler), ACI 318-19'dan bir kiriş ve bir kolon, lifli bir
 kesitin plastik momenti ve AISC tasarım örnekleri — her biri bağıl hatası ve
-toleransıyla. Kılavuz gerçek analizlerden üretilir
+toleransıyla. Analiz durumlarının modelleri
+[`examples/verification/`](examples/verification) klasöründedir ve uygulamada
+açılabilir. Kılavuz gerçek analizlerden üretilir
 (`tools/verification_manual.py`); bir durum toleransının dışına çıkarsa ya da
 dosya güncel değilse sürekli entegrasyon başarısız olur.
 

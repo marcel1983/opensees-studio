@@ -553,7 +553,12 @@ section (`static_linear`, `static_nonlinear`, `dynamic_linear`,
 A reference is a closed form, a published value or `references.py` (algorithms
 that share nothing with our solver), never a number our own code produced.
 Regenerate `docs/verification-manual.md` with `python tools/verification_manual.py
---write`; never widen a tolerance to make a case pass.
+--write`; never widen a tolerance to make a case pass. Each case has its
+`source` (`sources.Citation`: leave `checked` empty unless somebody compared it
+with the publication, never fill in a page from memory) and, for an analysis,
+`read` (where the application shows the quantities) and `models` (a label per
+model, when it solves several). The same `--write` saves those models in
+`examples/verification/`, outside the globs of `examples/*.osmodel`.
 
 ## Results snapshots
 
