@@ -544,6 +544,17 @@ that touches the GUI: no PR check will.
   analysis CLI as a subprocess (`test_analysis_cli.py`) and the
   direct-versus-CLI result parity (`test_cli_result_parity.py`).
 
+## Verification manual
+
+`services/verification/` is the quality control a user can read: one module per
+section (`static_linear`, `static_nonlinear`, `dynamic_linear`,
+`dynamic_nonlinear`, `design_<material>`, `reports`), each with its `CASES`, and
+`manual.SECTIONS` as the coverage table (a section without cases stays listed).
+A reference is a closed form, a published value or `references.py` (algorithms
+that share nothing with our solver), never a number our own code produced.
+Regenerate `docs/verification-manual.md` with `python tools/verification_manual.py
+--write`; never widen a tolerance to make a case pass.
+
 ## Results snapshots
 
 `tools/results_snapshot.py` runs every project in `examples/` through the

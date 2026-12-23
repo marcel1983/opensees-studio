@@ -12,16 +12,19 @@ import pytest
 
 pytest.importorskip("openseespy")
 
-from tools import verification_manual as manual
+from tools.verification_manual import MANUAL
+
+from opensees_studio.services.verification import manual
+from opensees_studio.services.verification.base import Case, Outcome
 
 
 @pytest.fixture(scope="module")
-def outcomes() -> list[manual.Outcome]:
+def outcomes() -> list[Outcome]:
     return manual.run_all()
 
 
 @pytest.mark.parametrize("case", manual.CASES, ids=[case.key for case in manual.CASES])
-def test_case_is_within_tolerance(case: manual.Case, outcomes: list[manual.Outcome]) -> None:
+def test_case_is_within_tolerance(case: Case, outcomes: list[Outcome]) -> None:
     outcome = next(o for o in outcomes if o.case is case)
     assert not outcome.error, outcome.error
     failed = [
@@ -32,9 +35,9 @@ def test_case_is_within_tolerance(case: manual.Case, outcomes: list[manual.Outco
     assert not failed, "; ".join(failed)
 
 
-def test_the_manual_is_up_to_date(outcomes: list[manual.Outcome]) -> None:
+def test_the_manual_is_up_to_date(outcomes: list[Outcome]) -> None:
     expected = manual.render(outcomes)
-    current = manual.MANUAL.read_text(encoding="utf-8")
+    current = MANUAL.read_text(encoding="utf-8")
     assert current == expected, (
         "docs/verification-manual.md is out of date: run "
         "`python tools/verification_manual.py --write`."

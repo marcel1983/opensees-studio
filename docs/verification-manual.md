@@ -5,16 +5,40 @@
 
 Each case below is a small model built with the public `core` API and solved
 by the same `OpenSeesRunner` the application uses. The computed values are
-compared with a closed-form or published reference; the relative error must
-stay within the tolerance shown. CI regenerates this file and fails when a
-tolerance is exceeded or the file is out of date
-(`tests/integration/test_verification_manual.py`).
+compared with a closed-form or published reference, or with a solution computed
+independently; the relative error must stay within the tolerance shown. CI
+regenerates this file and fails when a tolerance is exceeded or the file is out
+of date (`tests/integration/test_verification_manual.py`).
 
 Units are SI (m, N, kg, s) for the V cases and kip-inch for the D (design)
 cases, as in the AISC examples. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**37 of 37 cases pass.**
+**52 of 52 cases pass.**
+
+## Coverage
+
+| Section | Area | Subject | Covers | Cases | Quantities | Max. error | Verdict |
+|---|---|---|---|---|---|---|---|
+| [A1](#section-a1) | Analysis | Linear static | Beams, trusses, shells, settlement, temperature, influence lines, staged construction, chained cases and load combinations | 16 | 45 | 3.6e-02 | ✅ pass |
+| [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
+| [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 8 | 19 | 3.6e-04 | ✅ pass |
+| [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames | 13 | 44 | 3.4e-03 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam and column | 1 | 4 | 1.9e-03 | ✅ pass |
+| D3 | Design | Cold-formed steel | AISI S100 | 0 | 0 | — | ⏳ no case yet |
+| D4 | Design | Masonry | TMS 402, MP-001 | 0 | 0 | — | ⏳ no case yet |
+| D5 | Design | Composite steel and concrete | AISC 360 Chapter I, SJI joists | 0 | 0 | — | ⏳ no case yet |
+| D6 | Design | Foundations and base plates | ACI 318, AISC Design Guide 1 | 0 | 0 | — | ⏳ no case yet |
+| [R1](#section-r1) | Reports | Calculation memory and report | What is printed is what was computed | 1 | 3 | < 1e-06 | ✅ pass |
+
+*No case yet* means that the subject has no case in this manual, not that it is
+untested: the unit tests of the repository compare it with published examples, and
+the [SEAOC validation](validation/seaoc.md) rebuilds whole buildings.
+
+<a id="section-a1"></a>
+
+## A1 — Analysis: linear static
 
 | Case | Title | Group | Max. error | Verdict |
 |---|---|---|---|---|
@@ -26,39 +50,18 @@ and are printed as `< 1e-6`.
 | [V-06](#v-06) | 3D cantilever: biaxial bending and torsion | Static, beams | < 1e-06 | ✅ pass |
 | [V-07](#v-07) | Two-bar truss | Static, trusses | < 1e-06 | ✅ pass |
 | [V-08](#v-08) | Support settlement | Static, imposed displacements | < 1e-06 | ✅ pass |
-| [V-09](#v-09) | P-Δ: cantilever column under axial load | Static, second order | 8.8e-04 | ✅ pass |
-| [V-10](#v-10) | SDOF period | Dynamics, modal | < 1e-06 | ✅ pass |
-| [V-11](#v-11) | Cantilever natural frequencies | Dynamics, modal | 2.1e-06 | ✅ pass |
-| [V-12](#v-12) | SDOF under a step load | Dynamics, time history | 2.7e-05 | ✅ pass |
-| [V-13](#v-13) | Response spectrum of an SDOF | Dynamics, response spectrum | < 1e-06 | ✅ pass |
-| [V-14](#v-14) | Simply supported square plate, uniform pressure | Shells | 7.3e-04 | ✅ pass |
-| [V-15](#v-15) | Plastic moment of a rectangle | Nonlinear, fibre sections | 2.9e-04 | ✅ pass |
-| [V-16](#v-16) | Influence lines of a two-span continuous beam | Influence lines, moving loads | < 1e-06 | ✅ pass |
 | [V-17](#v-17) | Temperature: uniform change and gradient | Static, temperature loads | < 1e-06 | ✅ pass |
+| [V-16](#v-16) | Influence lines of a two-span continuous beam | Influence lines, moving loads | < 1e-06 | ✅ pass |
+| [V-14](#v-14) | Simply supported square plate, uniform pressure | Shells | 7.3e-04 | ✅ pass |
 | [V-18](#v-18) | Simply supported plate with DKGQ and DKGT shells | Shells | 2.4e-03 | ✅ pass |
 | [V-19](#v-19) | Scordelis-Lo roof | Shells | 3.6e-02 | ✅ pass |
 | [V-20](#v-20) | Column built storey by storey | Staged construction | 2.3e-05 | ✅ pass |
-| [V-21](#v-21) | Creep and shrinkage of a concrete column | Staged construction | 1.5e-03 | ✅ pass |
-| [V-22](#v-22) | Large rotation: cantilever bent into a quarter circle | Nonlinear geometry | 4.5e-04 | ✅ pass |
-| [D-01](#d-01) | AISC: column available strength | Design, AISC 360-16 | 1.3e-03 | ✅ pass |
-| [D-02](#d-02) | AISC: beam flexural strength and LTB | Design, AISC 360-16 | 3.4e-03 | ✅ pass |
-| [D-03](#d-03) | AISC: web shear strength | Design, AISC 360-16 | 8.8e-04 | ✅ pass |
-| [D-04](#d-04) | AISC: combined axial force and biaxial flexure | Design, AISC 360-16 | 2.5e-03 | ✅ pass |
-| [D-05](#d-05) | Steel frame check of a beam, end to end | Design, AISC 360-16 | 3.2e-04 | ✅ pass |
-| [D-06](#d-06) | Calculation memory of the D-05 beam | Design, AISC 360-16 | < 1e-06 | ✅ pass |
-| [D-07](#d-07) | AISC 341: expected SCBF brace strength | Design, AISC 341-22 | < 1e-06 | ✅ pass |
-| [D-08](#d-08) | AISC 341: SCBF brace connection demands | Design, AISC 341-22 | 2.9e-05 | ✅ pass |
-| [D-09](#d-09) | AISC 341: SCBF beam-to-column connection moment | Design, AISC 341-22 | < 1e-06 | ✅ pass |
-| [D-10](#d-10) | AISC 341: SCBF column splice demand | Design, AISC 341-22 | < 1e-06 | ✅ pass |
-| [D-11](#d-11) | AISC 341: OCBF brace slenderness | Design, AISC 341-22 | < 1e-06 | ✅ pass |
-| [D-12](#d-12) | AISC 360 Chapter J: weld, bolts and block shear | Design, AISC 360-16 | 1.1e-05 | ✅ pass |
-| [D-13](#d-13) | AISC 360 Chapter J: concentrated forces | Design, AISC 360-16 | 2.2e-06 | ✅ pass |
-| [D-14](#d-14) | AISC 360 Chapter J: fillers, splices and bearing | Design, AISC 360-16 | < 1e-06 | ✅ pass |
-| [D-15](#d-15) | ACI 318: reinforced concrete beam and column | Design, ACI 318-19 | 1.9e-03 | ✅ pass |
+| [V-23](#v-23) | Three static cases in a chain | Static, chained cases | < 1e-06 | ✅ pass |
+| [V-24](#v-24) | Factored combination and reduced stiffness | Static, combinations | < 1e-06 | ✅ pass |
 
 <a id="v-01"></a>
 
-## V-01 — Cantilever with a tip load
+### V-01 — Cantilever with a tip load
 
 **Model.** 2D cantilever, L = 4 m, one elastic beam-column; P = 10 kN down at the tip.
 
@@ -73,7 +76,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-02"></a>
 
-## V-02 — Cantilever with a uniform load
+### V-02 — Cantilever with a uniform load
 
 **Model.** 2D cantilever, L = 4 m in 4 members, w = 5 kN/m as element loads.
 
@@ -87,7 +90,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-03"></a>
 
-## V-03 — Simply supported beam, uniform load
+### V-03 — Simply supported beam, uniform load
 
 **Model.** 2D beam, L = 6 m in 2 members, pin and roller, w = 8 kN/m.
 
@@ -101,7 +104,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-04"></a>
 
-## V-04 — Fixed-fixed beam, uniform load
+### V-04 — Fixed-fixed beam, uniform load
 
 **Model.** 2D beam, L = 6 m in 2 members, both ends fixed, w = 8 kN/m.
 
@@ -115,7 +118,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-05"></a>
 
-## V-05 — Timoshenko cantilever
+### V-05 — Timoshenko cantilever
 
 **Model.** 2D cantilever 0.2 × 0.5 m, L = 1 m, section with a shear area (run as `ElasticTimoshenkoBeam`).
 
@@ -127,7 +130,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-06"></a>
 
-## V-06 — 3D cantilever: biaxial bending and torsion
+### V-06 — 3D cantilever: biaxial bending and torsion
 
 **Model.** 3D cantilever along X, L = 3 m, Iz = 3 Iy; tip loads along Y and Z and a torque.
 
@@ -141,7 +144,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-07"></a>
 
-## V-07 — Two-bar truss
+### V-07 — Two-bar truss
 
 **Model.** 2D truss (ndf = 2), span 4 m, rise 1.5 m, P = 50 kN at the apex.
 
@@ -155,7 +158,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-08"></a>
 
-## V-08 — Support settlement
+### V-08 — Support settlement
 
 **Model.** 2D fixed-fixed beam, L = 5 m in 2 members; the right support settles Δ = 10 mm.
 
@@ -168,111 +171,9 @@ and are printed as `< 1e-6`.
 | End shear | N | 15360 | 15360 | < 1e-06 | 1e-09 | ✅ |
 | End moment | N·m | 38400 | 38400 | < 1e-06 | 1e-09 | ✅ |
 
-<a id="v-09"></a>
-
-## V-09 — P-Δ: cantilever column under axial load
-
-**Model.** 2D column, L = 5 m in 10 members with the `PDelta` transformation; P = 0.3 Pcr and H = 1 kN at the top, Newton in 10 steps.
-
-**Reference.** Beam-column: δ = H (tan kL - kL)/(P k), k = √(P/EI).
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Tip drift with P = 0.3 Pcr | m | 0.003702 | 0.00370524 | 8.8e-04 | 2e-03 | ✅ |
-| Amplification over first order | - | 1.42157 | 1.42281 | 8.8e-04 | 2e-03 | ✅ |
-
-<a id="v-10"></a>
-
-## V-10 — SDOF period
-
-**Model.** Massless 2D cantilever column, L = 3 m, with m = 5 t lumped at the top (lateral).
-
-**Reference.** T = 2π √(m/k), k = 3EI/L³.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Period | s | 0.333216 | 0.333216 | < 1e-06 | 1e-09 | ✅ |
-
-<a id="v-11"></a>
-
-## V-11 — Cantilever natural frequencies
-
-**Model.** 2D steel cantilever 0.1 × 0.2 m, L = 4 m in 20 members, consistent mass.
-
-**Reference.** f = (βL)²/(2πL²) √(EI/ρA), βL = 1.8751, 4.6941.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Frequency, mode 1 | Hz | 10.1923 | 10.1923 | < 1e-06 | 1e-04 | ✅ |
-| Frequency, mode 2 | Hz | 63.8739 | 63.8738 | 2.1e-06 | 1e-04 | ✅ |
-
-<a id="v-12"></a>
-
-## V-12 — SDOF under a step load
-
-**Model.** The V-10 oscillator, F = 10 kN applied at t = 0, Newmark average acceleration, Δt = T/400.
-
-**Reference.** Undamped step response: u(t) = F/k (1 - cos ωt), peak 2F/k.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Peak displacement (2 F / k) | m | 0.0112497 | 0.01125 | 2.7e-05 | 1e-03 | ✅ |
-| Static offset (mean of one cycle) | m | 0.00562512 | 0.005625 | 2.1e-05 | 1e-02 | ✅ |
-
-<a id="v-13"></a>
-
-## V-13 — Response spectrum of an SDOF
-
-**Model.** The V-10 oscillator under a flat spectrum Sa = 3 m/s² in X.
-
-**Reference.** u = Sa/ω², V = m·Sa.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Peak displacement (Sa / ω²) | m | 0.0084375 | 0.0084375 | < 1e-06 | 1e-09 | ✅ |
-| Base shear (m Sa) | N | 15000 | 15000 | < 1e-06 | 1e-09 | ✅ |
-
-<a id="v-14"></a>
-
-## V-14 — Simply supported square plate, uniform pressure
-
-**Model.** 2 × 2 m plate, h = 20 mm, 16 × 16 `ShellMITC4`, all edges simply supported, q = 1 kPa.
-
-**Reference.** Timoshenko & Woinowsky-Krieger, *Theory of Plates and Shells*, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Centre deflection (0.00406 q a⁴ / D) | m | 0.000443931 | 0.000443609 | 7.3e-04 | 1e-02 | ✅ |
-
-<a id="v-15"></a>
-
-## V-15 — Plastic moment of a rectangle
-
-**Model.** 2D cantilever column, L = 3 m, one force-based element with a 60-fibre 0.3 × 0.5 m elastic-perfectly-plastic section, pushed to 8 yield displacements. Beyond about 10, the fully yielded section has no tangent stiffness and OpenSees' force-based element no longer converges its section state: give a perfectly plastic material a little hardening for large drifts.
-
-**Reference.** Mp = fy·b·h²/4.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Base moment at 8 yield drifts (fy b h² / 4) | N·m | 4.68613e+06 | 4.6875e+06 | 2.9e-04 | 1e-03 | ✅ |
-
-<a id="v-16"></a>
-
-## V-16 — Influence lines of a two-span continuous beam
-
-**Model.** 2D beam, two spans of 8 m in four members, a unit load walked over 33 stops; a vehicle of two 100 kN axles 2 m apart moved across both ways.
-
-**Reference.** Müller-Breslau: R_B = x (3L² - x²)/(2L³), 11/16 at mid first span; R_A = 1 - x/(2L) - R_B/2 (moments about the far support).
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Middle reaction, load at mid first span (11/16) | - | 0.6875 | 0.6875 | < 1e-06 | 1e-09 | ✅ |
-| End reaction, load on that support | - | 1 | 1 | < 1e-06 | 1e-09 | ✅ |
-| End reaction under two 100 kN axles 2 m apart | kN | 169.141 | 169.141 | < 1e-06 | 1e-09 | ✅ |
-
 <a id="v-17"></a>
 
-## V-17 — Temperature: uniform change and gradient
+### V-17 — Temperature: uniform change and gradient
 
 **Model.** 2D member, L = 4 m in two members, ΔT = 30 °C and a gradient of 100 °C/m across local y, α = 1.2e-5; once as a cantilever, once fixed at both ends.
 
@@ -285,9 +186,35 @@ and are printed as `< 1e-6`.
 | Held: axial compression EA α ΔT | N | 720000 | 720000 | < 1e-06 | 1e-09 | ✅ |
 | Held: moment EI α g | N·m | 24000 | 24000 | < 1e-06 | 1e-09 | ✅ |
 
+<a id="v-16"></a>
+
+### V-16 — Influence lines of a two-span continuous beam
+
+**Model.** 2D beam, two spans of 8 m in four members, a unit load walked over 33 stops; a vehicle of two 100 kN axles 2 m apart moved across both ways.
+
+**Reference.** Müller-Breslau: R_B = x (3L² - x²)/(2L³), 11/16 at mid first span; R_A = 1 - x/(2L) - R_B/2 (moments about the far support).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Middle reaction, load at mid first span (11/16) | - | 0.6875 | 0.6875 | < 1e-06 | 1e-09 | ✅ |
+| End reaction, load on that support | - | 1 | 1 | < 1e-06 | 1e-09 | ✅ |
+| End reaction under two 100 kN axles 2 m apart | kN | 169.141 | 169.141 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-14"></a>
+
+### V-14 — Simply supported square plate, uniform pressure
+
+**Model.** 2 × 2 m plate, h = 20 mm, 16 × 16 `ShellMITC4`, all edges simply supported, q = 1 kPa.
+
+**Reference.** Timoshenko & Woinowsky-Krieger, *Theory of Plates and Shells*, Table 8 (ν = 0.3): w = 0.00406 qa⁴/D.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Centre deflection (0.00406 q a⁴ / D) | m | 0.000443931 | 0.000443609 | 7.3e-04 | 1e-02 | ✅ |
+
 <a id="v-18"></a>
 
-## V-18 — Simply supported plate with DKGQ and DKGT shells
+### V-18 — Simply supported plate with DKGQ and DKGT shells
 
 **Model.** The V-14 plate, 16 × 16 `ShellDKGQ`, and the same grid split into 512 `ShellDKGT` triangles.
 
@@ -300,7 +227,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-19"></a>
 
-## V-19 — Scordelis-Lo roof
+### V-19 — Scordelis-Lo roof
 
 **Model.** Cylindrical roof R = 25, L = 50, 80° arc, t = 0.25, E = 4.32e8, ν = 0, weight 90 per unit area; rigid diaphragms at both ends, free straight edges; 16 × 16 shells, `ShellDKGQ` (2 %) and `ShellMITC4` (5 %).
 
@@ -313,7 +240,7 @@ and are printed as `< 1e-6`.
 
 <a id="v-20"></a>
 
-## V-20 — Column built storey by storey
+### V-20 — Column built storey by storey
 
 **Model.** Four storeys of 3 m, EA = 200 GPa × 0.16 m², 500 kN applied at each level as it is finished; one stage per storey. The 1e-3 tolerance covers each storey being cast h + Δ long to meet its design level.
 
@@ -325,22 +252,66 @@ and are printed as `< 1e-6`.
 | Shortening of level 2 since it was built (k (N - k + 1) P h / EA) | m | 0.000281252 | 0.00028125 | 7.8e-06 | 1e-03 | ✅ |
 | Shortening of level 4 since it was built (k (N - k + 1) P h / EA) | m | 0.000187504 | 0.0001875 | 2.3e-05 | 1e-03 | ✅ |
 
-<a id="v-21"></a>
+<a id="v-23"></a>
 
-## V-21 — Creep and shrinkage of a concrete column
+### V-23 — Three static cases in a chain
 
-**Model.** A bar of C30/37 (fcm = 38 MPa, RH 60 %, h0 = 200 mm, cement 42.5R) cast at day 0, 10 MPa of compression at 28 days held to 10 000 days in a time-dependent staged case, 400 geometric time steps (`TDConcreteMC10`). The 2 % tolerance covers the explicit time integration of the material.
+**Model.** 2D cantilever, L = 4 m; case 3 starts from case 2, which starts from case 1; 100, 20 and 1 kN at the tip.
 
-**Reference.** fib Model Code 2010, 5.1.9.4: ε(t) = stress / Eci · (1 + φ(t, t0)) + εcs(t), with basic and drying creep and shrinkage counted from casting.
+**Reference.** Superposition: V = P1 + P2 + P3, δ = VL³/3EI. The oldest load of the chain must still act.
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
-| Strain at 10 000 days, creep only | - | 0.000732699 | 0.000733541 | 1.1e-03 | 2e-02 | ✅ |
-| Strain at 10 000 days, creep and shrinkage | - | 0.00142234 | 0.00142449 | 1.5e-03 | 2e-02 | ✅ |
+| Base shear of the third case | N | 121000 | 121000 | < 1e-06 | 1e-09 | ✅ |
+| Tip deflection of the third case | m | 0.161333 | 0.161333 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-24"></a>
+
+### V-24 — Factored combination and reduced stiffness
+
+**Model.** 2D cantilever, L = 4 m, D = 5 kN/m and L = 10 kN at the tip: as the combination of two cases, and as one case with pattern factors and a stiffness factor of 0.8.
+
+**Reference.** M = 1.2 wL²/2 + 1.6 PL, δ = 1.2 wL⁴/8EI + 1.6 PL³/3EI; with 0.8 E the same moment and δ / 0.8 (AISC 360 C2.3).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| 1.2D + 1.6L: base moment | N·m | 112000 | 112000 | < 1e-06 | 1e-09 | ✅ |
+| 1.2D + 1.6L: tip deflection | m | 0.0333333 | 0.0333333 | < 1e-06 | 1e-09 | ✅ |
+| 0.8 E, one case: tip deflection | m | 0.0416667 | 0.0416667 | < 1e-06 | 1e-09 | ✅ |
+| 0.8 E, one case: base moment | N·m | 112000 | 112000 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="section-a2"></a>
+
+## A2 — Analysis: nonlinear static
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [V-09](#v-09) | P-Δ: cantilever column under axial load | Static, second order | 8.8e-04 | ✅ pass |
+| [V-22](#v-22) | Large rotation: cantilever bent into a quarter circle | Nonlinear geometry | 4.5e-04 | ✅ pass |
+| [V-15](#v-15) | Plastic moment of a rectangle | Nonlinear, fibre sections | 2.9e-04 | ✅ pass |
+| [V-21](#v-21) | Creep and shrinkage of a concrete column | Staged construction | 1.5e-03 | ✅ pass |
+| [V-25](#v-25) | Euler columns | Buckling | 3.3e-05 | ✅ pass |
+| [V-26](#v-26) | Three-bar truss to collapse | Nonlinear material | < 1e-06 | ✅ pass |
+| [V-27](#v-27) | Plastic collapse of a portal frame | Nonlinear material | 9.3e-03 | ✅ pass |
+| [V-28](#v-28) | Snap-through of a shallow truss | Nonlinear geometry | 9.2e-06 | ✅ pass |
+| [V-29](#v-29) | Frame with tension-only X bracing | Nonlinear geometry | 1.0e-06 | ✅ pass |
+
+<a id="v-09"></a>
+
+### V-09 — P-Δ: cantilever column under axial load
+
+**Model.** 2D column, L = 5 m in 10 members with the `PDelta` transformation; P = 0.3 Pcr and H = 1 kN at the top, Newton in 10 steps.
+
+**Reference.** Beam-column: δ = H (tan kL - kL)/(P k), k = √(P/EI).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Tip drift with P = 0.3 Pcr | m | 0.003702 | 0.00370524 | 8.8e-04 | 2e-03 | ✅ |
+| Amplification over first order | - | 1.42157 | 1.42281 | 8.8e-04 | 2e-03 | ✅ |
 
 <a id="v-22"></a>
 
-## V-22 — Large rotation: cantilever bent into a quarter circle
+### V-22 — Large rotation: cantilever bent into a quarter circle
 
 **Model.** 2D cantilever, L = 1 m in 20 corotational elastic members, a tip moment M = π EI / (2 L) (θ = 90°) in 20 Newton steps.
 
@@ -352,9 +323,315 @@ and are printed as `< 1e-6`.
 | Tip rise L (1 - cos θ)/θ | m | 0.636783 | 0.63662 | 2.6e-04 | 2e-03 | ✅ |
 | Tip rotation θ = M L / EI | rad | 1.5708 | 1.5708 | < 1e-06 | 1e-06 | ✅ |
 
+<a id="v-15"></a>
+
+### V-15 — Plastic moment of a rectangle
+
+**Model.** 2D cantilever column, L = 3 m, one force-based element with a 60-fibre 0.3 × 0.5 m elastic-perfectly-plastic section, pushed to 8 yield displacements. Beyond about 10, the fully yielded section has no tangent stiffness and OpenSees' force-based element no longer converges its section state: give a perfectly plastic material a little hardening for large drifts.
+
+**Reference.** Mp = fy·b·h²/4.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Base moment at 8 yield drifts (fy b h² / 4) | N·m | 4.68613e+06 | 4.6875e+06 | 2.9e-04 | 1e-03 | ✅ |
+
+<a id="v-21"></a>
+
+### V-21 — Creep and shrinkage of a concrete column
+
+**Model.** A bar of C30/37 (fcm = 38 MPa, RH 60 %, h0 = 200 mm, cement 42.5R) cast at day 0, 10 MPa of compression at 28 days held to 10 000 days in a time-dependent staged case, 400 geometric time steps (`TDConcreteMC10`). The 2 % tolerance covers the explicit time integration of the material.
+
+**Reference.** fib Model Code 2010, 5.1.9.4: ε(t) = stress / Eci · (1 + φ(t, t0)) + εcs(t), with basic and drying creep and shrinkage counted from casting.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Strain at 10 000 days, creep only | - | 0.000732699 | 0.000733541 | 1.1e-03 | 2e-02 | ✅ |
+| Strain at 10 000 days, creep and shrinkage | - | 0.00142234 | 0.00142449 | 1.5e-03 | 2e-02 | ✅ |
+
+<a id="v-25"></a>
+
+### V-25 — Euler columns
+
+**Model.** 2D column, L = 6 m in 16 members, a unit load on top, linear buckling case, four pairs of end conditions.
+
+**Reference.** Pcr = π²EI/(KL)²; K = 1, 2, 0.699 (tan x = x) and 0.5.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Pcr, pinned-pinned, K = 1 | N | 4.3865e+06 | 4.38649e+06 | 2.1e-06 | 1e-04 | ✅ |
+| Pcr, fixed-free, K = 2 | N | 1.09662e+06 | 1.09662e+06 | < 1e-06 | 1e-04 | ✅ |
+| Pcr, fixed-pinned, K = 0.699 | N | 8.97373e+06 | 8.97366e+06 | 8.6e-06 | 1e-04 | ✅ |
+| Pcr, fixed-fixed, K = 0.5 | N | 1.75465e+07 | 1.7546e+07 | 3.3e-05 | 1e-04 | ✅ |
+
+<a id="v-26"></a>
+
+### V-26 — Three-bar truss to collapse
+
+**Model.** Three bars of 10 cm², θ = 45°, elastic-perfectly plastic (fy = 250 MPa), pushed to 4 times the displacement at first yield.
+
+**Reference.** Plastic analysis of the classic three-bar truss: the middle bar yields at P = fy A (1 + 2 cos³θ), the truss collapses at P = fy A (1 + 2 cos θ).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Load at first yield, fy A (1 + 2 cos³θ) | N | 426777 | 426777 | < 1e-06 | 1e-06 | ✅ |
+| Load at 1.5 δy, one bar yielded | N | 515165 | 515165 | < 1e-06 | 1e-06 | ✅ |
+| Collapse load, fy A (1 + 2 cos θ) | N | 603553 | 603553 | < 1e-06 | 1e-06 | ✅ |
+
+<a id="v-27"></a>
+
+### V-27 — Plastic collapse of a portal frame
+
+**Model.** Fixed-base portal, h = 3 m, L = 6 m, a hinge of Mp = 200 kN·m at both ends of each column, pushed to 200 mm (drift 6.7 %).
+
+**Reference.** Sway mechanism with four hinges: H h = 4 Mp. Elastic stiffness by slope-deflection, axial strains neglected (hence 2 %).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Elastic sway stiffness (24 EI/h³)(1 + 6k)/(4 + 6k) | N/m | 2.01289e+07 | 2.03175e+07 | 9.3e-03 | 2e-02 | ✅ |
+| Collapse load of the sway mechanism, 4 Mp / h | N | 266675 | 266667 | 3.1e-05 | 1e-04 | ✅ |
+
+<a id="v-28"></a>
+
+### V-28 — Snap-through of a shallow truss
+
+**Model.** Half of a two-bar truss (half span 2 m, rise 0.4 m, 10 cm²) with a corotational bar, pushed by displacement control through the limit point to 2.2 times the rise.
+
+**Reference.** von Mises truss: P = EA (L0 - L)/L0 · (a - w)/L per bar; limit load EA (1 - cos^⅔ α)^1.5, reached at cos α' = cos^⅓ α.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Limit load of one bar, EA (1 - cos^⅔ α)^1.5 | N | 296049 | 296052 | 9.2e-06 | 1e-04 | ✅ |
+| Load at half the rise | N | 289130 | 289130 | < 1e-06 | 1e-06 | ✅ |
+| Lowest load, after the snap | N | -296049 | -296052 | 9.2e-06 | 1e-04 | ✅ |
+| Load past the mirrored shape (w = 2.2 rise) | N | 393282 | 393282 | < 1e-06 | 1e-06 | ✅ |
+
+<a id="v-29"></a>
+
+### V-29 — Frame with tension-only X bracing
+
+**Model.** One bay 4 × 3 m, hinged bases, two rods of 10 cm² marked tension only, H = 50 kN.
+
+**Reference.** Statics: one diagonal carries H / cos θ, the other nothing; drift by virtual work.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Tension of the working diagonal, H / cos θ | N | 62499.9 | 62500 | 1.0e-06 | 1e-04 | ✅ |
+| Slack diagonal over the working one | - | 1.0364e-06 | 0 | 1.0e-06 | 1e-05 | ✅ |
+| Uplift of the column, H h / L | N | 37500 | 37500 | < 1e-06 | 1e-04 | ✅ |
+| Sway of the loaded joint (virtual work) | m | 0.00202422 | 0.00202422 | 1.0e-06 | 1e-04 | ✅ |
+
+<a id="section-a3"></a>
+
+## A3 — Analysis: linear dynamic
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [V-10](#v-10) | SDOF period | Dynamics, modal | < 1e-06 | ✅ pass |
+| [V-11](#v-11) | Cantilever natural frequencies | Dynamics, modal | 2.1e-06 | ✅ pass |
+| [V-12](#v-12) | SDOF under a step load | Dynamics, time history | 2.7e-05 | ✅ pass |
+| [V-13](#v-13) | Response spectrum of an SDOF | Dynamics, response spectrum | < 1e-06 | ✅ pass |
+| [V-30](#v-30) | Damped free vibration | Dynamics, time history | 5.1e-05 | ✅ pass |
+| [V-31](#v-31) | Harmonic load and resonance | Dynamics, time history | 5.7e-05 | ✅ pass |
+| [V-32](#v-32) | Two-storey shear building: modes, SRSS and CQC | Dynamics, response spectrum | < 1e-06 | ✅ pass |
+| [V-33](#v-33) | Elastic oscillator under a ground motion | Dynamics, time history | 3.6e-04 | ✅ pass |
+
+<a id="v-10"></a>
+
+### V-10 — SDOF period
+
+**Model.** Massless 2D cantilever column, L = 3 m, with m = 5 t lumped at the top (lateral).
+
+**Reference.** T = 2π √(m/k), k = 3EI/L³.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Period | s | 0.333216 | 0.333216 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-11"></a>
+
+### V-11 — Cantilever natural frequencies
+
+**Model.** 2D steel cantilever 0.1 × 0.2 m, L = 4 m in 20 members, consistent mass.
+
+**Reference.** f = (βL)²/(2πL²) √(EI/ρA), βL = 1.8751, 4.6941.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Frequency, mode 1 | Hz | 10.1923 | 10.1923 | < 1e-06 | 1e-04 | ✅ |
+| Frequency, mode 2 | Hz | 63.8739 | 63.8738 | 2.1e-06 | 1e-04 | ✅ |
+
+<a id="v-12"></a>
+
+### V-12 — SDOF under a step load
+
+**Model.** The V-10 oscillator, F = 10 kN applied at t = 0, Newmark average acceleration, Δt = T/400.
+
+**Reference.** Undamped step response: u(t) = F/k (1 - cos ωt), peak 2F/k.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Peak displacement (2 F / k) | m | 0.0112497 | 0.01125 | 2.7e-05 | 1e-03 | ✅ |
+| Static offset (mean of one cycle) | m | 0.00562512 | 0.005625 | 2.1e-05 | 1e-02 | ✅ |
+
+<a id="v-13"></a>
+
+### V-13 — Response spectrum of an SDOF
+
+**Model.** The V-10 oscillator under a flat spectrum Sa = 3 m/s² in X.
+
+**Reference.** u = Sa/ω², V = m·Sa.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Peak displacement (Sa / ω²) | m | 0.0084375 | 0.0084375 | < 1e-06 | 1e-09 | ✅ |
+| Base shear (m Sa) | N | 15000 | 15000 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-30"></a>
+
+### V-30 — Damped free vibration
+
+**Model.** The V-10 oscillator pulled by 10 kN (static preload) and released; ζ = 5 % as stiffness-proportional Rayleigh damping, five cycles.
+
+**Reference.** u(t) decays by e^(-δ) per cycle, δ = 2πζ/√(1 - ζ²).
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Peak after one cycle, u0 e^(-δ) | m | 0.00410669 | 0.0041069 | 5.1e-05 | 1e-03 | ✅ |
+| Logarithmic decrement over cycles 1 to 5 | - | 0.314541 | 0.314553 | 3.7e-05 | 1e-03 | ✅ |
+
+<a id="v-31"></a>
+
+### V-31 — Harmonic load and resonance
+
+**Model.** The V-10 oscillator under F sin ωt, F = 10 kN, ζ = 5 % as mass-proportional Rayleigh damping, run until the transient has died out.
+
+**Reference.** Steady amplitude (F/k) / √((1 - r²)² + (2ζr)²), r = 0.5, 1 and 2.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Steady amplitude at half the natural frequency | m | 0.00748344 | 0.00748339 | 6.9e-06 | 2e-03 | ✅ |
+| Steady amplitude at resonance | m | 0.0562487 | 0.05625 | 2.3e-05 | 2e-03 | ✅ |
+| Steady amplitude at twice | m | 0.00187074 | 0.00187085 | 5.7e-05 | 2e-03 | ✅ |
+
+<a id="v-32"></a>
+
+### V-32 — Two-storey shear building: modes, SRSS and CQC
+
+**Model.** Two masses of 20 t on two springs of 8 MN/m, flat spectrum Sa = 3 m/s², ζ = 5 %.
+
+**Reference.** ω² = (k/m)(3 ∓ √5)/2; base shear of a mode Mn Sa; SRSS, and CQC with the Der Kiureghian correlation for equal damping.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Period, mode 1 | s | 0.50832 | 0.50832 | < 1e-06 | 1e-09 | ✅ |
+| Period, mode 2 | s | 0.194161 | 0.194161 | < 1e-06 | 1e-09 | ✅ |
+| Base shear, SRSS | N | 113842 | 113842 | < 1e-06 | 1e-09 | ✅ |
+| Base shear, CQC | N | 113898 | 113898 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-33"></a>
+
+### V-33 — Elastic oscillator under a ground motion
+
+**Model.** T = 0.5 s, ζ = 5 %, 12 s of a synthetic record (five sines under an envelope, peak about 0.3 g, Δt = 0.01 s) as uniform excitation, Newmark with Δt = 1 ms.
+
+**Reference.** Exact solution for a piecewise-linear ground acceleration (Nigam and Jennings 1969), computed without OpenSees.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Peak relative displacement | m | 0.0470465 | 0.0470469 | 8.3e-06 | 2e-03 | ✅ |
+| Peak relative velocity | m/s | 0.531211 | 0.531171 | 7.6e-05 | 2e-03 | ✅ |
+| Displacement at the end of the record | m | 0.000869383 | 0.000869068 | 3.6e-04 | 1e-02 | ✅ |
+
+<a id="section-a4"></a>
+
+## A4 — Analysis: nonlinear dynamic
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [V-34](#v-34) | Elastoplastic oscillator under a sudden load | Nonlinear dynamics, material | 1.8e-06 | ✅ pass |
+| [V-35](#v-35) | Free vibration with Coulomb friction | Nonlinear dynamics, friction | 1.2e-04 | ✅ pass |
+| [V-36](#v-36) | Pendulum released from the horizontal | Nonlinear dynamics, geometry | 1.5e-04 | ✅ pass |
+| [V-37](#v-37) | Elastoplastic oscillator under a ground motion | Nonlinear dynamics, material | 7.3e-04 | ✅ pass |
+
+<a id="v-34"></a>
+
+### V-34 — Elastoplastic oscillator under a sudden load
+
+**Model.** T = 0.5 s, elastic-perfectly plastic spring, F = 0.75 Fy applied at t = 0 and held, undamped, Δt = T/1000.
+
+**Reference.** Energy balance (Biggs 1964): ductility μ = 1 / (2 (1 - F/Fy)); after the peak it swings elastically down to um - 2 (Fy - F)/k.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Ductility, 1 / (2 (1 - F/Fy)) | - | 2 | 2 | < 1e-06 | 1e-03 | ✅ |
+| Lowest point of the later swing | m | 0.0506605 | 0.0506606 | 1.8e-06 | 1e-03 | ✅ |
+
+<a id="v-35"></a>
+
+### V-35 — Free vibration with Coulomb friction
+
+**Model.** T = 1 s, a spring in parallel with a rigid-plastic friction bar of 2 kN (1000 times as stiff as the spring), pulled 100 mm and released.
+
+**Reference.** Each cycle takes 4 Ff/k off the amplitude: a straight line, not an exponential.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Peak of cycle 1, u0 - 4 Ff / k | m | 0.0797369 | 0.0797358 | 1.4e-05 | 2e-03 | ✅ |
+| Peak of cycle 2, u0 - 8 Ff / k | m | 0.0594741 | 0.0594715 | 4.3e-05 | 2e-03 | ✅ |
+| Peak of cycle 3, u0 - 12 Ff / k | m | 0.039212 | 0.0392073 | 1.2e-04 | 2e-03 | ✅ |
+
+<a id="v-36"></a>
+
+### V-36 — Pendulum released from the horizontal
+
+**Model.** A 100 kg mass on a corotational bar of 1 m, released at θ0 = 90° under gravity, Δt = T/4000.
+
+**Reference.** T = 4 √(L/g) K(sin θ0/2), 18 % longer than the small-swing period; v = √(2gL) at the bottom.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Period, 4 √(L/g) K(sin 45°) | s | 2.36845 | 2.36825 | 8.5e-05 | 1e-03 | ✅ |
+| Speed at the lowest point, √(2 g L) | m/s | 4.42852 | 4.42869 | 3.8e-05 | 1e-03 | ✅ |
+| Lowest point | m | 1.00015 | 1 | 1.5e-04 | 1e-03 | ✅ |
+
+<a id="v-37"></a>
+
+### V-37 — Elastoplastic oscillator under a ground motion
+
+**Model.** The V-33 oscillator and record with a yield strength of 1.5 m/s² times the mass, elastic-perfectly plastic.
+
+**Reference.** Central differences with a step 200 times smaller than the record's, computed without OpenSees; and the energy balance of the run closes.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Ductility demand | - | 3.94657 | 3.94368 | 7.3e-04 | 5e-03 | ✅ |
+| Displacement at the end of the record | m | 0.0172091 | 0.0172112 | 1.2e-04 | 1e-02 | ✅ |
+| Hysteretic and strain energy | J | 6478.55 | 6478.71 | 2.5e-05 | 5e-03 | ✅ |
+| Energy balance: largest error over the input energy | - | 0 | 0 | < 1e-06 | 1e-03 | ✅ |
+
+<a id="section-d1"></a>
+
+## D1 — Design: structural steel
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [D-01](#d-01) | AISC: column available strength | Design, AISC 360-16 | 1.3e-03 | ✅ pass |
+| [D-02](#d-02) | AISC: beam flexural strength and LTB | Design, AISC 360-16 | 3.4e-03 | ✅ pass |
+| [D-03](#d-03) | AISC: web shear strength | Design, AISC 360-16 | 8.8e-04 | ✅ pass |
+| [D-04](#d-04) | AISC: combined axial force and biaxial flexure | Design, AISC 360-16 | 2.5e-03 | ✅ pass |
+| [D-05](#d-05) | Steel frame check of a beam, end to end | Design, AISC 360-16 | 3.2e-04 | ✅ pass |
+| [D-07](#d-07) | AISC 341: expected SCBF brace strength | Design, AISC 341-22 | < 1e-06 | ✅ pass |
+| [D-08](#d-08) | AISC 341: SCBF brace connection demands | Design, AISC 341-22 | 2.9e-05 | ✅ pass |
+| [D-09](#d-09) | AISC 341: SCBF beam-to-column connection moment | Design, AISC 341-22 | < 1e-06 | ✅ pass |
+| [D-10](#d-10) | AISC 341: SCBF column splice demand | Design, AISC 341-22 | < 1e-06 | ✅ pass |
+| [D-11](#d-11) | AISC 341: OCBF brace slenderness | Design, AISC 341-22 | < 1e-06 | ✅ pass |
+| [D-12](#d-12) | AISC 360 Chapter J: weld, bolts and block shear | Design, AISC 360-16 | 1.1e-05 | ✅ pass |
+| [D-13](#d-13) | AISC 360 Chapter J: concentrated forces | Design, AISC 360-16 | 2.2e-06 | ✅ pass |
+| [D-14](#d-14) | AISC 360 Chapter J: fillers, splices and bearing | Design, AISC 360-16 | < 1e-06 | ✅ pass |
+
 <a id="d-01"></a>
 
-## D-01 — AISC: column available strength
+### D-01 — AISC: column available strength
 
 **Model.** W14X132, Fy = 50 ksi, Lc = 30 ft about both axes (E3, minor-axis buckling).
 
@@ -366,7 +643,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-02"></a>
 
-## D-02 — AISC: beam flexural strength and LTB
+### D-02 — AISC: beam flexural strength and LTB
 
 **Model.** W18X50, Fy = 50 ksi; continuously braced, and braced at thirds of a 35 ft span.
 
@@ -381,7 +658,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-03"></a>
 
-## D-03 — AISC: web shear strength
+### D-03 — AISC: web shear strength
 
 **Model.** W24X62, Fy = 50 ksi (G2.1(a)).
 
@@ -393,7 +670,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-04"></a>
 
-## D-04 — AISC: combined axial force and biaxial flexure
+### D-04 — AISC: combined axial force and biaxial flexure
 
 **Model.** W14X99, Fy = 50 ksi, Lc = Lb = 14 ft, Pu = 400 kips, Mux = 250 and Muy = 80 kip-ft.
 
@@ -408,7 +685,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-05"></a>
 
-## D-05 — Steel frame check of a beam, end to end
+### D-05 — Steel frame check of a beam, end to end
 
 **Model.** Simply supported W18X50, 20 ft, w = 0.22 kip/in, solved by OpenSees and checked by Design → Steel Frame Check with Lb = the span.
 
@@ -419,23 +696,9 @@ and are printed as `< 1e-6`.
 | Major flexure ratio (wL²/8) / φb Mn, Cb from the diagram | - | 0.645025 | 0.645231 | 3.2e-04 | 2e-03 | ✅ |
 | Major shear ratio (wL/2) / φv Vn | - | 0.137715 | 0.137715 | < 1e-06 | 1e-06 | ✅ |
 
-<a id="d-06"></a>
-
-## D-06 — Calculation memory of the D-05 beam
-
-**Model.** The D-05 beam, rendered as the English HTML calculation memory.
-
-**Reference.** Every limit state and calculation step of the member check appears in the memory.
-
-| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
-|---|---|---|---|---|---|---|
-| Limit states printed in the member sheet | - | 6 | 6 | < 1e-06 | 0e+00 | ✅ |
-| Calculation steps printed | - | 20 | 20 | < 1e-06 | 0e+00 | ✅ |
-| Governing ratio printed | - | 1 | 1 | < 1e-06 | 0e+00 | ✅ |
-
 <a id="d-07"></a>
 
-## D-07 — AISC 341: expected SCBF brace strength
+### D-07 — AISC 341: expected SCBF brace strength
 
 **Model.** W18X50 brace, Ry = 1.1, Fy = 50 ksi, Lc = 280 in about both axes.
 
@@ -449,7 +712,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-08"></a>
 
-## D-08 — AISC 341: SCBF brace connection demands
+### D-08 — AISC 341: SCBF brace connection demands
 
 **Model.** W18X50 brace, Ry = 1.1, Fy = 50 ksi, Lc = 280 in; gusset tp = 0.5 in, double-sided E70 fillet welds.
 
@@ -464,7 +727,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-09"></a>
 
-## D-09 — AISC 341: SCBF beam-to-column connection moment
+### D-09 — AISC 341: SCBF beam-to-column connection moment
 
 **Model.** W18X50 beam and W14X99 column, Ry = 1.1, Fy = 50 ksi.
 
@@ -478,7 +741,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-10"></a>
 
-## D-10 — AISC 341: SCBF column splice demand
+### D-10 — AISC 341: SCBF column splice demand
 
 **Model.** W14X99 column, Fy = 50 ksi, clear height Hc = 144 in.
 
@@ -491,7 +754,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-11"></a>
 
-## D-11 — AISC 341: OCBF brace slenderness
+### D-11 — AISC 341: OCBF brace slenderness
 
 **Model.** W18X50 brace, Fy = 50 ksi, Lc = 280 in about the minor axis.
 
@@ -505,7 +768,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-12"></a>
 
-## D-12 — AISC 360 Chapter J: weld, bolts and block shear
+### D-12 — AISC 360 Chapter J: weld, bolts and block shear
 
 **Model.** Fillet weld E70, 1/4 in. leg, 10 in.; four 3/4 in. A325 bolts; 1/2 in. plate, 1.5 in. edge distance; block shear with Agv = 6, Anv = 4.375 and Ant = 1 in.2.
 
@@ -520,7 +783,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-13"></a>
 
-## D-13 — AISC 360 Chapter J: concentrated forces
+### D-13 — AISC 360 Chapter J: concentrated forces
 
 **Model.** W-shape web with Fy = 50 ksi, tf = 1/2 in., tw = 0.3 in., bf = 6 in., h = 12 in., d = 14 in., lb = 2 in.; sidesway with tw = 1 in., h = 10 in., bf = 8 in., Lb = 100 in.
 
@@ -539,7 +802,7 @@ and are printed as `< 1e-6`.
 
 <a id="d-14"></a>
 
-## D-14 — AISC 360 Chapter J: fillers, splices and bearing
+### D-14 — AISC 360 Chapter J: fillers, splices and bearing
 
 **Model.** 1/2 in. filler; 1/4 in. weld leg with a 1/8 in. filler; 1000 kip splice; 50 ksi bearing on 2 in.2; f'c = 4 ksi, A1 = 100 in.2 and A2 = 400 in.2.
 
@@ -553,9 +816,17 @@ and are printed as `< 1e-6`.
 | Bearing nominal J7-1 | kip | 180 | 180 | < 1e-06 | 1e-09 | ✅ |
 | Concrete bearing nominal J8-2 | kip | 680 | 680 | < 1e-06 | 1e-09 | ✅ |
 
+<a id="section-d2"></a>
+
+## D2 — Design: reinforced concrete
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [D-15](#d-15) | ACI 318: reinforced concrete beam and column | Design, ACI 318-19 | 1.9e-03 | ✅ pass |
+
 <a id="d-15"></a>
 
-## D-15 — ACI 318: reinforced concrete beam and column
+### D-15 — ACI 318: reinforced concrete beam and column
 
 **Model.** 300 x 500 mm, f'c = 28 MPa, fy = 420 MPa; beam with 3 φ20 at d = 440 mm, simply supported over 6 m under 60 kN/m, solved and checked by Design → Concrete Frame Check; column with 4 φ20 at 60 mm from the faces.
 
@@ -567,3 +838,25 @@ and are printed as `< 1e-6`.
 | Beam shear ratio Vu / φVn | - | 0.770257 | 0.768823 | 1.9e-03 | 2e-02 | ✅ |
 | Column P0 | N | 4.06788e+06 | 4.06788e+06 | < 1e-06 | 1e-09 | ✅ |
 | Column balanced Pb | N | 1.55585e+06 | 1.55585e+06 | < 1e-06 | 1e-03 | ✅ |
+
+<a id="section-r1"></a>
+
+## R1 — Reports: calculation memory and report
+
+| Case | Title | Group | Max. error | Verdict |
+|---|---|---|---|---|
+| [D-06](#d-06) | Calculation memory of the D-05 beam | Design, AISC 360-16 | < 1e-06 | ✅ pass |
+
+<a id="d-06"></a>
+
+### D-06 — Calculation memory of the D-05 beam
+
+**Model.** The D-05 beam, rendered as the English HTML calculation memory.
+
+**Reference.** Every limit state and calculation step of the member check appears in the memory.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Limit states printed in the member sheet | - | 6 | 6 | < 1e-06 | 0e+00 | ✅ |
+| Calculation steps printed | - | 20 | 20 | < 1e-06 | 0e+00 | ✅ |
+| Governing ratio printed | - | 1 | 1 | < 1e-06 | 0e+00 | ✅ |
