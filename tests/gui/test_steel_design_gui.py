@@ -239,7 +239,7 @@ def test_the_menu_stores_the_settings_in_one_undo_step(qtbot, monkeypatch) -> No
     project = mw._vm.project
     assert isinstance(project.design, DesignSettings)
     assert project.design.method == "ASD"
-    assert "Steel frame check (AISC 360-16, ASD)" in mw._console.toPlainText()
+    assert "Steel frame check (AISC 360-22, ASD)" in mw._console.toPlainText()
     mw._vm.undo_stack.undo()
     assert project.design is None
 
