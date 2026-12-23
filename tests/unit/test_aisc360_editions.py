@@ -61,7 +61,8 @@ def test_f7_2_design_example_f_7b() -> None:
     hss = _shape("HSS10X6X3/16")
     assert isinstance(hss, RectHSS)
     root = math.sqrt(E / 50.0)
-    ratio = (6.0 - 3 * 0.174) / 0.174
+    wall = 0.93 * 0.1875
+    ratio = (6.0 - 3 * wall) / wall
     step = (ratio - 1.12 * root) / (0.28 * root)
     mp, my = 50.0 * hss.Zx, 50.0 * hss.Sx
     new = hss.flexure_major(S22, "LRFD", unbraced=0.0)
