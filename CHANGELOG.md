@@ -27,6 +27,40 @@ refused instead of silently downgraded).
   and load combinations. View → Color By paints the walls by label, the ETABS
   import keeps the labels of the file, and the new example `coupled_shell_wall`
   shows it.
+- **Design of concrete walls of shells, and ordinary walls.** Design → Concrete Walls
+  adds a wall for each pier label and a coupling beam for each spandrel label, and
+  checks every storey with the forces of the shells. A wall is special (ACI 318-19
+  18.10) or ordinary (Chapter 11: shear, least steel, spacing and out-of-plane axial
+  strength). A coupling beam without diagonals can have longitudinal bars: its
+  flexure is checked and, in a special wall, its shear is not less than 2 Mpr / ln.
+  The report gains a chapter on walls with the bars and boundary elements of each
+  pier. Verification cases D-39 (SEAOC Volume 3, Example 1, with shells) and D-40.
+- **Concrete walls with flanges (T, L, C, I or box).** A pier label may cover shells
+  that turn a corner: Design → Concrete Walls checks it with its effective flanges
+  (18.10.5.2), bending about both axes at once, and the shear of the webs and of the
+  flanges. Verification case D-41.
+
+- **Wind on the roof and the cladding of any 3D model.** Define → Wind on Roof
+  and Cladding loads the purlins, girts, rafters, columns or shells of a model
+  that no wizard made, with RNC-07 or ASCE 7-16: the wind of the main system
+  **with the uplift of the roof** (`WIND +X` …), or components and cladding by
+  zones and effective area (RNC-07 Arto. 58, ASCE 7-16 chapter 30;
+  `WIND CC SUCTION`, `WIND CC PUSH`). It reads the envelope (flat,
+  single-pitched or gable, ridge along X or Y) from the model.
+
+- **Crane loads on the runway beams of any 3D model.** Define → Crane Loads
+  puts a bridge crane (two lines of runway beams) or a monorail (one line) on
+  the selection, with RNC-07 Arto. 10 or ASCE 7-16 4.9: wheel loads from the
+  weights or the data sheet, impact, transverse and longitudinal forces, with
+  the crane over each support and in each span. The cases go in a `CRANE`
+  envelope, which Define → Load Combinations takes as one live load.
+
+### Changed
+
+- **Load combinations take a wind of one direction with one sign.** Define →
+  Load Combinations no longer reverses `WIND +X`, `WIND -X A`,
+  `WIND CC SUCTION`…: the opposite wind is another case, and a reversed
+  suction is not a wind. `WIND X` and `WIND Y` still act both ways.
 
 - **Torsion, T, L and circular members in the concrete design** (ACI 318-19 and
   318-25). Design → Concrete Frame Check checks torsion over its threshold: the
@@ -46,8 +80,9 @@ refused instead of silently downgraded).
   shear with bw = D and d = 0.8 D, and for the resultant moment. Torsion over the
   threshold is checked with the stirrups and bars instead of only flagged. The
   moment strength of a member with more steel in one face, or with a flange, could
-  come out too low (up to a half in a T beam with bars in one face only): the
-  interaction curve joined points of the two senses of bending.
+  come out too low (up to a half in a T beam with bars in one face only, and also
+  in walls with flanges): the interaction curve joined points of the two senses of
+  bending.
 - **Results changed: columns of special moment frames.** With Pu > 0.3 Ag f'c the
   hoops of the ends take kn = nl / (nl - 2) of Table 18.7.5.4, which was 1 and
   asked for too little steel, and the bars held by ties stand at most 200 mm apart
