@@ -11,6 +11,22 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pile caps.** Design → Pile Caps (ACI 318) stands a support on 2 to 12 piles
+  in the usual arrangements, or on any group. It checks the compression, tension
+  and lateral force of every pile with the service loads; with the strength
+  loads, one-way shear, punching at the column and at the piles, flexure, bearing
+  and the development of the bars, and a strut-and-tie model (Chapter 23) when the
+  piles are close to the column. It sizes the number of piles, the thickness and the
+  bars. The report has its chapter in English and Spanish, and the 3D view draws
+  the cap and its piles.
+- **Pier and spandrel labels, and the forces of a shell wall.** Assign → Area →
+  Pier and Spandrel Labels says which shells act together as a wall pier (per
+  storey) or as the beam over an opening. The Results panel, the report and the
+  results workbook then give P, V2, V3, T, M2 and M3 at the ends of each one, for
+  static cases, response spectrum cases (combined from the forces of each mode)
+  and load combinations. View → Color By paints the walls by label, the ETABS
+  import keeps the labels of the file, and the new example `coupled_shell_wall`
+  shows it.
 - **Define → Slab with Openings.** A horizontal slab of any outline (L-shaped, skew, curved)
   with rectangular, round or polygonal openings and zones of another shell section, meshed
   into quadrilaterals around its columns, beams and walls. With shells selected it reads
@@ -31,14 +47,6 @@ refused instead of silently downgraded).
   interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a
   column reduces its critical section. Triangular shells count in the strips, and shells of
   another section inside a strip (a drop panel) are designed with their own thickness.
-- **Pier and spandrel labels, and the forces of a shell wall.** Assign → Area →
-  Pier and Spandrel Labels says which shells act together as a wall pier (per
-  storey) or as the beam over an opening. The Results panel, the report and the
-  results workbook then give P, V2, V3, T, M2 and M3 at the ends of each one, for
-  static cases, response spectrum cases (combined from the forces of each mode)
-  and load combinations. View → Color By paints the walls by label, the ETABS
-  import keeps the labels of the file, and the new example `coupled_shell_wall`
-  shows it.
 
 ## [0.0.94] - 2026-12-24
 
