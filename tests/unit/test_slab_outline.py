@@ -19,11 +19,13 @@ from opensees_studio.core.slab_outline import (
     SlabPlan,
     SlabZone,
     circle,
+    local_axis_angle,
     outline_of_joints,
     plan_slab,
     read_slab,
     rectangle,
     with_opening,
+    with_solid_heads,
 )
 
 FIXED = (True,) * 6
@@ -162,3 +164,54 @@ def test_the_outline_of_selected_joints_goes_around_them() -> None:
 
 def test_a_circle_keeps_its_area() -> None:
     assert polygon_area(circle((1.0, 2.0), 1.2, 0.25)) == pytest.approx(0.36 * 3.141592653589793)
+
+
+def _angles(project: Project, plan) -> set[int]:  # type: ignore[no-untyped-def]
+    xy = {n.id: n.coords[:2] for n in (*project.nodes, *plan.mesh.new_nodes)}
+    return {
+        round(local_axis_angle([xy[n] for n in e.nodes]) % 180.0) for e in plan.mesh.new_elements
+    }
+
+
+@pytest.mark.parametrize("angle", [0.0, 90.0])
+def test_local_axis_1_follows_the_angle(angle: float) -> None:
+    project = Project(ndm=3, ndf=6)
+    project.sections.append(ElasticMembranePlateSection(id=1, E=25e9, nu=0.2, h=0.2))
+    slab = SlabOutline(0.0, tuple(rectangle((3.0, 2.0), 6.0, 4.0)), 1, 0.5, axis_angle=angle)
+    plan = plan_slab(project, slab)
+    assert _angles(project, plan) == {round(angle)}
+    project.nodes += plan.mesh.new_nodes
+    project.elements += plan.mesh.new_elements
+    assert read_slab(project, plan.element_ids).axis_angle == angle
+
+
+def test_solid_heads_at_the_columns() -> None:
+    project = Project(ndm=3, ndf=6)
+    project.sections += [
+        ElasticMembranePlateSection(id=1, E=25e9, nu=0.2, h=0.2),
+        ElasticMembranePlateSection(id=2, E=25e9, nu=0.2, h=0.3),
+        ElasticSection(id=3, E=25e9, A=0.1, Iz=1e-3, Iy=1e-3, G=1e10, J=1e-3),
+    ]
+    for k, (x, y) in enumerate(((0, 0), (6, 0), (6, 6), (0, 6), (3, 3))):
+        project.nodes += [
+            Node(id=k + 1, coords=(x, y, 0.0)),
+            Node(id=k + 11, coords=(x, y, 3.0)),
+        ]
+        project.elements.append(ElasticBeamColumn(id=k + 1, nodes=(k + 1, k + 11), section_id=3))
+    slab = SlabOutline(3.0, tuple(rectangle((3.0, 3.0), 6.0, 6.0)), 1, 0.5)
+    headed = with_solid_heads(project, slab, 1.6, 2)
+    plan = plan_slab(project, headed)
+    xy = {n.id: n.coords[:2] for n in (*project.nodes, *plan.mesh.new_nodes)}
+    heads = sum(
+        abs(polygon_area([xy[n] for n in e.nodes]))
+        for e in plan.mesh.new_elements
+        if e.section_id == 2
+    )
+    assert heads == pytest.approx(1.6**2 + 4 * 0.8**2)  # whole inside, a quarter at the corners
+    # Read back and made smaller, the old heads go, the clipped ones too.
+    project.nodes += plan.mesh.new_nodes
+    project.elements += plan.mesh.new_elements
+    again = with_solid_heads(project, read_slab(project, plan.element_ids), 1.0, 2)
+    assert len(again.zones) == 5
+    with pytest.raises(SlabOutlineError, match="No column"):
+        with_solid_heads(Project(ndm=3, ndf=6), slab, 1.0, 2)

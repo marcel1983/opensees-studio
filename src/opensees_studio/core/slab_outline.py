@@ -55,6 +55,7 @@ from opensees_studio.core.plan_mesh import (
     simplified,
 )
 from opensees_studio.core.project import Project
+from opensees_studio.core.sections import LayeredShellSection
 
 #: The triangle that goes with each quadrilateral formulation.
 _TRIANGLE_OF = {
@@ -113,6 +114,9 @@ class SlabOutline:
     supported_edges: bool = False
     """A new joint on the outline between two supported joints takes the
     restraints both have, as meshing a shell does."""
+    axis_angle: float = 0.0
+    """Degrees from global X to the shells' local axis 1, along which a ribbed or a
+    deck section has its ribs. A cell takes the side closest to it."""
 
     @property
     def area(self) -> float:
@@ -130,6 +134,9 @@ class SlabPlan:
     quads: int = 0
     triangles: int = 0
     area: float = 0.0
+    axis_deviation: float = 0.0
+    """Largest angle between local axis 1 and the one asked for, degrees, over the
+    shells of a section stiffer one way (0 when there are none)."""
 
     @property
     def element_ids(self) -> list[int]:
@@ -241,6 +248,11 @@ def read_slab(project: Project, element_ids: Collection[int]) -> SlabOutline:
         for part in _parts([e for e in shells if e.section_id == section_id])
     ]
     mesh_sizes = [e.mesh_size for e in shells if getattr(e, "mesh_size", None) is not None]
+    angles = [
+        round(local_axis_angle([_plan_point(coords[n]) for n in e.nodes])) % 180
+        for e in shells
+        if len(e.nodes) == 4
+    ]
     kinds = [e.type for e in shells]
     kind = max(sorted(set(kinds)), key=kinds.count)
     return SlabOutline(
@@ -252,6 +264,7 @@ def read_slab(project: Project, element_ids: Collection[int]) -> SlabOutline:
         zones=tuple(zones),
         formulation=_QUAD_OF.get(kind, kind),
         supported_edges=True,
+        axis_angle=float(max(sorted(set(angles)), key=angles.count)) if angles else 0.0,
     )
 
 
@@ -434,6 +447,9 @@ def _build(
         next_node += 1
 
     down = bool(replaced) and _faces_down(replaced, level)
+    layered = {s.id for s in project.sections if isinstance(s, LayeredShellSection)}
+    deviation = 0.0
+    turned = 0
     elements: list[Any] = []
     replacements: dict[int, list[int]] = {e.id: [] for e in replaced}
     source = _Sources(replaced, level)
@@ -449,7 +465,11 @@ def _build(
         for zone in slab.zones:
             if contains(zone.outline, centre):
                 section_id = zone.section_id
-        nodes: Any = tuple(ids[k] for k in (cell[::-1] if down else cell))
+        ordered, off = _turned(cell[::-1] if down else cell, points, slab.axis_angle)
+        if section_id in layered:
+            deviation = max(deviation, off)
+            turned += off > 10.0
+        nodes: Any = tuple(ids[k] for k in ordered)
         shell: Any
         if len(nodes) == 4:
             quads += 1
@@ -477,6 +497,11 @@ def _build(
         f"Slab: {quads} quadrilateral and {len(elements) - quads} triangular shell(s), "
         f"{len(new_nodes)} new joint(s)."
     ]
+    if turned:
+        notes.append(
+            f"{turned} shell(s) of a ribbed section have their local axis 1 more than 10° away "
+            "from the ribs: their stiffness is turned with them."
+        )
     return SlabPlan(
         mesh=MeshPlan(
             new_nodes=new_nodes,
@@ -489,7 +514,37 @@ def _build(
         quads=quads,
         triangles=len(elements) - quads,
         area=slab.area,
+        axis_deviation=deviation,
     )
+
+
+def local_axis_angle(corners: Sequence[Point2]) -> float:
+    """Degrees from global X to local axis 1 of a horizontal shell, from its corners in order.
+
+    OpenSees takes the line between the middles of sides 4-1 and 2-3 of a
+    quadrilateral, and the first side of a triangle.
+    """
+    if len(corners) == 3:
+        (ax, ay), (bx, by) = corners[:2]
+        return math.degrees(math.atan2(by - ay, bx - ax))
+    (x1, y1), (x2, y2), (x3, y3), (x4, y4) = corners
+    return math.degrees(math.atan2(y2 + y3 - y1 - y4, x2 + x3 - x1 - x4))
+
+
+def _turned(
+    cell: Sequence[int], points: Sequence[Point2], angle: float
+) -> tuple[tuple[int, ...], float]:
+    """``cell`` started where its local axis 1 is closest to ``angle``, and how far it is."""
+
+    def off(start: int) -> float:
+        corners = [points[k] for k in (*cell[start:], *cell[:start])]
+        return abs((local_axis_angle(corners) - angle + 180.0) % 360.0 - 180.0)
+
+    def line(start: int) -> float:  # the ribs have no sense: 180 degrees off is on the line
+        return min(off(start), 180.0 - off(start))
+
+    best = min(range(len(cell)), key=lambda k: (round(line(k), 6), round(off(k), 6), k))
+    return (*cell[best:], *cell[:best]), line(best)
 
 
 def _faces_down(shells: Sequence[Any], level: dict[int, np.ndarray]) -> bool:
@@ -547,6 +602,52 @@ def _with_edge_supports(
     ]
 
 
+def column_joints(project: Project, elevation: float) -> list[tuple[int, Point2]]:
+    """``(joint, plan point)`` where a vertical frame member ends at ``elevation``."""
+    coords, tol = _coords(project), _tolerance(project)
+    found: set[int] = set()
+    for element in project.elements:
+        if not isinstance(element, FRAME_ELEMENT_CLASSES):
+            continue
+        a, b = (coords[n] for n in element.nodes)
+        if math.hypot(b[0] - a[0], b[1] - a[1]) > 0.1 * abs(b[2] - a[2]):
+            continue
+        found |= {n for n in element.nodes if abs(coords[n][2] - elevation) <= tol}
+    return [(n, _plan_point(coords[n])) for n in sorted(found)]
+
+
+def _touches(ring: Sequence[Point2], p: Point2, tol: float) -> bool:
+    """Whether ``p`` is inside ``ring`` or on it."""
+    return contains(ring, p) or any(
+        point_segment(p, ring[k - 1], ring[k])[0] <= 2.0 * tol for k in range(len(ring))
+    )
+
+
+def with_solid_heads(
+    project: Project, slab: SlabOutline, side: float, section_id: int
+) -> SlabOutline:
+    """``slab`` with a square zone of ``section_id`` around every column under or on it.
+
+    Where the square crosses the outline it ends there: only the part on the slab
+    is meshed. A head that is already there is replaced.
+    """
+    if side <= 0.0:
+        raise SlabOutlineError("The side of the solid heads must be positive.")
+    tol = _tolerance(project)
+    columns = [
+        p for _node, p in column_joints(project, slab.elevation) if _touches(slab.outline, p, tol)
+    ]
+    if not columns:
+        raise SlabOutlineError("No column ends at the slab: there is nowhere to put a solid head.")
+    zones = tuple(
+        z
+        for z in slab.zones
+        if z.section_id != section_id or not any(_touches(z.outline, p, tol) for p in columns)
+    )
+    heads = tuple(SlabZone(tuple(rectangle(p, side, side)), section_id) for p in columns)
+    return replace(slab, zones=zones + heads)
+
+
 def with_opening(slab: SlabOutline, opening: Sequence[Point2]) -> SlabOutline:
     """``slab`` with one opening more."""
     return replace(slab, openings=(*slab.openings, tuple(opening)))
@@ -558,6 +659,8 @@ __all__ = [
     "SlabPlan",
     "SlabZone",
     "circle",
+    "column_joints",
+    "local_axis_angle",
     "outline_of_joints",
     "plan_rings",
     "plan_slab",
@@ -565,4 +668,5 @@ __all__ = [
     "rectangle",
     "slab_shells",
     "with_opening",
+    "with_solid_heads",
 ]

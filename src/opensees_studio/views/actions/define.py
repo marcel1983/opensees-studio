@@ -59,6 +59,7 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
     _library("section_library", "&Section Library…", shortcut="Ctrl+Shift+E"),
     _library("concrete_section", "&Concrete Section Wizard…"),
     _library("steel_deck", "Steel Deck Sla&b Wizard…"),
+    _library("ribbed_slab", "&Ribbed Slab Wizard…"),
     _library("section_designer", "Section &Designer…"),
     # A time series can be defined with no project open: the command starts one.
     _pattern("linear_ts", "Add &Linear TimeSeries…"),

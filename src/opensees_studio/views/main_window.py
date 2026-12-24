@@ -865,6 +865,7 @@ class MainWindow(QMainWindow):
                 self.action("define.section_library"),
                 self.action("define.concrete_section"),
                 self.action("define.steel_deck"),
+                self.action("define.ribbed_slab"),
                 self.action("define.section_designer"),
             ]
         )

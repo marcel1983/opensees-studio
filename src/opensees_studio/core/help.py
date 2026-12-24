@@ -422,6 +422,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_section_library": "define.section_library",
     "_act_concrete_section": "define.concrete_section",
     "_act_steel_deck": "define.steel_deck",
+    "_act_ribbed_slab": "define.ribbed_slab",
     "_act_section_designer": "define.section_designer",
     "_act_add_linear_ts": "define.linear_ts",
     "_act_add_path_ts": "define.path_ts",

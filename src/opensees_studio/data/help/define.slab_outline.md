@@ -2,7 +2,7 @@
 title: Define → Slab with Openings
 group: Define
 summary: A horizontal slab of any outline, with openings and zones of another thickness, meshed around its columns, beams and walls.
-see_also: define.create_shell, analyze.auto_mesh, assign.surface_load, design.slabs, define.section_library
+see_also: define.create_shell, analyze.auto_mesh, assign.surface_load, design.slabs, define.ribbed_slab, define.section_library
 order: 892
 ---
 
@@ -26,6 +26,9 @@ zones with another shell section (a drop panel, a thicker band).
 - **Support new joints between two supported joints of an edge**: a new joint on
   a straight edge between two supported joints takes the restraints both have.
   Leave it off when the slab rests on separate supports.
+- **Ribs (local axis 1) from X**: the direction the shells' local axis 1 follows.
+  It matters for a section stiffer one way (a ribbed slab, a steel deck), whose
+  ribs run along it; each shell starts at its corner that comes closest.
 - **Group**: a new slab gets a group with this name, so its loads are assigned
   with Select → By Group.
 
@@ -43,6 +46,10 @@ of the edge after the current row; then type where it goes.
 
 An opening that reaches the edge is a notch of the outline, and two openings that
 touch are one. Where two zones overlap, the lower row wins.
+
+**Add Heads** puts a square zone of the section beside it at every column that ends
+at the slab: the solid heads of a waffle slab, or drop panels. A head at the edge
+stops there. Pressing it again with another side replaces them.
 
 # The mesh
 The drawing shows it as you type; the red points are the joints of the model it

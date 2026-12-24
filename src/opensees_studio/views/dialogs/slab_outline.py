@@ -43,6 +43,7 @@ from opensees_studio.core.slab_outline import (
     circle,
     plan_slab,
     rectangle,
+    with_solid_heads,
 )
 from opensees_studio.core.units import labels_for
 from opensees_studio.views.dialogs.section_preview import SectionPreview
@@ -135,6 +136,12 @@ class SlabOutlineDialog(FittedDialog):
             self.formulation.addItem(kind, kind)
         self.formulation.setCurrentIndex(max(0, self.formulation.findData(slab.formulation)))
         form.addRow("Formulation:", self.formulation)
+        self.axis_angle = self._number(slab.axis_angle, -360.0)
+        self.axis_angle.setToolTip(
+            "Direction of the shells' local axis 1, from global X. A ribbed slab or a steel deck "
+            "section has its ribs along it."
+        )
+        form.addRow("Ribs (local axis 1) from X [°]:", self.axis_angle)
         self.supported = QCheckBox("Support new joints between two supported joints of an edge")
         self.supported.setChecked(slab.supported_edges)
         self.supported.toggled.connect(self._changed)
@@ -192,6 +199,17 @@ class SlabOutlineDialog(FittedDialog):
         for button in (self.add_opening, remove):
             row.addWidget(button)
         row.addStretch(1)
+        layout.addLayout(row)
+        row = QHBoxLayout()
+        row.addWidget(QLabel(f"{tr('Solid heads at the columns: side')} [{length}]"))
+        self.head_side = FloatField()
+        self.head_side.setRange(0.0, 1e15)
+        row.addWidget(self.head_side)
+        self.head_section = self._section_combo(0)
+        row.addWidget(self.head_section)
+        add_heads = QPushButton("Add Heads")
+        add_heads.clicked.connect(self.add_heads)
+        row.addWidget(add_heads)
         layout.addLayout(row)
         column.addWidget(box, 1)
         root.addWidget(scroll_area(left, vertical_only=True), 3)
@@ -292,6 +310,25 @@ class SlabOutlineDialog(FittedDialog):
         self.parts.setCurrentCell(self.parts.rowCount() - 1, 2)
         self._changed()
 
+    def add_heads(self) -> None:
+        """A zone of the chosen section around every column that ends at the slab."""
+        try:
+            slab = with_solid_heads(
+                self._project,
+                self.slab(),
+                self.head_side.value(),
+                int(self.head_section.currentData() or 0),
+            )
+        except SlabOutlineError as exc:
+            self.message.setText(tr(str(exc)))
+            return
+        self.parts.setRowCount(0)
+        for opening in slab.openings:
+            self._add_part(_OPENING, opening)
+        for zone in slab.zones:
+            self._add_part(zone.section_id, zone.outline)
+        self._changed()
+
     def _value(self, table: QTableWidget, row: int, column: int) -> float:
         item = table.item(row, column)
         text = item.text().strip() if item is not None else ""
@@ -342,6 +379,7 @@ class SlabOutlineDialog(FittedDialog):
             zones=tuple(SlabZone(points, use) for use, points in parts if use != _OPENING),
             formulation=str(self.formulation.currentData()),
             supported_edges=self.supported.isChecked(),
+            axis_angle=self.axis_angle.value(),
         )
 
     def plan(self) -> SlabPlan | None:
@@ -363,7 +401,14 @@ class SlabOutlineDialog(FittedDialog):
             self.message.setText(str(exc))
             self.summary.setText("")
         else:
-            self.message.setText("")
+            self.message.setText(
+                tr(
+                    "Some shells of a ribbed section are {angle}° away from the ribs: their "
+                    "stiffness is turned with them."
+                ).format(angle=format_number(self._plan.axis_deviation))
+                if self._plan.axis_deviation > 10.0
+                else ""
+            )
             self._draw(slab, self._plan)
             area = f"{labels_for(self._project.meta.units).length}²"
             self.summary.setText(

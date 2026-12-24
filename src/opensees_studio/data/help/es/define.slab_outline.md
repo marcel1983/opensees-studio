@@ -2,7 +2,7 @@
 title: Definir → Losa con huecos
 group: Define
 summary: Una losa horizontal de cualquier contorno, con huecos y zonas de otro espesor, mallada alrededor de sus columnas, vigas y muros.
-see_also: define.create_shell, analyze.auto_mesh, assign.surface_load, design.slabs, define.section_library
+see_also: define.create_shell, analyze.auto_mesh, assign.surface_load, design.slabs, define.ribbed_slab, define.section_library
 order: 892
 ---
 
@@ -26,6 +26,10 @@ ductos) y zonas con otra sección de cáscara (un ábaco, una franja más gruesa
 - **Apoyar los nudos nuevos entre dos nudos apoyados de un borde**: un nudo nuevo
   en un borde recto entre dos nudos apoyados toma las restricciones que ambos
   tienen. Dejalo sin marcar si la losa descansa en apoyos separados.
+- **Nervios (eje local 1) desde X**: la dirección que sigue el eje local 1 de las
+  cáscaras. Importa en una sección más rígida en un sentido (losa nervada, losa
+  sobre lámina), cuyos nervios van por ese eje; cada cáscara empieza en la esquina
+  que más se acerca.
 - **Grupo**: una losa nueva recibe un grupo con este nombre, para asignarle cargas
   con Seleccionar → Por grupo.
 
@@ -43,6 +47,10 @@ mitad del borde que sigue a la fila actual; después escribí dónde va.
 
 Un hueco que llega al borde es una entrada del contorno, y dos huecos que se tocan
 son uno solo. Si dos zonas se superponen, vale la de la fila de abajo.
+
+**Agregar macizos** pone una zona cuadrada de la sección elegida en cada columna que
+termina en la losa: los macizos de una losa reticular, o ábacos. Un macizo en el
+borde termina ahí. Si se aprieta otra vez con otro lado, los reemplaza.
 
 # La malla
 El dibujo la muestra mientras escribís; los puntos rojos son los nudos del modelo
