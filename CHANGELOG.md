@@ -11,6 +11,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pier and spandrel labels, and the forces of a shell wall.** Assign → Area →
+  Pier and Spandrel Labels says which shells act together as a wall pier (per
+  storey) or as the beam over an opening. The Results panel, the report and the
+  results workbook then give P, V2, V3, T, M2 and M3 at the ends of each one, for
+  static cases, response spectrum cases (combined from the forces of each mode)
+  and load combinations. View → Color By paints the walls by label, the ETABS
+  import keeps the labels of the file, and the new example `coupled_shell_wall`
+  shows it.
 - **Accidental eccentricity and several directions in a response spectrum case.**
   Analyze → Cases, Response Spectrum: an accidental eccentricity (5 % in ASCE 7
   and NSCM, 10 % in RNC-07) adds the absolute response to a static torque on

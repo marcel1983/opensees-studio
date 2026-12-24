@@ -177,3 +177,22 @@ def test_a_vertical_spectrum_has_no_accidental_torsion_and_says_so() -> None:
     project.analyses.append(ModalCase(id=1, name="Modal", n_modes=3))
     result = _run(project, _case(direction=3, accidental_eccentricity=0.05))
     assert any("No accidental torsion along DOF 3" in w for w in result.warnings)
+
+
+def test_wall_forces_take_the_torsion_and_the_directions_too() -> None:
+    project = load_project(EXAMPLE.with_name("coupled_shell_wall.osmodel"))
+    spectral = next(c for c in project.analyses if isinstance(c, ResponseSpectrumCase))
+    ids = {"modal_case_id": spectral.modal_case_id, "spectrum_id": spectral.spectrum_id}
+    ecc = {"accidental_eccentricity": 0.05}
+    x = _run(project, ResponseSpectrumCase(id=90, name="X", direction=1, **ids, **ecc))
+    y = _run(project, ResponseSpectrumCase(id=91, name="Y", direction=2, **ids, **ecc))
+    other = [SpectrumDirection(direction=2, spectrum_id=ids["spectrum_id"])]
+    both = _run(
+        project,
+        ResponseSpectrumCase(id=92, name="XY", direction=1, other_directions=other, **ids, **ecc),
+    )
+    assert both.wall_forces
+    scale = max(float(np.max(v)) for v in both.wall_forces.values())
+    for key, value in both.wall_forces.items():
+        joined = np.hypot(x.wall_forces[key], y.wall_forces[key])
+        np.testing.assert_allclose(value, joined, atol=1e-9 * scale)

@@ -48,6 +48,7 @@ from opensees_studio.services.spectrum import (
     modal_equivalent_loads,
 )
 from opensees_studio.services.spectrum_preload import preloaded_modal_responses
+from opensees_studio.services.wall_forces import modal_wall_forces
 
 if TYPE_CHECKING:
     from opensees_studio.services.opensees_runner import OpenSeesRunner
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
 Field = dict[int, np.ndarray]
 Solve = Callable[[dict[int, Field]], dict[str, dict[int, Field]]]
 
-FORCE_FIELDS = ("node_reaction", "element_forces", "element_stresses")
+FORCE_FIELDS = ("node_reaction", "element_forces", "element_stresses", "wall_forces")
 TORSION_KEY = 0
 """The accidental torques' load among the modes' (numbered from 1) in a static solve."""
 
@@ -188,7 +189,7 @@ def _run_direction(
                 slots = list(dof_indices(project.ndm, project.ndf))
                 static = solve({TORSION_KEY: {n: v[slots] for n, v in torque_loads.items()}})
                 fields = {
-                    name: _add_absolute(fields[name], static[name][TORSION_KEY])
+                    name: _add_absolute(fields[name], static[name].get(TORSION_KEY, {}))
                     for name in FORCE_FIELDS
                 }
                 result.torsion_disp = {
@@ -239,8 +240,11 @@ def run_response_spectrum(
 
     def solve(loads: dict[int, Field]) -> dict[str, dict[int, Field]]:
         if preloaded:
-            return preloaded_modal_responses(runner, loads, handler)
-        return runner._modal_static_responses(loads)
+            solved = preloaded_modal_responses(runner, loads, handler)
+        else:
+            solved = runner._modal_static_responses(loads)
+        solved["wall_forces"] = modal_wall_forces(project, solved["element_forces"])
+        return solved
 
     warnings: list[str] = []
     negative = [k for k, lam in enumerate(modal.eigenvalues, start=1) if lam < 0.0]
@@ -280,6 +284,7 @@ def run_response_spectrum(
         node_reaction=peak["node_reaction"],
         element_forces=peak["element_forces"],
         element_stresses=peak["element_stresses"],
+        wall_forces=peak["wall_forces"],
         modes=first.modes,
         solver=modal.solver,
         damping_ratio=first.damping_ratio,
