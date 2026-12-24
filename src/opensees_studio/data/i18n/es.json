@@ -4498,6 +4498,7 @@
  "from the type and the depth": "según el tipo y el peralte",
  "Also a solid section of the same depth, for the column heads": "También una sección maciza del mismo peralte, para los macizos de las columnas",
  "Ribbed slab": "Losa nervada",
+ "solid": "maciza",
  "Waffle slab": "Losa reticular",
  "Joist and block slab": "Losa de vigueta y bovedilla",
  "Every dimension of the slab must be positive.": "Todas las dimensiones de la losa deben ser positivas.",

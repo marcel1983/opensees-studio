@@ -182,12 +182,20 @@ def build_ribbed_model(
 
 
 def solid_section(
-    slab: RibbedSlab, material: RibbedMaterial, *, section_id: int, units: UnitSystem
+    slab: RibbedSlab,
+    material: RibbedMaterial,
+    *,
+    section_id: int,
+    units: UnitSystem,
+    word: str = "solid",
 ) -> ElasticMembranePlateSection:
-    """The solid slab of the same depth, for the heads at the columns and the beam bands."""
+    """The solid slab of the same depth, for the heads at the columns and the beam bands.
+
+    ``word`` is what its name adds to the ribbed section's.
+    """
     return ElasticMembranePlateSection(
         id=section_id,
-        name=f"{slab.name} solid",
+        name=f"{slab.name} {word}",
         E=material.Ec,
         nu=material.nu,
         h=slab.depth,

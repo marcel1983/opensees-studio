@@ -57,7 +57,7 @@ class RibbedSlabDialog(FittedDialog):
     def __init__(self, project: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Ribbed Slab Wizard")
-        self.resize(1040, 700)
+        self.resize(1200, 700)
         self._project = project
         self._units: UnitSystem = project.meta.units
         self._result: DeckModel | None = None
@@ -244,7 +244,11 @@ class RibbedSlabDialog(FittedDialog):
             slab = self.ribs()
             out.append(
                 solid_section(
-                    slab, self.material(), section_id=slab.section_id + 1, units=self._units
+                    slab,
+                    self.material(),
+                    section_id=slab.section_id + 1,
+                    units=self._units,
+                    word=tr("solid"),
                 )
             )
         return out
