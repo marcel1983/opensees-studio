@@ -293,6 +293,201 @@ def _ordinary_wall() -> list[Check]:
     ]
 
 
+#: The T wall: web 4.0 m to the middle of a flange 3.0 m wide, both 0.25 m thick,
+#: two storeys of 3.5 m. Forces at the top, factored: along the web, across it, down.
+T_WEB, T_FLANGE, T_THICKNESS = 4.0, 3.0, 0.25
+T_ALONG, T_ACROSS, T_DOWN = 300e3, 60e3, 1200e3
+T_COVER = 0.05
+
+
+def t_wall_project(sign: float = 1.0) -> Any:
+    """A T wall of shells pushed along its web, towards the flange when ``sign`` is 1."""
+    from opensees_studio.core import (
+        ElasticMembranePlateSection,
+        LinearTimeSeries,
+        NodalLoad,
+        Node,
+        PlainLoadPattern,
+        Project,
+        ProjectMeta,
+        ShellMITC4Element,
+        StaticCase,
+        Storey,
+    )
+    from opensees_studio.core.design.wall_model import BarLine, WallPier, WallSection
+    from opensees_studio.core.units import UnitSystem
+
+    plan = [(0.5 * k, 0.0) for k in range(9)]
+    plan += [(T_WEB, -0.5 * k) for k in (3, 2, 1)] + [(T_WEB, 0.5 * k) for k in (1, 2, 3)]
+    legs = [(k, k + 1) for k in range(8)] + [(9, 10), (10, 11), (11, 8), (8, 12), (12, 13)]
+    legs.append((13, 14))
+    rows, step = 14, 0.5
+    nodes = [
+        Node(
+            id=row * len(plan) + k + 1,
+            coords=(x, y, row * step),
+            restraint=(True,) * 6 if row == 0 else (False,) * 6,
+        )
+        for row in range(rows + 1)
+        for k, (x, y) in enumerate(plan)
+    ]
+    elements: list[Any] = []
+    for row in range(rows):
+        low, high = row * len(plan) + 1, (row + 1) * len(plan) + 1
+        for a, b in legs:
+            elements.append(
+                ShellMITC4Element(
+                    id=len(elements) + 1,
+                    nodes=(low + a, low + b, high + b, high + a),
+                    section_id=1,
+                    pier="T1",
+                )
+            )
+    top = rows * len(plan) + 1
+    loads = [
+        NodalLoad(
+            node_id=top + k,
+            forces=(
+                sign * T_ALONG / len(plan),
+                T_ACROSS / len(plan),
+                -T_DOWN / len(plan),
+                0.0,
+                0.0,
+                0.0,
+            ),
+        )
+        for k in range(len(plan))
+    ]
+    patterns: list[Any] = [
+        PlainLoadPattern(id=1, name="WIND X", time_series_id=1, nodal_loads=loads)
+    ]
+    project = Project(
+        meta=ProjectMeta(name="T wall of shells", units=UnitSystem.SI_M_N),
+        ndm=3,
+        ndf=6,
+        nodes=nodes,
+        sections=[ElasticMembranePlateSection(id=1, name="Wall", E=24.87e9, nu=0.2, h=T_THICKNESS)],
+        elements=elements,
+        storeys=[Storey(id=k, name=f"Story{k}", elevation=3.5 * k) for k in (1, 2)],
+        time_series=[LinearTimeSeries(id=1, name="Linear")],
+        load_patterns=patterns,
+        analyses=[StaticCase(id=1, name="WIND X", pattern_ids=[1])],
+    )
+    section = WallSection(
+        length=T_WEB,
+        thickness=T_THICKNESS,
+        cover=T_COVER,
+        boundary_bar="φ25",
+        boundary_lines=[BarLine(distance=T_COVER), BarLine(distance=0.2)],
+        web_bar="φ12",
+        web_spacing=0.25,
+        horizontal_bar="φ12",
+        horizontal_spacing=0.25,
+    )
+    pier = WallPier(
+        name="T1", pier_label="T1", category="ordinary", section=section, fc=28e6, fy=420e6
+    )
+    return _designed(project, {"W": ((1, 1.0),)}, pier)
+
+
+def _t_wall_by_hand(pu: float, *, flange_compressed: bool) -> float:
+    """φMn along the web about the centroid of the T: exact rectangles and a list of bars."""
+    fc, fy, es, t = 28e6, 420e6, 200e9, T_THICKNESS
+    length = T_WEB + t / 2.0  # to the outer face of the flange
+    phi_bar = {d: math.pi * d**2 / 4.0 for d in (0.025, 0.012)}
+    web, out = length * t, (T_FLANGE - t) * t
+    centroid = (web * length / 2.0 + out * T_WEB) / (web + out)
+    bars = [(x, 2 * phi_bar[0.025]) for x in (0.05, 0.2, length - 0.2, length - 0.05)]
+    gap = length - 0.4
+    count = math.ceil(gap / 0.25 - 1e-9)
+    bars += [(0.2 + gap * k / count, 2 * phi_bar[0.012]) for k in range(1, count)]
+    each_side = (T_FLANGE - t) / 2.0
+    per_side = math.ceil(each_side / 0.25 - 1e-9)
+    bars += [(T_WEB + s * (t / 2.0 - T_COVER), 2 * per_side * phi_bar[0.012]) for s in (-1, 1)]
+    top = length if flange_compressed else 0.0
+
+    def forces(c: float) -> tuple[float, float, float]:
+        a = 0.85 * c
+        blocks = [(0.0, a, t)]
+        if flange_compressed:
+            blocks.append((0.0, min(a, t), T_FLANGE - t))
+        elif a > length - t:
+            blocks.append((length - t, a, T_FLANGE - t))
+        axial = moment = 0.0
+        for near, far, width in blocks:
+            force = 0.85 * fc * (far - near) * width
+            axial += force
+            moment += force * (abs(top - centroid) - (near + far) / 2.0)
+        least = 1.0
+        for x, area in bars:
+            depth = abs(top - x)
+            strain = 0.003 * (c - depth) / c
+            least = min(least, strain)
+            stress = max(-fy, min(fy, strain * es)) - (0.85 * fc if depth <= a else 0.0)
+            axial += stress * area
+            moment += stress * area * (abs(top - centroid) - depth)
+        phi = min(0.90, max(0.65, 0.65 + 0.25 * (-least - fy / es) / 0.003))
+        return phi * axial, phi * moment, phi
+
+    low, high = 1e-3, length
+    for _ in range(80):
+        middle = 0.5 * (low + high)
+        low, high = (middle, high) if forces(middle)[0] < pu else (low, middle)
+    return forces(low)[1]
+
+
+def _t_wall() -> list[Check]:
+    from opensees_studio.core.design.aci318 import design_moment_capacity
+    from opensees_studio.core.units import UnitSystem
+    from opensees_studio.services.concrete_design import load_set_demands
+    from opensees_studio.services.wall_members import ShellForces, wall_members
+
+    project = t_wall_project()
+    results = {case.id: run_case(project, case) for case in project.analyses}
+    demands = load_set_demands(project, results, project.design)
+    members, _notes = wall_members(
+        project,
+        project.design.concrete.walls[0],
+        demands,
+        ShellForces(project, results),
+        fy=420e6,
+        es=200e9,
+        units=UnitSystem.SI_M_N,
+        mpa=1e6,
+    )
+    base = members[0]
+    at = base.read(demands.alternatives[0][1])[0]
+    t, height = T_THICKNESS, 7.0
+    length = T_WEB + t / 2.0
+    web, out = length * t, (T_FLANGE - t) * t
+    centroid = (web * length / 2.0 + out * T_WEB) / (web + out)
+    # The loads act at the mean of the joints of the top.
+    x_load = (sum(0.5 * k for k in range(9)) + 6 * T_WEB) / 15.0
+    moment = T_ALONG * height + T_DOWN * (x_load - centroid)
+    area = base.section.gross_area
+    pushed = design_moment_capacity(base.curve, T_DOWN, base.section, 1.0)[0]
+    pulled = design_moment_capacity(base.curve, T_DOWN, base.section, -1.0)[0]
+    return [
+        Check("Area of the T", "m2", area, web + out, 1e-9),
+        Check("Mu along the web, about the centroid", "N·m", -at.mu, moment, 1e-6),
+        Check("Mu across the web", "N·m", abs(at.out_of_plane), T_ACROSS * height, 1e-6),
+        Check(
+            "φMn, flange in compression",
+            "N·m",
+            pushed,
+            _t_wall_by_hand(T_DOWN, flange_compressed=True),
+            1e-2,
+        ),
+        Check(
+            "φMn, flange in tension",
+            "N·m",
+            pulled,
+            _t_wall_by_hand(T_DOWN, flange_compressed=False),
+            1e-2,
+        ),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-39",
@@ -323,5 +518,25 @@ CASES: list[Case] = [
             ),
         ),
         read="Design → Concrete Walls, tab Check: wall P1, member Story1",
+    ),
+    Case(
+        "D-41",
+        "T wall of shells",
+        "Design, ACI 318-19",
+        "Statics about the centroid of the T, and φMn for both senses by strain compatibility "
+        "with exact rectangles and a list of bars.",
+        "Web of 4.0 m to the middle of a flange 3.0 m wide, 0.25 m thick, 7 m high; 300 kN along "
+        "the web, 60 kN across it and 1200 kN down at the top. Four φ25 at each end of the web, "
+        "φ12 at 0.25 m in two curtains in the rest.",
+        _t_wall,
+        source=(
+            Citation(
+                ACI_318_19,
+                item="Sections 18.10.5.2, 21.2.2 and 22.2",
+                page="334, 405 to 406 and 412 to 415 of the Spanish edition",
+                checked=READ,
+            ),
+        ),
+        read="Design → Concrete Walls, tab Check: wall T1, member Story1",
     ),
 ]

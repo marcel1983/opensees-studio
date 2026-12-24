@@ -118,6 +118,7 @@ TITLES = {
         "Muro especial de cáscaras, por su etiqueta de pier"
     ),
     "Ordinary wall of shells": "Muro ordinario de cáscaras",
+    "T wall of shells": "Muro T de cáscaras",
     "Coupling beams with diagonal bars": "Vigas de acople con barras diagonales",
     "Two-way flat plate: direct design and punching": (
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
@@ -388,6 +389,11 @@ QUANTITIES = {
     "φMn at the base": "φMn en la base",
     "ωv, eight storeys": "ωv, ocho pisos",
     "Web steel ratio ρl": "Cuantía del alma ρl",
+    "Area of the T": "Área de la T",
+    "Mu along the web, about the centroid": "Mu a lo largo del alma, respecto al centroide",
+    "Mu across the web": "Mu transversal al alma",
+    "φMn, flange in compression": "φMn, ala en compresión",
+    "φMn, flange in tension": "φMn, ala en tracción",
     "ρt the shear needs": "ρt que pide el corte",
     "Pu / φPn, out of plane": "Pu / φPn, fuera del plano",
     "Horizontal bar spacing / its limit": "Separación de barras horizontales / su límite",

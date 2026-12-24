@@ -11,15 +11,23 @@ No Qt, no OpenSees.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from functools import partial
 from typing import Any, NamedTuple
 
 import numpy as np
 
 from opensees_studio.core.design import aci318_walls as walls
-from opensees_studio.core.design.aci318 import RcSection, interaction_curve
+from opensees_studio.core.design.aci318 import RcSection, design_moment_capacity, interaction_curve
 from opensees_studio.core.design.wall_model import CouplingBeam, WallPier, WallSection
+from opensees_studio.core.design.wall_shape import (
+    BiaxialStrength,
+    WallShape,
+    biaxial_strength,
+    wall_shape,
+)
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.labels import element_label
 from opensees_studio.core.units import UnitSystem
@@ -38,7 +46,14 @@ class Actions(NamedTuple):
     mu: float
     vu: float
     out_of_plane: float
-    """The moment about the wall's length."""
+    """The moment about the wall's length (M2 of a pier)."""
+    v_across: float = 0.0
+    """The shear across the wall (V3 of a pier)."""
+
+    @property
+    def side(self) -> float:
+        """The end of the wall in compression: +1 towards its local axis 2, -1 the other."""
+        return -math.copysign(1.0, self.mu) if self.mu else 1.0
 
 
 Read = Callable[[Alternative], list[Actions]]
@@ -61,6 +76,59 @@ class WallMember:
     curve: list[Any]
     read: Read
     """The actions of a load set, the bottom station first."""
+    shape: WallShape | None = None
+    """The plan of a pier with flanges."""
+    surface: BiaxialStrength | None = None
+
+    @property
+    def acv(self) -> float:
+        """The area that carries the shear along the wall: its webs."""
+        if self.shape is not None:
+            return self.shape.web_area
+        return self.spec.length * self.spec.thickness
+
+    @property
+    def flanges(self) -> tuple[tuple[float, float], ...]:
+        """Width and thickness of each effective overhang."""
+        parts = self.shape.parts if self.shape is not None else ()
+        return tuple((part.leg.length, part.leg.thickness) for part in parts)
+
+    @property
+    def thickest(self) -> float:
+        """The thickest of its walls over the web's thickness."""
+        if self.shape is None:
+            return 1.0
+        return max(leg.thickness for leg in (*self.shape.flanges, *self.shape.webs)) / (
+            self.spec.thickness
+        )
+
+    def flexure(self, at: Actions) -> tuple[float, float]:
+        """``(ratio, φMn)`` at ``at.pu``: about both axes at once in a wall with flanges."""
+        if self.surface is not None:
+            ratio = self.surface.ratio(at.pu, -at.mu, at.out_of_plane)
+            return ratio, abs(at.mu) / ratio if 0.0 < ratio < math.inf else 0.0
+        phi_mn, _phi = design_moment_capacity(self.curve, at.pu, self.section, at.side)
+        ratio = abs(at.mu) / phi_mn if phi_mn > 0.0 else math.inf
+        if at.pu > self.section.pn_max:
+            ratio = max(ratio, at.pu / self.section.pn_max)
+        return ratio, phi_mn
+
+    def extreme_stress(self, at: Actions) -> float:
+        """The gross elastic compression at the compressed end (18.10.6.3)."""
+        if self.shape is None:
+            return walls.extreme_fibre_stress(at.pu, at.mu, self.spec)
+        y, area = self.section.concrete[:, 0], self.section.concrete[:, 2]
+        inertia = float((area * y**2).sum())
+        end = float((y * at.side).max()) + self.spec.length / walls.STRIPS / 2.0
+        return at.pu / float(area.sum()) + abs(at.mu) * end / inertia
+
+    def compressed_width(self, side: float, c: float) -> float:
+        """The width of the compressed end: the flange there while it holds all of ``c``."""
+        if self.shape is not None:
+            width, thickness = self.shape.end_flange(side)
+            if c <= thickness:
+                return width
+        return self.spec.thickness
 
 
 @dataclass
@@ -107,7 +175,9 @@ class ShellForces:
             found = self._field(case_id).get(segment.key)
             if found is not None:
                 total += factor * np.asarray(found, dtype=float).reshape(-1, 6)
-        return [Actions(float(r[0]), float(r[5]), float(r[1]), float(r[4])) for r in total]
+        return [
+            Actions(float(r[0]), float(r[5]), float(r[1]), float(r[4]), float(r[2])) for r in total
+        ]
 
 
 def _frame_reader(
@@ -148,6 +218,31 @@ def _segment_section(spec: WallSection, segment: WallSegment) -> WallSection:
     return WallSection.model_validate(data)
 
 
+def _segment_shape(segment: WallSegment, reach: float) -> WallShape:
+    """The plan of a pier with flanges at its smallest cut."""
+    cut = min(segment.cuts, key=lambda c: sum(math.dist(t[:2], t[2:4]) * t[4] for t in c.traces))
+    if any(t[4] <= 0.0 for t in cut.traces):
+        raise ValueError("the section of its shells has no thickness.")
+    return wall_shape(cut.traces, reach)
+
+
+def _about_centroid(section: RcSection) -> tuple[RcSection, float, float]:
+    """``section`` with its fibres from the centroid of its concrete, and where that was."""
+    area = section.concrete[:, 2]
+    y, z = (float(v) for v in area @ section.concrete[:, :2] / area.sum())
+    shift = np.array([y, z, 0.0])
+    moved = replace(section, concrete=section.concrete - shift, bars=section.bars - shift)
+    return moved, y, z
+
+
+def _shifted(read: Read, y: float, z: float, alternative: Alternative) -> list[Actions]:
+    """The actions with the moments about the point ``(y, z)`` of the cut."""
+    return [
+        a._replace(mu=a.mu + a.pu * y, out_of_plane=a.out_of_plane - a.pu * z)
+        for a in read(alternative)
+    ]
+
+
 def wall_members(
     project: Any,
     pier: WallPier,
@@ -169,22 +264,38 @@ def wall_members(
     out: list[WallMember] = []
     if pier.pier_label:
         cases = {cid for _label, alt in demands.alternatives for cid in alt}
-        for segment in shells.of("pier", pier.pier_label):
+        segments = shells.of("pier", pier.pier_label)
+        crown = max((s.end.centre[_VERTICAL] for s in segments), default=0.0)
+        for segment in segments:
             name = segment_name(segment)
             if shells.missing(segment, cases):
                 notes.append(f"{name}: no forces in some case, run it again.")
                 continue
-            if not segment.flat:
-                notes.append(
-                    f"{name}: the pier has flanges; it is checked as a rectangular wall of "
-                    "the length and mean thickness of its shells."
-                )
+            shape = None
+            read: Read = partial(shells.actions, segment)
             try:
-                spec = _segment_section(pier.section, segment)
+                if segment.flat:
+                    spec = _segment_section(pier.section, segment)
+                else:
+                    reach = 0.25 * (crown - segment.start.centre[_VERTICAL])
+                    shape = _segment_shape(segment, reach)
+                    size = {"length": shape.web.length, "thickness": shape.web.thickness}
+                    spec = WallSection.model_validate(pier.section.model_dump() | size)
             except ValueError as exc:
                 notes.append(f"{name}: {str(exc).splitlines()[-1].strip()}")
                 continue
-            section, curve = section_of(spec)
+            if shape is None:
+                section, curve = section_of(spec)
+                surface = None
+            else:
+                section, y, z = _about_centroid(
+                    walls.flanged_section(
+                        spec, shape, fc=pier.fc, fy=fy, es=es, units=units, mpa=mpa
+                    )
+                )
+                curve = interaction_curve(section, "y")
+                surface = biaxial_strength(section)
+                read = partial(_shifted, read, y, z)
             low, high = segment.start.centre[_VERTICAL], segment.end.centre[_VERTICAL]
             out.append(
                 WallMember(
@@ -198,7 +309,9 @@ def wall_members(
                     spec=spec,
                     section=section,
                     curve=curve,
-                    read=lambda alt, s=segment: shells.actions(s, alt),  # type: ignore[misc]
+                    read=read,
+                    shape=shape,
+                    surface=surface,
                 )
             )
         out.sort(key=lambda m: m.bottom)
@@ -256,7 +369,7 @@ def beam_spans(
                     ln=segment.span,
                     height=min(cut.length for cut in segment.cuts),
                     width=min(cut.thickness for cut in segment.cuts) or beam.width,
-                    read=lambda alt, s=segment: shells.actions(s, alt),  # type: ignore[misc]
+                    read=partial(shells.actions, segment),
                 )
             )
         return spans, notes

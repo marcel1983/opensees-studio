@@ -140,3 +140,20 @@ def test_walls_and_beams_come_from_the_labels_of_the_shells(qtbot) -> None:
     assert [(b.spandrel_label, b.height, b.clear_length) for b in beams] == [
         ("S1", pytest.approx(1.0), pytest.approx(1.5))
     ]
+
+
+def test_the_end_bars_of_the_flanges_are_asked_only_where_there_are_flanges(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.services.verification.design_walls import (
+        special_wall_project,
+        t_wall_project,
+    )
+
+    dialog = ConcreteWallsDialog(t_wall_project(), {})
+    qtbot.addWidget(dialog)
+    assert dialog.flange_ends.isEnabled() and not dialog.flange_ends.isChecked()
+    dialog.flange_ends.setChecked(True)
+    assert dialog.settings().concrete.walls[0].section.flange_end_bars
+
+    flat = ConcreteWallsDialog(special_wall_project(), {})
+    qtbot.addWidget(flat)
+    assert not flat.flange_ends.isEnabled()

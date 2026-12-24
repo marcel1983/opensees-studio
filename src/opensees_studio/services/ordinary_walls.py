@@ -13,10 +13,11 @@ from collections.abc import Sequence
 
 from opensees_studio.core.design import aci318_ordinary_walls as ow
 from opensees_studio.core.design import aci318_walls as walls
-from opensees_studio.core.design.aci318 import Check, design_moment_capacity
+from opensees_studio.core.design.aci318 import Check
 from opensees_studio.core.design.wall_model import WallPier
 from opensees_studio.core.sections.concrete import bar_size
 from opensees_studio.core.units import UnitSystem, length_scale
+from opensees_studio.services.flange_shear import AcrossShear
 from opensees_studio.services.steel_demands import Alternative
 from opensees_studio.services.wall_members import WallMember
 from opensees_studio.services.wall_results import WallMemberResult, WallResult
@@ -40,9 +41,10 @@ def _strength(
 
     ``(αc of the governing shear, whether it needs shear steel, whether it is low)``.
     """
-    spec = member.spec
-    acv = spec.length * spec.thickness
+    spec, acv = member.spec, member.acv
+    ag = member.section.gross_area
     fyt = pier.fyt or pier.fy
+    across = AcrossShear(member, row.rho_t, result.hw, pier.fc, fyt, lam, mpa)
     alpha_used, needs_steel, low = walls.alpha_c(hw_lw), False, True
     axial, off_centre = 0.0, False
     height = member.top - member.bottom
@@ -50,16 +52,14 @@ def _strength(
         fc=pier.fc, ag=acv, k=K, lc=height, h=spec.thickness
     )
     for label, alt in alternatives:
-        for pu, mu, vu, out in member.read(alt):
-            sign = math.copysign(1.0, mu) if mu else 1.0
-            phi_mn, _phi = design_moment_capacity(member.curve, pu, member.section, sign)
-            flexure = abs(mu) / phi_mn if phi_mn > 0.0 else (math.inf if mu else 0.0)
-            if pu > member.section.pn_max:
-                flexure = max(flexure, pu / member.section.pn_max)
+        for at in member.read(alt):
+            pu, vu, out = at.pu, at.vu, at.out_of_plane
+            flexure, phi_mn = member.flexure(at)
+            across.add(at.v_across)
             if flexure > row.flexure:
-                row.flexure, row.pu, row.mu, row.phi_mn = flexure, pu, mu, phi_mn
+                row.flexure, row.pu, row.mu, row.phi_mn = flexure, pu, at.mu, phi_mn
                 row.load_set = label
-            alpha = ow.alpha_with_axial(hw_lw, pu, acv, mpa)
+            alpha = ow.alpha_with_axial(hw_lw, pu, ag, mpa)
             phi_vn = ow.PHI_SHEAR * ow.shear_strength(
                 alpha=alpha, acv=acv, fc=pier.fc, rho_t=row.rho_t, fyt=fyt, lam=lam, mpa=mpa
             )
@@ -79,20 +79,21 @@ def _strength(
             if shear > row.shear:
                 row.shear, row.vu, row.ve, row.phi_vn = shear, vu, abs(vu), phi_vn
                 alpha_used = alpha
-            if pu > 0.0:
+            if pu > 0.0 and member.shape is None:
                 if abs(out) <= pu * spec.thickness / 6.0:
                     axial = max(axial, pu / phi_pn if phi_pn > 0.0 else math.inf)
                 else:
                     off_centre = True
-    result.checks.append(
-        Check(
-            f"Axial force, out of plane, {row.label}",
-            axial,
-            "11.5.3.1",
-            "Pu / φPn, Pn = 0.55 f'c Ag (1 - (k lc / 32h)²), k = 1",
-        )
-    )
+    across.report(result, row.label, "11.5.4")
     if axial > 0.0:
+        result.checks.append(
+            Check(
+                f"Axial force, out of plane, {row.label}",
+                axial,
+                "11.5.3.1",
+                "Pu / φPn, Pn = 0.55 f'c Ag (1 - (k lc / 32h)²), k = 1",
+            )
+        )
         least = ow.simplified_thickness(height, spec.length, mm)
         result.checks.append(
             Check(f"Thickness, {row.label}", least / spec.thickness, "11.3.1.1", "h min / h")
@@ -137,8 +138,18 @@ def _reinforcement(
         spec.thickness, spec.length, mm, shear_steel_needed=needs_steel
     )
     result.checks += [
-        Check(f"Vertical steel ρl, {row.label}", rho_l_min / row.rho_l, clause, "ρl,min / ρl"),
-        Check(f"Horizontal steel ρt, {row.label}", rho_t_min / row.rho_t, clause, "ρt,min / ρt"),
+        Check(
+            f"Vertical steel ρl, {row.label}",
+            rho_l_min * member.thickest / row.rho_l,
+            clause,
+            "ρl,min / ρl",
+        ),
+        Check(
+            f"Horizontal steel ρt, {row.label}",
+            rho_t_min * member.thickest / row.rho_t,
+            clause,
+            "ρt,min / ρt",
+        ),
         Check(
             f"Vertical bar spacing, {row.label}",
             bars.web_spacing / s_vertical,
@@ -191,6 +202,7 @@ def check_ordinary_wall(
             bottom=member.bottom,
             top=member.top,
             spec=spec,
+            flanges=member.flanges,
         )
         row.rho_l, row.rho_t = walls.web_ratios(spec, units)
         alpha, needs_steel, low = _strength(
@@ -200,7 +212,7 @@ def check_ordinary_wall(
             vu=row.vu,
             phi=ow.PHI_SHEAR,
             alpha=alpha,
-            acv=spec.length * spec.thickness,
+            acv=member.acv,
             fc=pier.fc,
             fyt=fyt,
             lam=lam,
@@ -211,7 +223,9 @@ def check_ordinary_wall(
                 f"Flexure with axial force, {row.label}",
                 row.flexure,
                 "11.5.2.1, 22.4",
-                "Mu / φMn at Pu",
+                "Mu / φMn at Pu"
+                if member.shape is None
+                else "M2 and M3 together over the strength in their direction, at Pu",
             ),
             Check(f"Shear, {row.label}", row.shear, "11.5.4", "Vu / φVn"),
         ]

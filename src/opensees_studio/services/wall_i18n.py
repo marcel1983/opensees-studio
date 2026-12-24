@@ -25,6 +25,7 @@ SPANISH_WALLS: dict[str, str] = {
     "End bars": "Barras de los extremos",
     "Web vertical bars": "Barras verticales del alma",
     "Horizontal bars": "Barras horizontales",
+    "Effective flanges": "Alas efectivas",
     "End ties": "Estribos de los extremos",
     "ρt required": "ρt requerida",
     "Boundary": "Borde",
@@ -44,6 +45,15 @@ SPANISH_WALLS: dict[str, str] = {
     "Horizontal steel ρt": "Acero horizontal ρt",
     "Vertical bar spacing": "Separación de barras verticales",
     "Horizontal bar spacing": "Separación de barras horizontales",
+    "Shear of the flanges": "Corte de las alas",
+    "M2 and M3 together over the strength in their direction, at Pu": (
+        "M2 y M3 juntos sobre la resistencia en su dirección, con Pu"
+    ),
+    "Where a flange is in compression the special boundary element also takes the effective "
+    "flange and 300 mm of the web (18.10.6.4(d)); the hoops of the flange are not checked.": (
+        "Donde un ala está en compresión el elemento especial de borde toma también el ala "
+        "efectiva y 300 mm del alma (18.10.6.4(d)); no se verifican los estribos del ala."
+    ),
     "Two curtains": "Dos capas de armadura",
     "Bar spacing ≤ 450 mm": "Separación de barras ≤ 450 mm",
     "End bars within 0.15lw at the base": "Barras de extremo dentro de 0.15lw en la base",
@@ -140,14 +150,6 @@ _PATTERNS: list[tuple[re.Pattern[str], str]] = [
     ),
     (
         re.compile(
-            r"^(.+): the pier has flanges; it is checked as a rectangular wall of the length "
-            r"and mean thickness of its shells\.$"
-        ),
-        r"\1: el muro tiene alas; se verifica como rectangular, con el largo y el espesor "
-        r"medio de sus cáscaras.",
-    ),
-    (
-        re.compile(
             r"^(.+): in some load set the out-of-plane eccentricity is above h/6; the bending "
             r"out of the plane is not checked there \(11\.5\.2, 11\.8\)\.$"
         ),
@@ -188,6 +190,9 @@ def wall_phrase(text: str) -> str | None:
     head, comma, label = text.rpartition(", ")
     if comma and head in SPANISH_WALLS:
         return f"{SPANISH_WALLS[head]}, {label}"
+    head, bracket, unit = text.rpartition(" [")
+    if bracket and head in SPANISH_WALLS:
+        return f"{SPANISH_WALLS[head]} [{unit}"
     return None
 
 

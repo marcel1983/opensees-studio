@@ -19,6 +19,8 @@ class WallMemberResult:
     """Its concrete and bars, with the length and thickness that were checked."""
     bottom: float
     top: float
+    flanges: tuple[tuple[float, float], ...] = ()
+    """Width and thickness of each effective overhang of a flange, from the web's face."""
     flexure: float = 0.0
     """Largest Mu / φMn at Pu over its ends and the load sets."""
     shear: float = 0.0

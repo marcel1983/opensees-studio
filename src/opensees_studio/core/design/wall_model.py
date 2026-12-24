@@ -74,8 +74,11 @@ class WallSection(BaseModel):
     along the length of the boundary."""
     tie_legs_thick: PositiveInt = 2
     """Legs crossing the thickness: ``Ash`` for ``bc`` across the thickness."""
+    flange_end_bars: bool = False
+    """Of a pier of shells with flanges: the free ends of the flanges have the end
+    bars too. The rest of a flange has the web's vertical bars."""
     serialize_without_defaults = omit_when_default(
-        "web_count", "tie", "tie_spacing", "tie_legs_long", "tie_legs_thick"
+        "flange_end_bars", "web_count", "tie", "tie_spacing", "tie_legs_long", "tie_legs_thick"
     )
 
     @model_validator(mode="after")

@@ -27,6 +27,10 @@ refused instead of silently downgraded).
   flexure is checked and, in a special wall, its shear is not less than 2 Mpr / ln.
   The report gains a chapter on walls with the bars and boundary elements of each
   pier. Verification cases D-39 (SEAOC Volume 3, Example 1, with shells) and D-40.
+- **Concrete walls with flanges (T, L, C, I or box).** A pier label may cover shells
+  that turn a corner: Design → Concrete Walls checks it with its effective flanges
+  (18.10.5.2), bending about both axes at once, and the shear of the webs and of the
+  flanges. Verification case D-41.
 
 ## [0.0.94] - 2026-12-24
 

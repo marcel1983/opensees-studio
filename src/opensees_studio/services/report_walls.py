@@ -19,7 +19,7 @@ from opensees_studio.core.number_format import format_number
 from opensees_studio.services.concrete_walls import concrete_wall_check
 from opensees_studio.services.coupling_beams import CouplingResult
 from opensees_studio.services.result_tables import Layout
-from opensees_studio.services.wall_results import WallResult
+from opensees_studio.services.wall_results import WallMemberResult, WallResult
 
 Table = Callable[[Sequence[str], Sequence[Sequence[Any]]], str]
 
@@ -42,6 +42,15 @@ def _bars(spec: WallSection, length: float) -> list[str]:
         f"{layers}{spec.horizontal_bar} @ {n(spec.horizontal_spacing)}",
         ties,
     ]
+
+
+def _flanges(member: WallMemberResult, length: float) -> str:
+    """Each effective overhang, from the face of the web, by its thickness."""
+    sizes = [
+        f"{format_number(width * length)} x {format_number(thickness * length)}"
+        for width, thickness in member.flanges
+    ]
+    return " + ".join(sizes) or "-"
 
 
 def _largest_checks(wall: WallResult) -> list[Check]:
@@ -83,6 +92,7 @@ def walls_section(
     if concrete is None or not (concrete.walls or concrete.coupling_beams) or not results:
         return ""
     report = concrete_wall_check(project, results, settings)
+    flanged = any(m.flanges for wall in report.walls for m in wall.members)
     layout = Layout.of(project)
     units, factor = layout.labels, layout.converter.factor
     force, moment, length = factor("force"), factor("moment"), factor("length")
@@ -97,6 +107,7 @@ def walls_section(
                     "Wall type",
                     "Member or storey",
                     f"lw x tw [{units.length}]",
+                    *([f"Effective flanges [{units.length}]"] if flanged else []),
                     "End bars",
                     "Web vertical bars",
                     "Horizontal bars",
@@ -113,6 +124,7 @@ def walls_section(
                         m.label,
                         f"{format_number(m.spec.length * length)} x "
                         f"{format_number(m.spec.thickness * length)}",
+                        *([_flanges(m, length)] if flanged else []),
                         *_bars(m.spec, length),
                         format_number(m.rho_l),
                         format_number(m.rho_t),

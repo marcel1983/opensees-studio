@@ -18,6 +18,7 @@ from opensees_studio.services.report_walls import walls_section
 from opensees_studio.services.verification.design_walls import (
     ordinary_wall_project,
     special_wall_project,
+    t_wall_project,
 )
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
@@ -136,3 +137,44 @@ def test_the_report_has_the_bars_and_boundaries_of_each_pier(coupled) -> None:  
         assert text in english
         assert text not in spanish
     assert walls_section(project, results, None, lambda *_: "") == ""
+
+
+def test_a_t_wall_is_checked_on_the_side_that_is_in_compression() -> None:
+    walls = {}
+    for sign in (1.0, -1.0):
+        project = t_wall_project(sign)
+        walls[sign] = concrete_wall_check(project, _run(project), project.design).walls[0]
+    towards, away = walls[1.0].members[0], walls[-1.0].members[0]
+    # Four bars at the free end of the web against all those of the flange.
+    assert towards.phi_mn < 0.95 * away.phi_mn
+    names = {c.name for c in walls[1.0].checks}
+    assert "Shear of the flanges, Story1" in names
+    assert not any(name.startswith("Axial force, out of plane") for name in names)
+
+
+def test_a_special_t_wall_has_the_flange_as_its_boundary() -> None:
+    walls = {}
+    for sign in (1.0, -1.0):
+        project = t_wall_project(sign)
+        # Half as high again, so that hwcs/lw is over 2 and 18.10.6.2 governs.
+        for node in project.nodes:
+            node.coords = (node.coords[0], node.coords[1], 1.5 * node.coords[2])
+        for storey in project.storeys:
+            storey.elevation *= 1.5
+        project.analyses[0].name = "EQ X"
+        design = project.design
+        assert design is not None
+        design.concrete.walls[0] = design.concrete.walls[0].model_copy(
+            update={"category": "special", "delta_u": 0.07}
+        )
+        walls[sign] = concrete_wall_check(project, _run(project), design).walls[0]
+    # The whole flange in compression needs a much smaller depth than the web's end.
+    assert 0.0 < walls[1.0].c < 0.5 * walls[-1.0].c
+
+
+def test_the_report_lists_the_effective_flanges() -> None:
+    project = t_wall_project(1.0)
+    text = build_report(project, _run(project), options=ReportOptions(language="es"))
+    assert "Alas efectivas [m]" in text
+    assert "1.375 x 0.25 + 1.375 x 0.25" in text
+    assert "Corte de las alas" in text

@@ -44,6 +44,28 @@ A field that does not make a valid wall (a cover that does not fit, a line of
 end bars past the middle) is not kept, and the dialog says why. **OK** saves
 the walls in the design settings (undoable).
 
+# Walls with flanges (T, L, C, I or box)
+A pier label may cover shells that turn a corner. The walls along the pier's main
+direction (the one with the most area) are its webs and the others its flanges:
+
+- The section is the webs, to the outer faces of the flanges, and the **effective
+  flanges** of 18.10.5.2: from the face of a web, a quarter of the height of the wall
+  above the bottom of the storey, and at most half the distance to the next web of the
+  same pier. A wall that only touches another flange is not counted.
+- The webs have the bars given for the wall: the end bars at both ends of each web.
+  The flanges have the web's vertical bars, and the end bars at their free ends when
+  **Also at the free ends of the flanges** is ticked.
+- **Flexure** compares M2 and M3 together with the strength in their direction at Pu
+  (strain compatibility for 48 directions of the neutral axis). The moments are
+  about the centroid of the effective section, so they differ from those of the
+  results panel, which are about the centroid of the shells.
+- **Shear** along the webs uses the area of the webs. The shear across them (V3)
+  is checked on the flanges.
+- The depth c and the boundary elements are those of the side in compression. In a
+  special wall the hoops of a flange are not checked; a note says so.
+- The simplified out-of-plane check of an ordinary wall (11.5.3) is for solid
+  rectangular walls and is left out.
+
 # What is checked in a special wall
 - **Flexure with axial force** (18.10.5, 22.4) — `Mu / φMn` at `Pu` of each
   member, from the fibre interaction curve of the section with its bars.
@@ -122,6 +144,6 @@ needs in each storey, the governing flexure and shear, the largest ratio of each
 check, and the coupling beams.
 
 # Not computed
-Flanged walls (T, L, C): a pier with flanges is checked as a rectangle and a note
-says so. Bending out of the plane (11.8), wall piers of 18.10.8, development and
+The hoops of a flange in compression, flanges of a wall modelled with frame members,
+bending of a rectangular wall out of its plane (11.8), wall piers of 18.10.8, development and
 splice lengths, bar cut-offs and walls modelled with MVLEM elements.

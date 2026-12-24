@@ -16,6 +16,7 @@ from typing import Any
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialogButtonBox,
     QFormLayout,
@@ -258,6 +259,13 @@ class ConcreteWallsDialog(FittedDialog):
                 "thickness, separated by ';' (for example 75x3; 300x2)."
             )
         )
+        self.flange_ends = QCheckBox(tr("Also at the free ends of the flanges"))
+        self.flange_ends.setToolTip(
+            tr(
+                "For a pier of shells with flanges (T, L, C): the free ends of the flanges "
+                "have the end bars too. The rest of a flange has the web's vertical bars."
+            )
+        )
         self.web_bar = QLineEdit()
         self.web_spacing = number_field(0.0, minimum=0.0, maximum=big, step=1.0, suffix=length)
         self.curtains = QComboBox()
@@ -289,6 +297,7 @@ class ConcreteWallsDialog(FittedDialog):
             ("Cover to bar centre", self.cover),
             ("End bar", self.boundary_bar),
             ("End bar lines", self.boundary_lines),
+            ("", self.flange_ends),
             ("Web vertical bar", self.web_bar),
             ("Web vertical spacing", self.web_spacing),
             ("Curtains", self.curtains),
@@ -300,7 +309,7 @@ class ConcreteWallsDialog(FittedDialog):
             ("Tie legs across the thickness", self.legs_thick),
         ]
         for text, widget in rows:
-            form.addRow(tr(text), widget)
+            form.addRow(tr(text) if text else "", widget)
         self.error = QLabel()
         self.error.setWordWrap(True)
         self.error.setStyleSheet("color: #a00;")
@@ -410,6 +419,8 @@ class ConcreteWallsDialog(FittedDialog):
         for widget in (self.in_plane, self.lw, self.tw):
             # A wall of shells takes these from its shells, storey by storey.
             widget.setEnabled(not pier.pier_label)
+        self.flange_ends.setEnabled(self._has_flanges(pier))
+        self.flange_ends.setChecked(s.flange_end_bars)
         self.category.setCurrentIndex(self.category.findData(pier.category))
         self.in_plane.setCurrentIndex(self.in_plane.findData(pier.in_plane))
         self.fc.setValue(pier.fc)
@@ -434,6 +445,11 @@ class ConcreteWallsDialog(FittedDialog):
         self.error.setText("")
         self._loading = False
 
+    def _has_flanges(self, pier: WallPier) -> bool:
+        return any(
+            s.kind == "pier" and s.label == pier.pier_label and not s.flat for s in self._segments
+        )
+
     def _edited(self, pier: WallPier) -> WallPier:
         """``pier`` with what the editor holds; raises ``ValueError`` when it is not valid."""
         tie = self.tie.text().strip() or None
@@ -444,6 +460,7 @@ class ConcreteWallsDialog(FittedDialog):
                 "cover": self.cover.value(),
                 "boundary_bar": self.boundary_bar.text().strip(),
                 "boundary_lines": parse_lines(self.boundary_lines.text()),
+                "flange_end_bars": self.flange_ends.isChecked(),
                 "web_bar": self.web_bar.text().strip(),
                 "web_spacing": self.web_spacing.value(),
                 "curtains": self.curtains.currentData(),
