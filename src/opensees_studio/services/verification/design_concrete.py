@@ -389,6 +389,73 @@ def _handbook_beams() -> list[Check]:
     ]
 
 
+def _handbook_columns() -> list[Check]:
+    """Column Examples 2, 3 and 4 of the handbook: psi, in., lb."""
+    from opensees_studio.core.design import aci318_ch18 as ch18
+    from opensees_studio.core.design.aci318 import RcSection, interaction_curve
+
+    mpa, mm, fc, fy, side = 145.0377, 1.0 / 25.4, 5000.0, 60_000.0, 24.0
+
+    def column(per_face: int, area: float, to_centre: float) -> RcSection:
+        n = 400
+        y = (np.arange(n) + 0.5) * side / n - side / 2.0
+        half = np.full(n, side * side / n / 2.0)
+        concrete = np.vstack([np.column_stack((y, 0.0 * y + z, half)) for z in (-6.0, 6.0)])
+        at = np.linspace(-side / 2.0 + to_centre, side / 2.0 - to_centre, per_face)
+        edges = (at[0], at[-1])
+        bars = np.array([(v, z, area) for v in at for z in at if v in edges or z in edges])
+        return RcSection(concrete, bars, fc=fc, fy=fy, es=29e6, mpa=mpa)
+
+    def moment(section: RcSection, kips: float) -> float:
+        return ch18.nominal_moment(interaction_curve(section, "y"), kips * 1000.0, 1.0) / 1000.0
+
+    eight, twelve = column(3, 0.79, 2.5), column(4, 0.60, 2.4375)
+    hoops = ch18.confinement(
+        b=side,
+        h=side,
+        cover=2.0,
+        tie=0.5,
+        bar=0.875,
+        hx=6.375,
+        clear_height=186.0,
+        fc=fc,
+        fyt=fy,
+        pu=872_000.0,
+        supported=12,
+        mpa=mpa,
+        mm=mm,
+    )
+    return [
+        Check("Mn, 8 #8, Pn = 2530 kip", "kip·in", moment(eight, 2530.0), 222.0 * 12.0, 1e-2),
+        Check("Mn, 8 #8, Pn = 848 kip", "kip·in", moment(eight, 848.0), 9373.0, 1e-2),
+        Check("Mn, 12 #7, Pn = 872 kip", "kip·in", moment(twelve, 872.0), 9720.0, 1e-2),
+        Check(
+            "Mpr, 12 #7, Pn = 872 kip",
+            "kip·in",
+            moment(ch18.probable_section(twelve), 872.0),
+            10284.0,
+            1e-2,
+        ),
+        Check("lo", "in", hoops.length, 31.0, 5e-3),
+        Check("so", "in", hoops.spacing_limit, 5.25, 5e-3),
+        Check("Ash / (s bc)", "", hoops.ash_per_s[0] / 21.0, 0.0079, 5e-3),
+        Check(
+            "1.2 ΣMnb / ΣMnc",
+            "",
+            ch18.strong_column_ratio(2.0 * 8380.0, 6520.0 + 3940.0),
+            12550.0 / 16750.0,
+            5e-3,
+        ),
+        Check(
+            "Capacity shear 2 Mpr / ln",
+            "kip",
+            ch18.column_capacity_shear(10284.0, 186.0),
+            111.0,
+            5e-3,
+        ),
+    ]
+
+
 def _torsion_beam() -> list[Check]:
     from opensees_studio.core.design import aci318_torsion as torsion
     from opensees_studio.core.design.rc_shapes import RectGeometry
@@ -514,6 +581,25 @@ CASES: list[Case] = [
                 ACI_MNL_17_V1,
                 item="Chapter 7, Beam Examples 1, 3, 4, 8 and 9",
                 page="151 to 290",
+                checked=READ,
+            ),
+        ),
+    ),
+    Case(
+        "D-49",
+        "Columns of the ACI handbook, special moment frame",
+        "Design, ACI 318-19",
+        "Nominal and probable strength, hoops of the ends under Pu > 0.3 Ag f'c, strong column "
+        "and capacity shear. The strengths the handbook reads at 456 and 432 kip are 3 to 6 % "
+        "over the exact ones and are left out.",
+        "24 x 24 in. column with 8 #8 and with 12 #7, #4 hoops of 4 legs, f'c = 5 ksi, "
+        "fy = 60 ksi, 15.5 ft clear.",
+        _handbook_columns,
+        source=(
+            Citation(
+                ACI_MNL_17_V1,
+                item="Chapter 9, Columns Examples 2, 3 and 4",
+                page="403 to 426",
                 checked=READ,
             ),
         ),

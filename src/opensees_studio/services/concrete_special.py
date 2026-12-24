@@ -27,6 +27,7 @@ from opensees_studio.core.design.aci318_ch18 import (
     column_capacity_shear,
     column_checks_ch18,
     confinement,
+    hx_limit,
     joint_gamma,
     joint_shear_ratio,
     largest_moment_over,
@@ -200,9 +201,10 @@ class SpecialFrameChecks:
             hx = geometry.b - 2.0 * geometry.cover  # unknown layout: the corner bars only
             bar_d = math.sqrt(4.0 * float(rc.bars[:, 2].max()) / math.pi)
         rho = rc.steel_area / (geometry.b * geometry.h)
-        out = column_checks_ch18(b=geometry.b, h=geometry.h, rho=rho, hx=hx, mm=mm)
         values = self._values(eid)
         axial = [float(v["N"][k]) for v in values for k in (0, -1)] or [0.0]
+        most = hx_limit(max(axial), geometry.b * geometry.h, rc.fc, mpa=rc.mpa, mm=mm)
+        out = column_checks_ch18(b=geometry.b, h=geometry.h, rho=rho, hx=hx, hx_max=most, mm=mm)
         clear = self.frame.column_clear_height(eid)
         conf = confinement(
             b=geometry.b,
@@ -215,6 +217,7 @@ class SpecialFrameChecks:
             fc=rc.fc,
             fyt=fyt,
             pu=max(axial),
+            supported=2 * (legs[0] + legs[1]) - 4,
             mpa=rc.mpa,
             mm=mm,
         )
@@ -271,20 +274,9 @@ class SpecialFrameChecks:
                 )
                 heights = [frame.members[c].length for c in columns]
                 v_col = mpr_sum / (sum(heights) / len(heights))
-                confined = sum(
-                    1
-                    for d in ("X", "Y")
-                    for b in joint.beams[d]
-                    if frame.members[b].geometry.b >= 0.75 * width
-                )
-                opposite = any(
-                    len([b for b in joint.beams[d] if frame.members[b].geometry.b >= 0.75 * width])
-                    == 2
-                    for d in ("X", "Y")
-                )
-                gamma = joint_gamma(confined, opposite)
-                if not joint.above:
-                    gamma = {1.7: 1.2, 1.2: 1.0, 1.0: 0.7}[gamma]  # Table 18.8.4.3, discontinuous
+                across = joint.beams["Y" if direction == "X" else "X"]
+                confined = [b for b in across if frame.members[b].geometry.b >= 0.75 * hc]
+                gamma = joint_gamma(bool(joint.above), len(beams) == 2, len(confined) == 2)
                 rc = self._zone(columns[0], 0)
                 round_column = isinstance(col.geometry, CircGeometry)
                 shear = joint_shear_ratio(

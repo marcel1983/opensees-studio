@@ -57,6 +57,7 @@ from opensees_studio.core.design.aci318_ch18 import (
     beam_hoop_spacing,
     column_capacity_shear,
     confinement,
+    hx_limit,
     largest_moment_over,
     moment_strengths,
     smallest_moment_over,
@@ -904,11 +905,12 @@ def design_column(
     )
     demands = with_torsion_steel(section, geometry, demands, fyt, mm, stirrups, lam, compatibility)
     candidates = column_candidates(geometry, bars, mm, rho_max)
-    if special is not None:
-        candidates = [
-            c for c in candidates if bar_spacing(geometry, c[1], c[2], c[3]) <= 350.0 * mm + 1e-9
-        ]
     axial = [float(p) for p in demands[:, 0]] if len(demands) else [0.0]
+    if special is not None:
+        most = hx_limit(max(axial), geometry.gross_area, section.fc, mpa=section.mpa, mm=mm)
+        candidates = [
+            c for c in candidates if bar_spacing(geometry, c[1], c[2], c[3]) <= most + 1e-9
+        ]
     chosen: tuple[float, Bar, int, int] | None = None
     ratio = math.inf
     for candidate in candidates:
@@ -1010,6 +1012,7 @@ def design_column(
                 fc=section.fc,
                 fyt=fyt,
                 pu=max(axial),
+                supported=2 * (legs[0] + legs[1]) - 4,
                 mpa=section.mpa,
                 mm=mm,
             )

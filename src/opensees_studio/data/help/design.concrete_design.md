@@ -86,7 +86,7 @@ Check uses the same choice.
   with Mpr at 1.25 fy and φ = 1 (18.6.5.1); Vc = 0 when the sway part is at
   least half of Ve (18.6.5.2).
 - Columns: least side ≥ 300 mm, 1 % ≤ ρ ≤ 6 %, a tie leg on every bar so that
-  hx ≤ 350 mm (18.7.5.2), strong column ΣMnc ≥ 1.2 ΣMnb at each joint
+  hx ≤ 350 mm, or 200 mm when Pu > 0.3 Ag f'c (18.7.5.2), strong column ΣMnc ≥ 1.2 ΣMnb at each joint
   (18.7.3.2, the beams' strengths split over the columns at the joint; not at
   the roof), confined ends lo = max(h, ln/6, 450 mm) with s ≤ min(b/4, 6 db,
   so) and Ash of Table 18.7.5.4, and the capacity shear 2 Mpr/ln (18.7.6).

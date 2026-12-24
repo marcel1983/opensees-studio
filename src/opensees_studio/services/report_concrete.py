@@ -99,7 +99,7 @@ SPANISH_RC: dict[str, str] = {
     "SMF column: capacity shear Ve": "Columna PEM: cortante por capacidad Ve",
     "SMF column: confinement Ash": "Columna PEM: confinamiento Ash",
     "SMF column: hoop spacing so": "Columna PEM: separación de aros so",
-    "SMF column: hx ≤ 350 mm": "Columna PEM: hx ≤ 350 mm",
+    "SMF column: hx": "Columna PEM: hx",
     "SMF column: least dimension ≥ 300 mm": "Columna PEM: dimensión menor ≥ 300 mm",
     "SMF column: ρ ≤ 0.06": "Columna PEM: ρ ≤ 0.06",
     "SMF column: ρ ≥ 0.01": "Columna PEM: ρ ≥ 0.01",

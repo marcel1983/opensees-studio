@@ -36,7 +36,7 @@ refused instead of silently downgraded).
   Design → Concrete Reinforcement Design now designs T and L beams, circular columns
   with ties or a spiral, and the steel of torsion with bars on the side faces. The
   calculation memory and the drawings show the new bars and shapes. Verification
-  Manual D-42 and D-48.
+  Manual D-42, D-48 and D-49.
 
 ### Changed
 
@@ -48,6 +48,11 @@ refused instead of silently downgraded).
   moment strength of a member with more steel in one face, or with a flange, could
   come out too low (up to a half in a T beam with bars in one face only): the
   interaction curve joined points of the two senses of bending.
+- **Results changed: columns of special moment frames.** With Pu > 0.3 Ag f'c the
+  hoops of the ends take kn = nl / (nl - 2) of Table 18.7.5.4, which was 1 and
+  asked for too little steel, and the bars held by ties stand at most 200 mm apart
+  (18.7.5.2(f)). The joints take the coefficients of ACI 318-19 Table 18.8.4.3
+  (1.7, 1.3, 1.0, 0.7), by the direction of the shear.
 - The example `rnc07_ejemplo_iii_fundacion` has thicker corner footings (1.0 m):
   the torsion of the corner columns asks for larger bars, and their hooks need the
   depth. Its analysis results are the same.

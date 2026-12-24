@@ -119,6 +119,7 @@ TITLES = {
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
     ),
     "Beams of the ACI handbook: flanges and torsion": "Vigas del manual del ACI: alas y torsión",
+    "Columns of the ACI handbook, special moment frame": "Columnas del manual del ACI, pórtico especial",
     "Beam with equilibrium torsion": "Viga con torsión de equilibrio",
     "Gross properties of a cee and a zee": "Propiedades brutas de un perfil C y uno Z",
     "Direct Strength Method: buckling loads and a braced beam": (
@@ -383,6 +384,15 @@ QUANTITIES = {
     "φMn, T of 120 in., As = 2.17 in2": "φMn, T de 120 in, As = 2.17 in2",
     "φMn, L of 52 in., As = 1.81 in2": "φMn, L de 52 in, As = 1.81 in2",
     "φMn, L of 52 in., As = 1.57 in2": "φMn, L de 52 in, As = 1.57 in2",
+    "Mn, 8 #8, Pn = 2530 kip": "Mn, 8 #8, Pn = 2530 kip",
+    "Mn, 8 #8, Pn = 848 kip": "Mn, 8 #8, Pn = 848 kip",
+    "Mn, 12 #7, Pn = 872 kip": "Mn, 12 #7, Pn = 872 kip",
+    "Mpr, 12 #7, Pn = 872 kip": "Mpr, 12 #7, Pn = 872 kip",
+    "lo": "lo",
+    "so": "so",
+    "Ash / (s bc)": "Ash / (s bc)",
+    "1.2 ΣMnb / ΣMnc": "1.2 ΣMnb / ΣMnc",
+    "Capacity shear 2 Mpr / ln": "Cortante por capacidad 2 Mpr / ln",
     "Vc, T beam": "Vc, viga T",
     "Vc, L beam": "Vc, viga L",
     "φTth, T girder": "φTth, viga T",

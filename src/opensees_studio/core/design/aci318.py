@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -147,37 +148,35 @@ def interaction_curve(
     return out
 
 
+def curve_paths(curve: Sequence[CurvePoint]) -> tuple[list[CurvePoint], list[CurvePoint]]:
+    """The two senses of curvature of :func:`interaction_curve`, each from pure tension.
+
+    To interpolate, walk a path and never sort the curve: with more steel in one face, or
+    a flange, both senses give moments of the same sign at the same axial force, and sorting
+    would join a point of one sense to a point of the other, well inside the curve.
+    """
+    half = (len(curve) - 1) // 2
+    return [curve[-1], *curve[:half]], [curve[-1], *curve[half:-1]]
+
+
 #: Design curves as segments, by (id of the curve, φPn,max). Each entry holds its
 #: curve, so the id cannot be reused while the entry is there.
 _DESIGN_CURVES: dict[tuple[int, float], tuple[list[CurvePoint], np.ndarray]] = {}
 
 
 def _design_curve(curve: list[CurvePoint], section: RcSection) -> np.ndarray:
-    """The segments ``(φPn, φMn, next φPn, next φMn, φ)`` in the order the neutral axis moves.
-
-    Kept in that order, never sorted by ``φPn``: with more steel in one face, or a flange,
-    the two senses of curvature give moments of the same sign at the same axial force, and
-    sorting would join a point of one sense to a point of the other, well inside the curve.
-    """
+    """The segments ``(φPn, φMn, next φPn, next φMn, φ)`` of :func:`curve_paths`."""
     cap = section.pn_max
     key = (id(curve), cap)
     found = _DESIGN_CURVES.get(key)
     if found is not None and found[0] is curve:
         return found[1]
-    pn = np.array([p.pn for p in curve])
-    phi = np.array([p.phi for p in curve])
-    points = np.column_stack(
-        (np.minimum(phi * pn, cap), phi * np.array([p.mn for p in curve]), phi)
-    )
-    # The sweep of each curvature, then pure tension, where both begin.
-    half = (len(curve) - 1) // 2
-    segments = [
-        np.column_stack((path[:-1, :2], path[1:, :2], path[:-1, 2]))
-        for path in (
-            np.vstack((points[-1], points[:half])),
-            np.vstack((points[-1], points[half:-1])),
-        )
-    ]
+    segments = []
+    for path in curve_paths(curve):
+        phi = np.array([p.phi for p in path])
+        axial = np.minimum(phi * np.array([p.pn for p in path]), cap)
+        moment = phi * np.array([p.mn for p in path])
+        segments.append(np.column_stack((axial[:-1], moment[:-1], axial[1:], moment[1:], phi[:-1])))
     design: np.ndarray = np.vstack(segments)
     design = np.compress(design[:, 0] != design[:, 2], design, axis=0)
     if len(_DESIGN_CURVES) >= 512:
