@@ -26,6 +26,14 @@ refused instead of silently downgraded).
   composite beams use it; slabs, deflections, reactions and foundations keep the full
   live load. The report and the calculation memory print the table. A project that
   does not use it gives the same results as before.
+- **Pier and spandrel labels, and the forces of a shell wall.** Assign → Area →
+  Pier and Spandrel Labels says which shells act together as a wall pier (per
+  storey) or as the beam over an opening. The Results panel, the report and the
+  results workbook then give P, V2, V3, T, M2 and M3 at the ends of each one, for
+  static cases, response spectrum cases (combined from the forces of each mode)
+  and load combinations. View → Color By paints the walls by label, the ETABS
+  import keeps the labels of the file, and the new example `coupled_shell_wall`
+  shows it.
 
 ## [0.0.94] - 2026-12-24
 
