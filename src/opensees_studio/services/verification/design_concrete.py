@@ -426,7 +426,7 @@ CASES: list[Case] = [
         ),
     ),
     Case(
-        "D-39",
+        "D-44",
         "Joist slab and column beside an opening",
         "Design, ACI 318-19",
         "By hand: Ig of the T section by Steiner; φMn = 0.9 As fy (d - a/2) with the block in "
