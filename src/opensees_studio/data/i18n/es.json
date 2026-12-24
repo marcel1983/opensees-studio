@@ -4532,5 +4532,12 @@
  "Define a shell section first (Define → Section Library).": "Definí primero una sección de cáscara (Definir → Biblioteca de secciones).",
  "{quads} quadrilateral and {triangles} triangular shells. Net area: {area}.": "{quads} cáscaras cuadriláteras y {triangles} triangulares. Área neta: {area}.",
  "Shells need a 3D model with 6 degrees of freedom per joint.": "Las cáscaras necesitan un modelo 3D con 6 grados de libertad por nudo.",
- "A horizontal slab of any outline, with openings and thicker zones, meshed around its columns, beams and walls. Select its shells to change a slab already meshed.": "Una losa horizontal de cualquier contorno, con huecos y zonas más gruesas, mallada alrededor de sus columnas, vigas y muros. Seleccioná sus cáscaras para cambiar una losa ya mallada."
+ "A horizontal slab of any outline, with openings and thicker zones, meshed around its columns, beams and walls. Select its shells to change a slab already meshed.": "Una losa horizontal de cualquier contorno, con huecos y zonas más gruesas, mallada alrededor de sus columnas, vigas y muros. Seleccioná sus cáscaras para cambiar una losa ya mallada.",
+ "Pier and Spandrel Labels": "Etiquetas de pier y spandrel",
+ "Select one or more shells first.": "Seleccione primero una o más cáscaras.",
+ "Pier label": "Etiqueta de pier",
+ "Spandrel label": "Etiqueta de spandrel",
+ "Empty: takes the label off.": "Vacío: quita la etiqueta.",
+ "A pier is every shell with its label within a storey, so one label serves the whole height of a wall. A spandrel is the beam over an opening: every connected set of shells with its label. The results give the axial force, shear and moment of each one.": "Un pier son todas las cáscaras con su etiqueta dentro de un piso, así que una etiqueta sirve para toda la altura del muro. Un spandrel es la viga sobre una abertura: cada conjunto conectado de cáscaras con su etiqueta. Los resultados dan la fuerza axial, el cortante y el momento de cada uno.",
+ "By Pier and Spandrel": "Por pier y spandrel"
 }
