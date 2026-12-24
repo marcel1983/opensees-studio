@@ -355,6 +355,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_direct_analysis",
                     "_act_notional_loads",
                     "_act_member_classification",
+                    "_act_live_load_reduction",
                     "_act_built_up",
                     "_act_double_angles",
                 ),
@@ -534,6 +535,7 @@ CONTEXTUAL_TABS: tuple[tuple[str, str, str, tuple[tuple[str, tuple[str, ...]], .
                 (
                     "_act_seismic_loads",
                     "_act_wind_loads",
+                    "_act_live_load_reduction",
                     "_act_assign_diaphragm",
                     "_act_assign_rigid_link",
                 ),

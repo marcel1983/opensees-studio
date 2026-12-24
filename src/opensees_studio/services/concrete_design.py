@@ -30,6 +30,7 @@ from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.sections import ElasticSection, FiberSection
 from opensees_studio.core.units import UnitSystem, stress_scale
+from opensees_studio.services.live_load_reduction import reduced_fields, reduction_note
 from opensees_studio.services.rc_detail_sections import (
     detail_sections,
     detail_shear,
@@ -227,6 +228,10 @@ def load_set_demands(
                 )
         out.labels.append(label)
         out.alternatives += [(label, alt) for alt in options]
+    if settings.live_load_reduction is not None:
+        out.fields = reduced_fields(project, settings, out.fields)
+        if note := reduction_note(settings):
+            out.notes.append(note)
     return out
 
 

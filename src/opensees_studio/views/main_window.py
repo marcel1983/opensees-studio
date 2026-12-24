@@ -1002,6 +1002,7 @@ class MainWindow(QMainWindow):
                 self.action("design.design_basis"),
                 self.action("design.direct_analysis"),
                 self.action("design.notional_loads"),
+                self.action("design.live_load_reduction"),
             ]
         )
         m_design.addSeparator()
