@@ -96,6 +96,11 @@ refused instead of silently downgraded).
   compares it with Table 24.2.2, and checks the spacing of the bars that controls the
   cracks. The calculation memory has the tables once the settings are kept. Verification
   Manual D-56.
+- **Concrete sections that grow when no bars can carry the forces.** Design → Concrete
+  Reinforcement Design → Enlarge Sections That Fail makes the beams deeper (up to the depth
+  you allow) and the columns larger, for every member of the section, designs the bars again,
+  and runs the cases with the new sizes. In a special moment frame, a column whose ties are
+  not enough now also tries layouts with more bars, each with its tie leg.
 
 ### Changed
 

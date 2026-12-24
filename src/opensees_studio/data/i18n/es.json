@@ -4884,5 +4884,15 @@
  "Share of the live load that stays on the beam and makes it creep. Storage needs all of it.": "Parte de la carga viva que permanece sobre la viga y la hace fluir. En bodegas es toda.",
  "Duration of the sustained load, for the factor of 24.2.4.1.3: 2.0 from 60 months on.": "Duración de la carga sostenida, para el factor de 24.2.4.1.3: 2.0 desde los 60 meses.",
  "Table 24.2.2: 360 for floors, 180 for flat roofs.": "Tabla 24.2.2: 360 en entrepisos, 180 en techos planos.",
- "Table 24.2.2: 480 when large deflections may damage partitions or finishes, 240 otherwise.": "Tabla 24.2.2: 480 cuando una flecha grande puede dañar divisiones o acabados, 240 si no."
+ "Table 24.2.2: 480 when large deflections may damage partitions or finishes, 240 otherwise.": "Tabla 24.2.2: 480 cuando una flecha grande puede dañar divisiones o acabados, 240 si no.",
+ "Largest beam depth": "Peralte máximo de viga",
+ "Largest depth an enlarged beam may have; a deeper one gets wider instead. 0: up to 2.5 times its width.": "Peralte máximo que puede tener una viga agrandada; si necesita más, se ensancha. 0: hasta 2.5 veces su ancho.",
+ "Enlarge Sections That Fail": "Agrandar las secciones que no cumplen",
+ "Grows the section of every member no bars can carry, in steps of 50 mm (2 in.), and designs the bars again. OK changes the sections of the project.": "Agranda la sección de cada barra que ningún refuerzo puede resolver, en pasos de 50 mm (2 in), y vuelve a diseñar el refuerzo. Aceptar cambia las secciones del proyecto.",
+ "New sections change the stiffness and the weight: the bars have to be designed again with the new forces.": "Las secciones nuevas cambian la rigidez y el peso: hay que volver a diseñar el refuerzo con las fuerzas nuevas.",
+ "Concrete Reinforcement Design": "Diseño del refuerzo de concreto",
+ "Enlarging sections": "Agrandando secciones",
+ "{old} → {new} ({n} members).": "{old} → {new} ({n} barras).",
+ "{names}: not enlarged, a section twice as large does not work either.": "{names}: no se agrandó, una sección del doble de tamaño tampoco funciona.",
+ "The bars are designed with the forces of the old sections: run the cases again and repeat the design.": "El refuerzo está diseñado con las fuerzas de las secciones anteriores: corre los casos de nuevo y repite el diseño."
 }

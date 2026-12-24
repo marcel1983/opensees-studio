@@ -78,3 +78,60 @@ def test_the_cells_of_side_bars_and_of_a_round_column() -> None:
         element_id=2, bar="φ25", n_top=2, n_side=0, n_round=8, cover=0.05, tie="φ10", spacing=0.1
     )
     assert detail_cells(column, 1.0) == ("8 φ25", "", "φ10 @ 0.1")
+
+
+@pytest.mark.gui
+def test_ok_enlarges_the_sections_in_one_undo_step_and_runs_the_cases(  # type: ignore[no-untyped-def]
+    qtbot, monkeypatch
+) -> None:
+    from PySide6.QtWidgets import QDialog, QMainWindow
+
+    from opensees_studio.viewmodels import ProjectViewModel
+    from opensees_studio.views.controllers import Shell
+    from opensees_studio.views.controllers.design import DesignController
+    from opensees_studio.views.dialogs.concrete_reinforcement import (
+        ConcreteReinforcementDialog,
+    )
+
+    project = aci_beam_project()
+    for load in project.load_patterns[0].element_loads:
+        load.wy *= 4.0
+    results = {1: OpenSeesRunner(project).run(project.analyses[0])}
+    parent = QMainWindow()
+    qtbot.addWidget(parent)
+    vm = ProjectViewModel()
+    vm.adopt(project)
+    before = [s.model_dump() for s in project.sections]
+    logged: list[str] = []
+    ran: list[int] = []
+
+    def accept(dialog: ConcreteReinforcementDialog) -> int:
+        assert not dialog._enlarge.isEnabled()  # nothing designed yet
+        dialog.run()
+        assert dialog._enlarge.isEnabled() and dialog.enlarged() is None
+        dialog.enlarge()
+        assert dialog.enlarged() is not None and dialog.run_after_apply()
+        return QDialog.DialogCode.Accepted
+
+    monkeypatch.setattr(ConcreteReinforcementDialog, "exec", accept)
+    controller = DesignController(
+        Shell(
+            window=parent,
+            vm=vm,
+            canvas=lambda: None,  # type: ignore[arg-type,return-value]
+            log=logged.append,
+            refresh_actions=lambda: None,
+        ),
+        results=lambda: results,
+        show_ratios=lambda *a, **k: None,
+        run_all=lambda: ran.append(1),
+    )
+    controller.concrete_design()
+    assert vm.project is not None and ran == [1]
+    assert vm.project.sections[0].name != before[0]["name"]
+    assert vm.project.design is not None and vm.project.design.concrete is not None
+    assert [m.element_id for m in vm.project.design.concrete.members] == [1, 2]
+    assert any(line.startswith("Section enlarged: Beam 300x500") for line in logged)
+    vm.undo_stack.undo()
+    assert [s.model_dump() for s in vm.project.sections] == before
+    assert vm.undo_stack.index() == 0
