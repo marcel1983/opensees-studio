@@ -9,6 +9,23 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Wind on the roof and the cladding of any 3D model.** Define → Wind on Roof
+  and Cladding loads the purlins, girts, rafters, columns or shells of a model
+  that no wizard made, with RNC-07 or ASCE 7-16: the wind of the main system
+  **with the uplift of the roof** (`WIND +X` …), or components and cladding by
+  zones and effective area (RNC-07 Arto. 58, ASCE 7-16 chapter 30;
+  `WIND CC SUCTION`, `WIND CC PUSH`). It reads the envelope (flat,
+  single-pitched or gable, ridge along X or Y) from the model.
+
+### Changed
+
+- **Load combinations take a wind of one direction with one sign.** Define →
+  Load Combinations no longer reverses `WIND +X`, `WIND -X A`,
+  `WIND CC SUCTION`…: the opposite wind is another case, and a reversed
+  suction is not a wind. `WIND X` and `WIND Y` still act both ways.
+
 ## [0.0.94] - 2026-12-24
 
 ### Added

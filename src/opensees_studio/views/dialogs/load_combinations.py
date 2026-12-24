@@ -68,6 +68,7 @@ from opensees_studio.core.combinations import (
     combination_problems,
     combinations_using_combination,
     guess_load_role,
+    is_one_signed_wind,
     superposition_warnings,
 )
 from opensees_studio.viewmodels import ProjectViewModel
@@ -517,7 +518,12 @@ class LoadCombinationsDialog(FittedDialog):
             for (role, name), case in zip(missing, cases, strict=True):
                 roles.setdefault(role, []).append(case.id)
                 created.append(name)
-        peaks = [c.id for c in project.analyses if c.type == "ResponseSpectrum"]
+        # One sign each: a spectrum is a peak, a wind of one direction has no opposite.
+        peaks = [
+            c.id
+            for c in project.analyses
+            if c.type == "ResponseSpectrum" or is_one_signed_wind(c.name)
+        ]
         names = {c.id: c.name or str(c.id) for c in project.analyses}
         generated = generate_for_code(
             code, roles, peak_cases=peaks, case_names=names, options=options

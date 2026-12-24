@@ -65,7 +65,7 @@ results without running anything.
 ASD), EN 1990, TS 500 / TBDY 2018, RNC-07 or NSCM Managua from cases you tag
 with the load they carry: Dead, Live, Roof live, Snow, Rain, Wind and Earthquake (the tag is guessed from
 the case name). The result is an ordinary set of Linear Add combinations: edit,
-copy or delete them. Wind and static earthquake cases are added in both signs; a
+copy or delete them. Wind and static earthquake cases are added in both signs (a wind of one direction, `WIND +X` or `WIND CC SUCTION`, in one); a
 response spectrum case is already plus and minus, so it is added once. An
 envelope over each generated group is added too (one per group, so the ultimate
 and serviceability limit states of EN 1990 do not mix). Roles a code does not use
