@@ -93,7 +93,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   (`ShellMITC4`, `ShellDKGQ` with drilling stiffness, the geometrically
   nonlinear `ShellNLDKGQ`, and the triangles `ShellDKGT`/`ShellNLDKGT`; Define →
   Create Shell from 3 or 4 Nodes derives the winding from the coordinates,
-  Assign → Area → Shell Formulation switches them), zero-length elements (Assign → Joint → Zero-Length Element) and
+  Assign → Area → Shell Formulation switches them; Define → Slab with Openings
+  meshes a slab of any outline, with openings), zero-length elements (Assign → Joint → Zero-Length Element) and
   zero-length sections, restraints,
   equalDOF constraints, uniform, trapezoidal / partial-span and point loads on
   frames, imposed support motion.

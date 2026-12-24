@@ -79,6 +79,16 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         "areas.create_shell",
         needs=None,
     ),
+    ActionSpec(
+        "define.slab_outline",
+        "Slab with &Openings…",
+        "areas.slab_outline",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "A horizontal slab of any outline, with openings and thicker zones, meshed around "
+            "its columns, beams and walls. Select its shells to change a slab already meshed."
+        ),
+    ),
     ActionSpec("define.groups", "&Groups…", "groups.define_groups", needs=Needs.PROJECT),
     ActionSpec(
         "define.section_cuts",

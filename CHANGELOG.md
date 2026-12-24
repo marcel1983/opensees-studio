@@ -9,6 +9,14 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Define → Slab with Openings.** A horizontal slab of any outline (L-shaped, skew, curved)
+  with rectangular, round or polygonal openings and zones of another shell section, meshed
+  into quadrilaterals around its columns, beams and walls. With shells selected it reads
+  their outline and openings back, so an opening is cut in a slab that is already meshed;
+  the loads, groups, area springs and diaphragm follow the new shells, in one undo step.
+
 ## [0.0.94] - 2026-12-24
 
 ### Added

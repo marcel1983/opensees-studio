@@ -848,7 +848,7 @@ class MainWindow(QMainWindow):
         m_define.addAction(self.action("define.mass_source"))
         m_define.addActions([self.action(f"define.{k}_loads") for k in ("seismic", "wind")])
         m_define.addAction(self._act_add_node)
-        m_define.addAction(self.action("define.create_shell"))
+        m_define.addActions([self.action(f"define.{k}") for k in ("create_shell", "slab_outline")])
         wizards = ("frame", "truss", "warehouse", "building", "sign", "stair", "tower", "monopole")
         more_wizards = ("transmission", "elevated_tank", "truss_bridge", "footbridge")
         for kind in (*wizards, "guyed", *more_wizards, "girder_bridge", "concrete_tank"):
