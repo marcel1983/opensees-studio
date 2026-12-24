@@ -46,6 +46,7 @@ from opensees_studio.services.slab_design import (
     strip_rows,
 )
 from opensees_studio.services.slab_layout import auto_layout
+from opensees_studio.services.slab_opening_checks import OPENING_HEADERS, opening_table
 from opensees_studio.views.float_field import FloatField, format_float
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
@@ -296,10 +297,12 @@ class SlabsDialog(FittedDialog):
         self.strip_table = QTableWidget(0, len(STRIP_HEADERS))
         self.punching_table = QTableWidget(0, len(PUNCHING_HEADERS))
         self.deflection_table = QTableWidget(0, len(DEFLECTION_HEADERS))
+        self.opening_table = QTableWidget(0, len(OPENING_HEADERS))
         for table, headers, title in (
             (self.strip_table, STRIP_HEADERS, "Strip Reinforcement"),
             (self.punching_table, PUNCHING_HEADERS, "Two-Way Shear"),
             (self.deflection_table, DEFLECTION_HEADERS, "Deflection"),
+            (self.opening_table, OPENING_HEADERS, "Openings"),
         ):
             table.setHorizontalHeaderLabels([tr(h) for h in headers])
             self.result_tabs.addTab(table, tr(title))
@@ -399,6 +402,12 @@ class SlabsDialog(FittedDialog):
                         if cell is not None:
                             cell.setBackground(_FAIL)
             table.resizeColumnsToContents()
+        openings = opening_table(self._report.openings)
+        self.opening_table.setRowCount(len(openings))
+        for r, values in enumerate(openings):
+            for c, text in enumerate(values):
+                self.opening_table.setItem(r, c, _cell(text))
+        self.opening_table.resizeColumnsToContents()
         worst = self._report.worst
         self.summary.setText(
             tr("Largest ratio: {ratio}").format(ratio=format_number(worst))

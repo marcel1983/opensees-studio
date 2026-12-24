@@ -6,11 +6,18 @@ For each :class:`~core.design.slab_model.SlabDesign`:
   (:func:`services.slab_strips.strip_moments`) is summed over each strength
   load set's cases; the envelope's largest sagging moment sets the bottom bars
   and the largest hogging moment the top bars (:func:`core.design.slab.strip_steel`).
-  The ratio is ``Mu / φ Mn`` with the bars chosen.
+  The ratio is ``Mu / φ Mn`` with the bars chosen. The station that governs is
+  the one that needs the most steel, with the width the slab has there: beside an
+  opening the bars go into what is left of the strip. Shells of another section
+  inside the strip (a drop panel) are a row of their own, with their thickness.
+* **Openings** (:mod:`.slab_opening_checks`): the bars each one interrupts in the
+  strips it cuts, to be added at its sides (8.5.4.2).
 * **Two-way shear** at each column (:mod:`core.design.two_way_shear`): ``Vu``
   and the unbalanced moments are what the column or columns at the joint take
   from it, read from their end forces; ``vu = Vu / (b0 d) + γvx |Msc,x| c / Jcx
-  + γvy |Msc,y| c / Jcy`` (the two directions added, R8.4.4.2.3).
+  + γvy |Msc,y| c / Jcy`` (the two directions added, R8.4.4.2.3). An opening
+  within ``4h`` takes part of the section away (22.6.4.3,
+  :mod:`core.design.slab_openings`).
 * **Deflection** of each strip under the service and the sustained load
   sets: the largest deflection of the joints on the strip's axis relative to
   the chord between its ends, scaled by ``Ig / Ie`` (24.2.3.7: the average of
@@ -39,7 +46,19 @@ from opensees_studio.core.labels import node_label
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, force_scale, length_scale, stress_scale
 from opensees_studio.services.results import StaticResults
-from opensees_studio.services.slab_strips import Strip, strip_moments
+from opensees_studio.services.slab_opening_checks import (
+    OpeningRow,
+    SlabRegion,
+    opening_rows,
+    punching_section,
+    slab_region,
+)
+from opensees_studio.services.slab_strips import (
+    Cut,
+    Strip,
+    axis_deflection,
+    strip_cuts,
+)
 from opensees_studio.services.steel_design import (
     UnsupportedLoadSetError,
     default_load_sets,
@@ -76,6 +95,8 @@ class StripRow:
     load: str
     steel: slab.StripSteel
     phi_mn: float
+    section_id: int = 0
+    """The shell section these bars are for."""
 
     @property
     def ratio(self) -> float:
@@ -97,6 +118,8 @@ class PunchingRow:
     phi_vc: float
     b0: float
     d: float
+    lost: float = 0.0
+    """Length of ``b0`` that openings take, mm (22.6.4.3)."""
 
     @property
     def ratio(self) -> float:
@@ -120,6 +143,7 @@ class SlabReport:
     strips: list[StripRow] = field(default_factory=list)
     punching: list[PunchingRow] = field(default_factory=list)
     deflections: list[DeflectionRow] = field(default_factory=list)
+    openings: list[OpeningRow] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
     @property
@@ -201,44 +225,103 @@ def _strip_rows(
     design: SlabDesign,
     alternatives: list[Alternative],
     s: _Scales,
+    region: SlabRegion,
 ) -> tuple[list[StripRow], dict[str, tuple[int, int]]]:
     h, d, bar = _depth(design, s)
     fc, fy = design.fc * s.stress, design.fy * s.stress
+    sections = {section.id: section for section in project.sections}
     rows: list[StripRow] = []
     bars: dict[str, tuple[int, int]] = {}
-    cache: dict[tuple[int, int], list[tuple[float, float]]] = {}
-    for index, spec in enumerate(design.strips):
+    for spec in design.strips:
         strip = _strip(spec, design.elevation)
-        width = strip.width * s.length
-        best = {"Bottom": (0.0, 0.0, ""), "Top": (0.0, 0.0, "")}
-        for label, alt in alternatives:
-            total: np.ndarray | None = None
-            stations: list[float] = []
-            for cid, factor in alt.items():
-                key = (index, cid)
-                if key not in cache:
-                    cache[key] = strip_moments(
-                        project, results[cid], strip, stations=design.stations
-                    )
-                values = np.array([m for _s, m in cache[key]]) * factor
-                stations = [st for st, _m in cache[key]]
-                total = values if total is None else total + values
-            if total is None:
-                continue
-            moments = total * s.force * s.length
-            k_max, k_min = int(np.argmax(moments)), int(np.argmin(moments))
-            if moments[k_max] > best["Bottom"][0]:
-                best["Bottom"] = (float(moments[k_max]), stations[k_max], label)
-            if moments[k_min] < best["Top"][0]:
-                best["Top"] = (float(moments[k_min]), stations[k_min], label)
-        count = {}
-        for face, (mu, station, label) in best.items():
-            steel = slab.strip_steel(mu, width, h, d, fc, fy, bar)
-            phi_mn, _phi = flexural_strength(steel.bars * bar, width, d, fc, fy)
-            rows.append(StripRow(spec.name, face, station, mu, label, steel, phi_mn))
-            count[face] = steel.bars
-        bars[spec.name] = (count["Bottom"], count["Top"])
+        full = strip.width * s.length
+        cuts = _strip_cuts(project, results, strip, alternatives, design.stations)
+        present = sorted({k for c in cuts.values() for _s, parts in c for k in parts})
+        # The slab's own section goes first and keeps the strip's plain name.
+        present.sort(key=lambda k: (k != region.section_id, k))
+        for section_id in present or [region.section_id]:
+            main = section_id == region.section_id or len(present) <= 1
+            thickness = h
+            if not main:
+                own = getattr(sections.get(section_id), "h", None)
+                thickness = float(own) * s.length if own else h
+            depth = d + thickness - h
+            best: dict[str, tuple[tuple[float, float], StripRow]] = {}
+            for label, alt in alternatives:
+                for station, moment, covered in _combined(cuts, alt, section_id):
+                    mu = moment * s.force * s.length
+                    width = covered * s.length
+                    if width <= 0.0:
+                        continue
+                    if width > 0.999 * full:
+                        width = full
+                    for face, sign in (("Bottom", 1.0), ("Top", -1.0)):
+                        demand = max(sign * mu, 0.0)
+                        needed = slab.strip_steel(demand, width, thickness, depth, fc, fy, bar)
+                        # The most steel governs; without demand, the widest cut.
+                        rank = (needed.required, width)
+                        if face in best and rank <= best[face][0]:
+                            continue
+                        best[face] = (
+                            rank,
+                            StripRow(
+                                spec.name
+                                if main
+                                else f"{spec.name} · {_name(sections, section_id)}",
+                                face,
+                                station if demand else 0.0,
+                                sign * demand if demand else 0.0,
+                                label if demand else "",
+                                needed,
+                                0.0,
+                                section_id,
+                            ),
+                        )
+            for face in ("Bottom", "Top"):
+                if face not in best:
+                    continue
+                row = best[face][1]
+                row.phi_mn, _phi = flexural_strength(
+                    row.steel.bars * bar, row.steel.width, depth, fc, fy
+                )
+                rows.append(row)
+            if main and best:
+                bars[spec.name] = (best["Bottom"][1].steel.bars, best["Top"][1].steel.bars)
     return rows, bars
+
+
+def _name(sections: Mapping[int, Any], section_id: int) -> str:
+    return str(getattr(sections.get(section_id), "name", "") or f"section {section_id}")
+
+
+def _strip_cuts(
+    project: Any,
+    results: Mapping[int, Any],
+    strip: Strip,
+    alternatives: list[Alternative],
+    stations: int,
+) -> dict[int, list[tuple[float, dict[int, Cut]]]]:
+    """Case id → the strip's cuts, for every case the alternatives use."""
+    cases = sorted({cid for _label, alt in alternatives for cid in alt})
+    return {cid: strip_cuts(project, results[cid], strip, stations=stations) for cid in cases}
+
+
+def _combined(
+    cuts: Mapping[int, list[tuple[float, dict[int, Cut]]]], alt: dict[int, float], section_id: int
+) -> list[tuple[float, float, float]]:
+    """``(station, moment, width)`` of the shells of one section under a combination."""
+    if not alt:
+        return []
+    out = []
+    for k, (station, parts) in enumerate(cuts[next(iter(alt))]):
+        width = parts[section_id].width if section_id in parts else 0.0
+        moment = sum(
+            factor * cuts[cid][k][1][section_id].moment
+            for cid, factor in alt.items()
+            if section_id in cuts[cid][k][1]
+        )
+        out.append((station, moment, width))
+    return out
 
 
 def _punching_rows(
@@ -247,13 +330,22 @@ def _punching_rows(
     design: SlabDesign,
     alternatives: list[Alternative],
     s: _Scales,
+    region: SlabRegion,
+    notes: list[str],
 ) -> list[PunchingRow]:
-    _h, d, _bar = _depth(design, s)
+    h, d, _bar = _depth(design, s)
     fc = design.fc * s.stress
     rows: list[PunchingRow] = []
     for column in design.columns:
         cx, cy = column.c_x * s.length, column.c_y * s.length
         sec_x, sec_y = _sections(column, cx, cy, d)
+        try:
+            reduced = punching_section(project, column, region, h, d, s.length)
+        except ValueError as exc:
+            notes.append(f"{node_label(project.node(column.node_id))}: {exc}")
+            continue
+        if reduced is not None:
+            sec_x, sec_y = reduced.along_x, reduced.along_y
         beta = max(cx, cy) / min(cx, cy)
         phi_vc = two_way_shear.PHI_SHEAR * two_way_shear.punching_vc(
             fc, d, sec_x.b0, beta, sec_x.alpha_s, design.lam
@@ -266,6 +358,10 @@ def _punching_rows(
             vu = abs(float(transfer[2])) * s.force
             msc_x = float(transfer[4]) * s.force * s.length  # about Y: bends along X
             msc_y = float(transfer[3]) * s.force * s.length
+            if reduced is not None:
+                # Vu acts at the column; openings moved the section's centroid away.
+                msc_x = math.copysign(abs(msc_x) + vu * abs(reduced.shift_x), msc_x)
+                msc_y = math.copysign(abs(msc_y) + vu * abs(reduced.shift_y), msc_y)
             stress = (
                 vu / (sec_x.b0 * d)
                 + sec_x.gamma_v * abs(msc_x) * sec_x.c_ab / sec_x.jc
@@ -282,6 +378,7 @@ def _punching_rows(
                 phi_vc,
                 sec_x.b0,
                 d,
+                reduced.lost if reduced is not None else 0.0,
             )
             if worst is None or row.ratio > worst.ratio:
                 worst = row
@@ -306,28 +403,6 @@ def _sections(
     )
 
 
-def _axis_deflection(project: Any, results: StaticResults, strip: Strip) -> float:
-    """Largest vertical deflection of the axis joints relative to the chord, project units."""
-    tol = max(strip.length * 1e-3, 1e-9)
-    start = np.asarray(strip.start, dtype=float)
-    axis = (np.asarray(strip.end, dtype=float) - start) / strip.length
-    on_axis: list[tuple[float, float]] = []
-    for node in project.nodes:
-        if abs(node.coords[2] - strip.elevation) > tol or node.id not in results.node_disp:
-            continue
-        offset = np.asarray(node.coords[:2], dtype=float) - start
-        along = float(offset @ axis)
-        across = float(offset[0] * axis[1] - offset[1] * axis[0])
-        if abs(across) <= tol and -tol <= along <= strip.length + tol:
-            uz = float(np.asarray(results.node_disp[node.id], dtype=float)[-1][2])
-            on_axis.append((along, uz))
-    if len(on_axis) < 3:
-        return 0.0
-    on_axis.sort()
-    (s0, u0), (s1, u1) = on_axis[0], on_axis[-1]
-    return max(abs(u - (u0 + (u1 - u0) * (si - s0) / (s1 - s0))) for si, u in on_axis)
-
-
 def _set_deflection(
     project: Any,
     results: Mapping[int, Any],
@@ -343,7 +418,7 @@ def _set_deflection(
     label, alt = alternatives[0]
     total = 0.0
     for cid, factor in alt.items():
-        total += factor * _axis_deflection(project, results[cid], strip)
+        total += factor * axis_deflection(project, results[cid], strip)
     return total, (label, alt)
 
 
@@ -367,22 +442,27 @@ def _deflection_rows(
         sustained, _ = _set_deflection(project, results, design.sustained_set, strip, notes)
         if service is None:
             continue
-        width = strip.width * s.length
-        ig = width * h**3 / 12.0
-        mcr = slab.cracking_moment(width, h, fc, design.lam)
         moments = np.zeros(design.stations)
+        widths = np.zeros(design.stations)
         for cid, factor in service[1].items():
-            values = strip_moments(project, results[cid], strip, stations=design.stations)
-            moments += factor * np.array([m for _s, m in values])
+            cuts = strip_cuts(project, results[cid], strip, stations=design.stations)
+            moments += factor * np.array([sum(c.moment for c in p.values()) for _s, p in cuts])
+            widths = np.array([sum(c.width for c in p.values()) for _s, p in cuts])
+        widths = np.minimum(widths * s.length, strip.width * s.length)
         moments *= s.force * s.length
         bottom, top = bars.get(spec.name, (0, 0))
-        inertias = []
-        for ma, count in ((float(moments.max()), bottom), (float(moments.min()), top)):
-            if count == 0 or ma == 0.0:
+        ig = strip.width * s.length * h**3 / 12.0
+        ratios = []
+        for k, count in ((int(moments.argmax()), bottom), (int(moments.argmin()), top)):
+            ma, width = float(moments[k]), float(widths[k])
+            if count == 0 or ma == 0.0 or width <= 0.0:
                 continue
+            # With the width the slab has there: less than the strip's beside an opening.
+            gross = width * h**3 / 12.0
             icr = slab.cracked_inertia(width, d, count * bar, fc)
-            inertias.append(slab.effective_inertia(ma, mcr, ig, icr))
-        ie = sum(inertias) / len(inertias) if inertias else ig
+            mcr = slab.cracking_moment(width, h, fc, design.lam)
+            ratios.append(slab.effective_inertia(ma, mcr, gross, icr) / gross)
+        ie = ig * (sum(ratios) / len(ratios) if ratios else 1.0)
         rows.append(
             DeflectionRow(
                 spec.name,
@@ -408,8 +488,12 @@ def check_slab(project: Any, results: Mapping[int, Any], design: SlabDesign) -> 
     if not alternatives:
         report.notes.append("No strength load set with static results: nothing was checked.")
         return report
-    report.strips, bars = _strip_rows(project, results, design, alternatives, s)
-    report.punching = _punching_rows(project, results, design, alternatives, s)
+    region = slab_region(project, design.elevation)
+    report.strips, bars = _strip_rows(project, results, design, alternatives, s, region)
+    report.punching = _punching_rows(
+        project, results, design, alternatives, s, region, report.notes
+    )
+    report.openings = opening_rows(design, region, bars)
     report.deflections = _deflection_rows(project, results, design, bars, s, report.notes)
     return report
 
@@ -425,6 +509,7 @@ STRIP_HEADERS = [
     "Strip",
     "Face",
     "Station",
+    "Net width",
     "Mu",
     "As req",
     "As min",
@@ -433,7 +518,19 @@ STRIP_HEADERS = [
     "Ratio",
     "Load",
 ]
-PUNCHING_HEADERS = ["Column", "Vu", "Msc,x", "Msc,y", "b0", "d", "vu", "φvc", "Ratio", "Load"]
+PUNCHING_HEADERS = [
+    "Column",
+    "Vu",
+    "Msc,x",
+    "Msc,y",
+    "b0",
+    "b0 lost",
+    "d",
+    "vu",
+    "φvc",
+    "Ratio",
+    "Load",
+]
 DEFLECTION_HEADERS = ["Strip", "Ie/Ig", "Δ live", "Limit", "Δ long-term", "Limit", "Ratio"]
 
 
@@ -446,6 +543,7 @@ def strip_rows(report: SlabReport, units: UnitSystem) -> list[list[str]]:
             r.strip,
             r.face,
             format_number(r.station),
+            format_number(r.steel.width / s.length),
             format_number(r.mu / moment),
             format_number(r.steel.required / area),
             format_number(r.steel.minimum / area),
@@ -468,6 +566,7 @@ def punching_rows(report: SlabReport, units: UnitSystem) -> list[list[str]]:
             format_number(r.msc_x / moment),
             format_number(r.msc_y / moment),
             format_number(r.b0 / s.length),
+            format_number(r.lost / s.length),
             format_number(r.d / s.length),
             format_number(r.stress / s.stress),
             format_number(r.phi_vc / s.stress),

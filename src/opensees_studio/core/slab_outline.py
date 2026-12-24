@@ -188,6 +188,22 @@ def _rings(
     return outer, holes
 
 
+def plan_rings(
+    shells: Sequence[Any], coords: dict[int, np.ndarray], tol: float
+) -> tuple[list[list[Point2]], list[list[Point2]]]:
+    """``(outlines, openings)`` of a level that may hold several separate slabs."""
+    outlines: list[list[Point2]] = []
+    openings: list[list[Point2]] = []
+    for part in _parts(shells):
+        try:
+            outer, holes = _rings(part, coords, tol)
+        except SlabOutlineError:  # parts that touch at a joint only, or no area
+            continue
+        outlines.append(outer)
+        openings += holes
+    return outlines, openings
+
+
 def _inner_point(polygon: Sequence[Point2]) -> Point2:
     """A point strictly inside ``polygon``, near one of its edges."""
     a, b = max(
@@ -543,6 +559,7 @@ __all__ = [
     "SlabZone",
     "circle",
     "outline_of_joints",
+    "plan_rings",
     "plan_slab",
     "read_slab",
     "rectangle",

@@ -16,6 +16,11 @@ refused instead of silently downgraded).
   into quadrilaterals around its columns, beams and walls. With shells selected it reads
   their outline and openings back, so an opening is cut in a slab that is already meshed;
   the loads, groups, area springs and diaphragm follow the new shells, in one undo step.
+- **Design → Slabs with openings (ACI 318-19 8.5.4, 22.6.4.3).** The strips are designed
+  with the net width beside each opening; a new Openings table gives the bars each one
+  interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a
+  column reduces its critical section. Triangular shells count in the strips, and shells of
+  another section inside a strip (a drop panel) are designed with their own thickness.
 
 ## [0.0.94] - 2026-12-24
 

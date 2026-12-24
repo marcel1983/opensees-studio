@@ -2,13 +2,13 @@
 title: Design → Slabs (ACI 318-19)
 group: Design
 summary: Two-way slabs modelled with shells: design strips with moments integrated from the shells, strip reinforcement, two-way shear at the columns and cracked long-term deflection, per ACI 318-19 Chapters 8, 22 and 24.
-see_also: analyze.auto_mesh, assign.diaphragm, design.footings, design.concrete_design, define.load_combinations
+see_also: analyze.auto_mesh, assign.diaphragm, define.slab_outline, design.footings, design.concrete_design, define.load_combinations
 order: 484
 ---
 
-Designs a slab modelled with four-node shells (ShellMITC4, ShellDKGQ) on
-columns, after a run. Mesh the slab with Assign → Frame → Auto Mesh… so that
-the columns and beams meet it at joints. Lengths and stresses are in the
+Designs a slab modelled with shells on columns, after a run. Mesh the slab
+with Assign → Frame → Auto Mesh… or Define → Slab with Openings… so that the
+columns and beams meet it at joints. Lengths and stresses are in the
 project's units.
 
 # Slab
@@ -34,6 +34,30 @@ crosses). The largest sagging moment of the strength loads sets the bottom
 bars and the largest hogging moment the top bars: `As` for `φ Mn = Mu`
 (φ = 0.9), at least `0.0018 Ag` (8.6.1.1) and bars at most `min(2h, 450 mm)`
 apart (8.7.2.2). The ratio is `Mu / φ Mn` with the bars chosen.
+
+The station that governs is the one that needs the most steel with the width
+the slab has there. **Net width** is less than the strip's where the station
+crosses an opening. Shells of another section inside a strip, such as a drop
+panel, are a row of their own with their own thickness.
+
+# Openings
+The openings are read from the mesh, so there is nothing to enter. ACI 318-19
+8.5.4.1 allows any opening that the analysis supports, and the strips above are
+that analysis: they carry the moments on the net width. The **Openings** tab of
+the results says, for each strip an opening cuts:
+
+- **Interrupted**: the part of the strip's width the opening takes, and the
+  **8.5.4.2 limit** up to which the code asks for no analysis: 1/8 where two
+  column strips cross, 1/4 where a column strip and a middle strip cross, any
+  size (—) where two middle strips cross.
+- **Bars cut**, bottom and top, and what to **add at each side** of the
+  opening: half of them, bottom + top.
+
+An opening closer than `4h` to a column also takes part of its critical section
+for two-way shear: the part between the two lines from the column's centre
+that touch the opening (22.6.4.3). **b0 lost** is that length. What is left has
+its own centroid and `Jc`, and `Vu` times the distance the centroid moved is
+added to the unbalanced moment.
 
 # Columns
 Each column is checked for two-way shear (22.6) on the section at `d/2`:
