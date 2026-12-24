@@ -315,7 +315,8 @@ class ModalCase(Entity):
     static cases first, as a transient case does: a preload with ``p_delta``
     gives the modes of the structure under its gravity load, as ETABS's modal
     case with P-Delta stiffness does. A response spectrum case on this modal
-    case uses neither: it solves its modes on the model as it is.
+    case takes both: its modes, and the forces of each mode, are those of the
+    reduced and preloaded structure, and the preload's own forces are left out.
     """
 
     type: Literal["Modal"] = "Modal"

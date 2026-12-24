@@ -129,7 +129,10 @@ refused instead of silently downgraded).
   preload static cases run first and stay on the structure; with P-Delta on the
   preload (1.2D + L, say) the periods are those of the loaded structure. The
   ETABS import turns ETABS's preset P-Delta into such a preload of its modal
-  cases, so their periods match ETABS's.
+  cases, so their periods match ETABS's. A response spectrum case on such a
+  modal case takes its preloads and stiffness factor too: its forces are the
+  earthquake's on the P-Delta stiffness of the gravity load, without the gravity
+  forces themselves.
 
 - **Help → Verify Calculations.** Solves the cases of the Verification Manual on the
   user's computer with the installed solver, in a few seconds and without touching the

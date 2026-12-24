@@ -396,7 +396,7 @@ class ModalCaseForm(CaseFormBase):
                     "<i>The modes of the structure under these loads: a preload with "
                     "P-Delta (1.2D + L, say) adds its geometric stiffness, as ETABS's "
                     "P-Delta modal case does. Response spectrum cases on this modal "
-                    "case ignore the preloads.</i>"
+                    "case use the same stiffness for their forces.</i>"
                 )
             )
         )

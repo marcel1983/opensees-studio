@@ -112,7 +112,7 @@ from opensees_studio.core.modal import (
 from opensees_studio.core.modal_combination import DEFAULT_MODAL_DAMPING, closely_spaced_pairs
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.plane import dof_signs, to_solver_coords
-from opensees_studio.core.preloads import preload_history, preload_pattern_ids
+from opensees_studio.core.preloads import modal_case_of, preload_history, preload_pattern_ids
 from opensees_studio.core.prestress import tendon_equivalent_loads
 from opensees_studio.core.section_cuts import cut_resultant, section_cuts
 from opensees_studio.core.section_materials import shear_dropped_note, sync_material_links
@@ -150,6 +150,7 @@ from opensees_studio.services.section_emitters import (
     emit_section,
     fiber_torsion_materials,
 )
+from opensees_studio.services.spectrum_preload import preloaded_modal_responses
 
 _log = logging.getLogger(__name__)
 
@@ -193,17 +194,19 @@ def case_model(project: Project, case: Any) -> tuple[Project, list[str]]:
     """The model ``case`` runs on, and notes on what differs from ``project``.
 
     A static case with P-Delta or a stiffness factor, or a modal case with a
-    stiffness factor or a preload with P-Delta, runs on a copy
+    stiffness factor or a preload with P-Delta (and a response spectrum case on
+    such a modal case), runs on a copy
     (``core.design.direct_analysis.analysis_model``); every other case on
     ``project`` itself. The runner and the script export both build from it,
     so an exported script carries the same reduced stiffness and transformation.
     """
     if isinstance(case, StaticCase) and (case.p_delta or case.stiffness_factor != 1.0):
         return analysis_model(project, p_delta=case.p_delta, stiffness_factor=case.stiffness_factor)
-    if isinstance(case, ModalCase):
-        p_delta = any(p.p_delta for p in preload_history(project.analyses, case))
-        if p_delta or case.stiffness_factor != 1.0:
-            return analysis_model(project, p_delta=p_delta, stiffness_factor=case.stiffness_factor)
+    modal = modal_case_of(project.analyses, case)
+    if modal is not None:
+        p_delta = any(p.p_delta for p in preload_history(project.analyses, modal))
+        if p_delta or modal.stiffness_factor != 1.0:
+            return analysis_model(project, p_delta=p_delta, stiffness_factor=modal.stiffness_factor)
     return project, []
 
 
@@ -2256,14 +2259,7 @@ class OpenSeesRunner:
             modal_equivalent_loads,
         )
 
-        modal_case = next(
-            (
-                c
-                for c in self.project.analyses
-                if isinstance(c, ModalCase) and c.id == case.modal_case_id
-            ),
-            None,
-        )
+        modal_case = modal_case_of(self.project.analyses, case)
         if modal_case is None:
             raise ValueError(
                 f"ResponseSpectrum case references modal_case_id="
@@ -2283,6 +2279,11 @@ class OpenSeesRunner:
                 update={"accelerations": [a * case.scale_factor for a in spectrum.accelerations]}
             )
 
+        # The modal case's preloads stay on the structure, as in the modal case
+        # itself: the modes, and the static response to each mode's load, are
+        # those of the structure under them (its P-Delta stiffness).
+        preloaded = bool(preload_history(self.project.analyses, modal_case))
+        self._run_preload_sequence(modal_case)
         modal_results = self._run_modal(modal_case)
         # A repeated eigenvalue has no unique basis; turn each such group so one
         # mode carries its participation in this direction, which makes SRSS,
@@ -2333,8 +2334,11 @@ class OpenSeesRunner:
 
         # Reactions and element forces: the static response to each mode's
         # equivalent load, combined across modes with the rule of the case.
-        per_mode = self._modal_static_responses(
-            modal_equivalent_loads(self.project, modal_results, modes)
+        loads = modal_equivalent_loads(self.project, modal_results, modes)
+        per_mode = (
+            preloaded_modal_responses(self, loads, self._constraints_handler(_MODAL_STATIC_CASE))
+            if preloaded
+            else self._modal_static_responses(loads)
         )
         rule_damping = damping if damping is not None else spectrum.damping_ratio
         peak = {

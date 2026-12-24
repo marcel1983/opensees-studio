@@ -57,3 +57,54 @@ def test_a_p_delta_preload_softens_the_modes() -> None:
 def test_a_first_order_preload_leaves_the_modes_alone() -> None:
     plain, loaded = _preloaded(p_delta=False)
     assert loaded == pytest.approx(plain, rel=1e-9)
+
+
+def _spectrum_of(p_delta: bool | None) -> tuple[object, float]:
+    """The X spectrum of a preloaded frame (``None``: no preload), and its gravity load."""
+    from opensees_studio.core import LinearTimeSeries, NodalLoad, PlainLoadPattern, ResponseSpectrum
+    from opensees_studio.core.analysis import ResponseSpectrumCase, StaticCase
+
+    project = grid_frame(1, 1, 3, n_modes=6)
+    weight = 10 * 2500.0 * 9.81
+    loads = [
+        NodalLoad(node_id=n.id, forces=(0.0, 0.0, -weight, 0.0, 0.0, 0.0))
+        for n in project.nodes
+        if n.coords[2] > 0
+    ]
+    project.time_series = [LinearTimeSeries(id=1)]
+    project.load_patterns = [
+        PlainLoadPattern(id=1, name="Gravity", time_series_id=1, nodal_loads=loads)
+    ]
+    project.spectra = [
+        ResponseSpectrum(id=1, name="flat", periods=[0.01, 100.0], accelerations=[3.0, 3.0])
+    ]
+    modal = project.analyses[0]
+    if p_delta is not None:
+        modal = modal.model_copy(update={"preload_case_ids": [3]})
+    rs = ResponseSpectrumCase(id=4, name="RS X", modal_case_id=1, spectrum_id=1, direction=1)
+    project.analyses = [
+        modal,
+        StaticCase(id=3, name="Gravity", pattern_ids=[1], p_delta=bool(p_delta)),
+        rs,
+    ]
+    return OpenSeesRunner(project).run(rs), weight * len(loads)
+
+
+def test_a_spectrum_on_a_first_order_preload_is_the_spectrum_alone() -> None:
+    plain, _ = _spectrum_of(None)
+    loaded, _ = _spectrum_of(False)
+    for eid, force in plain.element_forces.items():  # type: ignore[attr-defined]
+        assert loaded.element_forces[eid] == pytest.approx(force, rel=1e-6, abs=1e-6)  # type: ignore[attr-defined]
+    for nid, reaction in plain.node_reaction.items():  # type: ignore[attr-defined]
+        assert loaded.node_reaction[nid] == pytest.approx(reaction, rel=1e-6, abs=1e-6)  # type: ignore[attr-defined]
+
+
+def test_a_spectrum_on_a_p_delta_preload_takes_its_stiffness_not_its_load() -> None:
+    plain, gravity = _spectrum_of(None)
+    loaded, _ = _spectrum_of(True)
+    moment = max(abs(f[4]) for f in plain.element_forces.values())  # type: ignore[attr-defined]
+    moment_loaded = max(abs(f[4]) for f in loaded.element_forces.values())  # type: ignore[attr-defined]
+    assert moment_loaded > moment * 1.01
+    # The vertical reactions are the earthquake's, not the gravity load's.
+    vertical = sum(abs(r[2]) for r in loaded.node_reaction.values())  # type: ignore[attr-defined]
+    assert vertical < 0.5 * gravity
