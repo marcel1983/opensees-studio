@@ -27,7 +27,7 @@ the table of the case. A joint is `N` and its number, a member `B` and its numbe
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
-so (⚠️): D-39.
+so (⚠️): D-44.
 
 ## Coverage
 
@@ -1185,7 +1185,7 @@ so (⚠️): D-39.
 | [D-19](#d-19) | Special structural wall | Design, ACI 318-19 | 9.4e-03 | ✅ pass |
 | [D-20](#d-20) | Coupling beams with diagonal bars | Design, ACI 318-19 | 1.7e-03 | ✅ pass |
 | [D-21](#d-21) | Two-way flat plate: direct design and punching | Design, ACI 318 | 6.5e-03 | ✅ pass |
-| [D-39](#d-39) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
+| [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 
 <a id="d-15"></a>
 
@@ -1276,9 +1276,9 @@ so (⚠️): D-39.
 | Corner column: vu | psi | 108.36 | 108.37 | 9.2e-05 | 1e-03 | ✅ |
 | φvc | psi | 188.515 | 189.74 | 6.5e-03 | 1e-02 | ✅ |
 
-<a id="d-39"></a>
+<a id="d-44"></a>
 
-### D-39 — Joist slab and column beside an opening
+### D-44 — Joist slab and column beside an opening
 
 **Model.** Ribs 120 mm wide every 600 mm, 250 mm deep under a 50 mm topping, 400 mm² at d = 260 mm; column 400 x 400 mm, d = 170 mm. f'c = 28 MPa, fy = 420 MPa.
 
