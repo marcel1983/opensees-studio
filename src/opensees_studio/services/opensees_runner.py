@@ -1571,7 +1571,7 @@ class OpenSeesRunner:
             case_id=case.id,
             case_name=case.name,
             n_steps=case.n_steps,
-            **recorder.fields(),  # type: ignore[arg-type]
+            **recorder.fields(),
             warnings=notes,
         )
 
