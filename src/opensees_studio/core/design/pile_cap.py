@@ -610,7 +610,7 @@ def _one_way_vc(cap: PileCap, d: float, rho: float) -> float:
     root = two_way_shear.sqrt_fc(cap.fc)
     if cap.close_piles:
         return 0.17 * cap.lam * root
-    return min(0.66 * size_effect(d) * rho ** (1.0 / 3.0), 0.42) * cap.lam * root
+    return min(0.66 * size_effect(d) * float(rho ** (1.0 / 3.0)), 0.42) * cap.lam * root
 
 
 def _two_way_vc(cap: PileCap, d: float, b0: float, beta: float, alpha_s: float) -> float:
