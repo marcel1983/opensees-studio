@@ -36,9 +36,10 @@ from opensees_studio.core.design.aci318_ch18 import (
 )
 from opensees_studio.core.design.rc_design import bar_spacing
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
+from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.units import UnitSystem, length_scale
-from opensees_studio.services.rc_detail_sections import bar, detail_sections
+from opensees_studio.services.rc_detail_sections import bar, detail_fits, detail_sections
 from opensees_studio.services.rc_frame_geometry import DIRECTIONS, RcFrame, RcMember, rc_frame
 
 
@@ -96,6 +97,8 @@ class SpecialFrameChecks:
         self.bars: dict[int, _Bars] = {}
         for element_id, member in self.frame.members.items():
             detail = concrete.detail_of(element_id)
+            if detail is not None and not detail_fits(detail, member.geometry):
+                detail = None
             zones = (
                 detail_sections(member.rc, member.geometry, detail, self.units)
                 if detail is not None
@@ -129,8 +132,8 @@ class SpecialFrameChecks:
         self, element_id: int, fyt: float, default_av: float, default_s: float
     ) -> list[Check]:
         member = self.frame.members.get(element_id)
-        if member is None:
-            return []
+        if member is None or isinstance(member.geometry, CircGeometry):
+            return []  # the confinement of a circular column is not covered
         if member.kind == "beam":
             return self._beam(member, fyt, default_av, default_s)
         return self._column(member, fyt, default_av, default_s)
@@ -178,6 +181,7 @@ class SpecialFrameChecks:
 
     def _column(self, member: RcMember, fyt: float, av: float, s: float) -> list[Check]:
         geometry, mm = member.geometry, self.mm
+        assert isinstance(geometry, RectGeometry)  # member_checks leaves circles out
         eid = member.element.id
         rc = self._zone(eid, 0)
         detail = self.bars[eid].detail
@@ -282,12 +286,13 @@ class SpecialFrameChecks:
                 if not joint.above:
                     gamma = {1.7: 1.2, 1.2: 1.0, 1.0: 0.7}[gamma]  # Table 18.8.4.3, discontinuous
                 rc = self._zone(columns[0], 0)
+                round_column = isinstance(col.geometry, CircGeometry)
                 shear = joint_shear_ratio(
                     tension_forces=t_force,
                     column_shear=v_col,
                     gamma=gamma,
                     fc=rc.fc,
-                    aj=hc * width,
+                    aj=col.geometry.gross_area if round_column else hc * width,
                     mpa=rc.mpa,
                     lam=self.concrete.lam,
                 )

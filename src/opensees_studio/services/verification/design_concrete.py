@@ -13,6 +13,7 @@ from opensees_studio.services.verification.sources import (
     READ,
     SEAOC_V3,
     STRUCTUREPOINT_FLAT_PLATE,
+    STRUCTUREPOINT_TORSION,
     Citation,
 )
 
@@ -285,6 +286,40 @@ def _flat_plate() -> list[Check]:
     return checks
 
 
+def _torsion_beam() -> list[Check]:
+    from opensees_studio.core.design import aci318_torsion as torsion
+    from opensees_studio.core.design.rc_shapes import RectGeometry
+
+    inch, kip = 25.4, 4448.2216152605
+    ksi, ftkip = kip / inch**2, kip * 12.0 * inch
+    fc, fy = 4.0 * ksi, 60.0 * ksi
+    # The cover of the outline goes to the bars: 1.5 in. and the #4 stirrup.
+    beam = RectGeometry(h=24.0 * inch, b=14.0 * inch, yc=0.0, zc=0.0, cover=2.0 * inch)
+    vu, vc, d = 57.14 * kip, 38.07 * kip, 21.5 * inch
+    tcr = torsion.cracking_torsion(beam, fc, 1.0)
+    tu = torsion.design_torsion(28.0 * ftkip, beam, fc, 1.0)
+    steel = torsion.torsion_steel(tu, beam, tie=0.5 * inch, fc=fc, fy=fy, fyt=fy, mpa=1.0, mm=1.0)
+    # Both legs with the shear, as the example adds them: (Av + 2 At) / s.
+    needed = 2.0 * torsion.stirrup_ratio(vu, vc, d, fy, 2, steel, 1.0)
+    # 0.33 and 0.42 √f'c in MPa are 3.97 and 5.06 √f'c in psi, not 4 and 5.
+    return [
+        Check("φTcr", "kip·ft", torsion.PHI * tcr / ftkip, 23.49, 1e-2),
+        Check("Aoh", "in2", steel.aoh / inch**2, 215.25, 1e-3),
+        Check("ph", "in", steel.ph / inch, 62.0, 1e-3),
+        Check("At/s, one leg", "in2/in", steel.at_s / inch, 0.0204, 5e-3),
+        Check("(Av + 2 At)/s", "in2/in", needed / inch, 0.0704, 5e-3),
+        Check("Al", "in2", steel.al / inch**2, 1.265, 5e-3),
+        Check(
+            "Shear and torsion stress over its limit",
+            "",
+            torsion.section_ratio(vu, vc, beam.b, d, steel, fc, 1.0),
+            325.6 / 474.3,
+            1e-2,
+        ),
+        Check("Maximum stirrup spacing ph/8", "in", steel.spacing_limit / inch, 7.75, 1e-3),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-15",
@@ -350,5 +385,16 @@ CASES: list[Case] = [
                 checked=READ,
             ),
         ),
+    ),
+    Case(
+        "D-39",
+        "Beam with equilibrium torsion",
+        "Design, ACI 318",
+        "Closed stirrups At/s = Tu / (φ 2 Ao fyt cot θ), longitudinal steel Al and the stress of "
+        "shear with torsion. The example is to ACI 318-14; ACI 318-19 gives the same here.",
+        "14 x 24 in. beam, 1.5 in. clear cover, #4 stirrups, f'c = 4 ksi, fy = 60 ksi, "
+        "Vu = 57.14 kip and Tu = 28 kip·ft at d from the face.",
+        _torsion_beam,
+        source=(Citation(STRUCTUREPOINT_TORSION, checked=READ),),
     ),
 ]

@@ -118,6 +118,7 @@ TITLES = {
     "Two-way flat plate: direct design and punching": (
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
     ),
+    "Beam with equilibrium torsion": "Viga con torsión de equilibrio",
     "Gross properties of a cee and a zee": "Propiedades brutas de un perfil C y uno Z",
     "Direct Strength Method: buckling loads and a braced beam": (
         "Método de Resistencia Directa: cargas de pandeo y una viga arriostrada"
@@ -373,6 +374,9 @@ QUANTITIES = {
     "Hinge moment with 329 kip": "Momento de rótula con 329 kip",
     "Hinge moment with 137 kip": "Momento de rótula con 137 kip",
     "Beam flexure ratio Mu / φMn": "Relación de flexión de la viga Mu / φMn",
+    "At/s, one leg": "At/s, una rama",
+    "Shear and torsion stress over its limit": "Esfuerzo de cortante y torsión sobre su límite",
+    "Maximum stirrup spacing ph/8": "Separación máxima de estribos ph/8",
     "Beam shear ratio Vu / φVn": "Relación de corte de la viga Vu / φVn",
     "Column P0": "P0 de la columna",
     "Column balanced Pb": "Pb balanceada de la columna",

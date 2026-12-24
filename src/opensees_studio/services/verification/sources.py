@@ -109,6 +109,9 @@ STRUCTUREPOINT_FLAT_PLATE = (
     "StructurePoint, *Two-Way Flat Plate Concrete Floor System Analysis and Design "
     "(ACI 318-14)*, version of April 10, 2023"
 )
+STRUCTUREPOINT_TORSION = (
+    "StructurePoint, *Design of Reinforced Concrete Beam with Equilibrium Torsion (ACI 318-14)*"
+)
 TALY = "N. Taly, *Design of Reinforced Masonry Structures*, 2nd ed., McGraw-Hill"
 KLINGNER = "R. E. Klingner, *Masonry Structural Design*, McGraw-Hill, 2010"
 RNC_07 = "*Reglamento Nacional de la Construcción*, RNC-07, Nicaragua, 2007"
