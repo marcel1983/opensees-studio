@@ -421,6 +421,7 @@ def _phrase(text: str) -> str:
     from opensees_studio.services.report_footings import SPANISH_FOOTING
     from opensees_studio.services.report_slabs import SPANISH_SLABS
     from opensees_studio.services.report_storey_checks import SPANISH_STOREY, storey_phrase
+    from opensees_studio.services.wall_i18n import wall_phrase
 
     if text in SPANISH:
         return SPANISH[text]
@@ -432,6 +433,9 @@ def _phrase(text: str) -> str:
         return SPANISH_MOMENT_CONNECTIONS[text]
     if text in SPANISH_SLABS:
         return SPANISH_SLABS[text]
+    wall = wall_phrase(text)
+    if wall is not None:
+        return wall
     if text in SPANISH_FOOTING:
         return SPANISH_FOOTING[text]
     if text in SPANISH_DESIGN:

@@ -114,6 +114,10 @@ TITLES = {
     ),
     "ACI 318: reinforced concrete beam and column": "ACI 318: viga y columna de concreto reforzado",
     "Special structural wall": "Muro estructural especial",
+    "Special wall of shells, by its pier label": (
+        "Muro especial de cáscaras, por su etiqueta de pier"
+    ),
+    "Ordinary wall of shells": "Muro ordinario de cáscaras",
     "Coupling beams with diagonal bars": "Vigas de acople con barras diagonales",
     "Two-way flat plate: direct design and punching": (
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
@@ -377,6 +381,16 @@ QUANTITIES = {
     "Column P0": "P0 de la columna",
     "Column balanced Pb": "Pb balanceada de la columna",
     "Neutral axis c": "Eje neutro c",
+    "Pu at the base, 0.686 PD": "Pu en la base, 0.686 PD",
+    "Pu at the base": "Pu en la base",
+    "Mu at the base": "Mu en la base",
+    "Vu at the base": "Vu en la base",
+    "φMn at the base": "φMn en la base",
+    "ωv, eight storeys": "ωv, ocho pisos",
+    "Web steel ratio ρl": "Cuantía del alma ρl",
+    "ρt the shear needs": "ρt que pide el corte",
+    "Pu / φPn, out of plane": "Pu / φPn, fuera del plano",
+    "Horizontal bar spacing / its limit": "Separación de barras horizontales / su límite",
     "Mn with Pn = 1180 kip": "Mn con Pn = 1180 kip",
     "Steel across the joint Avf": "Acero que cruza la junta Avf",
     "Shear friction Vn": "Corte por fricción Vn",
