@@ -29,7 +29,7 @@ from opensees_studio.core.design.footing import FootingDesign
 from opensees_studio.core.design.girder_bridge_model import GirderBridgeDesign
 from opensees_studio.core.design.isolation_model import IsolationDesign
 from opensees_studio.core.design.joist_model import JoistSettings
-from opensees_studio.core.design.live_load_model import LiveLoadReduction
+from opensees_studio.core.design.live_load_model import LiveLoadReduction, PatternLiveLoad
 from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.design.rc_detail_model import (
     RcBeamDetail,
@@ -373,6 +373,7 @@ class DesignSettings(BaseModel):
         "diaphragms",
         "gamma_m",
         "live_load_reduction",
+        "pattern_live_load",
     )
 
     code: Literal["AISC 360-16", "AISC 360-22", "EN 1993-1-1:2022"] = Field(
@@ -587,6 +588,10 @@ class DesignSettings(BaseModel):
     live_load_reduction: LiveLoadReduction | None = Field(
         default=None,
         description="Live load reduction of the members' design (Design → Live Load Reduction).",
+    )
+    pattern_live_load: PatternLiveLoad | None = Field(
+        default=None,
+        description="The live load arrangements made by Define → Pattern Live Load.",
     )
 
     girder_bridge: GirderBridgeDesign | None = Field(

@@ -200,9 +200,15 @@ def reduced_fields(
     """
     out = dict(fields)
     chosen = settings.live_load_reduction
-    if chosen is None or not any(c.case_id in fields for c in chosen.cases):
+    if chosen is None or not chosen.cases:
         return out
-    for case_id, factors in live_load_reductions(project, chosen).factors().items():
+    by_case = live_load_reductions(project, chosen).factors()
+    # An arrangement of a live case (Define → Pattern Live Load) is that live load too.
+    patterned = settings.pattern_live_load
+    for made in patterned.made if patterned is not None else []:
+        if made.case_id in by_case:
+            by_case.update(dict.fromkeys(made.arrangement_ids, by_case[made.case_id]))
+    for case_id, factors in by_case.items():
         if case_id not in fields:
             continue
         out[case_id] = {

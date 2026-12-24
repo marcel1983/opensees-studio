@@ -390,6 +390,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_add_node": "define.add_node",
     "_act_storeys": "define.storeys",
     "_act_groups": "define.groups",
+    "_act_pattern_live_load": "define.pattern_live_load",
     "_act_joint_patterns": "define.joint_patterns",
     "_act_section_cuts": "define.section_cuts",
     "_act_masonry_walls": "define.masonry_walls",

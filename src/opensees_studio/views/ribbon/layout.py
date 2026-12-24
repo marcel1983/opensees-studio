@@ -89,6 +89,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_add_multi_support",
                     "_act_seismic_loads",
                     "_act_wind_loads",
+                    "_act_pattern_live_load",
                 ),
             ),
             ("Cases", ("*_act_case_manager", "_act_load_combinations", "_act_mass_source")),

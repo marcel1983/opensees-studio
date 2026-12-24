@@ -111,6 +111,12 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         "building.define_wind_loads",
         needs=Needs.PROJECT,
     ),
+    ActionSpec(
+        "define.pattern_live_load",
+        "Pattern Li&ve Load…",
+        "patterns.pattern_live_load",
+        needs=Needs.PROJECT,
+    ),
     # The wizards: a structure from a few numbers, one undo step (GeneratorsController).
     ActionSpec(
         "define.frame_wizard",

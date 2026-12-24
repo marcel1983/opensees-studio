@@ -73,6 +73,38 @@ class LiveLoadReduction(BaseModel):
         return next((o for o in self.overrides if o.element_id == element_id), None)
 
 
+class PatternedLiveCase(BaseModel):
+    """What Define → Pattern Live Load made from one live case."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+
+    case_id: PositiveInt
+    envelope_id: PositiveInt = Field(description="The combination that envelopes them.")
+    arrangement_ids: list[PositiveInt] = Field(description="The case of each arrangement.")
+    pattern_ids: list[PositiveInt] = Field(description="Their load patterns.")
+
+
+class PatternLiveLoad(BaseModel):
+    """Live load on some bays only (Define → Pattern Live Load, ``core.pattern_live_load``)."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+    serialize_without_defaults = omit_when_default("adjacent", "checkerboard", "share", "lateral")
+
+    case_ids: list[PositiveInt] = Field(description="The live cases to alternate.")
+    adjacent: bool = Field(default=True, description="Also load every two adjacent bays.")
+    checkerboard: bool = Field(default=True, description="Also the two checkerboards.")
+    share: float = Field(
+        default=1.0,
+        gt=0.0,
+        le=1.0,
+        description="Part of the live load in the arrangements; 0.75 in ACI 318 6.4.3.3.",
+    )
+    lateral: bool = Field(
+        default=False, description="Alternate in the combinations with wind or earthquake too."
+    )
+    made: list[PatternedLiveCase] = Field(default_factory=list)
+
+
 __all__ = [
     "LIVE_LOAD_CODES",
     "OCCUPANCIES",
@@ -80,5 +112,7 @@ __all__ = [
     "LiveLoadReduction",
     "LiveReductionOverride",
     "Occupancy",
+    "PatternLiveLoad",
+    "PatternedLiveCase",
     "ReducibleLiveCase",
 ]
