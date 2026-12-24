@@ -69,6 +69,7 @@ RESULT_FIELDS: tuple[str, ...] = (
     "node_reaction",
     "element_forces",
     "element_stresses",
+    "wall_forces",
 )
 """Quantities a combination combines, by their result attribute name."""
 
@@ -77,6 +78,7 @@ FIELD_LABELS: dict[str, str] = {
     "node_reaction": "reactions",
     "element_forces": "element forces",
     "element_stresses": "shell stress resultants",
+    "wall_forces": "pier and spandrel forces",
 }
 
 

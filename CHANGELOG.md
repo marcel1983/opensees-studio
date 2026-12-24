@@ -11,6 +11,15 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pier and spandrel labels, and the forces of a shell wall.** Assign → Area →
+  Pier and Spandrel Labels says which shells act together as a wall pier (per
+  storey) or as the beam over an opening. The Results panel, the report and the
+  results workbook then give P, V2, V3, T, M2 and M3 at the ends of each one, for
+  static cases, response spectrum cases (combined from the forces of each mode)
+  and load combinations. View → Color By paints the walls by label, the ETABS
+  import keeps the labels of the file, and the new example `coupled_shell_wall`
+  shows it.
+
 - **Wind on the roof and the cladding of any 3D model.** Define → Wind on Roof
   and Cladding loads the purlins, girts, rafters, columns or shells of a model
   that no wizard made, with RNC-07 or ASCE 7-16: the wind of the main system
