@@ -62,6 +62,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     _design("concrete_tank", "Concrete &Tank Reinforcement (ACI 350-20)…"),
     _design("footings", "&Footings (ACI 318-19, Soil)…"),
     _design("pile_caps", "Pile &Caps (ACI 318)…"),
+    _design("mats", "&Mat Foundations (ACI 318)…"),
     _design("footing_pressures", "Footing &Pressure Plan…"),
 )
 
@@ -107,6 +108,7 @@ CONCRETE_MENU = tuple(
         "concrete_tank",
         "footings",
         "pile_caps",
+        "mats",
         "footing_pressures",
     )
 )

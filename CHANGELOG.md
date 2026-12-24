@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Mat foundations.** Design → Mat Foundations (ACI 318) checks and reinforces a
+  mat of shells on area springs: soil pressure, contact and settlement with the
+  service loads; the bottom and top bars of every strip, one-way shear and punching
+  at every column, at an edge or a corner too, with the strength loads. Generate
+  lays the strips out from edge to edge, and Needed Thickness finds the thinnest
+  mat that passes. The report has its chapter in English and Spanish.
+
 - **Pile caps.** Design → Pile Caps (ACI 318) stands a support on 2 to 12 piles
   in the usual arrangements, or on any group. It checks the compression, tension
   and lateral force of every pile with the service loads; with the strength
