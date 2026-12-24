@@ -22,6 +22,10 @@ refused instead of silently downgraded).
   add the solid section of the same depth, and Define → Slab with Openings puts solid heads
   at the columns (**Add Heads**) and turns the shells so that the ribs follow a given angle.
   The material quantities count the real concrete.
+- **Design → Slabs of ribbed, waffle and joist-and-block slabs (ACI 318-19 8.8, 9.8).** Each
+  rib is designed as a T section, with the bars per rib, its shear without stirrups, the
+  steel of the topping across one-way ribs and the cracked stiffness of the T for the
+  deflection. Solid heads are designed apart, and the report has the new tables.
 - **Design → Slabs with openings (ACI 318-19 8.5.4, 22.6.4.3).** The strips are designed
   with the net width beside each opening; a new Openings table gives the bars each one
   interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a

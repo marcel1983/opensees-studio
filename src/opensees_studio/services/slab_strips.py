@@ -37,7 +37,7 @@ from typing import Any
 
 import numpy as np
 
-from opensees_studio.core.geometry.elements import SHELL_ELEMENT_CLASSES
+from opensees_studio.core.geometry.elements import SHELL_ELEMENT_CLASSES, ShellMITC4Element
 from opensees_studio.core.storeys import elevation_tolerance
 
 Point2 = tuple[float, float]
@@ -120,6 +120,8 @@ class _Face:
     """Corners in plan (x, y)."""
     weights: np.ndarray
     """``(w11, w22, w12)``: m_nn = w11 M11 + w22 M22 + w12 M12 (sagging sign included)."""
+    shear: np.ndarray | None
+    """``(w13, w23)``: v_n = w13 V13 + w23 V23; None where the shell gives none."""
     element_id: int
     section_id: int
 
@@ -141,7 +143,8 @@ def _faces(project: Any, strip: Strip) -> list[_Face]:
         flip = -1.0 if e3[2] > 0.0 else 1.0  # +3 face on top: positive M is hogging
         weights = flip * np.array([a * a, b * b, 2.0 * a * b])
         plan = np.array([[c[0], c[1]] for c in corners])
-        out.append(_Face(plan, weights, element.id, element.section_id))
+        shear = np.array([a, b]) if isinstance(element, ShellMITC4Element) else None
+        out.append(_Face(plan, weights, shear, element.id, element.section_id))
     return out
 
 
@@ -153,6 +156,11 @@ class Cut:
     """Along the strip, sagging positive."""
     width: float
     """Length of the cut on those shells."""
+    shear: float = 0.0
+    """Out of plane, on the shells that report it; its sign follows the strip."""
+    shear_width: float = 0.0
+    """Length of the cut on those: ``ShellMITC4``. The thin shells and the triangles
+    (discrete Kirchhoff) have no shear resultant."""
 
 
 def strip_cuts(
@@ -184,9 +192,12 @@ def strip_cuts(
             inside = _clip(a, b, face.plan)
             if inside > 0.0:
                 row = values[face.element_id]
-                part = parts.setdefault(face.section_id, [0.0, 0.0])
+                part = parts.setdefault(face.section_id, [0.0, 0.0, 0.0, 0.0])
                 part[0] += inside * float(face.weights @ row[3:6])
                 part[1] += inside
+                if face.shear is not None:
+                    part[2] += inside * float(face.shear @ row[6:8])
+                    part[3] += inside
         out.append((s, {section: Cut(*part) for section, part in sorted(parts.items())}))
     return out
 

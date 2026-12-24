@@ -15,10 +15,12 @@ from opensees_studio.core.units import labels_for
 from opensees_studio.services.slab_design import (
     DEFLECTION_HEADERS,
     PUNCHING_HEADERS,
+    RIB_SHEAR_HEADERS,
     STRIP_HEADERS,
     check_slab,
     deflection_rows,
     punching_rows,
+    rib_shear_rows,
     strip_rows,
 )
 from opensees_studio.services.slab_opening_checks import OPENING_HEADERS, opening_table
@@ -50,6 +52,9 @@ SPANISH_SLABS: dict[str, str] = {
     "Limit": "Límite",
     "Net width": "Ancho neto",
     "b0 lost": "b0 perdido",
+    "Per rib": "Por nervio",
+    "Shear of the ribs (ACI 318-19 22.5, 8.8, 9.8)": "Cortante de los nervios (ACI 318-19 22.5, 8.8, 9.8)",
+    "Vu per rib": "Vu por nervio",
     "Openings (ACI 318-19 8.5.4)": "Huecos (ACI 318-19 8.5.4)",
     "Opening": "Hueco",
     "Centre": "Centro",
@@ -88,6 +93,9 @@ def slabs_section(
             out.append("<h4>Openings (ACI 318-19 8.5.4)</h4>")
             out.append(table(OPENING_HEADERS, opening_table(report.openings)))
             out.append(f"<p class='note'>{OPENING_NOTE}</p>")
+        if report.rib_shear:
+            out.append("<h4>Shear of the ribs (ACI 318-19 22.5, 8.8, 9.8)</h4>")
+            out.append(table(RIB_SHEAR_HEADERS, rib_shear_rows(report, units)))
         if report.punching:
             out.append("<h4>Two-way shear (ACI 318-19 22.6, 8.4.4.2)</h4>")
             out.append(table(PUNCHING_HEADERS, punching_rows(report, units)))

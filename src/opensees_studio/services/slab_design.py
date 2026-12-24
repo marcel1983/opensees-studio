@@ -32,18 +32,18 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 
 from opensees_studio.core.design import slab, two_way_shear
-from opensees_studio.core.design.footing import flexural_strength
 from opensees_studio.core.design.settings_base import DesignLoadSet
 from opensees_studio.core.design.slab_model import SlabColumnSpec, SlabDesign, SlabStripSpec
 from opensees_studio.core.geometry.local_axes import frame_local_axes
 from opensees_studio.core.labels import node_label
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.ribbed_slab import ribbed_of
 from opensees_studio.core.units import UnitSystem, force_scale, length_scale, stress_scale
 from opensees_studio.services.results import StaticResults
 from opensees_studio.services.slab_opening_checks import (
@@ -52,6 +52,13 @@ from opensees_studio.services.slab_opening_checks import (
     opening_rows,
     punching_section,
     slab_region,
+)
+from opensees_studio.services.slab_sections import (
+    Part,
+    RibbedPart,
+    SolidPart,
+    ribbed_part,
+    ribs_direction,
 )
 from opensees_studio.services.slab_strips import (
     Cut,
@@ -67,6 +74,8 @@ from opensees_studio.services.steel_design import (
 )
 
 Alternative = tuple[str, dict[int, float]]
+_Cuts = dict[int, list[tuple[float, dict[int, Cut]]]]
+"""Case id → the cuts of one strip, station by station."""
 
 
 @dataclass(frozen=True)
@@ -100,7 +109,29 @@ class StripRow:
 
     @property
     def ratio(self) -> float:
+        if self.mu == 0.0:
+            return 0.0
         return abs(self.mu) / self.phi_mn if self.phi_mn > 0.0 else math.inf
+
+
+@dataclass
+class RibShearRow:
+    """One-way shear of the ribs of a strip."""
+
+    strip: str
+    station: float
+    vu: float
+    """N, one rib."""
+    phi_vc: float
+    bw: float
+    d: float
+    load: str
+
+    @property
+    def ratio(self) -> float:
+        if self.vu == 0.0:
+            return 0.0
+        return self.vu / self.phi_vc if self.phi_vc > 0.0 else math.inf
 
 
 @dataclass
@@ -144,12 +175,14 @@ class SlabReport:
     punching: list[PunchingRow] = field(default_factory=list)
     deflections: list[DeflectionRow] = field(default_factory=list)
     openings: list[OpeningRow] = field(default_factory=list)
+    rib_shear: list[RibShearRow] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
     @property
     def worst(self) -> float:
         ratios = [r.ratio for r in self.strips]
         ratios += [r.ratio for r in self.punching]
+        ratios += [r.ratio for r in self.rib_shear]
         ratios += [r.ratio for r in self.deflections]
         return max(ratios, default=0.0)
 
@@ -219,33 +252,73 @@ def _depth(design: SlabDesign, s: _Scales) -> tuple[float, float, float]:
     return h, h - design.cover * s.length - db / 2.0, math.pi * db**2 / 4.0
 
 
+@dataclass(frozen=True)
+class _Designed:
+    """The part of a strip on one section, with the bars its two faces got."""
+
+    part: Part
+    bottom: slab.StripSteel
+    top: slab.StripSteel
+
+
+def _solid(design: SlabDesign, s: _Scales) -> SolidPart:
+    h, d, bar = _depth(design, s)
+    return SolidPart(h, d, bar, design.fc * s.stress, design.fy * s.stress, design.lam)
+
+
+def _part(
+    project: Any,
+    section_id: int,
+    spec: SlabStripSpec,
+    region: SlabRegion,
+    solid: SolidPart,
+    s: _Scales,
+    notes: list[str],
+) -> Part:
+    """How the shells of a section inside a strip are designed."""
+    ribs = ribbed_of(project, section_id)
+    if ribs is not None:
+        direction = ribs_direction(project, ribs, region.element_ids)
+        if direction is not None:
+            dx, dy = spec.end[0] - spec.start[0], spec.end[1] - spec.start[1]
+            angle = math.degrees(math.atan2(dy, dx)) - direction
+            part, off = ribbed_part(ribs, solid, angle, s.length, project.meta.units)
+            if off > 10.0:
+                notes.append(
+                    f"{spec.name}: the strip is {off:.0f}° away from the ribs it is designed with."
+                )
+            return part
+    if section_id == region.section_id:
+        return solid
+    own = getattr(_section_of(project, section_id), "h", None)
+    if not own:
+        return solid
+    h = float(own) * s.length
+    return replace(solid, h=h, d=solid.d + h - solid.h, suffix=_name(project, section_id))
+
+
 def _strip_rows(
     project: Any,
-    results: Mapping[int, Any],
     design: SlabDesign,
     alternatives: list[Alternative],
     s: _Scales,
     region: SlabRegion,
-) -> tuple[list[StripRow], dict[str, tuple[int, int]]]:
-    h, d, bar = _depth(design, s)
-    fc, fy = design.fc * s.stress, design.fy * s.stress
-    sections = {section.id: section for section in project.sections}
+    cuts_of: Mapping[str, _Cuts],
+    notes: list[str],
+) -> tuple[list[StripRow], dict[str, dict[int, _Designed]]]:
+    solid = _solid(design, s)
     rows: list[StripRow] = []
-    bars: dict[str, tuple[int, int]] = {}
+    designed: dict[str, dict[int, _Designed]] = {}
     for spec in design.strips:
-        strip = _strip(spec, design.elevation)
-        full = strip.width * s.length
-        cuts = _strip_cuts(project, results, strip, alternatives, design.stations)
-        present = sorted({k for c in cuts.values() for _s, parts in c for k in parts})
-        # The slab's own section goes first and keeps the strip's plain name.
-        present.sort(key=lambda k: (k != region.section_id, k))
-        for section_id in present or [region.section_id]:
-            main = section_id == region.section_id or len(present) <= 1
-            thickness = h
-            if not main:
-                own = getattr(sections.get(section_id), "h", None)
-                thickness = float(own) * s.length if own else h
-            depth = d + thickness - h
+        full = (spec.width_left + spec.width_right) * s.length
+        cuts = cuts_of[spec.name]
+        present = _present(cuts, region)
+        designed[spec.name] = {}
+        for section_id in present:
+            part = _part(project, section_id, spec, region, solid, s, notes)
+            if len(present) == 1 and isinstance(part, SolidPart) and part.suffix != "topping":
+                part = solid  # the whole strip on one section: the thickness of the design
+            name = f"{spec.name} · {part.suffix}" if part.suffix else spec.name
             best: dict[str, tuple[tuple[float, float], StripRow]] = {}
             for label, alt in alternatives:
                 for station, moment, covered in _combined(cuts, alt, section_id):
@@ -257,7 +330,7 @@ def _strip_rows(
                         width = full
                     for face, sign in (("Bottom", 1.0), ("Top", -1.0)):
                         demand = max(sign * mu, 0.0)
-                        needed = slab.strip_steel(demand, width, thickness, depth, fc, fy, bar)
+                        needed = part.steel(demand, width, sags=face == "Bottom")
                         # The most steel governs; without demand, the widest cut.
                         rank = (needed.required, width)
                         if face in best and rank <= best[face][0]:
@@ -265,9 +338,7 @@ def _strip_rows(
                         best[face] = (
                             rank,
                             StripRow(
-                                spec.name
-                                if main
-                                else f"{spec.name} · {_name(sections, section_id)}",
+                                name,
                                 face,
                                 station if demand else 0.0,
                                 sign * demand if demand else 0.0,
@@ -277,21 +348,81 @@ def _strip_rows(
                                 section_id,
                             ),
                         )
+            if not best:
+                continue
             for face in ("Bottom", "Top"):
-                if face not in best:
-                    continue
                 row = best[face][1]
-                row.phi_mn, _phi = flexural_strength(
-                    row.steel.bars * bar, row.steel.width, depth, fc, fy
-                )
+                row.phi_mn = part.strength(row.steel, sags=face == "Bottom")
                 rows.append(row)
-            if main and best:
-                bars[spec.name] = (best["Bottom"][1].steel.bars, best["Top"][1].steel.bars)
-    return rows, bars
+            designed[spec.name][section_id] = _Designed(
+                part, best["Bottom"][1].steel, best["Top"][1].steel
+            )
+    return rows, designed
 
 
-def _name(sections: Mapping[int, Any], section_id: int) -> str:
-    return str(getattr(sections.get(section_id), "name", "") or f"section {section_id}")
+def _present(cuts: _Cuts, region: SlabRegion) -> list[int]:
+    """The sections a strip crosses, the slab's own first."""
+    found = {k for of_case in cuts.values() for _s, parts in of_case for k in parts}
+    return sorted(found or {region.section_id}, key=lambda k: (k != region.section_id, k))
+
+
+def _shear_rows(
+    alternatives: list[Alternative],
+    s: _Scales,
+    cuts_of: Mapping[str, _Cuts],
+    designed: Mapping[str, dict[int, _Designed]],
+    notes: list[str],
+) -> list[RibShearRow]:
+    """One-way shear of the ribs of every strip, at the station that is worst for it."""
+    rows: list[RibShearRow] = []
+    silent: list[str] = []
+    for name, sections in designed.items():
+        for section_id, done in sections.items():
+            if not isinstance(done.part, RibbedPart):
+                continue
+            worst: RibShearRow | None = None
+            for label, alt in alternatives:
+                first = cuts_of[name][next(iter(alt))] if alt else []
+                for k, (station, parts) in enumerate(first):
+                    cut = parts.get(section_id)
+                    if cut is None or cut.shear_width < 0.5 * cut.width:
+                        continue  # no shear to read here
+                    moment = shear = 0.0
+                    for cid, factor in alt.items():
+                        here = cuts_of[name][cid][k][1][section_id]
+                        moment += factor * here.moment
+                        shear += factor * here.shear
+                    ribs = done.part.ribs(cut.shear_width * s.length)
+                    steel = done.bottom if moment >= 0.0 else done.top
+                    row = RibShearRow(
+                        name,
+                        station,
+                        abs(shear) * s.force / ribs,
+                        done.part.shear_strength(steel.per_rib or 0),
+                        done.part.rib.web,
+                        done.part.d,
+                        label,
+                    )
+                    if worst is None or row.ratio > worst.ratio:
+                        worst = row
+            if worst is None:
+                silent.append(name)
+            else:
+                rows.append(worst)
+    if silent:
+        notes.append(
+            f"Shear of the ribs not checked in {', '.join(silent)}: only ShellMITC4 "
+            "quadrilaterals give the shear of a cut."
+        )
+    return rows
+
+
+def _section_of(project: Any, section_id: int) -> Any:
+    return next((x for x in project.sections if x.id == section_id), None)
+
+
+def _name(project: Any, section_id: int) -> str:
+    return str(getattr(_section_of(project, section_id), "name", "") or f"section {section_id}")
 
 
 def _strip_cuts(
@@ -300,14 +431,14 @@ def _strip_cuts(
     strip: Strip,
     alternatives: list[Alternative],
     stations: int,
-) -> dict[int, list[tuple[float, dict[int, Cut]]]]:
+) -> _Cuts:
     """Case id → the strip's cuts, for every case the alternatives use."""
     cases = sorted({cid for _label, alt in alternatives for cid in alt})
     return {cid: strip_cuts(project, results[cid], strip, stations=stations) for cid in cases}
 
 
 def _combined(
-    cuts: Mapping[int, list[tuple[float, dict[int, Cut]]]], alt: dict[int, float], section_id: int
+    cuts: _Cuts, alt: dict[int, float], section_id: int
 ) -> list[tuple[float, float, float]]:
     """``(station, moment, width)`` of the shells of one section under a combination."""
     if not alt:
@@ -336,7 +467,13 @@ def _punching_rows(
     h, d, _bar = _depth(design, s)
     fc = design.fc * s.stress
     rows: list[PunchingRow] = []
+    around = _sections_at_columns(project, design, region)
     for column in design.columns:
+        if any(ribbed_of(project, k) for k in around.get(column.node_id, ())):
+            notes.append(
+                f"{node_label(project.node(column.node_id))}: the ribs reach the column. Two-way "
+                "shear is checked as if it had a solid head: add one (Define → Slab with Openings)."
+            )
         cx, cy = column.c_x * s.length, column.c_y * s.length
         sec_x, sec_y = _sections(column, cx, cy, d)
         try:
@@ -387,6 +524,19 @@ def _punching_rows(
     return rows
 
 
+def _sections_at_columns(
+    project: Any, design: SlabDesign, region: SlabRegion
+) -> dict[int, set[int]]:
+    """Column joint → the sections of the shells that meet there."""
+    joints = {c.node_id for c in design.columns}
+    out: dict[int, set[int]] = {}
+    for element in project.elements:
+        if element.id in region.element_ids:
+            for node in joints.intersection(element.nodes):
+                out.setdefault(node, set()).add(element.section_id)
+    return out
+
+
 def _sections(
     column: SlabColumnSpec, cx: float, cy: float, d: float
 ) -> tuple[two_way_shear.CriticalSection, two_way_shear.CriticalSection]:
@@ -426,15 +576,14 @@ def _deflection_rows(
     project: Any,
     results: Mapping[int, Any],
     design: SlabDesign,
-    bars: dict[str, tuple[int, int]],
+    designed: Mapping[str, dict[int, _Designed]],
     s: _Scales,
+    region: SlabRegion,
     notes: list[str],
 ) -> list[DeflectionRow]:
     if design.service_set is None:
         notes.append("No service load set: the deflections were not checked.")
         return []
-    h, d, bar = _depth(design, s)
-    fc = design.fc * s.stress
     rows: list[DeflectionRow] = []
     for spec in design.strips:
         strip = _strip(spec, design.elevation)
@@ -442,26 +591,35 @@ def _deflection_rows(
         sustained, _ = _set_deflection(project, results, design.sustained_set, strip, notes)
         if service is None:
             continue
+        parts = designed.get(spec.name, {})
         moments = np.zeros(design.stations)
-        widths = np.zeros(design.stations)
+        widths: list[dict[int, float]] = []
         for cid, factor in service[1].items():
             cuts = strip_cuts(project, results[cid], strip, stations=design.stations)
             moments += factor * np.array([sum(c.moment for c in p.values()) for _s, p in cuts])
-            widths = np.array([sum(c.width for c in p.values()) for _s, p in cuts])
-        widths = np.minimum(widths * s.length, strip.width * s.length)
+            widths = [{k: c.width * s.length for k, c in p.items()} for _s, p in cuts]
         moments *= s.force * s.length
-        bottom, top = bars.get(spec.name, (0, 0))
-        ig = strip.width * s.length * h**3 / 12.0
+        full = strip.width * s.length
         ratios = []
-        for k, count in ((int(moments.argmax()), bottom), (int(moments.argmin()), top)):
-            ma, width = float(moments[k]), float(widths[k])
-            if count == 0 or ma == 0.0 or width <= 0.0:
+        for k in (int(moments.argmax()), int(moments.argmin())):
+            ma, here = float(moments[k]), {i: w for i, w in widths[k].items() if i in parts}
+            if ma == 0.0 or not here:
                 continue
-            # With the width the slab has there: less than the strip's beside an opening.
-            gross = width * h**3 / 12.0
-            icr = slab.cracked_inertia(width, d, count * bar, fc)
-            mcr = slab.cracking_moment(width, h, fc, design.lam)
-            ratios.append(slab.effective_inertia(ma, mcr, gross, icr) / gross)
+            # The section with the most of the cut, with the width the slab has there:
+            # less than the strip's beside an opening.
+            widest = max(here, key=lambda i: here[i])
+            width = min(sum(here.values()), full)
+            done = parts[widest]
+            steel = done.bottom if ma > 0.0 else done.top
+            if steel.bars:
+                count = (
+                    steel.bars
+                    if here[widest] >= 0.999 * width
+                    else round(steel.bars * width / steel.width)
+                )
+                ratios.append(done.part.stiffness_ratio(ma, width, max(count, 1)))
+        main = parts.get(region.section_id) or next(iter(parts.values()), None)
+        ig = (main.part if main is not None else _solid(design, s)).inertia(full)
         ie = ig * (sum(ratios) / len(ratios) if ratios else 1.0)
         rows.append(
             DeflectionRow(
@@ -479,9 +637,23 @@ def _deflection_rows(
     return rows
 
 
+def _with_unique_names(design: SlabDesign) -> SlabDesign:
+    """``design`` with a number after the name of a strip that repeats one."""
+    used: set[str] = set()
+    strips = []
+    for spec in design.strips:
+        name, number = spec.name, 2
+        while name in used:
+            name, number = f"{spec.name} ({number})", number + 1
+        used.add(name)
+        strips.append(spec if name == spec.name else spec.model_copy(update={"name": name}))
+    return design.model_copy(update={"strips": strips})
+
+
 def check_slab(project: Any, results: Mapping[int, Any], design: SlabDesign) -> SlabReport:
     """Every check of one slab under the results of its load sets."""
     s = _scales(project.meta.units)
+    design = _with_unique_names(design)
     report = SlabReport(design)
     sets = list(design.strength_sets) or default_load_sets(project)
     alternatives = _alternatives(project, results, sets, report.notes)
@@ -489,12 +661,29 @@ def check_slab(project: Any, results: Mapping[int, Any], design: SlabDesign) -> 
         report.notes.append("No strength load set with static results: nothing was checked.")
         return report
     region = slab_region(project, design.elevation)
-    report.strips, bars = _strip_rows(project, results, design, alternatives, s, region)
+    cuts = {
+        spec.name: _strip_cuts(
+            project, results, _strip(spec, design.elevation), alternatives, design.stations
+        )
+        for spec in design.strips
+    }
+    report.strips, designed = _strip_rows(
+        project, design, alternatives, s, region, cuts, report.notes
+    )
+    report.rib_shear = _shear_rows(alternatives, s, cuts, designed, report.notes)
     report.punching = _punching_rows(
         project, results, design, alternatives, s, region, report.notes
     )
+    # The bars of the section with most of the strip: its first one.
+    bars = {
+        name: (first.bottom.bars, first.top.bars)
+        for name, parts in designed.items()
+        for first in list(parts.values())[:1]
+    }
     report.openings = opening_rows(design, region, bars)
-    report.deflections = _deflection_rows(project, results, design, bars, s, report.notes)
+    report.deflections = _deflection_rows(
+        project, results, design, designed, s, region, report.notes
+    )
     return report
 
 
@@ -514,10 +703,12 @@ STRIP_HEADERS = [
     "As req",
     "As min",
     "Bars",
+    "Per rib",
     "φMn",
     "Ratio",
     "Load",
 ]
+RIB_SHEAR_HEADERS = ["Strip", "Station", "Vu per rib", "bw", "d", "φVc", "Ratio", "Load"]
 PUNCHING_HEADERS = [
     "Column",
     "Vu",
@@ -548,11 +739,29 @@ def strip_rows(report: SlabReport, units: UnitSystem) -> list[list[str]]:
             format_number(r.steel.required / area),
             format_number(r.steel.minimum / area),
             str(r.steel.bars),
+            "—" if r.steel.per_rib is None else str(r.steel.per_rib),
             format_number(r.phi_mn / moment),
             format_number(r.ratio),
             r.load,
         ]
         for r in report.strips
+    ]
+
+
+def rib_shear_rows(report: SlabReport, units: UnitSystem) -> list[list[str]]:
+    s = _scales(units)
+    return [
+        [
+            r.strip,
+            format_number(r.station),
+            format_number(r.vu / s.force),
+            format_number(r.bw / s.length),
+            format_number(r.d / s.length),
+            format_number(r.phi_vc / s.force),
+            format_number(r.ratio),
+            r.load,
+        ]
+        for r in report.rib_shear
     ]
 
 
@@ -596,9 +805,11 @@ def deflection_rows(report: SlabReport, units: UnitSystem) -> list[list[str]]:
 __all__ = [
     "DEFLECTION_HEADERS",
     "PUNCHING_HEADERS",
+    "RIB_SHEAR_HEADERS",
     "STRIP_HEADERS",
     "DeflectionRow",
     "PunchingRow",
+    "RibShearRow",
     "SlabReport",
     "StripRow",
     "check_slab",
@@ -606,5 +817,6 @@ __all__ = [
     "column_transfer",
     "deflection_rows",
     "punching_rows",
+    "rib_shear_rows",
     "strip_rows",
 ]

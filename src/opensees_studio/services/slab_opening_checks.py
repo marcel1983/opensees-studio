@@ -45,6 +45,7 @@ class SlabRegion:
     openings: tuple[tuple[Point2, ...], ...] = ()
     section_id: int = 0
     """The section that covers the most area."""
+    element_ids: frozenset[int] = frozenset()
 
     def reaches(self, p: Point2) -> bool:
         """Whether ``p`` is within an outline (an opening counts as inside)."""
@@ -103,6 +104,7 @@ def slab_region(project: Any, elevation: float) -> SlabRegion:
         tuple(map(tuple, outlines)),
         tuple(map(tuple, openings)),
         max(sorted(areas), key=lambda k: areas[k]),
+        frozenset(e.id for e in shells),
     )
 
 

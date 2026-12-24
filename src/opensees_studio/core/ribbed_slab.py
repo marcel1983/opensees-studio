@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from typing import Any
 
 from opensees_studio.core.design.slab_model import RibbedSlab
 from opensees_studio.core.sections import ElasticMembranePlateSection
@@ -251,13 +252,11 @@ def with_ribbed(slabs: Sequence[RibbedSlab], slab: RibbedSlab) -> list[RibbedSla
     return [*(s for s in slabs if s.section_id != slab.section_id), slab]
 
 
-def ribbed_of(project: object, section_id: int) -> RibbedSlab | None:
+def ribbed_of(project: Any, section_id: int) -> RibbedSlab | None:
     """The ribs of a shell section, or None for any other section."""
     design = getattr(project, "design", None)
-    for slab in getattr(design, "ribbed_slabs", None) or ():
-        if slab.section_id == section_id:
-            return slab
-    return None
+    slabs: Sequence[RibbedSlab] = getattr(design, "ribbed_slabs", None) or ()
+    return next((slab for slab in slabs if slab.section_id == section_id), None)
 
 
 __all__ = [
