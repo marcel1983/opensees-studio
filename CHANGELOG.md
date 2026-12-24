@@ -34,6 +34,10 @@ refused instead of silently downgraded).
   Projects keep the edition they have. The lower φ of 318-25 for flexure with axial force
   (21.2.2.3) is not applied yet, and the help no longer says that both editions
   have the same values.
+- **Anchor rods after ACI 318-25.** Design → Base Plates has the same Edition box. With
+  318-25 the concrete breakout takes the new φ and ψa, with ticks for a redundant
+  connection and for supplementary reinforcement, and tension with shear is checked
+  apart for the steel and for the concrete.
 - **Design of concrete walls of shells, and ordinary walls.** Design → Concrete Walls
   adds a wall for each pier label and a coupling beam for each spandrel label, and
   checks every storey with the forces of the shells. A wall is special (ACI 318-19

@@ -281,8 +281,8 @@ class ConcreteDesign(BaseModel):
     code: Literal["ACI 318-19", "ACI 318-25"] = Field(
         default="ACI 318-19",
         description=(
-            "Edition of ACI 318. Special walls, coupling beams and pile caps follow what "
-            "318-25 changes; the other checks only cite it, with the values of 318-19."
+            "Edition of ACI 318. Special walls, coupling beams, pile caps and anchor "
+            "rods follow what 318-25 changes; the other checks only cite it, with the values of 318-19."
         ),
     )
 
