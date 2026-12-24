@@ -71,6 +71,10 @@ envelope over each generated group is added too (one per group, so the ultimate
 and serviceability limit states of EN 1990 do not mix). Roles a code does not use
 are named after the run.
 
+The cases of a crane (Define → Crane Loads) are not listed one by one: they never
+act together, so their `CRANE` envelope is, as a live load. A combination that
+takes an envelope is checked with each of its cases.
+
 **Create the missing load cases** (off by default) gives every load the code uses
 that no case is tagged with an empty load case of its own before generating:
 LIVE, ROOF LIVE, SNOW, RAIN, WIND X and WIND Y, EQ X and EQ Y (one wind and one

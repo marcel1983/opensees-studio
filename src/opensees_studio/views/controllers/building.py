@@ -19,6 +19,7 @@ from opensees_studio.views.dialogs.buildings import (
     MassSourceDialog,
     StoreysDialog,
 )
+from opensees_studio.views.dialogs.crane_loads import CraneLoadsDialog
 from opensees_studio.views.dialogs.seismic_loads import SeismicLoadsDialog
 from opensees_studio.views.dialogs.surface_wind import SurfaceWindDialog
 from opensees_studio.views.dialogs.wind_loads import WindLoadsDialog
@@ -27,8 +28,8 @@ from opensees_studio.views.dialogs.wind_loads import WindLoadsDialog
 class BuildingController(QObject):
     """What makes a frame a building: its storeys, its mass and what ties a floor.
 
-    Define → Storeys, Mass Source, Seismic Loads, Wind Loads and Wind on Roof
-    and Cladding; Assign → Diaphragm, Rigid Link and Remove Constraints. It keeps no state: each command opens its
+    Define → Storeys, Mass Source, Seismic Loads, Wind Loads, Wind on Roof
+    and Cladding and Crane Loads; Assign → Diaphragm, Rigid Link and Remove Constraints. It keeps no state: each command opens its
     dialog on the project as it is and pushes one undo step.
     """
 
@@ -96,6 +97,18 @@ class BuildingController(QObject):
                 "Wind on roof and cladding written: "
                 + ", ".join(dlg.written)
                 + ". "
+                + dlg.summary.text()
+            )
+
+    def define_crane_loads(self) -> None:
+        """Define → Crane Loads: a bridge crane or a monorail on the selected runway beams."""
+        if self._vm.project is None:
+            return
+        selected = self._shell.canvas().selection.elements
+        dlg = CraneLoadsDialog(self._vm, selected, self._window)
+        if dlg.exec() == QDialog.DialogCode.Accepted and dlg.written:
+            self._shell.log(
+                f"Crane loads written: {len(dlg.written)} cases and their envelope. "
                 + dlg.summary.text()
             )
 

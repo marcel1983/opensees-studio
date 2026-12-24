@@ -19,6 +19,13 @@ refused instead of silently downgraded).
   `WIND CC SUCTION`, `WIND CC PUSH`). It reads the envelope (flat,
   single-pitched or gable, ridge along X or Y) from the model.
 
+- **Crane loads on the runway beams of any 3D model.** Define → Crane Loads
+  puts a bridge crane (two lines of runway beams) or a monorail (one line) on
+  the selection, with RNC-07 Arto. 10 or ASCE 7-16 4.9: wheel loads from the
+  weights or the data sheet, impact, transverse and longitudinal forces, with
+  the crane over each support and in each span. The cases go in a `CRANE`
+  envelope, which Define → Load Combinations takes as one live load.
+
 ### Changed
 
 - **Load combinations take a wind of one direction with one sign.** Define →
