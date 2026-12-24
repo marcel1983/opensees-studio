@@ -121,7 +121,7 @@ def test_the_report_and_the_sheets_show_the_new_bars(frame, tmp_path: Path) -> N
     sheets = [s for s, _ in available_sheets(solved) if s.startswith(("S-3", "S-4"))]
     made = export_drawings(solved, tmp_path, sheets=sheets, size="A1", pdf=False)
     text = "".join(p.read_text(encoding="utf-8", errors="ignore") for p in made.files)
-    assert "LATERALES (TORSIÓN)" in text and "AROS CIRCULARES" in text
+    assert "2 x 1 φ12 LAT." in text and "AROS CIRCULARES" in text
 
 
 def test_a_special_frame_leaves_the_circular_columns_out_of_chapter_18(frame) -> None:  # type: ignore[no-untyped-def]

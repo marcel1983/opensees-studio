@@ -159,7 +159,8 @@ class _Elevation:
             for k in range(1, n + 1):
                 y = cover + k * (h - 2.0 * cover) / (n + 1)
                 self.line((x_l, y), (x_r, y))
-            self.text(f"2 x {n} {name} LATERALES (TORSIÓN)", ((f_l + f_r) / 2.0, -16.0 * esc))
+            if span.side != self.run.spans[0].side:  # the sections show the first span's
+                self.text(f"2 x {n} {name} LATERALES", ((f_l + f_r) / 2.0, -16.0 * esc))
         self.stirrups(span, f_l, f_r)
 
     def stirrups(self, span: Span, f_l: float, f_r: float) -> None:
@@ -275,8 +276,12 @@ def _section(
         t.texto(msp, text, at, h=2.0, esc=esc, capa="S-ANNO-NOTE", alin=align, mayus=False)
 
     small(title, (ox + b * k / 2.0, h * k + 8.0 * esc), t.TA.MIDDLE_CENTER)
-    small(f"{top[0]} {top[1]}", (ox + b * k + 3.0 * esc, h * k - inset), t.TA.MIDDLE_LEFT)
-    small(f"{bottom[0]} {bottom[1]}", (ox + b * k + 3.0 * esc, inset), t.TA.MIDDLE_LEFT)
+    right, flange = ox + b * k + 3.0 * esc, run.overhangs[1] * k if run.hf > 0.0 else 0.0
+    x_top, x_bottom = (right + flange, right) if run.flange_on_top else (right, right + flange)
+    small(f"{top[0]} {top[1]}", (x_top, h * k - inset), t.TA.MIDDLE_LEFT)
+    small(f"{bottom[0]} {bottom[1]}", (x_bottom, inset), t.TA.MIDDLE_LEFT)
+    if span.side is not None:
+        small(f"2 x {span.side[0]} {span.side[1]} LAT.", (right, h * k / 2.0), t.TA.MIDDLE_LEFT)
     small(f"{mm_text(b)} x {mm_text(h)}", (ox + b * k / 2.0, -5.0 * esc), t.TA.MIDDLE_CENTER)
 
 
