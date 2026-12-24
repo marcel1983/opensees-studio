@@ -250,6 +250,14 @@ class StaticCase(_SolverOptions):
             "Each applies its patterns and then locks the load with loadConst -time 0.0."
         ),
     )
+    exclude_preload: bool = Field(
+        default=False,
+        description=(
+            "Report this case's own loads only: the state the preloads leave is taken "
+            "off every step, so the case is the response of the preloaded structure "
+            "(with their P-Delta stiffness) and adds up with others in a combination."
+        ),
+    )
     p_delta: bool = Field(
         default=False,
         description="Run every frame with a Linear transformation as PDelta in this case.",
@@ -280,6 +288,7 @@ class StaticCase(_SolverOptions):
         "system_args",
         "algorithm_args",
         "preload_case_ids",
+        "exclude_preload",
         "pattern_factors",
         "p_delta",
         "stiffness_factor",

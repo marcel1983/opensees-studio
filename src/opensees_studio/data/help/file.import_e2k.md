@@ -81,8 +81,9 @@ angles, end releases, loads, cases and combinations behave exactly as there.
   FACTOR 1.2`) become the static case `P-Delta (ETABS preset)`, with P-Delta,
   and every modal case with `INITCOND "PRESET"` starts from it, so its periods
   are those of the structure under that load, as in ETABS. The response spectrum
-  cases on such a modal case take the same stiffness for their forces. The
-  static cases stay first order.
+  cases on such a modal case take the same stiffness for their forces, and so
+  does every linear static case with `INITCOND "PRESET"`: it reports its own
+  loads only, so the combinations still add them up.
 - **Direct analysis**: when the steel design preferences use the direct
   analysis method, ETABS may compute its periods with the steel stiffness times
   0.8, and the log says so. To compare periods, set the modal case's

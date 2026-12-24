@@ -132,7 +132,9 @@ refused instead of silently downgraded).
   cases, so their periods match ETABS's. A response spectrum case on such a
   modal case takes its preloads and stiffness factor too: its forces are the
   earthquake's on the P-Delta stiffness of the gravity load, without the gravity
-  forces themselves.
+  forces themselves. The linear static cases ETABS solves on its preset P-Delta
+  are imported the same way: each runs on the stiffness of the structure under
+  that load and reports its own loads only, so they still add up in combinations.
 
 - **Help → Verify Calculations.** Solves the cases of the Verification Manual on the
   user's computer with the installed solver, in a few seconds and without touching the
