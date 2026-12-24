@@ -89,6 +89,7 @@ AISC_360_16 = "ANSI/AISC 360-16, *Specification for Structural Steel Buildings*"
 AISC_360_22 = "ANSI/AISC 360-22, *Specification for Structural Steel Buildings*"
 AISC_341_22 = "ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*"
 ACI_318_19 = "ACI 318-19, *Building Code Requirements for Structural Concrete*"
+ACI_MNL_17 = "ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 2, 2021"
 AISC_DG1 = (
     "J. M. Fisher and L. A. Kloiber, AISC Design Guide 1, *Base Plate and Anchor Rod Design*, "
     "2nd ed., 2006"
@@ -111,6 +112,9 @@ STRUCTUREPOINT_FLAT_PLATE = (
 )
 STRUCTUREPOINT_TORSION = (
     "StructurePoint, *Design of Reinforced Concrete Beam with Equilibrium Torsion (ACI 318-14)*"
+)
+STRUCTUREPOINT_PILE_CAP = (
+    "StructurePoint, *Reinforced Concrete Pile Foundation (Pile Cap) Design (ACI 318-14)*"
 )
 TALY = "N. Taly, *Design of Reinforced Masonry Structures*, 2nd ed., McGraw-Hill"
 KLINGNER = "R. E. Klingner, *Masonry Structural Design*, McGraw-Hill, 2010"
