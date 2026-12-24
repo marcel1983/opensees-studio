@@ -4501,5 +4501,12 @@
  "This support has no pile cap.": "Este apoyo no tiene cabezal.",
  "Largest service compression of each pile": "Mayor compresión de servicio de cada pilote",
  "Support at the underside of the cap (the pedestal is in the model)": "Apoyo en el fondo del cabezal (el pedestal está en el modelo)",
- "Values": "Valores"
+ "Values": "Valores",
+ "Pier and Spandrel Labels": "Etiquetas de pier y spandrel",
+ "Select one or more shells first.": "Seleccione primero una o más cáscaras.",
+ "Pier label": "Etiqueta de pier",
+ "Spandrel label": "Etiqueta de spandrel",
+ "Empty: takes the label off.": "Vacío: quita la etiqueta.",
+ "A pier is every shell with its label within a storey, so one label serves the whole height of a wall. A spandrel is the beam over an opening: every connected set of shells with its label. The results give the axial force, shear and moment of each one.": "Un pier son todas las cáscaras con su etiqueta dentro de un piso, así que una etiqueta sirve para toda la altura del muro. Un spandrel es la viga sobre una abertura: cada conjunto conectado de cáscaras con su etiqueta. Los resultados dan la fuerza axial, el cortante y el momento de cada uno.",
+ "By Pier and Spandrel": "Por pier y spandrel"
 }
