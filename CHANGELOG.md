@@ -36,7 +36,7 @@ refused instead of silently downgraded).
   Design → Concrete Reinforcement Design now designs T and L beams, circular columns
   with ties or a spiral, and the steel of torsion with bars on the side faces. The
   calculation memory and the drawings show the new bars and shapes. Verification
-  Manual D-39.
+  Manual D-42 and D-48.
 
 ### Changed
 
@@ -44,7 +44,10 @@ refused instead of silently downgraded).
   web as bw; it was the gross area over the depth, which is wider and gave a shear
   strength that was too high. A circular member is checked for the resultant
   shear with bw = D and d = 0.8 D, and for the resultant moment. Torsion over the
-  threshold is checked with the stirrups and bars instead of only flagged.
+  threshold is checked with the stirrups and bars instead of only flagged. The
+  moment strength of a member with more steel in one face, or with a flange, could
+  come out too low (up to a half in a T beam with bars in one face only): the
+  interaction curve joined points of the two senses of bending.
 - The example `rnc07_ejemplo_iii_fundacion` has thicker corner footings (1.0 m):
   the torsion of the corner columns asks for larger bars, and their hooks need the
   depth. Its analysis results are the same.

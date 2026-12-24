@@ -147,24 +147,39 @@ def interaction_curve(
     return out
 
 
-#: Design curves already sorted, by (id of the curve, sign, φPn,max). Each entry
-#: holds its curve, so the id cannot be reused while the entry is there.
-_DESIGN_CURVES: dict[
-    tuple[int, float, float], tuple[list[CurvePoint], list[tuple[float, float, float]]]
-] = {}
+#: Design curves as segments, by (id of the curve, φPn,max). Each entry holds its
+#: curve, so the id cannot be reused while the entry is there.
+_DESIGN_CURVES: dict[tuple[int, float], tuple[list[CurvePoint], np.ndarray]] = {}
 
 
-def _design_curve(
-    curve: list[CurvePoint], section: RcSection, sign: float
-) -> list[tuple[float, float, float]]:
-    """``(φPn, φMn, φ)`` of the points of ``sign``, sorted by φPn; computed once per curve."""
+def _design_curve(curve: list[CurvePoint], section: RcSection) -> np.ndarray:
+    """The segments ``(φPn, φMn, next φPn, next φMn, φ)`` in the order the neutral axis moves.
+
+    Kept in that order, never sorted by ``φPn``: with more steel in one face, or a flange,
+    the two senses of curvature give moments of the same sign at the same axial force, and
+    sorting would join a point of one sense to a point of the other, well inside the curve.
+    """
     cap = section.pn_max
-    key = (id(curve), sign, cap)
+    key = (id(curve), cap)
     found = _DESIGN_CURVES.get(key)
     if found is not None and found[0] is curve:
         return found[1]
-    points = sorted((p for p in curve if p.mn * sign >= 0.0), key=lambda p: p.phi * p.pn)
-    design = [(p.phi * min(p.pn, cap / p.phi), p.phi * abs(p.mn), p.phi) for p in points]
+    pn = np.array([p.pn for p in curve])
+    phi = np.array([p.phi for p in curve])
+    points = np.column_stack(
+        (np.minimum(phi * pn, cap), phi * np.array([p.mn for p in curve]), phi)
+    )
+    # The sweep of each curvature, then pure tension, where both begin.
+    half = (len(curve) - 1) // 2
+    segments = [
+        np.column_stack((path[:-1, :2], path[1:, :2], path[:-1, 2]))
+        for path in (
+            np.vstack((points[-1], points[:half])),
+            np.vstack((points[-1], points[half:-1])),
+        )
+    ]
+    design: np.ndarray = np.vstack(segments)
+    design = np.compress(design[:, 0] != design[:, 2], design, axis=0)
     if len(_DESIGN_CURVES) >= 512:
         _DESIGN_CURVES.clear()
     _DESIGN_CURVES[key] = (curve, design)
@@ -176,15 +191,16 @@ def design_moment_capacity(
 ) -> tuple[float, float]:
     """``(φMn, φ)`` at the factored axial force ``pu`` (compression positive), for
     moments of ``sign``. ``(0, φ)`` when ``pu`` is outside the curve."""
-    best: tuple[float, float] = (0.0, section.phi_compression)
-    design = _design_curve(curve, section, sign)
-    for (p1, m1, f1), (p2, m2, _f2) in itertools.pairwise(design):
-        if (p1 - pu) * (p2 - pu) <= 0.0 and p1 != p2:
-            t = (pu - p1) / (p2 - p1)
-            moment = m1 + t * (m2 - m1)
-            if moment > best[0]:
-                best = (moment, f1)
-    return best
+    p1, m1, p2, m2, phi = _design_curve(curve, section).T
+    crossed = (p1 - pu) * (p2 - pu) <= 0.0
+    if not crossed.any():
+        return 0.0, section.phi_compression
+    p1, m1 = p1[crossed], m1[crossed]
+    moments = sign * (m1 + (pu - p1) / (p2[crossed] - p1) * (m2[crossed] - m1))
+    best = int(np.argmax(moments))
+    if moments[best] <= 0.0:
+        return 0.0, section.phi_compression
+    return float(moments[best]), float(phi[crossed][best])
 
 
 def axial_capacity_at(curve: list[CurvePoint], eccentricity: float, section: RcSection) -> float:

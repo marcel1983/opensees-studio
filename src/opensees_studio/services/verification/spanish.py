@@ -118,6 +118,7 @@ TITLES = {
     "Two-way flat plate: direct design and punching": (
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
     ),
+    "Beams of the ACI handbook: flanges and torsion": "Vigas del manual del ACI: alas y torsión",
     "Beam with equilibrium torsion": "Viga con torsión de equilibrio",
     "Gross properties of a cee and a zee": "Propiedades brutas de un perfil C y uno Z",
     "Direct Strength Method: buckling loads and a braced beam": (
@@ -378,6 +379,16 @@ QUANTITIES = {
     "Hinge moment with 329 kip": "Momento de rótula con 329 kip",
     "Hinge moment with 137 kip": "Momento de rótula con 137 kip",
     "Beam flexure ratio Mu / φMn": "Relación de flexión de la viga Mu / φMn",
+    "φMn, T of 120 in., As = 2.49 in2": "φMn, T de 120 in, As = 2.49 in2",
+    "φMn, T of 120 in., As = 2.17 in2": "φMn, T de 120 in, As = 2.17 in2",
+    "φMn, L of 52 in., As = 1.81 in2": "φMn, L de 52 in, As = 1.81 in2",
+    "φMn, L of 52 in., As = 1.57 in2": "φMn, L de 52 in, As = 1.57 in2",
+    "Vc, T beam": "Vc, viga T",
+    "Vc, L beam": "Vc, viga L",
+    "φTth, T girder": "φTth, viga T",
+    "φTth, L beam": "φTth, viga L",
+    "Tu, reduced to φTcr": "Tu, reducido a φTcr",
+    "Al with the reduced Tu": "Al con el Tu reducido",
     "At/s, one leg": "At/s, una rama",
     "Shear and torsion stress over its limit": "Esfuerzo de cortante y torsión sobre su límite",
     "Maximum stirrup spacing ph/8": "Separación máxima de estribos ph/8",
