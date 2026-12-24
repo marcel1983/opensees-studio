@@ -4405,7 +4405,6 @@
  "Soil Block": "Bloque de suelo",
  "Length X": "Longitud X",
  "Length Y": "Longitud Y",
- "Depth": "Profundidad",
  "A block of soil of brick elements (ndm 3, ndf 3) on a fixed base, its sides on rollers and its own weight as a body force; 0 elements along Y gives a 2D plane-strain mesh.": "Un bloque de suelo de elementos sólidos (ndm 3, ndf 3) sobre una base empotrada, con los costados sobre rodillos y su peso propio como fuerza de cuerpo; 0 elementos en Y da una malla 2D en deformación plana.",
  "Deck Diaphragms (ASCE 7 12.10, SDI)": "Diafragmas de steel deck (ASCE 7 12.10, SDI)",
  "Deck Diaphragms": "Diafragmas de steel deck",
@@ -4460,5 +4459,13 @@
  "Certificate saved: {path}": "Constancia guardada: {path}",
  "Stiffness factor": "Factor de rigidez",
  "1 for periods. 0.8 is the AISC 360 C2.3 reduction, to compare with ETABS.": "1 para períodos. 0,8 es la reducción de AISC 360 C2.3, para comparar con ETABS.",
- "<i>The modes of the structure under these loads: a preload with P-Delta (1.2D + L, say) adds its geometric stiffness, as ETABS's P-Delta modal case does. Response spectrum cases on this modal case use the same stiffness for their forces.</i>": "<i>Los modos de la estructura bajo estas cargas: una precarga con P-Delta (por ejemplo 1,2D + L) suma su rigidez geométrica, como el caso modal con P-Delta de ETABS. Los casos de espectro de respuesta sobre este caso modal usan la misma rigidez para sus fuerzas.</i>"
+ "<i>The modes of the structure under these loads: a preload with P-Delta (1.2D + L, say) adds its geometric stiffness, as ETABS's P-Delta modal case does. Response spectrum cases on this modal case use the same stiffness for their forces.</i>": "<i>Los modos de la estructura bajo estas cargas: una precarga con P-Delta (por ejemplo 1,2D + L) suma su rigidez geométrica, como el caso modal con P-Delta de ETABS. Los casos de espectro de respuesta sobre este caso modal usan la misma rigidez para sus fuerzas.</i>",
+ "Second direction": "Segunda dirección",
+ "Third direction": "Tercera dirección",
+ "Directional combination": "Combinación de direcciones",
+ "Share of the others": "Fracción de las otras",
+ "100 % of one + a share of the others": "100 % de una + una fracción de las otras",
+ "Accidental eccentricity as a fraction of the floor's dimension across the earthquake: 0.05 by ASCE 7 12.8.4.2 and NSCM 9.8, 0.1 by RNC-07 Art. 32 d. Each floor takes its force times it as a static torque; 0 leaves the torsion out.": "Excentricidad accidental como fracción de la dimensión del piso perpendicular al sismo: 0.05 según ASCE 7 12.8.4.2 y NSCM 9.8, 0.1 según RNC-07 Art. 32 d. Cada piso recibe su fuerza por esa excentricidad como momento torsor estático; 0 deja fuera la torsión.",
+ "How the peaks of the directions are joined: the square root of the sum of the squares (NSCM Ec. 8.2-13), or the worst of 100 % of one direction plus the share of the others (RNC-07 Art. 32 f).": "Cómo se unen los máximos de las direcciones: la raíz de la suma de los cuadrados (NSCM Ec. 8.2-13), o el peor de 100 % de una dirección más la fracción de las otras (RNC-07 Art. 32 f).",
+ "Accidental torsion": "Torsión accidental"
 }

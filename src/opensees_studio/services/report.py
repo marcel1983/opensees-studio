@@ -47,6 +47,7 @@ from opensees_studio.services.report_slabs import slabs_section
 from opensees_studio.services.report_storey_checks import storey_checks_section
 from opensees_studio.services.result_tables import (
     ResultTable,
+    accidental_torsion_table,
     buckling_tables,
     display_text,
     energy_table,
@@ -765,6 +766,9 @@ def _results_section(results: Any, project: Project) -> str:
     elif isinstance(results, ResponseSpectrumResults):
         combined, *rest = response_spectrum_tables(results, project)
         tables += [_peaks(combined, "Peak combined displacements", project), rest[-1]]
+        torsion = accidental_torsion_table(results, project)
+        if torsion is not None:
+            tables.append(torsion)
     elif isinstance(results, TransientResults):
         out.append(
             f"<p>Transient: {_e(results.steps_summary())}, dt = {format_number(results.dt)} s.</p>"
