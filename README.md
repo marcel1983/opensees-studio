@@ -598,6 +598,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   torsion (stirrups, bars and section size), slender columns (moment
   magnification), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
+  Deflection and Cracking checks the beams under the service loads with their
+  cracked stiffness: immediate and long-term deflection (24.2) and the bar spacing
+  that controls cracks (24.3). Design → Concrete
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
   bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with

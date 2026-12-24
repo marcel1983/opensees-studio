@@ -11,6 +11,7 @@ from opensees_studio.services.verification.base import Case, Check, run_case
 from opensees_studio.services.verification.sources import (
     ACI_318_19,
     ACI_318_25,
+    ACI_MNL_17,
     ACI_MNL_17_V1,
     READ,
     SEAOC_V3,
@@ -655,6 +656,56 @@ def _slender_column() -> list[Check]:
     ]
 
 
+def _beam_deflection() -> list[Check]:
+    """Examples 1 to 6 of the deflection chapter; its factors come from charts."""
+    from opensees_studio.core.design.aci318_serviceability import ServiceSection, deflected_shape
+
+    es, ft_kip = 29e6, 12e3
+
+    def beam(h: float, b: float, bars: Any, n: float, fc: float, **flange: Any) -> ServiceSection:
+        return ServiceSection(h, b, bars, es / n, es, 7.5 * math.sqrt(fc), **flange)
+
+    x = np.linspace(0.0, 480.0, 97)
+    t = x / 480.0
+    simple = beam(24.0, 14.0, ((21.4, 6.24),), 8.0, 4000.0)
+
+    def deflection(moment: float) -> float:
+        curve = 4.0 * moment * ft_kip * t * (1.0 - t)
+        inertia = simple.effective_inertia(moment * ft_kip)
+        return float(deflected_shape(x, curve / (simple.ec * inertia)).max())
+
+    tee = beam(38.0, 24.0, ((35.1, 28.08),), 9.0, 4000.0, bf=45.0, hf=6.5)
+    double = beam(40.0, 18.0, ((2.6, 6.54), (35.4, 13.62)), 9.0, 4000.0)
+    middle = beam(34.0, 20.0, ((31.2, 6.35),), 9.0, 3000.0)
+
+    def continuous(sagging: float, left: float, right: float) -> float:
+        """The fifth example with the middle's Ie, as 24.2.3.7 allows."""
+        arrow = sagging + (left + right) / 2.0
+        curve = 4.0 * arrow * t * (1.0 - t) - left * (1.0 - t) - right * t
+        inertia = middle.effective_inertia(sagging * ft_kip)
+        return float(deflected_shape(x, curve * ft_kip / (middle.ec * inertia)).max())
+
+    shallow = ServiceSection(8.0, 12.0, ((7.0, 0.4),), es / 7.2, es, 7.5 * math.sqrt(5000.0))
+    return [
+        Check("Mcr, rectangle", "kip·ft", simple.cracking_moment / ft_kip, 53.1, 5e-3),
+        Check("Icr, rectangle", "in⁴", simple.cracked()[1], 11000.0, 1e-2),
+        Check("Ie, rectangle", "in⁴", simple.effective_inertia(177.0 * ft_kip), 11100.0, 1.5e-2),
+        Check("Icr, T", "in⁴", tee.cracked()[1], 147000.0, 1e-2),
+        Check("Icr, two layers", "in⁴", double.cracked()[1], 79100.0, 1e-2),
+        Check("Ie, 12 x 8 in.", "in⁴", shallow.effective_inertia(7.5 * ft_kip), 125.9, 5e-3),
+        Check("Simple span, dead load", "in", deflection(120.0), 0.84, 1.5e-2),
+        Check("Simple span, dead and live load", "in", deflection(177.0), 1.24, 1.5e-2),
+        Check("Continuous span, dead load", "in", continuous(140.0, 140.0, 280.0), 0.22, 2e-2),
+        Check(
+            "Continuous span, dead and live load",
+            "in",
+            continuous(328.0, 320.0, 545.0),
+            0.66,
+            2e-2,
+        ),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-15",
@@ -811,5 +862,23 @@ CASES: list[Case] = [
         "ΣPu = 2293 kip, Δo = 0.16 in. under Vus = 20 kip.",
         _slender_column,
         source=(Citation(STRUCTUREPOINT_SWAY, checked=READ),),
+    ),
+    Case(
+        "D-56",
+        "Deflection of concrete beams",
+        "Design, ACI 318-19",
+        "Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The "
+        "handbook reads its coefficients from charts and rounds to three figures.",
+        "Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. "
+        "of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.",
+        _beam_deflection,
+        source=(
+            Citation(
+                ACI_MNL_17,
+                item="Chapter 13, Deflection Examples 1 to 6",
+                page="156 to 163",
+                checked=READ,
+            ),
+        ),
     ),
 ]

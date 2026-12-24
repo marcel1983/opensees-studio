@@ -121,6 +121,7 @@ STRUCTUREPOINT_FLAT_PLATE = (
     "StructurePoint, *Two-Way Flat Plate Concrete Floor System Analysis and Design "
     "(ACI 318-14)*, version of April 10, 2023"
 )
+ACI_MNL_17 = "ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2"
 STRUCTUREPOINT_SWAY = (
     "StructurePoint, *Slender Concrete Column Design in Sway Frames, Moment Magnification "
     "Method (ACI 318-19)*"

@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**105 of 105 cases pass.**
+**106 of 106 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-80 of the 105 cases cite a publication; the others are closed forms,
+81 of the 106 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -38,7 +38,7 @@ so (⚠️): D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, special and ordinary walls, coupling beams and flat plate | 15 | 131 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 16 | 141 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1327,6 +1327,7 @@ so (⚠️): D-44.
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-58](#d-58) | Column, hook and footing to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
+| [D-56](#d-56) | Deflection of concrete beams | Design, ACI 318-19 | 1.6e-02 | ✅ pass |
 | [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
@@ -1547,6 +1548,29 @@ so (⚠️): D-44.
 | Pc, nonsway, βdns = 0.805 | kip | 3504.08 | 3504.4 | 9.1e-05 | 5e-03 | ✅ |
 | Pc, nonsway, βdns = 0.899 | kip | 3330.63 | 3331 | 1.1e-04 | 5e-03 | ✅ |
 | M2,min | kip·ft | 40.1723 | 40.5 | 8.1e-03 | 1e-02 | ✅ |
+
+<a id="d-56"></a>
+
+### D-56 — Deflection of concrete beams
+
+**Model.** Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.
+
+**Reference.** Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The handbook reads its coefficients from charts and rounds to three figures.
+
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Chapter 13, Deflection Examples 1 to 6, p. 156 to 163. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mcr, rectangle | kip·ft | 53.1263 | 53.1 | 4.9e-04 | 5e-03 | ✅ |
+| Icr, rectangle | in⁴ | 11062.4 | 11000 | 5.7e-03 | 1e-02 | ✅ |
+| Ie, rectangle | in⁴ | 11203.3 | 11100 | 9.3e-03 | 1e-02 | ✅ |
+| Icr, T | in⁴ | 147633 | 147000 | 4.3e-03 | 1e-02 | ✅ |
+| Icr, two layers | in⁴ | 79239.9 | 79100 | 1.8e-03 | 1e-02 | ✅ |
+| Ie, 12 x 8 in. | in⁴ | 125.97 | 125.9 | 5.6e-04 | 5e-03 | ✅ |
+| Simple span, dead load | in | 0.838164 | 0.84 | 2.2e-03 | 1e-02 | ✅ |
+| Simple span, dead and live load | in | 1.25508 | 1.24 | 1.2e-02 | 1e-02 | ✅ |
+| Continuous span, dead load | in | 0.220041 | 0.22 | 1.8e-04 | 2e-02 | ✅ |
+| Continuous span, dead and live load | in | 0.649412 | 0.66 | 1.6e-02 | 2e-02 | ✅ |
 
 <a id="d-57"></a>
 
@@ -2048,7 +2072,7 @@ so (⚠️): D-44.
 
 **Reference.** Pile forces with and without moment, flexure at the face, punching strength with the size effect, and the strut and ties to a corner pile.
 
-**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 2, 2021, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|

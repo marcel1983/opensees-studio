@@ -95,8 +95,8 @@ define the storeys (Define → Storeys) so that their part is counted. A column 
 pieces is one column when nothing else meets it at the joints between them.
 **Sustained load ratio βdns** is 0.6 unless you know a better value.
 
-Not checked: crack
-control, development and splices. **Show ratios on model** paints the members by their governing ratio;
+Not checked here: development and splices. Deflection and crack control are in
+Design → Concrete Deflection and Cracking. **Show ratios on model** paints the members by their governing ratio;
 right-click a member there to preview, print or export its design calculation
 (see Display Steel Ratios on Model).
 Verified on a simply supported beam (flexure and shear by hand, Verification
