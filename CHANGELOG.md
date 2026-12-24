@@ -27,6 +27,13 @@ refused instead of silently downgraded).
   and load combinations. View → Color By paints the walls by label, the ETABS
   import keeps the labels of the file, and the new example `coupled_shell_wall`
   shows it.
+- **Special walls and coupling beams after ACI 318-25.** Design → Concrete Walls has an
+  Edition box. With 318-25 only the earthquake's part of the shear is amplified, by the
+  Ωv and ωv of Table 18.10.3.3.3; the shear limit of a wall with flanges rises up to
+  20 % (αsh); and the hoops of coupling beams are spaced by the grade of their bars.
+  Projects keep the edition they have. The lower φ of 318-25 for flexure with axial force
+  (21.2.2.3) is not applied yet, and the help no longer says that both editions
+  have the same values.
 - **Design of concrete walls of shells, and ordinary walls.** Design → Concrete Walls
   adds a wall for each pier label and a coupling beam for each spandrel label, and
   checks every storey with the forces of the shells. A wall is special (ACI 318-19
