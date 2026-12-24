@@ -199,7 +199,7 @@ class DirectAnalysisTag(BaseModel):
     """Marks a static case made by Design → Direct Analysis Method, and what it stands for."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
-    serialize_without_defaults = omit_when_default("order", "lateral", "overstrength")
+    serialize_without_defaults = omit_when_default("order", "lateral", "overstrength", "spectrum")
 
     combination: str = Field(..., description="The load combination, e.g. '1.2D+1.6L'.")
     order: Literal["second", "first"] = Field(
@@ -212,6 +212,13 @@ class DirectAnalysisTag(BaseModel):
     lateral: bool = Field(default=False, description="The combination has wind or earthquake.")
     overstrength: bool = Field(
         default=False, description="An ASCE 7 overstrength (Ω0) combination."
+    )
+    spectrum: bool = Field(
+        default=False,
+        description=(
+            "Part of a combination with a response spectrum (its gravity case, its "
+            "modal or spectrum case): designed through that combination, not alone."
+        ),
     )
 
 
@@ -351,7 +358,11 @@ class ModalCase(Entity):
         ),
     )
 
-    serialize_without_defaults = omit_when_default("stiffness_factor", "preload_case_ids")
+    direct_analysis: DirectAnalysisTag | None = None
+
+    serialize_without_defaults = omit_when_default(
+        "stiffness_factor", "preload_case_ids", "direct_analysis"
+    )
 
     @field_validator("solver", mode="before")
     @classmethod
@@ -612,7 +623,9 @@ class ResponseSpectrumCase(Entity):
         ),
     )
 
-    serialize_without_defaults = omit_when_default("scale_factor")
+    direct_analysis: DirectAnalysisTag | None = None
+
+    serialize_without_defaults = omit_when_default("scale_factor", "direct_analysis")
 
     @field_validator("damping_ratio", mode="before")
     @classmethod

@@ -125,6 +125,14 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Direct Analysis Method with a response spectrum.** Design → Direct Analysis
+  Method no longer leaves out the combinations with a response spectrum: their
+  gravity part is a second-order case, a modal case starts from it with the
+  stiffness x0.8, the spectrum runs again on that modal case, and a load
+  combination `DAM …` adds the two and is the load set of the Steel Frame Check.
+  The Steel Frame Check says when no load set carries second-order effects, and
+  the Warehouse Wizard ticks the direct analysis method by default (LRFD codes).
+
 - **Modal cases on a preloaded structure.** Analyze → Analysis Cases, Modal:
   preload static cases run first and stay on the structure; with P-Delta on the
   preload (1.2D + L, say) the periods are those of the loaded structure. The
