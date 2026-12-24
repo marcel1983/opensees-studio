@@ -419,6 +419,7 @@ def _phrase(text: str) -> str:
     from opensees_studio.services.nsp_check import SPANISH_NSP
     from opensees_studio.services.report_concrete import SPANISH_RC
     from opensees_studio.services.report_footings import SPANISH_FOOTING
+    from opensees_studio.services.report_pile_caps import SPANISH_PILE_CAPS
     from opensees_studio.services.report_slabs import SPANISH_SLABS
     from opensees_studio.services.report_storey_checks import SPANISH_STOREY, storey_phrase
     from opensees_studio.services.wall_i18n import wall_phrase
@@ -436,6 +437,8 @@ def _phrase(text: str) -> str:
     wall = wall_phrase(text)
     if wall is not None:
         return wall
+    if text in SPANISH_PILE_CAPS:
+        return SPANISH_PILE_CAPS[text]
     if text in SPANISH_FOOTING:
         return SPANISH_FOOTING[text]
     if text in SPANISH_DESIGN:
