@@ -243,6 +243,8 @@ These are non-obvious things that are easy to break if you don't know:
   buttons stay an exclusive group of the window, which it ticks through
   `check_select` and `check_measure`. `GridsController` (coordinate
   systems, Grid Wizard, Show Grids) gets `new_project` and `sync_actions`.
+  `AssistantController` (Help → Connect AI Assistant) has no state; its window shows the
+  text of `services.assistant_config` and edits no other program's file.
   `VerificationController` (Help → Verify Calculations) needs no
   project and imports its dialog, with the whole catalogue of cases, when it opens.
   `DisplayController` (the post-processing views of the Display menu, the
@@ -311,6 +313,20 @@ These are non-obvious things that are easy to break if you don't know:
   too (`tests/unit/test_station_ratios.py`), or the screen gives up and the
   member falls back to the slow loop. The diagrams of a case for design are
   `element_forces.extract_diagram_set` (every component in one pass).
+- The public API is `opensees_studio/api.py` (ADR-0007): somebody's script depends on it,
+  so a rename or a change of meaning goes in the CHANGELOG. It calls the same services as
+  the menus and adds no engineering of its own. `docs/api.md` is generated: after
+  changing a signature or a docstring there or in `assistant/session.py`, run
+  `python tools/api_docs.py --write` (`tests/tools/test_api_docs.py` checks it).
+- The AI assistant server (`python -m opensees_studio.assistant --folder DIR`, `--assistant`
+  in a bundle, always through `child_cli.assistant_command()`) has one tool per method of
+  `assistant/session.py`, listed in `server.py`'s `READING`/`EDITING`/`WRITING`. Its limits
+  are not optional: every path goes through `Session._path`, a tool that writes a file
+  calls `_writes_files` and is in `WRITING`, and custom Python never runs. Stdout is the
+  protocol: never `print` there. `mcp` is the `assistant` extra, imported inside functions;
+  a test that needs it starts with `pytest.importorskip("mcp")`.
+- What divides bars before a run is `core.mesh_apply.apply_mesh_plan`; `MeshCommand` and
+  the API both call it.
 - An unregistered material type is not a crash: `material_forms.form_for`
   returns a read-only placeholder, the same contract `section_forms` has.
 - Never hardcode how the analysis child is spawned. Every spawn site
@@ -474,6 +490,8 @@ These are non-obvious things that are easy to break if you don't know:
   Tester without OpenSeesPy (they always call OpenSees). Never import OpenSeesPy at module level, and
   never detect it by importing it. See `docs/adr/ADR-0003-solver-engines.md`.
   Scripts and web backends that solve install `.[opensees]`.
+- **Assistant extra** (`pip install -e ".[assistant]"`): `mcp`, the server of an AI
+  assistant. The GUI extra includes it.
 - **GUI extra** (`pip install -e ".[gui]"`): adds PySide6, pyvista, pyvistaqt,
   vtk, pyqtgraph, imageio, ifcopenshell, `pymupdf` (the PDF of File → Export →
   Drawings; `services/drawings` imports it only to write one), and `PyNiteFEA` — the bundled second

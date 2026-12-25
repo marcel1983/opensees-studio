@@ -573,4 +573,5 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_about": "help.about",
     "_act_performance": "help.performance",
     "_act_verify_calculations": "help.verify_calculations",
+    "_act_connect_assistant": "help.connect_assistant",
 }

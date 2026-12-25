@@ -99,6 +99,11 @@ the application's own installer (`services/engine_install.py`) into a temporary
 folder it must solve. That download needs network; `--engine-dir PATH` reuses
 a folder that already holds OpenSeesPy.
 
+It also starts the bundle as the server of an AI assistant (`--assistant`,
+`docs/adr/ADR-0007-ai-assistants.md`) and, as an assistant would, creates a small
+building, solves it, checks it and saves it. The spec collects `mcp` whole and copies its
+metadata, which the package reads when it is imported.
+
 `--gui-smoke` adds a second check: it starts the GUI and requires that it is
 still running after 20 seconds, which catches a missing Qt plugin or VTK
 library. It needs a display; on a headless Linux box wrap it in

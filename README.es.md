@@ -94,8 +94,11 @@ agrega una interfaz visual para:
 - Guardar el modelo en un único archivo JSON `.osmodel` que vuelve a cargarse
   idéntico (comparable en Git, programable desde Python).
 
-Detrás de la interfaz, el mismo modelo `core` (Pydantic) se usa completo desde un
-script o un notebook de Jupyter: la interfaz es una forma de usarlo, no la única.
+Detrás de la interfaz, el mismo modelo se usa completo desde un script o un notebook
+de Jupyter con la [API de Python](docs/api.md), y desde un asistente de IA: Ayuda →
+Conectar asistente de IA da el texto que permite a Claude Desktop, Claude Code, VS Code
+u otro asistente con *Model Context Protocol* crear, analizar y revisar proyectos en la
+carpeta que usted elija. Trabaja sobre los archivos, no sobre la ventana abierta.
 
 ## Qué funciona hoy (resumen)
 
@@ -409,7 +412,8 @@ pip install -e ".[gui,dev]"         # interfaz + herramientas + solver
 ```
 
 Para usar el modelo sin interfaz (scripts, notebooks, servidores):
-`pip install -e .` (sin solver) o `pip install -e ".[opensees]"` (con solver).
+`pip install -e .` (sin solver) o `pip install -e ".[opensees]"` (con solver), y la
+[API de Python](docs/api.md). El servidor para asistentes de IA es el extra `assistant`.
 
 Se requiere **Python 3.12**: las ruedas de OpenSeesPy 3.8.0.0 lo exigen, y en
 Windows `opensees.pyd` está enlazado contra `python312.dll`.

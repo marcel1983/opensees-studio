@@ -44,11 +44,19 @@ opensees = [
     # SciPy. The desktop extra already needs SciPy for the PyNite engine.
     "scipy>=1.11",
 ]
+# ── AI assistants ─────────────────────────────────────────────────────────
+# The MCP server an AI assistant starts (python -m opensees_studio.assistant,
+# ADR-0007). The desktop install has it; a headless one adds it:
+#   pip install -e ".[opensees,assistant]"
+assistant = [
+    "mcp>=2.4,<3",
+]
 # ── GUI / visualization stack (desktop app only) ──────────────────────────
 # Install with: pip install -e ".[gui]"   (desktop)
 #               pip install -e ".[gui,dev]"  (desktop + dev tools)
 # Headless / web reuse: pip install -e .   (base only, no Qt pulled in)
 gui = [
+    "opensees-studio[assistant]",
     "PySide6>=6.6",
     "pyvista>=0.43",
     "pyvistaqt>=0.11",
@@ -195,6 +203,22 @@ forbidden_modules = ["PySide6", "PyQt5", "PyQt6", "PySide2"]
 # headless tier stays headless. import-linter reports the external module at its
 # top level, hence `PySide6` rather than `PySide6.QtCore`.
 ignore_imports = ["opensees_studio.services.qt_workers -> PySide6"]
+
+[[tool.importlinter.contracts]]
+name = "the public API and the AI assistant server are headless"
+type = "forbidden"
+source_modules = ["opensees_studio.api", "opensees_studio.assistant"]
+forbidden_modules = [
+    "PySide6",
+    "openseespy",
+    "openseespywin",
+    "opensees_studio.views",
+    "opensees_studio.commands",
+    "opensees_studio.viewmodels",
+]
+# services/qt_workers.py is the sanctioned Qt bridge, and services import the
+# solver lazily; what is forbidden here is reaching for them directly.
+allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
 name = "only services talk to OpenSees"

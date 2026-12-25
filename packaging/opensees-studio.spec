@@ -36,7 +36,7 @@ import glob
 import sys
 import sysconfig
 
-from PyInstaller.utils.hooks import collect_all, collect_submodules
+from PyInstaller.utils.hooks import collect_all, collect_submodules, copy_metadata
 
 SPEC_DIR = Path(SPECPATH).resolve()
 ROOT = SPEC_DIR.parent
@@ -50,8 +50,9 @@ hiddenimports = []
 
 # ifcopenshell (File → Export / Import → IFC) is imported lazily and ships a native
 # library plus its schema files, so it is collected whole; so is the PyNite
-# engine, imported only when it runs.
-for package in ("ifcopenshell", "Pynite"):
+# engine, imported only when it runs, and the MCP package of the AI assistant
+# server (its protocol types are a package of their own).
+for package in ("ifcopenshell", "Pynite", "mcp", "mcp_types"):
     try:
         pkg_datas, pkg_binaries, pkg_hidden = collect_all(package)
     except Exception as exc:  # platform-specific wheel of the other OS
@@ -94,7 +95,12 @@ hiddenimports += [
     "h5py",
     "imageio_ffmpeg",
     "opensees_studio.run",
+    "opensees_studio.assistant.server",
 ]
+# Read at import through importlib.metadata (the server's own version, OpenTelemetry's
+# entry points).
+for package in ("mcp", "opentelemetry-api"):
+    datas += copy_metadata(package)
 
 # ── VTK: the whole namespace, on purpose ───────────────────────────────
 # PyVista imports VTK modules *dynamically*: classes are looked up by name in

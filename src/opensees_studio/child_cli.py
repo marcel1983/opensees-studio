@@ -27,6 +27,10 @@ BATCH_FLAG = "--batch"
 """First argument that turns the application executable into the batch CLI
 (``python -m opensees_studio.batch`` from a source tree)."""
 
+ASSISTANT_FLAG = "--assistant"
+"""First argument that turns the application executable into the AI assistant server
+(``python -m opensees_studio.assistant`` from a source tree)."""
+
 
 ALLOW_CUSTOM_COMMANDS_FLAG = "--allow-custom-commands"
 """Analysis and batch CLI flag: run the project's enabled custom Python blocks.
@@ -53,3 +57,14 @@ def analysis_cli_command() -> list[str]:
     if is_frozen():
         return [sys.executable, CLI_FLAG]
     return [sys.executable, "-u", "-m", "opensees_studio.run"]
+
+
+def assistant_command() -> list[str]:
+    """argv prefix, program included, that an AI assistant starts to talk to this program.
+
+    An AppImage is mounted under a new path each time it runs, so its own file is
+    the program there, not the executable inside it.
+    """
+    if is_frozen():
+        return [os.environ.get("APPIMAGE") or sys.executable, ASSISTANT_FLAG]
+    return [sys.executable, "-m", "opensees_studio.assistant"]
