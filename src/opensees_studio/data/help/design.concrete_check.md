@@ -1,5 +1,5 @@
 ---
-title: Design → Concrete Frame Check (ACI 318-19)
+title: Design → Concrete Frame Check (ACI 318)
 group: Design
 summary: Reinforced concrete members: axial force and bending, shear, torsion, minimum steel.
 see_also: design.live_load_reduction, define.concrete_section, design.concrete_design, design.steel_check
@@ -15,15 +15,20 @@ combinations are those of Design → Steel Frame Check (25 stations, every
 combination or every static case).
 
 # Edition
-**Edition** picks ACI 318-19 or **ACI 318-25**. The choice is what the report,
-the calculation memory and the ratio view cite: every provision this check
-uses (9.6, 9.7.6, 10.6.1, Tables 21.2.1 and 21.2.2, 22.2, 22.4, 22.5, 22.7.4
-and, for special moment frames, 18.6 to 18.8) was compared with the 318-25 text
-and has the same values. Two 318-25 changes do not reach this check: the lower
-bound `λ √f'c bw d` on Vc (22.5.5.1.1), which only matters below Eq. (a) of
-Table 22.5.5.1 that the check uses, and the joint φ = 0.85 moving from
-21.2.4.3 to 21.2.4.4. A project saved before the choice existed stays on
-318-19, and its file is unchanged.
+**Edition** picks ACI 318-19 or **ACI 318-25**, for all the concrete design of the
+project. What it changes in special walls and coupling beams is in Design → Concrete
+Walls. Here 318-25 changes two things, and both can only lower the strength:
+
+- **φ of members with axial force** (21.2.2.3) — between `0.1 f'c Ag` and the balanced
+  point `Pn,bal`, φ is at most the line from 0.90 to 0.65 (0.75 with spirals). It acts on
+  sections with flanges or with more steel in one face, and in some columns.
+- **Width of a beam of a special moment frame** (18.6.2.1) — at least the *larger* of
+  `0.3 h` and 250 mm; 318-19 asks for the smaller.
+
+Design → Concrete Reinforcement Design sizes the bars with the same φ. The closed
+stirrups that 318-25 asks of beams along the perimeter (9.7.7.1) are not checked.
+318-25 is the edition of new projects. A project saved with concrete, footing or base
+plate designs before it became the default stays on 318-19, and its results do not change.
 
 # What it checks (ACI 318-19, SI expressions in consistent units)
 - **Axial force and bending** — strain compatibility, εcu = 0.003 and the
@@ -69,7 +74,28 @@ interior joint (18.8.2.3). The joints are listed in the calculation memory. In a
 circular column the confinement and the capacity shear of Chapter 18 are not
 checked, and the report says so; its joints are, with Aj = π D²/4.
 
-Not checked: slenderness (6.6.4: run P-Delta or a buckling analysis), crack
+# Slender columns
+With **Slenderness** set to *Magnify the column moments*, the default, columns carry
+their second-order moments by moment magnification (6.6.4):
+- **Sway of the storey.** The moments and shears of the loads that push a storey
+  sideways (a drift over lc/1500, and every response spectrum) grow by δs = 1/(1 − Q),
+  Q = ΣPu Δo/(Vus lc) (6.6.4.4.1). A storey with Q ≤ 0.05 is nonsway and does not
+  change. The beams that meet the columns get the same δs (6.6.4.6.3). *Storey sway*
+  is δs/1.5: over 1, run the cases with **P-Delta** (6.6.4.6.2). A case that already
+  has P-Delta is not magnified for sway.
+- **Bow of the column.** When lu/r > 34 + 12 M1/M2 ≤ 40, the moments grow by
+  δ = Cm/(1 − Pu/0.75 Pc) and M2 is at least Pu (15 mm + 0.03 h), about one axis at a
+  time. k = 1 (6.6.4.4.3), and (EI)eff is the larger of 0.4 Ec Ig and 0.2 Ec Ig + Es Ise
+  over 1 + βdns. *Critical load* is Pu/0.75 Pc, and *second-order moment* the limit of 1.4
+  times the first-order moment (6.2.5.3).
+
+ΣPu, Vus and Δo come from the analysis, so the model should have the cracked stiffness of
+6.6.3.1.1, as the wizard's elastic section does. When shell walls share the storey,
+define the storeys (Define → Storeys) so that their part is counted. A column drawn in
+pieces is one column when nothing else meets it at the joints between them.
+**Sustained load ratio βdns** is 0.6 unless you know a better value.
+
+Not checked: crack
 control, development and splices. **Show ratios on model** paints the members by their governing ratio;
 right-click a member there to preview, print or export its design calculation
 (see Display Steel Ratios on Model).

@@ -1,5 +1,7 @@
 """ACI 318-19 18.10: special structural walls.
 
+What ACI 318-25 changes is in :mod:`core.design.aci318_25_walls`.
+
 The checks of one wall (:mod:`core.design.wall_model`) beyond the P-M strength
 of 22.4, which :func:`core.design.aci318.interaction_curve` computes on the
 wall's fibres. Every function works in the project's units, with ``mpa`` (one
@@ -118,6 +120,7 @@ def wall_section(
     es: float,
     units: UnitSystem,
     mpa: float,
+    limit_phi: bool = False,
 ) -> RcSection:
     """The fibres of the wall: strips along the length (local ``y``) and its bars."""
     edges = np.linspace(-spec.length / 2.0, spec.length / 2.0, STRIPS + 1)
@@ -125,7 +128,9 @@ def wall_section(
     area = np.diff(edges) * spec.thickness
     concrete = np.column_stack([centres, np.zeros_like(centres), area])
     bars = wall_bars(spec, units).all
-    return RcSection(concrete=concrete, bars=bars, fc=fc, fy=fy, es=es, mpa=mpa)
+    return RcSection(
+        concrete=concrete, bars=bars, fc=fc, fy=fy, es=es, mpa=mpa, limit_phi=limit_phi
+    )
 
 
 def flanged_section(
@@ -137,6 +142,7 @@ def flanged_section(
     es: float,
     units: UnitSystem,
     mpa: float,
+    limit_phi: bool = False,
 ) -> RcSection:
     """The fibres of a wall with flanges and its bars: the webs whole, as ``spec`` says
     (its length and thickness those of each web), and the effective flanges."""
@@ -151,7 +157,13 @@ def flanged_section(
         concrete.append(leg_fibres(part.leg, max(8, round(STRIPS / 4)), LAYERS))
         bars.append(_flange_bars(spec, part, units))
     return RcSection(
-        concrete=np.vstack(concrete), bars=np.vstack(bars), fc=fc, fy=fy, es=es, mpa=mpa
+        concrete=np.vstack(concrete),
+        bars=np.vstack(bars),
+        fc=fc,
+        fy=fy,
+        es=es,
+        mpa=mpa,
+        limit_phi=limit_phi,
     )
 
 
@@ -223,11 +235,20 @@ def sqrt_fc(fc: float, mpa: float) -> float:
     return math.sqrt(fc / mpa) * mpa
 
 
+def uncapped_shear_strength(
+    *, acv: float, fc: float, rho_t: float, fyt: float, hw_lw: float, lam: float, mpa: float
+) -> float:
+    """Vn of Eq. (18.10.4.1), without the limit of 18.10.4.4."""
+    return (alpha_c(hw_lw) * lam * sqrt_fc(fc, mpa) + rho_t * fyt) * acv
+
+
 def shear_strength(
     *, acv: float, fc: float, rho_t: float, fyt: float, hw_lw: float, lam: float, mpa: float
 ) -> float:
     """Vn of 18.10.4.1, capped at 0.66√f'c Acv (18.10.4.4)."""
-    vn = (alpha_c(hw_lw) * lam * sqrt_fc(fc, mpa) + rho_t * fyt) * acv
+    vn = uncapped_shear_strength(
+        acv=acv, fc=fc, rho_t=rho_t, fyt=fyt, hw_lw=hw_lw, lam=lam, mpa=mpa
+    )
     return min(vn, shear_cap(acv, fc, mpa))
 
 
@@ -262,6 +283,23 @@ def dynamic_factor(hwcs_lw: float, ns: float) -> float:
 def design_shear(vu: float, omega_v: float, omega_dyn: float) -> float:
     """Ve = Ωv ωv Vu ≤ 3 Vu (18.10.3.1)."""
     return min(omega_v * omega_dyn * abs(vu), 3.0 * abs(vu))
+
+
+@dataclass(frozen=True)
+class Amplification:
+    """How the shear of a load set with an earthquake becomes ``Ve`` (18.10.3)."""
+
+    omega_v: float = 1.0
+    omega_dyn: float = 1.0
+    earthquake_only: bool = False
+    """ACI 318-25: Ωv ωv multiply the shear of the earthquake alone, without the limit
+    of 3 Vu. 318-19 amplifies the whole shear of the load set."""
+
+    def design_shear(self, vu: float, earthquake: float) -> float:
+        """``Ve`` from the shear of the load set and the part of it the earthquake makes."""
+        if self.earthquake_only:
+            return abs(vu + (self.omega_v * self.omega_dyn - 1.0) * earthquake)
+        return design_shear(vu, self.omega_v, self.omega_dyn)
 
 
 def neutral_axis_depth(section: RcSection, pu: float, sign: float = 1.0) -> float:

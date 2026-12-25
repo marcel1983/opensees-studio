@@ -49,6 +49,9 @@ class Actions(NamedTuple):
     """The moment about the wall's length (M2 of a pier)."""
     v_across: float = 0.0
     """The shear across the wall (V3 of a pier)."""
+    vu_earthquake: float = 0.0
+    """The part of ``vu`` that the earthquake cases of the load set make."""
+    v_across_earthquake: float = 0.0
 
     @property
     def side(self) -> float:
@@ -79,6 +82,18 @@ class WallMember:
     shape: WallShape | None = None
     """The plan of a pier with flanges."""
     surface: BiaxialStrength | None = None
+
+    def read_with_earthquake(
+        self, alternative: Alternative, earthquake: Alternative
+    ) -> list[Actions]:
+        """The actions of a load set with the shear of its earthquake cases apart."""
+        total = self.read(alternative)
+        if not earthquake:
+            return total
+        return [
+            at._replace(vu_earthquake=part.vu, v_across_earthquake=part.v_across)
+            for at, part in zip(total, self.read(earthquake), strict=True)
+        ]
 
     @property
     def acv(self) -> float:
@@ -253,12 +268,17 @@ def wall_members(
     es: float,
     units: UnitSystem,
     mpa: float,
+    limit_phi: bool = False,
 ) -> tuple[list[WallMember], list[str]]:
-    """The pieces of ``pier`` from its base up, and what could not be read."""
+    """The pieces of ``pier`` from its base up, and what could not be read.
+
+    ``limit_phi``: φ also held to ACI 318-25 21.2.2.3."""
     notes: list[str] = []
 
     def section_of(spec: WallSection) -> tuple[RcSection, list[Any]]:
-        section = walls.wall_section(spec, fc=pier.fc, fy=fy, es=es, units=units, mpa=mpa)
+        section = walls.wall_section(
+            spec, fc=pier.fc, fy=fy, es=es, units=units, mpa=mpa, limit_phi=limit_phi
+        )
         return section, interaction_curve(section, "y")
 
     out: list[WallMember] = []
@@ -290,7 +310,14 @@ def wall_members(
             else:
                 section, y, z = _about_centroid(
                     walls.flanged_section(
-                        spec, shape, fc=pier.fc, fy=fy, es=es, units=units, mpa=mpa
+                        spec,
+                        shape,
+                        fc=pier.fc,
+                        fy=fy,
+                        es=es,
+                        units=units,
+                        mpa=mpa,
+                        limit_phi=limit_phi,
                     )
                 )
                 curve = interaction_curve(section, "y")
