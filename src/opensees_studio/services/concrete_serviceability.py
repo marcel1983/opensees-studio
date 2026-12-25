@@ -26,8 +26,9 @@ import numpy as np
 from opensees_studio.core.combinations import guess_load_role
 from opensees_studio.core.design import aci318_serviceability as service
 from opensees_studio.core.design.aci318 import RcSection
-from opensees_studio.core.design.aci318_serviceability import ServiceSection
-from opensees_studio.core.design.rc_shapes import RectGeometry
+from opensees_studio.core.design.aci318_serviceability import RoundServiceSection, ServiceSection
+from opensees_studio.core.design.rc_round import round_bar_gap
+from opensees_studio.core.design.rc_shapes import CircGeometry
 from opensees_studio.core.design.settings import (
     ConcreteDesign,
     ConcreteServiceability,
@@ -346,12 +347,20 @@ class _Checker:
     def section(self, eid: int, fraction: float, sagging: bool) -> ServiceSection:
         member = self.frame.members[eid]
         geometry = member.geometry
-        assert isinstance(geometry, RectGeometry)
         rc = self._rc(eid, fraction)
         up = 1.0 if member.local_y[2] >= 0.0 else -1.0
         side = up if sagging else -up  # the local y of the compression face
         face = geometry.yc + side * geometry.h / 2.0
         depths = side * (face - rc.bars[:, 0])
+        if isinstance(geometry, CircGeometry):
+            return RoundServiceSection(
+                h=geometry.diameter,
+                b=geometry.diameter,
+                bars=service.section_bars(zip(depths, rc.bars[:, 2], strict=True)),
+                ec=concrete_modulus(rc.fc, self.units),
+                es=rc.es,
+                fr=service.rupture_modulus(rc.fc, rc.mpa, self.concrete.lam),
+            )
         return ServiceSection(
             h=geometry.h,
             b=geometry.b,
@@ -495,7 +504,6 @@ class _Checker:
         eid, fraction = self._at(span, k, s)
         member, rc = self.frame.members[eid], self._rc(eid, fraction)
         geometry = member.geometry
-        assert isinstance(geometry, RectGeometry)
         up = 1.0 if member.local_y[2] >= 0.0 else -1.0
         side = -up if sagging else up  # the local y of the tension face
         to_face = geometry.h / 2.0 - side * (rc.bars[:, 0] - geometry.yc)
@@ -505,6 +513,8 @@ class _Checker:
         across = np.sort(rc.bars[layer, 1])
         # 24.3.3: a single bar takes the whole width of the face.
         spacing = float(np.max(np.diff(across))) if len(across) > 1 else geometry.b
+        if isinstance(geometry, CircGeometry):  # around the ring, not along a flat face
+            spacing = round_bar_gap(geometry, 2.0 * float(radius[nearest]), len(rc.bars))
         fs = section.steel_stress(moment)
         if self.settings.fs_two_thirds:
             fs = 2.0 / 3.0 * rc.fy
@@ -545,7 +555,7 @@ def concrete_service_check(
     *,
     fields: ServiceFields | None = None,
 ) -> ServiceReport:
-    """Deflections and crack control of every rectangular, T or L beam bent in its depth.
+    """Deflections and crack control of every beam (rectangle, T, L or circle) bent in its depth.
 
     ``fields`` are the moments when they are already known (:func:`service_fields`).
     """
@@ -568,19 +578,14 @@ def concrete_service_check(
     left_out = False
     for span in beam_spans(project, frame):
         members = [frame.members[eid] for eid in span.elements]
-        if any(
-            not isinstance(m.geometry, RectGeometry) or abs(float(m.local_y[2])) < 0.9
-            for m in members
-        ):
+        if any(abs(float(m.local_y[2])) < 0.9 for m in members):
             left_out = True
             continue
         found = checker.check(span)
         if found is not None:
             report.spans.append(found)
     if left_out:
-        report.notes.append(
-            "Circular beams, and beams whose depth is not vertical, are not checked."
-        )
+        report.notes.append("Beams whose depth is not vertical are not checked.")
     return report
 
 

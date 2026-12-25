@@ -133,6 +133,12 @@ refused instead of silently downgraded).
   is the interaction surface with the neutral axis turned, checked against exact polygons in
   the Verification Manual (D-62).
 
+- **Design of circular beams.** Concrete Reinforcement Design gives them a ring of equal bars
+  and circular hoops for bending, shear, torsion and the axial force, and Concrete Deflection
+  and Cracking checks them too. They are in the beam sheets, the bar bending schedule and
+  Material Quantities. Verification Manual D-63. Those of a special moment frame are only
+  checked.
+
 ### Changed
 
 - **Results changed: concrete frame check.** Columns and the beams that meet them carry

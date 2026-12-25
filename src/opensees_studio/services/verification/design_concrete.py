@@ -540,6 +540,50 @@ def _ell_column() -> list[Check]:
     return out
 
 
+def _circular_beam() -> list[Check]:
+    """A 500 mm circle with 8 φ20: φ = 1 strength and cracked inertia against cut polygons."""
+    from opensees_studio.core.design.aci318 import RcSection, interaction_curve
+    from opensees_studio.core.design.aci318_ch18 import nominal_moment
+    from opensees_studio.core.design.aci318_serviceability import RoundServiceSection, section_bars
+    from opensees_studio.core.design.rc_design import Bar
+    from opensees_studio.core.design.rc_round import round_bars
+    from opensees_studio.core.design.rc_shapes import CircGeometry
+    from opensees_studio.services.verification.references import (
+        clipped_strength,
+        cracked_circle,
+        moment_about_one_axis,
+    )
+
+    fc, fy, size = 28.0, 420.0, 500.0
+    beam = CircGeometry(size, 0.0, 0.0, 50.0)
+    bars = round_bars(beam, Bar("φ20", 20.0, 314.16), 8)
+    turn = np.linspace(0.0, 2.0 * math.pi, 361)[:-1]
+    outline = np.column_stack((size / 2.0 * np.cos(turn), size / 2.0 * np.sin(turn)))
+    axis = np.arange(-247.5, 250.0, 5.0)
+    grid = [(y, z, 25.0) for y in axis for z in axis if math.hypot(y, z) < size / 2.0]
+    section = RcSection(np.array(grid), bars, fc=fc, fy=fy, es=200_000.0, mpa=1.0)
+    curve = interaction_curve(section, "y")
+
+    def exact(angle: float, depth: float) -> tuple[float, float, float]:
+        return clipped_strength(outline, bars, angle, depth, fc=fc, fy=fy, beta1=0.85)
+
+    out = []
+    for axial, name in ((1.0e3, "Mn without axial force"), (0.5e6, "Mn at 500 kN")):
+        moment = moment_about_one_axis(exact, axial, (0.0, 130.0))
+        ours = nominal_moment(curve, axial, 1.0)
+        out.append(Check(name, "kN·m", ours / 1e6, moment / 1e6, 1e-2))
+    ec = 4700.0 * math.sqrt(fc)
+    depths = [(size / 2.0 - y, area) for y, _z, area in bars]
+    service = RoundServiceSection(
+        h=size, b=size, bars=section_bars(depths), ec=ec, es=200_000.0, fr=3.28
+    )
+    depth, inertia = service.cracked()
+    c, icr = cracked_circle(size, depths, 200_000.0 / ec)
+    out.append(Check("Depth of the elastic neutral axis", "mm", depth, c, 1e-3))
+    out.append(Check("Icr of the cracked circle", "10^6 mm4", inertia / 1e6, icr / 1e6, 1e-3))
+    return out
+
+
 def _torsion_beam() -> list[Check]:
     from opensees_studio.core.design import aci318_torsion as torsion
     from opensees_studio.core.design.rc_shapes import RectGeometry
@@ -951,6 +995,16 @@ CASES: list[Case] = [
         "φ = 1.",
         _ell_column,
         source=(Citation(ACI_318_19, item="Section 22.2"),),
+    ),
+    Case(
+        "D-63",
+        "Circular beam: strength and cracked section",
+        "Design, ACI 318-19",
+        "The stress block is a polygon of 360 sides cut by a line, with the strain of every bar; "
+        "the cracked section is summed in 20 000 strips, its neutral axis found by bisection.",
+        "D = 500 mm, 8 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.",
+        _circular_beam,
+        source=(Citation(ACI_318_19, item="Sections 22.2 and 24.2.3"),),
     ),
     Case(
         "D-44",

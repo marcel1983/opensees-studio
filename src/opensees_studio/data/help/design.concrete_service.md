@@ -56,7 +56,10 @@ Deflection falls with the depth of the beam much more than with its bars. More
 bars in the compression face lower the long-term part. For cracking, use more bars of
 a smaller size.
 
-Not checked: columns, circular beams, beams whose depth is not vertical, the
+A circular beam takes Ig, Icr and the stress of its bars from the circle and its ring, and
+the spacing for cracking is the one between bars around the ring.
+
+Not checked: columns, beams whose depth is not vertical, the
 ponding of flat roofs, and the part of the top bars of a T that 24.3.4 spreads
 over its flange. Two-way slabs have their own window (Design → Slabs).
 

@@ -50,8 +50,8 @@ SPANISH_RC: dict[str, str] = {
     "Bottom face": "Cara inferior",
     "Top face": "Cara superior",
     "Face": "Cara",
-    "Circular beams, and beams whose depth is not vertical, are not checked.": (
-        "Las vigas circulares y las que no tienen el peralte vertical no se verifican."
+    "Beams whose depth is not vertical are not checked.": (
+        "Las vigas que no tienen el peralte vertical no se verifican."
     ),
     "A critical section has no bars in tension.": (
         "Una sección crítica no tiene barras en tracción."
@@ -225,6 +225,8 @@ def _bars(
         )
         top = " / ".join(g.label() for g in detail.top)
         bottom = " / ".join(g.label() for g in detail.bottom)
+        if detail.n_round is not None:
+            top, bottom = f"{detail.n_round} {detail.bottom[1].bar}", ""
         if detail.side is not None:
             bottom += f" + 2 × {detail.side.label()}"
         return "Beam", top, bottom, ties, "Designed"

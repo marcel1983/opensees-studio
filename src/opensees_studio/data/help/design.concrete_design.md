@@ -67,6 +67,16 @@ section's own bars.
   shear along y and the flange the shear along z. The sheet of columns, the bending schedule
   and the quantities show both hoops and the crossties.
 
+# Circular beams
+A ring of equal bars, an even count of six or more, goes all along the beam: half counts as
+top bars and half as bottom bars in the laps, the sheets and the bending schedule.
+- The ring carries the resultant of M3 and M2 with the axial force at every station, with
+  As,min (9.6.1.2, or 4/3 of the moment, 9.6.1.3), εt ≥ 0.004 (9.3.3.1) and the clear spacing
+  of 25.2.1. Al of torsion is added to it station by station.
+- Circular hoops carry the resultant shear with bw = D and d = 0.8 D (22.5.2.2), at s ≤ d/2,
+  16 db and 48 dtie, closer over 2 D from each end where the shear or 9.7.7.1 asks for it.
+- **Largest beam depth** of Enlarge Sections That Fail does not limit their diameter.
+
 # Torsion
 Torsion under φTth (22.7.4.1) is neglected. Above it:
 - the stirrups are closed, with 135° hooks (25.7.1.6), and each outer leg takes its
@@ -143,4 +153,4 @@ those of the old sections, so leave **Run all cases after applying** ticked and 
 the new weight and stiffness may ask for one more round.
 
 # Limits
-Not designed here: circular beams, which are checked.
+Not designed here: the circular beams of a special moment frame, which are checked.

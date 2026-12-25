@@ -69,7 +69,7 @@ class DevelopmentChecks:
         if member is None or not values:
             return [], []
         if isinstance(detail, RcBeamDetail):
-            if member.kind != "beam" or isinstance(member.geometry, CircGeometry):
+            if member.kind != "beam":
                 return [], []
             return self._beam(member, detail, values), []
         if member.kind != "column":
@@ -141,13 +141,10 @@ class DevelopmentChecks:
                     continue
                 across = column.joint_width(member.axis) / mm
                 db = self._size(group.bar)
-                need = self._hook(
-                    member,
-                    db,
-                    cover + max(0.0, across - b) / 2.0,
-                    cover,
-                    (b - 2.0 * cover - db) / (group.n - 1) if group.n > 1 else math.inf,
-                )
+                gap = (b - 2.0 * cover - db) / (group.n - 1) if group.n > 1 else math.inf
+                if isinstance(geometry, CircGeometry) and detail.n_round is not None:
+                    gap = round_bar_gap(geometry, db * mm, detail.n_round) / mm
+                need = self._hook(member, db, cover + max(0.0, across - b) / 2.0, cover, gap)
                 room = column.joint_depth(member.axis) / mm - cover
                 out.append(
                     Check(
@@ -172,7 +169,7 @@ class DevelopmentChecks:
         mm, geometry = self.mm, member.geometry
         sections = detail_sections(member.rc, geometry, detail, self.units)
         strengths = []
-        for section in (sections[0], sections[2]):
+        for section in (sections[0], sections[-1]):
             pair = moment_strengths(section)
             strengths.append(pair[0] if detail.top_is_positive_y else pair[1])
         length = member.length / mm

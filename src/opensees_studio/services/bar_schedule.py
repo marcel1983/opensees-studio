@@ -618,6 +618,8 @@ def beam_bars_of(run: BeamRun, drawing: ConcreteDrawing, stock: float) -> BeamBa
     for span, layout in zip(run.spans, layouts, strict=True):
         ds = tie_diameter(span.stirrup, drawing)
         shape = _hoop(run.b, run.h, run.cover, ds)
+        if run.n_round:
+            shape = BarShape(CIRCULAR, (_down(run.h - 2.0 * (run.cover - ds)),))
         total = len(layout.positions) * count
         mark = rows.add(span.stirrup, ds, shape, STIRRUPS, total, places)
         if span.legs > 2:
