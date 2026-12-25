@@ -141,6 +141,14 @@ def column_limits(
     )
 
 
+def developed_ratio(provided: float, required: float) -> float:
+    """``fs / fylE`` of a bar with the length ``provided`` where ACI 318 asks ``required``.
+
+    Eq. (3.5.2), ``fs = 1.25 (lb / ld)^(2/3) fylL ≤ fylE``, with ``fylE = 1.25 fylL``.
+    """
+    return min(1.0, math.pow(max(provided, 0.0) / required, 2.0 / 3.0))
+
+
 def column_shear_strength(
     *,
     av: float,
@@ -215,5 +223,6 @@ __all__ = [
     "beam_shear_strength",
     "column_limits",
     "column_shear_strength",
+    "developed_ratio",
     "stiffness_factor",
 ]

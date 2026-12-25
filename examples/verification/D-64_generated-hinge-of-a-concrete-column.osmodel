@@ -1,0 +1,309 @@
+{
+  "schema_version": 3,
+  "meta": {
+    "name": "D-64 Generated hinge of a concrete column",
+    "description": "Verification Manual, case D-64.\nModel: A cantilever of 3 m, 300 x 500 mm with four bars of 200 mm² at each face and ties of 157 mm² every 100 mm, f'c = 28 MPa, fy = 420 MPa, with its hinges generated, pushed 360 mm.\nReference: By hand: the largest load is 1.10 My / L, at a displacement 1.10 My L² / 3EI + a L; past b the load is c My / L. My from the bars and the stress block; EI = 0.2 EcE Ig; a, b and c from the equations of the table, with the shear strength of Eq. (4.2.3.1).\nSource: ACI CODE-369.1-22, Seismic Evaluation and Retrofit of Existing Concrete Buildings, 3.1.2.2.4 to 3.1.2.2.6, Table 4.2.2.2.2b, Eq. (4.2.3.1), p. 26, 27, 45 and 51.\nWhere to read it: Display → Pushover curve of the case.",
+    "author": "",
+    "units": "SI (mm, N, t, s, MPa)"
+  },
+  "ndm": 2,
+  "ndf": 3,
+  "coord_systems": [
+    {
+      "name": "Global",
+      "coord": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "grid": {
+        "x_grid_lines": [],
+        "y_grid_lines": [],
+        "z_grid_lines": [],
+        "visible": true,
+        "is_general": false,
+        "hide_all": false,
+        "glue_to_grid": false,
+        "bubble_size": 20
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": 2,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        3000.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "id": 1,
+      "name": "C",
+      "type": "Concrete01",
+      "fpc": -28.0,
+      "epsc0": -0.002,
+      "fpcu": -24.0,
+      "epsU": -0.02
+    },
+    {
+      "id": 2,
+      "name": "S",
+      "type": "Steel02",
+      "Fy": 420.0,
+      "E0": 200000.0,
+      "b": 0.01,
+      "R0": 18.0,
+      "cR1": 0.925,
+      "cR2": 0.15
+    },
+    {
+      "id": 3,
+      "name": "ACI 369.1 hinge EA 3",
+      "type": "Elastic",
+      "E": 3730509348.6,
+      "eta": 0.0,
+      "Eneg": null
+    },
+    {
+      "id": 4,
+      "name": "ACI 369.1 hinge M 4",
+      "type": "Hysteretic",
+      "s1p": 143325000.0,
+      "e1p": 9.22072478197e-06,
+      "s2p": 157657500.0,
+      "e2p": 0.000168243626724,
+      "s3p": 34398000.0,
+      "e3p": 0.00037014279726,
+      "s1n": -143325000.0,
+      "e1n": -9.22072478197e-06,
+      "s2n": -157657500.0,
+      "e2n": -0.000168243626724,
+      "s3n": -34398000.0,
+      "e3n": -0.00037014279726,
+      "px": 1.0,
+      "py": 1.0,
+      "d1": 0.0,
+      "d2": 0.0,
+      "beta": 0.0
+    }
+  ],
+  "sections": [
+    {
+      "id": 1,
+      "name": "C300x500",
+      "type": "FiberSection",
+      "GJ": null,
+      "patches": [
+        {
+          "kind": "rect",
+          "material_id": 1,
+          "n_fib_y": 20,
+          "n_fib_z": 4,
+          "y_i": -250.0,
+          "z_i": -150.0,
+          "y_j": 250.0,
+          "z_j": 150.0
+        }
+      ],
+      "layers": [
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": -200.0,
+          "z_start": -100.0,
+          "y_end": -200.0,
+          "z_end": 100.0
+        },
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": 200.0,
+          "z_start": -100.0,
+          "y_end": 200.0,
+          "z_end": 100.0
+        }
+      ],
+      "fibres": []
+    },
+    {
+      "id": 2,
+      "name": "ACI 369.1 hinge 2",
+      "type": "SectionAggregator",
+      "section_id": null,
+      "pairings": [
+        {
+          "material_id": 3,
+          "dof": "P"
+        },
+        {
+          "material_id": 4,
+          "dof": "Mz"
+        }
+      ]
+    }
+  ],
+  "friction_models": [],
+  "elements": [
+    {
+      "id": 1,
+      "name": "",
+      "modifiers": {
+        "area": 1.0,
+        "as2": 1.0,
+        "as3": 1.0,
+        "torsion": 1.0,
+        "i22": 0.2,
+        "i33": 0.2,
+        "mass": 1.0,
+        "weight": 1.0
+      },
+      "auto_mesh": false,
+      "type": "BeamWithHinges",
+      "nodes": [
+        1,
+        2
+      ],
+      "section_i_id": 2,
+      "section_j_id": 2,
+      "lp_i": 250.0,
+      "lp_j": 250.0,
+      "E": 24870.062324007155,
+      "A": 150000.0,
+      "Iz": 3125000000.0,
+      "Iy": null,
+      "G": null,
+      "J": null,
+      "geom_transf": "Linear",
+      "section_id": 1
+    }
+  ],
+  "mp_constraints": [],
+  "time_series": [
+    {
+      "id": 1,
+      "name": "L",
+      "type": "Linear",
+      "factor": 1.0
+    }
+  ],
+  "load_patterns": [
+    {
+      "id": 1,
+      "name": "H",
+      "type": "Plain",
+      "time_series_id": 1,
+      "nodal_loads": [
+        {
+          "node_id": 2,
+          "forces": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "element_loads": []
+    }
+  ],
+  "spectra": [],
+  "ground_motions": [],
+  "target_spectra": [],
+  "analyses": [
+    {
+      "id": 1,
+      "name": "Push",
+      "type": "Pushover",
+      "pattern_ids": [
+        1
+      ],
+      "control_node": 2,
+      "control_dof": 1,
+      "target_disp": 360.0,
+      "step_size": 0.5,
+      "base_nodes": [
+        1
+      ],
+      "system": "BandGeneral",
+      "constraints": "Plain",
+      "algorithm": "Newton",
+      "test": "NormDispIncr",
+      "tolerance": 1e-06,
+      "max_iter": 25,
+      "preload_case_ids": []
+    }
+  ],
+  "design": {
+    "code": "AISC 360-22",
+    "concrete": {
+      "code": "ACI 318-25",
+      "stirrup_area": 157.0,
+      "stirrup_spacing": 100.0,
+      "fyt": 420.0,
+      "lam": 1.0,
+      "transverse": "tied"
+    },
+    "nsp": {
+      "pushover_case_id": null,
+      "target_spectrum_id": null
+    }
+  }
+}

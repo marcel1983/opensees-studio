@@ -472,6 +472,9 @@ def _beam_with_hinges(el: BeamWithHingesElement, ctx: ElementContext) -> None:
             raise ValueError(f"BeamWithHinges {el.id} needs Iy, G, J in 3D models.")
         args.extend([inline.get("Iy", el.Iy), el.G, inline.get("J", el.J)])
     args.append(tag)
+    if el.rho:
+        ctx.ops.element("beamWithHinges", *args, "-mass", el.rho * el.modifiers.mass)
+        return
     ctx.ops.element("beamWithHinges", *args)
 
 

@@ -1644,7 +1644,8 @@ a folder prefix of the repository are under `src/opensees_studio/`.
   NSP target displacement (Design → Target Displacement) and the
   IO/LS/CP acceptance of steel (AISC 342-22) and concrete (ACI 369.1-22) beams and
   columns, and of concrete joints, walls, coupling beams and slab-column connections, are in;
-  post-tensioned slabs and generating the hinges of the model are not.
+  the hinges of the concrete beams and columns can be generated in the model (Assign →
+  Frame → Concrete Hinges); post-tensioned slabs are not.
 - ✂️ Soil-structure interaction GUI beyond the solids of #450 (File → New
   Model → Soil Block: stdBrick, bbarBrick, SSPbrick and tri31 elements, the
   multi-yield soils in their elastic stage). Staged plasticity

@@ -160,3 +160,27 @@ def test_stiffness() -> None:
     assert [aci369.stiffness_factor("column", n) for n in (-0.1, 0.1, 0.3, 0.5, 0.9)] == (
         pytest.approx([0.2, 0.2, 0.45, 0.7, 0.7])
     )
+
+
+def test_the_answers_of_a_member_win_over_those_of_the_project() -> None:
+    from opensees_studio.core.design.nsp_model import ConcreteHingeSettings, MemberHinge
+
+    plain = ConcreteHingeSettings()
+    assert "members" not in plain.model_dump()
+    own = MemberHinge(element_id=7, end_j="embedment", length=0.2, ties_anchored=False)
+    settings = ConcreteHingeSettings(beams="splice", members=[own])
+    assert settings.condition(7, "i", "beam") == "splice"
+    assert settings.condition(7, "j", "beam") == "embedment"
+    assert settings.condition(8, "j", "beam") == "splice"
+    assert settings.condition(8, "j", "column") == "flexure"
+    assert not settings.anchored(7) and settings.anchored(8)
+    assert ConcreteHingeSettings.model_validate_json(settings.model_dump_json()) == settings
+
+
+def test_the_developed_stress() -> None:
+    from opensees_studio.core.design.aci369 import developed_ratio
+
+    # Eq. (3.5.2) over fylE = 1.25 fylL.
+    assert developed_ratio(125.0, 1000.0) == pytest.approx(0.25)
+    assert developed_ratio(1200.0, 1000.0) == 1.0
+    assert developed_ratio(-10.0, 1000.0) == 0.0

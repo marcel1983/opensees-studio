@@ -46,6 +46,7 @@ from opensees_studio.services.nsp_check import (
 from opensees_studio.services.nsp_component import JOINT_YIELDS
 from opensees_studio.services.result_tables import ResultTable
 from opensees_studio.services.results import PushoverResults
+from opensees_studio.views.dialogs.concrete_hinge_choices import ConcreteHingeChoices
 from opensees_studio.views.docks.results_panel import ResultTableModel
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
@@ -69,12 +70,6 @@ C0_KINDS = (
     ("shear_triangular", "Shear building, triangular load pattern"),
     ("shear_uniform", "Shear building, uniform load pattern"),
 )
-#: Table 4.2.2.2.2a of ACI 369.1-22, what controls the beams.
-BEAM_CONDITIONS = (
-    ("flexure", "Bars developed and embedded"),
-    ("splice", "Inadequate development or splices along the span"),
-    ("embedment", "Inadequate embedment into the joint"),
-)
 
 
 def _combo(items: tuple[tuple[str, str], ...], current: str) -> QComboBox:
@@ -85,7 +80,7 @@ def _combo(items: tuple[tuple[str, str], ...], current: str) -> QComboBox:
     return combo
 
 
-def _table_model(headers: list[str], rows: list[list[str]]) -> ResultTableModel:
+def table_model(headers: list[str], rows: list[list[str]]) -> ResultTableModel:
     """The table in the interface's language, with the words of the report."""
     if current_language() == "es":
 
@@ -198,21 +193,9 @@ class TargetDisplacementDialog(FittedDialog):
     def _concrete_page(self, stored: ConcreteHingeSettings) -> QWidget:
         page = QWidget()
         box = QVBoxLayout(page)
-        form = QFormLayout()
-        self.rc_beams = _combo(BEAM_CONDITIONS, stored.beams)
-        form.addRow("Beams (Table 4.2.2.2.2a):", self.rc_beams)
-        self.rc_spliced = QCheckBox("Columns with inadequate development or splices")
-        self.rc_spliced.setChecked(stored.columns_spliced)
-        self.rc_ties = QCheckBox("Ties anchored in the core (135° hooks)")
-        self.rc_ties.setChecked(stored.ties_anchored)
-        self.rc_nominal = QCheckBox("Strengths are nominal: × 1.50 concrete, × 1.25 steel")
-        self.rc_nominal.setChecked(stored.nominal_strengths)
-        box.addLayout(form)
-        ticks = QHBoxLayout()
-        for tick in (self.rc_spliced, self.rc_ties, self.rc_nominal):
-            ticks.addWidget(tick)
-        ticks.addStretch(1)
-        box.addLayout(ticks)
+        self.rc = ConcreteHingeChoices(self._project, stored)
+        self.rc_spliced, self.rc_nominal = self.rc.spliced, self.rc.nominal
+        box.addWidget(self.rc)
         self.concrete_label = QLabel(
             "Hinges of concrete beams and columns at δt (ACI 369.1-22 Tables 4.2.2.2.2a to c):"
         )
@@ -278,11 +261,7 @@ class TargetDisplacementDialog(FittedDialog):
             c0_kind=self.c0_kind.currentData(),
             site_class=self.site_class.currentText(),
             near_field=self.near_field.isChecked(),
-            concrete_hinges=ConcreteHingeSettings(
-                nominal_strengths=self.rc_nominal.isChecked(),
-                beams=self.rc_beams.currentData(),
-                columns_spliced=self.rc_spliced.isChecked(),
-                ties_anchored=self.rc_ties.isChecked(),
+            concrete_hinges=self.rc.settings(
                 joints_hooped=self.rc_joints.isChecked(),
                 walls_overlapping_hoops=self.rc_overlap.isChecked(),
                 slab_continuity_bars=self.rc_continuity.isChecked(),
@@ -298,7 +277,7 @@ class TargetDisplacementDialog(FittedDialog):
             return None
         self.outcome = result
         headers, rows = nsp_table(result)
-        self.table.setModel(_table_model(headers, rows))
+        self.table.setModel(table_model(headers, rows))
         self._draw(result)
         self._show_hinges(result)
         self._show_concrete(result)
@@ -322,7 +301,7 @@ class TargetDisplacementDialog(FittedDialog):
         )
         self.hinge_states = states
         rows = steel_hinges.hinge_rows(states)
-        self.hinges.setModel(_table_model(steel_hinges.HINGE_HEADERS, rows))
+        self.hinges.setModel(table_model(steel_hinges.HINGE_HEADERS, rows))
         counts = steel_hinges.summary(states)
         self.hinge_label.setText(
             tr(
@@ -339,7 +318,7 @@ class TargetDisplacementDialog(FittedDialog):
         )
         self.concrete_states = states
         rows = concrete_hinges.hinge_rows(states)
-        self.concrete_table.setModel(_table_model(concrete_hinges.HINGE_HEADERS, rows))
+        self.concrete_table.setModel(table_model(concrete_hinges.HINGE_HEADERS, rows))
         counts = steel_hinges.summary(states)
         self.concrete_label.setText(
             tr(
@@ -356,7 +335,7 @@ class TargetDisplacementDialog(FittedDialog):
         )
         self.component_states = states
         rows = concrete_components.component_rows(states)
-        self.component_table.setModel(_table_model(concrete_components.COMPONENT_HEADERS, rows))
+        self.component_table.setModel(table_model(concrete_components.COMPONENT_HEADERS, rows))
         counts = concrete_components.summary(states)
         text = (
             tr(

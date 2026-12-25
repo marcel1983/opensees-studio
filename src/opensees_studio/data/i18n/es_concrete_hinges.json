@@ -6,6 +6,15 @@
   "4.2.2.2.2a (splices)": "4.2.2.2.2a (empalmes)",
   "4.2.2.2.2b (splices)": "4.2.2.2.2b (empalmes)",
   "4.2.2.2.2c (splices)": "4.2.2.2.2c (empalmes)",
-  "ρt < 0.0005": "ρt < 0,0005: elástica"
+  "ρt < 0.0005": "ρt < 0,0005: elástica",
+  "Axis": "Eje",
+  "Note": "Nota",
+  "Elastic: ρt under 0.0005": "Elástica: ρt menor que 0,0005",
+  "Elastic: the member goes on": "Elástica: la barra continúa",
+  "Limited by shear": "Limitada por el cortante",
+  "No forces in the gravity case": "Sin fuerzas en el caso gravitacional",
+  "Joints along it: divide it first": "Tiene nudos en su longitud: divídala primero",
+  "Tension only": "Solo a tracción",
+  "Designed as a steel shape": "Se diseña como perfil de acero"
  }
 }

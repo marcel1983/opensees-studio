@@ -43,7 +43,7 @@ refused instead of silently downgraded).
 - **The wall tables of the report name the unit** of the bar and tie spacings.
 - **A concrete member pulled past what its bars carry, with bending about both axes, is reported as failing** instead of stopping the check with an error.
 
-Entries after this repository's own come from marcel1983's fork, its releases 0.0.86 to 0.0.95 and what followed (fork PRs #343–#533); the fork numbers its releases on its own.
+Entries after this repository's own come from marcel1983's fork, its releases 0.0.86 to 0.0.95 and what followed (fork PRs #343–#534); the fork numbers its releases on its own.
 
 **Check again the concrete special moment frames designed with the fork's 0.0.94 or earlier
 before building from them.** Open the project, run the analysis and then Design →
@@ -1324,6 +1324,13 @@ flagged. The details are under Results changed.
   and Cracking checks them too. They are in the beam sheets, the bar bending schedule and
   Material Quantities. Verification Manual D-63. Those of a special moment frame are only
   checked.
+- **Concrete hinges generated in the model.** Assign → Frame → Concrete Hinges (ACI 369.1)
+  puts a hinge at both ends of the concrete beams and columns, with the strength of their bars,
+  the rotations a, b and c of ACI 369.1-22 and its effective stiffness, and takes them out
+  again. Verification Manual D-64.
+- **Splices, embedment, hooks and ties by member** in the concrete hinges, each end apart. With
+  the length provided, the strength is that of the stress the bars develop (Eq. 3.5.2 and
+  3.5.3). Verification Manual D-65.
 
 ### Changed
 

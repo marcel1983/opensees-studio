@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from opensees_studio.commands.base import ProjectCommand
+from opensees_studio.core import BeamWithHingesElement
 from opensees_studio.core.groups import Group, prune_groups
 from opensees_studio.core.support_springs import prune_support_springs
 
@@ -159,8 +160,8 @@ class AssignSectionCommand(ProjectCommand):
             if el.id not in self._element_ids:
                 continue
             sid = getattr(el, "section_id", None)
-            if sid is None:
-                continue
+            if sid is None or isinstance(el, BeamWithHingesElement):
+                continue  # the hinges of a member come from its section: generate them again
             self._previous[el.id] = sid
             self.project.elements[i] = el.model_copy(update={"section_id": self._section_id})
         self._notify()

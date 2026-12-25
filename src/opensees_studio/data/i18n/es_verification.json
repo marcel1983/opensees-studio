@@ -153,7 +153,9 @@
   "Mn at 500 kN": "Mn con 500 kN",
   "Depth of the elastic neutral axis": "Profundidad del eje neutro elástico",
   "Icr of the cracked circle": "Icr del círculo fisurado",
-  "Deflection of concrete beams": "Flecha de vigas de concreto"
+  "Deflection of concrete beams": "Flecha de vigas de concreto",
+  "Generated hinge of a concrete column": "Rótula generada de una columna de concreto",
+  "Concrete column with a short lap at its base": "Columna de concreto con un empalme corto en la base"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -550,6 +552,12 @@
   "Continuous span, dead and live load": "Tramo continuo, carga muerta y viva",
   "Yield rotation θyE": "Rotación de fluencia θyE",
   "Rotation over lp": "Rotación en lp",
-  "CP, Table 4.2.2.2.2d": "CP, tabla 4.2.2.2.2d"
+  "CP, Table 4.2.2.2.2d": "CP, tabla 4.2.2.2.2d",
+  "Largest load, 1.10 My / L": "Carga máxima, 1.10 My / L",
+  "Displacement there": "Desplazamiento en ese punto",
+  "Load past b, c My / L": "Carga después de b, c My / L",
+  "My with the stress of the lap": "My con el esfuerzo del empalme",
+  "a, spliced": "a, con empalme",
+  "b, spliced": "b, con empalme"
  }
 }

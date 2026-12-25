@@ -2,13 +2,16 @@
 title: Assign → Frame → Hinge
 group: Assign — frame
 summary: The hinge sections of a BeamWithHinges member.
-see_also: mechanics.fiber_sections, assign.section
+see_also: mechanics.fiber_sections, assign.section, assign.concrete_hinges
 order: 1480
 ---
 
 A `BeamWithHinges` element concentrates the inelastic behaviour in a **hinge
 length** at each end, with an elastic interior. It is the efficient way to model
 a member that yields at its ends — a beam in a moment frame, a column base.
+
+For the concrete beams and columns of a frame, Assign → Frame → Concrete Hinges (ACI 369.1)
+generates the hinges from their bars.
 
 # Values
 - **Hinge length at i and j** — how long the inelastic zone is. A common choice

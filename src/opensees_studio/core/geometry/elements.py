@@ -263,6 +263,14 @@ class BeamWithHingesElement(FrameMember):
     G: float | None = None
     J: float | None = None
     geom_transf: GeomTransfType = "Linear"
+    section_id: PositiveInt | None = Field(
+        default=None,
+        description=(
+            "Section of the member the hinges were generated from. The analysis does not "
+            "use it; the design checks and the drawings read the concrete and the bars there."
+        ),
+    )
+    rho: float = Field(default=0.0, ge=0.0, description="Mass per unit length.")
     unit_weight: float = Field(
         default=0.0,
         ge=0.0,
@@ -272,7 +280,9 @@ class BeamWithHingesElement(FrameMember):
         ),
     )
 
-    serialize_without_defaults = omit_when_default("unit_weight", *FRAME_OPTION_FIELDS)
+    serialize_without_defaults = omit_when_default(
+        "section_id", "rho", "unit_weight", *FRAME_OPTION_FIELDS
+    )
 
 
 class QuadElement(Entity):

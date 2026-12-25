@@ -93,6 +93,12 @@ ASSIGN_ACTIONS: tuple[ActionSpec, ...] = (
     ),
     # What turns a member into something else.
     _member("hinge", "Plastic &Hinge…"),
+    ActionSpec(
+        "assign.concrete_hinges",
+        "&Concrete Hinges (ACI 369.1)…",
+        "members.assign_concrete_hinges",
+        needs=Needs.PROJECT,
+    ),
     _member("wall", "RC &Wall (MVLEM)…"),
     _member("pile", "&Pile Soil Springs (p-y, t-z, q-z)…"),
     ActionSpec(

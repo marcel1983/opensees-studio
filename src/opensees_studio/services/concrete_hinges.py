@@ -27,6 +27,7 @@ from typing import Any, Literal
 
 import numpy as np
 
+from opensees_studio.core import BeamWithHingesElement
 from opensees_studio.core.design import aci369
 from opensees_studio.core.design.aci318 import (
     CurvePoint,
@@ -38,8 +39,13 @@ from opensees_studio.core.design.aci318 import (
 )
 from opensees_studio.core.design.aci318_ch18 import nominal_moment
 from opensees_studio.core.design.aisc342 import HingeLimits, plastic_rotation
-from opensees_studio.core.design.nsp_model import ConcreteHingeSettings, NspSettings
+from opensees_studio.core.design.nsp_model import (
+    ConcreteHingeSettings,
+    HingeEndCondition,
+    NspSettings,
+)
 from opensees_studio.core.design.rc_detail_model import RcColumnDetail
+from opensees_studio.core.design.rc_development import hook_length, straight_length
 from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.i18n import resource
@@ -74,6 +80,10 @@ class ConcreteHingeState:
     """``VMCyDE / VO``: above 1 the member fails in shear before it yields."""
     plastic_rotation: float
     limits: HingeLimits
+    strength: float = 0.0
+    """``My``, of the sense the end is bent in."""
+    stiffness: float = 0.0
+    """The effective ``EI`` behind θy."""
 
     @property
     def state(self) -> str:
@@ -87,7 +97,7 @@ class ConcreteHingeState:
         return self.plastic_rotation / self.limits.cp if self.limits.cp > 0.0 else math.inf
 
 
-def _inertia(geometry: RcGeometry, axis: Axis) -> float:
+def gross_inertia(geometry: RcGeometry, axis: Axis) -> float:
     """Gross moment of inertia for bending with the lever arm along ``axis``."""
     if isinstance(geometry, CircGeometry):
         return math.pi * geometry.diameter**4 / 64.0
@@ -115,7 +125,7 @@ def _tension_steel(section: RcSection, axis: Axis, sense: float) -> float:
 
 
 @dataclass
-class _Bending:
+class Bending:
     """The end forces and rotations of one member about one axis."""
 
     axis: Axis
@@ -133,7 +143,7 @@ def _bending(
     axis: Axis,
     member: RcMember,
     motion: list[tuple[np.ndarray, np.ndarray]],
-) -> _Bending:
+) -> Bending:
     if forces.shape[1] == 6:
         v_i, v_j, m_i, m_j = 1, 4, 2, 5
     elif axis == "y":
@@ -148,7 +158,7 @@ def _bending(
         chord = -float((u_j - u_i) @ member.local_z) / member.length
         about, sign = member.local_y, -1.0
     now, start = forces[step], forces[0]
-    return _Bending(
+    return Bending(
         axis=axis,
         moments=(-sign * float(now[m_i]), sign * float(now[m_j])),
         rotations=(abs(float(r_i @ about) - chord), abs(float(r_j @ about) - chord)),
@@ -157,7 +167,7 @@ def _bending(
     )
 
 
-class _Member:
+class HingeMember:
     """The strengths of one member with the bars it is checked with."""
 
     def __init__(
@@ -190,7 +200,11 @@ class _Member:
             if isinstance(detail, RcColumnDetail) and detail.spacing_end is not None:
                 self.shear = replace(self.shear, spacing=detail.spacing_end)
         self.spiral = self.spiral and isinstance(member.geometry, CircGeometry)
-        self.ends: tuple[RcSection, RcSection] = (zones[0], zones[-1])
+        self.fyl = rc.fy
+        self.ties_anchored = self.choices.anchored(member.element.id)
+        found = [self._developed(end, zones[-end]) for end in (0, 1)]
+        self.conditions = (found[0][0], found[1][0])
+        self.ends: tuple[RcSection, RcSection] = (found[0][1], found[1][1])
         self.clear = (
             frame.beam_clear_span(member.element.id)
             if member.kind == "beam"
@@ -198,13 +212,47 @@ class _Member:
         )
         self._curves: dict[tuple[int, Axis], list[CurvePoint]] = {}
 
+    def _developed(self, end: int, rc: RcSection) -> tuple[HingeEndCondition, RcSection]:
+        """What controls an end, and its section with the stress its bars develop (3.5.2, 3.5.3)."""
+        member = self.member
+        choice = self.choices.member(member.element.id)
+        condition = self.choices.condition(member.element.id, "ij"[end], member.kind)
+        if condition == "flexure" or choice.length is None:
+            return condition, rc
+        required = self._required_length(rc, condition == "embedment" and choice.hooked)
+        ratio = aci369.developed_ratio(choice.length, required)
+        if ratio < 1.0:
+            return condition, replace(rc, fy=rc.fy * ratio)
+        if member.kind == "column":
+            # 3.5.3: the bond of 2/3 d is lost once the end yields; the bars reach yield before.
+            deep = max(self._depth(rc, axis, s) for axis in ("y", "z") for s in (1.0, -1.0))
+            if aci369.developed_ratio(choice.length - 2.0 * deep / 3.0, required) < 1.0:
+                return condition, rc
+        return "flexure", rc
+
+    def _required_length(self, rc: RcSection, hooked: bool) -> float:
+        """``ld`` of ACI 318 for the largest bar, with the lower-bound strengths."""
+        nominal = self.choices.nominal_strengths
+        fc = self.member.rc.fc / self.mpa / (1.0 if nominal else aci369.EXPECTED_CONCRETE)
+        fy = self.member.rc.fy / self.mpa / (1.0 if nominal else aci369.EXPECTED_STEEL)
+        db = math.sqrt(4.0 * float(rc.bars[:, 2].max()) / math.pi) / self.mm
+        if hooked:
+            return hook_length(db, fc, fy, lam=self.lam) * self.mm
+        top = self.member.kind == "beam" and self.member.geometry.h > 300.0 * self.mm
+        return straight_length(db, fc, fy, top=top, lam=self.lam) * self.mm
+
+    def _depth(self, rc: RcSection, axis: Axis, sense: float) -> float:
+        if isinstance(self.member.geometry, CircGeometry):
+            return 0.8 * self.member.geometry.diameter
+        return section_depths(rc, axis, sense)[1]
+
     def strength(self, end: int, axis: Axis, axial: float, sense: float) -> float:
         key = (id(self.ends[end]), axis)
         if key not in self._curves:
             self._curves[key] = interaction_curve(self.ends[end], axis)
         return nominal_moment(self._curves[key], axial, sense)
 
-    def yield_shear(self, bending: _Bending, axial: float) -> float:
+    def yield_shear(self, bending: Bending, axial: float) -> float:
         """``VMCyDE``: both ends at My in the worse sway sense, plus a beam's gravity shear."""
         # Double curvature compresses opposite faces at the two ends.
         sums = [
@@ -222,11 +270,22 @@ class _Member:
         return geometry.b
 
     def depth(self, end: int, axis: Axis, sense: float) -> float:
-        if isinstance(self.member.geometry, CircGeometry):
-            return 0.8 * self.member.geometry.diameter
-        return section_depths(self.ends[end], axis, sense)[1]
+        return self._depth(self.ends[end], axis, sense)
 
-    def states(self, bending: _Bending, gravity: float, axial: float) -> list[ConcreteHingeState]:
+    def _plastic(self, bending: Bending, end: int, my: float, theta_y: float) -> float:
+        """The end's rotation less its elastic part.
+
+        ``θy |M| / My`` is that of double curvature. In a member with generated hinges the
+        rest is elastic with this stiffness, so both end moments give it: the rotation left
+        is the one of the hinge.
+        """
+        moment = bending.moments[end]
+        if isinstance(self.member.element, BeamWithHingesElement) and my > 0.0:
+            both = abs(2.0 * moment + bending.moments[1 - end])
+            return max(bending.rotations[end] - theta_y * both / my, 0.0)
+        return plastic_rotation(bending.rotations[end], moment, my, theta_y)
+
+    def states(self, bending: Bending, gravity: float, axial: float) -> list[ConcreteHingeState]:
         """Both ends for one axis; ``gravity`` is NUG and ``axial`` NUD, compression positive."""
         member, axis = self.member, bending.axis
         beam = member.kind == "beam"
@@ -245,7 +304,7 @@ class _Member:
             d = self.depth(end, axis, sense)
             modulus = 4700.0 * math.sqrt(rc.fc / self.mpa) * self.mpa
             factor = aci369.stiffness_factor(member.kind, gravity / (ag * rc.fc))
-            stiffness = factor * modulus * _inertia(member.geometry, axis)
+            stiffness = factor * modulus * gross_inertia(member.geometry, axis)
             theta_y = my * member.length / (6.0 * stiffness)
             rho_l = rc.steel_area / ag
             common: dict[str, Any] = {
@@ -253,9 +312,9 @@ class _Member:
                 "rho_t": rho_t,
                 "rho_l": rho_l,
                 "fyt": self.shear.fyt,
-                "fyl": rc.fy,
+                "fyl": self.fyl,
                 "fc": rc.fc,
-                "ties_anchored": self.choices.ties_anchored,
+                "ties_anchored": self.ties_anchored,
             }
             if beam:
                 strength = aci369.beam_shear_strength(
@@ -274,7 +333,7 @@ class _Member:
                     shear_span=my / (v_yield * d) if v_yield > 0.0 else 0.0,
                     strength_ratio=strength / v_yield if v_yield > 0.0 else math.inf,
                     s_d=s / d,
-                    condition=self.choices.beams,
+                    condition=self.conditions[end],
                     **common,
                 )
             else:
@@ -295,7 +354,7 @@ class _Member:
                     axial_ratio=used / (ag * rc.fc),
                     shear_ratio=v_yield / strength,
                     spiral=self.spiral,
-                    spliced=self.choices.columns_spliced,
+                    spliced=self.conditions[end] != "flexure",
                     **common,
                 )
             out.append(
@@ -309,8 +368,10 @@ class _Member:
                     axial_ratio=used / (ag * rc.fc),
                     rho_t=rho_t,
                     shear_ratio=v_yield / strength,
-                    plastic_rotation=plastic_rotation(bending.rotations[end], moment, my, theta_y),
+                    plastic_rotation=self._plastic(bending, end, my, theta_y),
                     limits=limits,
+                    strength=my,
+                    stiffness=stiffness,
                 )
             )
         return out
@@ -338,7 +399,7 @@ def hinge_states(
         motion = [global_motion(project.ndm, results.node_disp[n][step]) for n in nodes]
         gravity = float(forces[0, 0])  # local N at end i: compression positive
         axial = float(forces[: step + 1, 0].max())
-        model = _Member(project, frame, member, settings, choices)
+        model = HingeMember(project, frame, member, settings, choices)
         axes: tuple[Axis, ...] = ("y",)
         if forces.shape[1] == 12:
             upright = abs(float(member.local_y[2])) >= abs(float(member.local_z[2]))

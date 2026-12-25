@@ -260,6 +260,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                 "Nonlinear",
                 (
                     "_act_assign_hinge",
+                    "_act_concrete_hinges",
                     "_act_assign_wall",
                     "_act_assign_line_springs",
                     "_act_assign_pile",
