@@ -14,6 +14,7 @@ from opensees_studio.core.masonry.simplified_report import SimplifiedReport, Tab
 from opensees_studio.core.masonry.tms402_check import Tms402Check
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, labels_for
+from opensees_studio.core.unverified import MODULES, notice
 
 _TEXTS = resource("es_tms402_report")
 """Its words in Spanish, data (``data/i18n/es_tms402_report.json``)."""
@@ -72,6 +73,7 @@ _EN: dict[str, str] = {
     "ratios": "reinforcement ratios below 7.3.2.6 (c)",
     "rho_fails": "over the maximum reinforcement of 9.3.3.2",
     "spacing_fails": "bar spacing over the limit",
+    "end_bars": "({0} mm² at the ends)",
     "every": "@",
 }
 
@@ -112,6 +114,8 @@ def build_tms402_report(
         rows.insert(0, [t["project"], project_name])
     add(Table(["", ""], rows))
     add(Text("p", t["method"].format(f1=_f(s.live_factor))))
+    if mark := notice((m for m in MODULES if m.key == "tms402"), language):
+        add(Text("p", mark))
     add(Text("h2", t["data"]))
     add(
         Table(
@@ -137,11 +141,7 @@ def build_tms402_report(
         spec = s.reinforcement(w.wall_id)
         vertical = f"{w.bars} × {_f(spec.vertical_area_mm2)} mm² {t['every']} {_f(w.spacing_v)} mm"
         if spec.end_area_mm2 > 0.0:
-            vertical += (
-                f" ({_f(spec.end_area_mm2)} mm² en extremos)"
-                if language == "es"
-                else (f" ({_f(spec.end_area_mm2)} mm² at the ends)")
-            )
+            vertical += " " + t["end_bars"].format(_f(spec.end_area_mm2))
         bar_rows.append(
             [
                 w.name,

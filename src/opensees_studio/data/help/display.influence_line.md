@@ -62,4 +62,3 @@ is unfactored, in the project's units. The Guide applies it only where
 vehicles are not kept off the bridge by permanent means, in Strength I only,
 and never together with the pedestrian load of 90 psf. The case's load must be
 the default downward unit load, as for HL-93.
-

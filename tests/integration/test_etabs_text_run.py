@@ -9,7 +9,6 @@ import pytest
 
 pytest.importorskip("openseespy")
 
-from opensees_studio.core.units import UnitSystem
 from opensees_studio.services.etabs_text import import_e2k
 from opensees_studio.services.opensees_runner import OpenSeesRunner
 from tests.e2k_text import MAT_ON_SPRINGS, WALLS_FLOORS, write_e2k, write_two_storey
@@ -111,11 +110,10 @@ def test_a_mat_on_soil_springs_carries_the_building() -> None:
     results = OpenSeesRunner(project).run(case)
     total = sum(results.node_reaction[n][-1][2] for n in results.node_reaction)
     # The weight of the mat (6 x 6 x 0.4 m), beams and columns at 24 kN/m³, and
-    # 10 kN/m on the four 4 m beams, in the file's kN and m.
-    assert project.meta.units is UnitSystem.SI_M_KN
+    # 10 kN/m on the four 4 m beams; a file in kN and m opens in kN and m.
     weight = sum(self_weight_per_node(project).values())
-    assert weight == pytest.approx(24 * (6 * 6 * 0.4 + 4 * 4 * 0.12 + 4 * 3 * 0.09), rel=1e-9)
-    assert total == pytest.approx(weight + 4 * 4 * 10, rel=1e-6)
+    assert weight == pytest.approx(24.0 * (6 * 6 * 0.4 + 4 * 4 * 0.12 + 4 * 3 * 0.09), rel=1e-9)
+    assert total == pytest.approx(weight + 4 * 4 * 10.0, rel=1e-6)
     # The columns stand on the mat: their bases sink, and no joint moves far.
     sink = max(abs(results.node_disp[n][-1][2]) for n in results.node_disp)
     assert 0.0 < sink < 0.01

@@ -82,11 +82,6 @@ MAKES: dict[str, str] = {
     "edit.mesh": "the members divided as the dialog proposes",
     "define.grid_wizard": "the grid the wizard proposes",
     "define.seismic_loads": "the equivalent lateral load patterns it computes",
-    "define.surface_wind": "the wind patterns on the roof and the cladding it computes",
-    "define.pattern_live_load": "the live load arrangements on the bays and their cases",
-    "define.slab_outline": "the slab it outlines, meshed into shells",
-    "define.ribbed_slab": "the ribbed slab section it proposes",
-    "design.live_load_reduction": "the reduction factors it computes for the members",
     "Define/Add Node…": "a joint at the coordinates it offers",
     "define.frame_wizard": "the portal frame it proposes",
     "define.truss_wizard": "the truss it proposes",
@@ -116,6 +111,12 @@ MAKES: dict[str, str] = {
     "design.direct_analysis": "the direct analysis cases",
     "design.notional_loads": "the notional load patterns",
     "design.footings": "a footing under every support",
+    "design.live_load_reduction": "the reduction it proposes for the live cases",
+    "define.pattern_live_load": "the patterned live cases it proposes",
+    "define.surface_wind": "the wind patterns on the surfaces it proposes",
+    "define.ribbed_slab": "the ribbed slab it proposes: its section and material",
+    "define.slab_outline": "the shells of the slab it proposes",
+    "design.mats": "the mat it proposes at each level of shells on area springs",
     "design.slabs": "the slab it proposes at the lowest floor",
     "design.target_displacement": "the NSP inputs it shows (Ti among them), kept for the report",
     "define.wind_loads": "the storey wind load patterns it computes",
@@ -389,13 +390,22 @@ def _leaves(menu: Any) -> Iterator[QAction]:
 
 def command_actions(window: Any) -> dict[str, QAction]:
     """Every command of the menu bar and the ribbon, by id (or by menu path)."""
-    found: dict[str, QAction] = {}
+    return {key: action for key, (action, _) in _commands(window).items()}
+
+
+def command_menus(window: Any) -> dict[str, str]:
+    """The top menu of each command, or ``Ribbon`` for one only the ribbon has."""
+    return {key: menu for key, (_, menu) in _commands(window).items()}
+
+
+def _commands(window: Any) -> dict[str, tuple[QAction, str]]:
+    found: dict[str, tuple[QAction, str]] = {}
 
     def add(action: QAction, where: str) -> None:
-        if action in found.values():
+        if any(action is known for known, _ in found.values()):
             return
         key = action.objectName() or f"{where}/{action.text().replace('&', '')}"
-        found[key] = action
+        found[key] = (action, where)
 
     for top in window.menuBar().actions():
         title = top.text().replace("&", "")
@@ -648,14 +658,52 @@ def _radio_siblings(action: QAction) -> list[QAction]:
     return []
 
 
-def walk(window: Any, config: Config, trace: Trace, caplog: Any, mode: str) -> list[Outcome]:
-    """Drive every command of the window once on ``config``'s model."""
+def _enabled_with(
+    window: Any, config: Config, key: str, action: QAction | None
+) -> tuple[QAction | None, str | None]:
+    """The command and the first selection, or the result on screen, that enables it."""
+    for name, nodes, elements in _selections(window._vm.project):
+        if shiboken6.isValid(action):
+            _select(window, action, nodes, elements)  # type: ignore[arg-type]
+        if not shiboken6.isValid(action):
+            # A menu that rebuilds its items when it opens (Select by pattern,
+            # Open Recent) made a new action for the same command.
+            action = command_actions(window).get(key)
+            if action is None:
+                return None, None
+        if action.isEnabled():  # type: ignore[union-attr]
+            return action, name
+    # A results view is enabled by the kind of result on screen: show
+    # each solved case in turn (a mode shape needs the modal case).
+    for results in config.solved:
+        window.results_view.show(results)
+        if not shiboken6.isValid(action):
+            action = command_actions(window).get(key)
+            if action is None:
+                return None, None
+        _select(window, action, set(), set())  # type: ignore[arg-type]
+        if shiboken6.isValid(action) and action.isEnabled():  # type: ignore[union-attr]
+            return action, f"nothing, {type(results).__name__} on screen"
+    return action, None
+
+
+def walk(
+    window: Any, config: Config, trace: Trace, caplog: Any, mode: str, part: str
+) -> list[Outcome]:
+    """Drive every command of the window once on ``config``'s model.
+
+    ``part`` drives only the commands :func:`in_part` gives it, in their order (Paste
+    is enabled by the Copy before it).
+    """
     outcomes = []
     window.statusBar().messageChanged.connect(lambda text: text and trace.status.append(text))
     only = os.environ.get("AUDIT_ONLY")
     config.load(window)  # the Select by … submenus list what the model holds
     stale = True
+    menus = command_menus(window)
     for key, action in command_actions(window).items():
+        if not in_part(key, menus[key], part):
+            continue
         if key in NOT_DRIVEN or (only and key not in only.split(",")):
             continue
         vm = window._vm
@@ -663,32 +711,8 @@ def walk(window: Any, config: Config, trace: Trace, caplog: Any, mode: str) -> l
             config.load(window)
             baseline = _project_json(window._vm.project)
             results = window.results.latest
-        chosen = None
-        for name, nodes, elements in _selections(window._vm.project):
-            if shiboken6.isValid(action):
-                _select(window, action, nodes, elements)
-            if not shiboken6.isValid(action):
-                # A menu that rebuilds its items when it opens (Select by pattern,
-                # Open Recent) made a new action for the same command.
-                action = command_actions(window).get(key)  # type: ignore[assignment]
-                if action is None:
-                    break
-            if action.isEnabled():
-                chosen = name
-                break
-        else:
-            # A results view is enabled by the kind of result on screen: show
-            # each solved case in turn (a mode shape needs the modal case).
-            for results in getattr(config, "solved", []):
-                window.results_view.show(results)
-                if not shiboken6.isValid(action):
-                    action = command_actions(window).get(key)  # type: ignore[assignment]
-                    if action is None:
-                        break
-                _select(window, action, set(), set())
-                if shiboken6.isValid(action) and action.isEnabled():
-                    chosen = f"nothing, {type(results).__name__} on screen"
-                    break
+        action, chosen = _enabled_with(window, config, key, action)  # type: ignore[assignment]
+        results = window.results.latest  # maybe another case shown to enable it
         if chosen is None or action is None:
             outcomes.append(Outcome(key, "-", False))
             continue
@@ -757,49 +781,77 @@ def _remove_translators() -> None:
 
 CONFIGS = ["empty", "building_office", f"{SOLVED} solved", f"{SECOND} solved"]
 
-#: What each configuration enabled, for the coverage test below.
-ENABLED: dict[str, set[str]] = {}
-SEEN: set[str] = set()
+#: The walks are cut in parts that CI can run side by side. The wizards of Define are
+#: most of the time and need nothing from another command, so they go apart, in halves;
+#: the menus of ``building_office``, the longest walk, are cut too, whole menus since a
+#: command can enable a later one of its menu.
+WIZARDS = ("wizards 1", "wizards 2")
+NO_WIZARD = "no wizard"
+OFFICE_MENUS = {"file, edit, view": ("File", "Edit", "View"), "define": ("Define",)}
+#: The menus named in none of :data:`OFFICE_MENUS` (a new one, the ribbon).
+OTHER_MENUS = "other menus"
+OK_WALKS = [
+    (model, part)
+    for model in CONFIGS
+    for part in (
+        *((*OFFICE_MENUS, OTHER_MENUS) if model == "building_office" else (NO_WIZARD,)),
+        *WIZARDS,
+    )
+]
 
 
-@pytest.mark.parametrize("mode", ["cancel", "ok"])
-@pytest.mark.parametrize("model", CONFIGS)
-def test_every_menu_command_leaves_the_model_unchanged(  # type: ignore[no-untyped-def]
-    qtbot, caplog, answers, tmp_path, request, model, mode
-) -> None:
+def is_wizard(key: str) -> bool:
+    return key.startswith("define.") and key.endswith("_wizard")
+
+
+def in_part(key: str, menu: str, part: str) -> bool:
+    """Whether a walk of ``part`` drives the command ``key`` of ``menu``: every command is
+    driven by exactly one part of a model's walk."""
+    if is_wizard(key):
+        return part == WIZARDS[sum(key.encode()) % 2]
+    if part == NO_WIZARD:
+        return True
+    if part == OTHER_MENUS:
+        return not any(menu in menus for menus in OFFICE_MENUS.values())
+    return menu in OFFICE_MENUS.get(part, ())
+
+
+def _config(model: str, folder: Path, request: pytest.FixtureRequest) -> Config:
     from opensees_studio.services.persistence import load_project
+
+    if model == "empty":
+        return Config(model, None)
+    if model == "building_office":
+        project = load_project(EXAMPLES / "building_office.osmodel")
+        return Config(model, save_project(project, folder / "office.osmodel"))
+    fixture = "solved_run" if model.startswith(SOLVED) else "second_solved_run"
+    path, out = request.getfixturevalue(fixture)
+    return Config(model, path, out)
+
+
+@pytest.fixture
+def audited_window(qtbot, answers) -> Iterator[Any]:  # type: ignore[no-untyped-def]
     from opensees_studio.views.main_window import MainWindow
 
-    trace, answer = answers
-    answer["mode"] = mode
-    caplog.set_level(logging.INFO)
-    if model == "empty":
-        config = Config(model, None)
-    elif model == "building_office":
-        project = load_project(EXAMPLES / "building_office.osmodel")
-        config = Config(model, save_project(project, tmp_path / "office.osmodel"))
-    else:
-        fixture = "solved_run" if model.startswith(SOLVED) else "second_solved_run"
-        path, out = request.getfixturevalue(fixture)
-        config = Config(model, path, out)
     window = MainWindow()
     qtbot.addWidget(window)
     # Earlier tests of the session leave projects in Open Recent (a shared
     # QSettings): each would open another project instead of the one driven.
     window.files.clear_recent()
     try:
-        outcomes = walk(window, config, trace, caplog, mode)
-        SEEN.update(command_actions(window))
+        yield window
     finally:
         window._help_controller.uninstall()
         window.close()
         _remove_translators()
-    ENABLED.setdefault(model, set()).update(o.key for o in outcomes if o.enabled)
+
+
+def _check_walk(outcomes: list[Outcome], mode: str, name: str) -> None:
     out = os.environ.get("AUDIT_DUMP")
     if out:
         import json
 
-        with open(f"{out}-{model.split()[0]}-{mode}.json", "w") as handle:
+        with open(f"{out}-{name}-{mode}.json", "w") as handle:
             rows = [o.__dict__ | {"trace": o.trace.__dict__} for o in outcomes]
             json.dump(rows, handle, indent=1)
     failures = [
@@ -810,12 +862,71 @@ def test_every_menu_command_leaves_the_model_unchanged(  # type: ignore[no-untyp
     assert not failures, "\n".join(failures)
 
 
-def test_every_command_was_driven() -> None:
-    """Each command was enabled, and so driven, in at least one configuration."""
-    if set(ENABLED) != set(CONFIGS) or os.environ.get("AUDIT_ONLY"):
-        pytest.skip("runs after the whole walk")
-    driven = set().union(*ENABLED.values())
-    never = sorted(SEEN - driven - set(NOT_DRIVEN) - set(NEVER_ENABLED))
+@pytest.mark.parametrize(("model", "part"), OK_WALKS)
+def test_every_menu_command_accepted_leaves_the_model_unchanged(  # type: ignore[no-untyped-def]
+    audited_window, caplog, answers, tmp_path, request, model, part
+) -> None:
+    trace, answer = answers
+    answer["mode"] = "ok"
+    caplog.set_level(logging.INFO)
+    config = _config(model, tmp_path, request)
+    outcomes = walk(audited_window, config, trace, caplog, "ok", part)
+    _check_walk(outcomes, "ok", f"{model} {part}".replace(" ", "_"))
+
+
+@dataclass
+class Driven:
+    """What the cancelled walks drove, for the coverage test after them."""
+
+    seen: set[str] = field(default_factory=set)
+    enabled: dict[str, set[str]] = field(default_factory=dict)
+
+
+@pytest.fixture(scope="module")
+def driven() -> Driven:
+    """A fixture of the module, so that CI keeps these tests in one process."""
+    return Driven()
+
+
+@pytest.mark.parametrize("model", CONFIGS)
+def test_every_menu_command_cancelled_leaves_the_model_unchanged(  # type: ignore[no-untyped-def]
+    audited_window, caplog, answers, tmp_path, request, driven, model
+) -> None:
+    trace, answer = answers
+    answer["mode"] = "cancel"
+    caplog.set_level(logging.INFO)
+    config = _config(model, tmp_path, request)
+    outcomes = walk(audited_window, config, trace, caplog, "cancel", NO_WIZARD)
+    driven.seen.update(command_actions(audited_window))
+    driven.enabled[model] = {o.key for o in outcomes if o.enabled}
+    _check_walk(outcomes, "cancel", model.replace(" ", "_"))
+
+
+@pytest.mark.parametrize("part", WIZARDS)
+@pytest.mark.parametrize("model", CONFIGS)
+def test_every_wizard_cancelled_leaves_the_model_unchanged(  # type: ignore[no-untyped-def]
+    audited_window, caplog, answers, tmp_path, request, model, part
+) -> None:
+    trace, answer = answers
+    answer["mode"] = "cancel"
+    caplog.set_level(logging.INFO)
+    config = _config(model, tmp_path, request)
+    outcomes = walk(audited_window, config, trace, caplog, "cancel", part)
+    # The coverage test below leaves the wizards to this one: each is enabled here.
+    assert outcomes and all(o.enabled for o in outcomes)
+    _check_walk(outcomes, "cancel", f"{model} {part}".replace(" ", "_"))
+
+
+def test_every_command_was_driven(driven: Driven) -> None:
+    """Each command was enabled, and so driven, in at least one configuration.
+
+    The wizards are driven by a test of their own, which asks the same of them.
+    """
+    if set(driven.enabled) != set(CONFIGS) or os.environ.get("AUDIT_ONLY"):
+        pytest.skip("runs after the whole cancelled walk")
+    enabled = set().union(*driven.enabled.values())
+    seen = {key for key in driven.seen if not is_wizard(key)}
+    never = sorted(seen - enabled - set(NOT_DRIVEN) - set(NEVER_ENABLED))
     assert not never, f"never enabled, so never driven: {never}"
-    stale = sorted(set(NEVER_ENABLED) & driven)
+    stale = sorted(set(NEVER_ENABLED) & enabled)
     assert not stale, f"listed in NEVER_ENABLED but driven: {stale}"

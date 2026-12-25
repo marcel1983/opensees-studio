@@ -12,7 +12,8 @@ controller stores them in one undo step.
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Any
 
 from PySide6.QtGui import QColor
@@ -33,7 +34,7 @@ from PySide6.QtWidgets import (
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.settings_base import DesignLoadSet
 from opensees_studio.core.design.slab_model import SlabColumnSpec, SlabDesign, SlabStripSpec
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import format_number, with_copy_text
 from opensees_studio.core.ribbed_slab import ribbed_of
 from opensees_studio.core.units import UnitSystem, labels_for, length_scale, stress_scale
 from opensees_studio.services.slab_design import (
@@ -53,6 +54,8 @@ from opensees_studio.services.slab_opening_checks import OPENING_HEADERS, openin
 from opensees_studio.views.float_field import FloatField, format_float
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.stored_values import STORED, edited, keep_stored
+from opensees_studio.views.table_copy import table_item
 
 _FAIL = QColor("#f8d7da")
 _STRIP_HEADERS = ("Name", "X start", "Y start", "X end", "Y end", "Width left", "Width right")
@@ -79,7 +82,7 @@ def _field(value: float, low: float = 0.0) -> FloatField:
 
 
 def _cell(text: str) -> QTableWidgetItem:
-    return QTableWidgetItem(text)
+    return table_item(text)
 
 
 def _float(table: QTableWidget, row: int, column: int) -> float:
@@ -115,6 +118,11 @@ def default_slab(project: Any) -> SlabDesign:
     )
 
 
+def _copied(rows: Callable[..., list[list[str]]], *args: Any) -> list[list[str]]:
+    """``rows(*args)``, each text with what Copy writes for it."""
+    return with_copy_text(partial(rows, *args))
+
+
 class SlabsDialog(FittedDialog):
     """A slab's strips and columns, and its ACI 318-19 check."""
 
@@ -128,6 +136,7 @@ class SlabsDialog(FittedDialog):
         self._results = case_results
         self._design: DesignSettings = project.design or DesignSettings()
         slab = self._design.slabs[0] if self._design.slabs else default_slab(project)
+        self._slab = slab
         self._labels = labels_for(project.meta.units)
         self._report: SlabReport | None = None
 
@@ -244,7 +253,9 @@ class SlabsDialog(FittedDialog):
             if strip is not None
             else (0.0,) * 6
         )
-        self.strips.setItem(row, 0, _cell(name))
+        cell = _cell(name)
+        keep_stored(cell, strip)
+        self.strips.setItem(row, 0, cell)
         for column, value in enumerate(numbers, start=1):
             self.strips.setItem(row, column, _cell(format_float(value)))
 
@@ -328,16 +339,18 @@ class SlabsDialog(FittedDialog):
             end = (_float(self.strips, row, 3), _float(self.strips, row, 4))
             if start == end:
                 continue
+            name = name_item.text() if name_item is not None else ""
+            before = name_item.data(STORED) if name_item is not None else None
             strips.append(
                 SlabStripSpec(
-                    name=name_item.text() if name_item is not None else "",
+                    name=name,
                     start=start,
                     end=end,
                     width_left=abs(_float(self.strips, row, 5)),
                     width_right=abs(_float(self.strips, row, 6)),
-                    kind="middle"
-                    if name_item is not None and name_item.text().startswith("MS")
-                    else "column",
+                    kind=before.kind
+                    if before is not None and before.name == name
+                    else ("middle" if name.startswith("MS") else "column"),
                 )
             )
         columns = []
@@ -356,7 +369,8 @@ class SlabsDialog(FittedDialog):
             columns.append(
                 SlabColumnSpec(node_id=node_id, c_x=cx, c_y=cy, position=combo.currentData())
             )
-        return SlabDesign(
+        return edited(
+            self._slab,
             elevation=self.elevation.value(),
             thickness=self.thickness.value(),
             cover=self.cover.value(),
@@ -392,10 +406,10 @@ class SlabsDialog(FittedDialog):
         self._report = check_slab(self._project, self._results, slab)
         units = self._project.meta.units
         for table, rows in (
-            (self.strip_table, strip_rows(self._report, units)),
-            (self.punching_table, punching_rows(self._report, units)),
-            (self.deflection_table, deflection_rows(self._report, units)),
-            (self.rib_table, rib_shear_rows(self._report, units)),
+            (self.strip_table, _copied(strip_rows, self._report, units)),
+            (self.punching_table, _copied(punching_rows, self._report, units)),
+            (self.deflection_table, _copied(deflection_rows, self._report, units)),
+            (self.rib_table, _copied(rib_shear_rows, self._report, units)),
         ):
             table.setRowCount(len(rows))
             ratio_column = table.columnCount() - (2 if table is not self.deflection_table else 1)
@@ -410,7 +424,7 @@ class SlabsDialog(FittedDialog):
                         if cell is not None:
                             cell.setBackground(_FAIL)
             table.resizeColumnsToContents()
-        openings = opening_table(self._report.openings)
+        openings = _copied(opening_table, self._report.openings)
         self.opening_table.setRowCount(len(openings))
         for r, values in enumerate(openings):
             for c, text in enumerate(values):

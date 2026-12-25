@@ -8,6 +8,7 @@ the model gives. OK hands the settings back; the controller stores them in one u
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from PySide6.QtCore import Qt
@@ -37,6 +38,7 @@ from opensees_studio.core.design.live_load_model import (
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.labels import label_maps
+from opensees_studio.core.number_format import with_copy_text
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.design_i18n import translate_design
 from opensees_studio.services.live_load_reduction import (
@@ -48,7 +50,7 @@ from opensees_studio.services.report_live_load import reduction_row
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
-from opensees_studio.views.table_copy import enable_full_copy, table_item
+from opensees_studio.views.table_copy import table_item
 
 #: Column of the members table → the override it types.
 _TYPED = {3: "area", 4: "k", 7: "factor"}
@@ -148,7 +150,6 @@ class LiveLoadReductionDialog(FittedDialog):
         ]
         self.table = QTableWidget(0, len(headers))
         self.table.setHorizontalHeaderLabels(headers)
-        enable_full_copy(self.table)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.itemChanged.connect(self._on_typed)
@@ -203,8 +204,9 @@ class LiveLoadReductionDialog(FittedDialog):
             self.table.setRowCount(len(self._report.members))
             for r, member in enumerate(self._report.members):
                 override = self._overrides.get(member.element_ids[0])
-                for c, text in enumerate(reduction_row(member, self._names)):
-                    item = QTableWidgetItem(tr(text)) if c in (2, 8) else table_item(text)
+                cells = with_copy_text(partial(reduction_row, member, self._names))
+                for c, text in enumerate(cells):
+                    item = table_item(tr(text) if c in (2, 8) else text)
                     if c not in _TYPED:
                         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
                     elif override is not None and getattr(override, _TYPED[c]) is not None:

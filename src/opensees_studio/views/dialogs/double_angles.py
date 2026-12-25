@@ -41,19 +41,22 @@ from opensees_studio.core.design.double_angle import (
 from opensees_studio.core.design.double_angle_model import DoubleAngle
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import shown_number
 from opensees_studio.core.section_materials import linked
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.units import UnitSystem, labels_for, stress_scale
 from opensees_studio.views.dialogs.design_basis import _ok_cancel
+from opensees_studio.views.float_field import format_float
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.table_copy import table_item
 
 #: Columns of the table.
 NAME, ANGLE, LEGS, GAP, CONNECTORS, SPACING = range(6)
 _INPUTS = 6
 #: Item role of the name cell: the name is the proposed one and follows the angle.
 _PROPOSED = Qt.ItemDataRole.UserRole + 1
+_ANGLE_AS_STORED = Qt.ItemDataRole.UserRole + 2
 _OUTPUTS = ("A", "Ix", "Iy", "rx", "ry", "ri")
 
 
@@ -144,13 +147,15 @@ class DoubleAnglesDialog(FittedDialog):
         legs.addItem(tr("Short legs (SLBB)"), "short")
         legs.setCurrentIndex(max(0, legs.findData(pair.legs)))
         self._table.setCellWidget(r, LEGS, legs)
-        self._table.setItem(r, GAP, QTableWidgetItem(f"{pair.gap:g}"))
+        self._table.setItem(r, GAP, QTableWidgetItem(format_float(pair.gap)))
         connectors = QComboBox()
         connectors.addItem(tr("Welded or pretensioned bolts"), "welded")
         connectors.addItem(tr("Snug-tight bolts"), "snug")
         connectors.setCurrentIndex(max(0, connectors.findData(pair.connectors)))
         self._table.setCellWidget(r, CONNECTORS, connectors)
-        self._table.setItem(r, SPACING, QTableWidgetItem(f"{pair.connector_spacing or 0:g}"))
+        self._table.setItem(
+            r, SPACING, QTableWidgetItem(format_float(pair.connector_spacing or 0.0))
+        )
         self._table.blockSignals(False)
         for combo in (angles, legs, connectors):
             combo.currentIndexChanged.connect(lambda _i, c=combo: self._on_combo(c))
@@ -160,6 +165,7 @@ class DoubleAnglesDialog(FittedDialog):
     def _name_item(name: str, pair: DoubleAngle) -> QTableWidgetItem:
         """The name cell; it remembers whether the name is the proposed one, which follows."""
         item = QTableWidgetItem(name)
+        item.setData(_ANGLE_AS_STORED, pair.angle)
         item.setData(_PROPOSED, name == default_name(pair.angle, pair.gap, pair.legs))
         return item
 
@@ -181,9 +187,13 @@ class DoubleAnglesDialog(FittedDialog):
     def pair_at(self, r: int) -> DoubleAngle:
         item = self._table.item(r, NAME)
         spacing = self._number(r, SPACING)
+        angle = str(self._combo(r, ANGLE).currentData())
+        written = item.data(_ANGLE_AS_STORED) if item is not None else None
+        if written and angle_name(written) == angle:
+            angle = written  # L4X4X3/8 and L4X4X3_8 are the same angle
         return DoubleAngle(
             name=(item.text() if item is not None else "").strip(),
-            angle=str(self._combo(r, ANGLE).currentData()),
+            angle=angle,
             legs=self._combo(r, LEGS).currentData(),
             gap=self._number(r, GAP),
             connectors=self._combo(r, CONNECTORS).currentData(),
@@ -239,14 +249,13 @@ class DoubleAnglesDialog(FittedDialog):
         self._table.blockSignals(True)
         try:
             props = double_angle_shape(self.pair_at(r), self._project.meta.units)
-            values = [
-                format_number(v)
-                for v in (props.A, props.Ix, props.Iy, props.rx, props.ry, props.ri)
+            values: list[str] = [
+                shown_number(v) for v in (props.A, props.Ix, props.Iy, props.rx, props.ry, props.ri)
             ]
         except (KeyError, ValueError, ZeroDivisionError):
             values = ["-"] * len(_OUTPUTS)
         for k, text in enumerate(values):
-            cell = QTableWidgetItem(text)
+            cell = table_item(text)
             cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
             self._table.setItem(r, _INPUTS + k, cell)
         self._table.blockSignals(False)

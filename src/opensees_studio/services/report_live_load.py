@@ -9,7 +9,7 @@ from typing import Any
 from opensees_studio.core import Project
 from opensees_studio.core.i18n import resource
 from opensees_studio.core.labels import label_maps
-from opensees_studio.core.number_format import shown_number
+from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.live_load_reduction import (
     MemberReduction,
@@ -60,11 +60,11 @@ def reduction_row(row: MemberReduction, names: dict[int, str]) -> list[str]:
         member_names(row.element_ids, names),
         row.case_name,
         KIND_LABELS[row.kind],
-        shown_number(row.area),
-        shown_number(row.k),
+        format_number(row.area),
+        format_number(row.k),
         str(row.floors),
-        shown_number(row.pressure),
-        shown_number(row.factor),
+        format_number(row.pressure),
+        format_number(row.factor),
         row.clause or "typed",
     ]
 

@@ -135,7 +135,7 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
     from opensees_studio.core.model_tables import joint_table
     from opensees_studio.core.number_format import with_copy_text
     from opensees_studio.core.object_info import node_info
-    from opensees_studio.core.slab_outline import SlabOutline
+    from opensees_studio.core.slab_outline import SlabOutline, rectangle
     from opensees_studio.core.units import UnitSystem
     from opensees_studio.core.view_settings import ViewSettings
     from opensees_studio.services.engines import SolverSettings
@@ -161,7 +161,7 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
             "length": "m",
             "stress": "Pa",
         },
-        "DrawingsExportDialog": {"sheets": [("S-001", "Plan")]},
+        "DrawingsExportDialog": {"sheets": lambda _language: [("S-001", "Plan")]},
         "RowTable": {"columns": ["Name", "Value"], "add_text": "Add", "blank": ["", "0"]},
         "SagTensionDialog": {"diameter": 0.02, "weight": 10.0, "pressure": 500.0, "ice": 0.0},
         "TankBeamTab": {"common": lambda: (28e6, 420e6, "normal")},
@@ -196,17 +196,16 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
         "RunStatusWidget": {"runner": runner},
         "SolverSettingsDialog": {"settings": SolverSettings()},
         "SpreadsheetTable": {"table": joint_table(project)},
+        "SlabOutlineDialog": {
+            "slab": SlabOutline(0.0, tuple(rectangle((3.0, 3.0), 6.0, 6.0)), 1, 1.0)
+        },
         "StartPage": {"recent": RecentFiles()},
         "SupportSpringDialog": {"kind": "area"},
+        "VerificationDialog": {"log": lambda _text: None},
         "ViewColorsDialog": {"settings": ViewSettings()},
-        # The fork's dialogs (fork PRs #497-#524).
+        "WallLabelsDialog": {"shells": [], "labels": {"pier": ["P1"], "spandrel": ["S1"]}},
         "_DirectionRow": {"direction": 2},
         "_Form": {"kind": "flange_plate"},
-        "SlabOutlineDialog": {
-            "slab": SlabOutline(3.0, ((0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)), 1, 0.5)
-        },
-        "VerificationDialog": {"log": lambda _text: None},
-        "WallLabelsDialog": {"shells": [], "labels": {}},
     }
 
 

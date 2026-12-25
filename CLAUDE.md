@@ -150,7 +150,10 @@ These are non-obvious things that are easy to break if you don't know:
   memory or a report) goes through `core.number_format.format_number`: at most
   three decimals, or scientific notation. Never `f"{x:.4g}"` or `.6g` for
   display; text that is parsed back (an editable table, an export, a script)
-  keeps the full value (`format_float`, `repr`).
+  keeps the full value (`format_float`, `repr`). A table cell is `table_item` of a
+  `Shown` text (`shown_number`, `rounded`, `with_copy_text`), so Copy writes every digit;
+  `FittedDialog` and `ParametricWizard` attach that Copy, so a dialog derives from one of
+  them (`tests/unit/test_table_cells_keep_every_digit.py`).
 - Unsaved-changes prompt. `MainWindow.closeEvent` confirms only a
   *user-initiated* close: one the window manager sent (`event.spontaneous()`)
   or `File → Quit`, which goes through `_on_quit`. A programmatic `close()`
@@ -200,7 +203,9 @@ These are non-obvious things that are easy to break if you don't know:
   language; another language shows only after the user picks it. No non-English
   string literal in `src`: a translation is data (`data/i18n/es.json`, the report
   texts `data/i18n/es_*.json` read with `core.i18n.resource`, `data/help/es`).
-  `tests/unit/test_english_source.py` and `tests/gui/test_english_interface.py`
+  The words of the drawing sheets are both data (`en_drawings.json`, `es_drawings.json`,
+  the same keys): read them as `core.drawings.texts.TEXT[key]` when a sheet is made, never
+  in a module constant. `tests/unit/test_english_source.py` and `tests/gui/test_english_interface.py`
   check it; the stop words and proper names are in `tests/english.py`.
 - Toolbars and saved layouts are `views/window_layout.py`: the ribbon is alone on
   the first row (`place_ribbon`, also after every restore), and `LAYOUT_VERSION`
@@ -299,6 +304,13 @@ These are non-obvious things that are easy to break if you don't know:
   (`services/material_emitters.py`, `section_emitters.py`,
   `element_emitters.py`, registered by type or class); a new kind is an
   emitter there, never a branch in `OpenSeesRunner`.
+- A calculation without independent verification is an entry of `core/unverified.py`
+  (its files, windows, report chapters, memory tables, and when a project uses it), and
+  its mark "not yet verified" shows everywhere from there; `tests/unit/test_unverified.py`
+  fails on a new design module, Design command or window in no list. Remove the entry, and
+  name its files in `VERIFIED`, only with a published example or a hand calculation of our
+  own: the author's tests do not count. `FittedDialog` and `ParametricWizard` add the mark
+  when they open.
 - A design check's tables in the calculation memory are one function in
   `services/memory_tables.py` (`MEMORY_SECTIONS`), rendered by
   `calc_memory` as HTML, Markdown, LaTeX and ODT; never a table per format.
@@ -469,7 +481,7 @@ These are non-obvious things that are easy to break if you don't know:
   displacements. They are peak magnitudes; `services.combination.case_bounds`
   turns them into ±peak. The load uses nodal mass only (as the participation
   factors do), not element density.
-- **No SAP2000 file is ever committed**: no `.s2k`, `.$2k`, `.sdb` or `.e2k` of any
+- **No SAP2000 or ETABS file is ever committed**: no `.s2k`, `.$2k`, `.sdb`, `.e2k`, `.$et` or `.edb` of any
   origin, and no file holding the program control table SAP2000 writes
   (`tests/unit/test_no_sap2000_files.py`).
   A test builds its SAP2000 or ETABS text at run time under `tmp_path` (`tests/s2k_text.py`,
@@ -549,15 +561,22 @@ pytest tests/integration -v    # real openseespy runs (slow)
 CI scope: a pull request runs `lint`, `checks` (the mypy ratchet, import-linter)
 and every suite, the GUI one included, on Linux with Python 3.12, split into shards
 that run side by side; `test (ubuntu-latest, 3.12)` is green only if all of them are,
-and combines their coverage. Windows, Python 3.13 and 3.14, `headless` and CodeQL run
-on every push to `main`, weekly, and from Actions → Run workflow. macOS runs only when
+and combines their coverage. It answers within 5 minutes (the owner's ruling,
+2026-12-25), and never by skipping a test. It measures line coverage with Python 3.12's
+own monitoring (`.github/coverage-lines.ini`), because counting branches slows the design
+checks several times; the full runs count both. Windows, Python 3.13 and 3.14, `headless` and
+CodeQL run on every push to `main` and weekly; Actions → Run workflow on another branch
+runs what a pull request does, and the rest too with its `full` box. macOS runs only when
 its box there is ticked: nothing requires it (the owner's ruling, 2026-12-22).
 
-A shard takes whole files (`PYTEST_SHARD=2/5`, `tests/sharding.py`), balanced by
-`tests/shard_weights.json`; `tools/shard_weights.py` rewrites it from the JUnit files a
-run keeps. `tests/unit`, `tests/integration` and `tests/tools` also run on several
+A shard takes whole files (`PYTEST_SHARD=2/12`, `tests/sharding.py`), and slow tests one
+by one unless they use a module fixture, balanced by `tests/shard_weights.json`;
+`tools/shard_weights.py` rewrites it from the JUnit files a run keeps. One test cannot be
+shared out, so keep each under about a minute: an audit over the examples takes its
+parameters from `tests/integration/_case_params.py`, which gives a long example a case
+at a time. `tests/unit`, `tests/integration` and `tests/tools` also run on several
 processes (`-n`), so a test there writes only under `tmp_path`. The GUI tests share the
-clipboard and the focus: one process per shard, never `-n`.
+clipboard and the focus: one process per X display, never `-n`.
 
 While working, run `python tools/affected_tests.py`: the tests within two imports of
 what the branch changed (`--list`, `--depth`). A change to something many views show is
