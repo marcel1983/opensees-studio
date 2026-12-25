@@ -404,11 +404,15 @@ def hinge_states(
         if forces.shape[1] == 12:
             upright = abs(float(member.local_y[2])) >= abs(float(member.local_z[2]))
             axes = ("y", "z") if member.kind == "column" else ("y",) if upright else ("z",)
-        found = [
-            model.states(_bending(forces, step, axis, member, motion), gravity, axial)
-            for axis in axes
-        ]
-        out += [max(pair, key=lambda s: s.demand) for pair in zip(*found, strict=True)]
+        bent = [_bending(forces, step, axis, member, motion) for axis in axes]
+        found = [model.states(bending, gravity, axial) for bending in bent]
+        for end, pair in enumerate(zip(*found, strict=True)):
+            # The larger demand; before either yields, the axis nearer to its My.
+            used = [
+                (s.demand, abs(b.moments[end]) / s.strength if s.strength > 0.0 else 0.0)
+                for s, b in zip(pair, bent, strict=True)
+            ]
+            out.append(pair[used.index(max(used))])
     return out
 
 

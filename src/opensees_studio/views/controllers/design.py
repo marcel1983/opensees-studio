@@ -1095,7 +1095,7 @@ class DesignController(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         settings = dialog.settings()
-        if settings != project.design:
+        if settings != (project.design or DesignSettings()):
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:

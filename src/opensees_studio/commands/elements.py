@@ -117,10 +117,13 @@ class AssignSectionCommand(ProjectCommand):
         self.project.groups[:] = groups
 
     def changes_nothing(self) -> bool:
+        # Members with hinges keep their section (redo skips them).
         return all(
             el.section_id == self._section_id
             for el in self.project.elements
-            if el.id in self._element_ids and hasattr(el, "section_id")
+            if el.id in self._element_ids
+            and getattr(el, "section_id", None) is not None
+            and not isinstance(el, BeamWithHingesElement)
         )
 
     def redo(self) -> None:

@@ -132,6 +132,7 @@ def _reach(node: Any) -> float:
 
 def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
     """Values for the parameters whose name means something else in another class."""
+    from opensees_studio.core.design.nsp_model import ConcreteHingeSettings
     from opensees_studio.core.model_tables import joint_table
     from opensees_studio.core.number_format import with_copy_text
     from opensees_studio.core.object_info import node_info
@@ -202,6 +203,8 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
         "StartPage": {"recent": RecentFiles()},
         "SupportSpringDialog": {"kind": "area"},
         "VerificationDialog": {"log": lambda _text: None},
+        "ConcreteHingeChoices": {"stored": ConcreteHingeSettings()},
+        "MemberHingesDialog": {"members": [], "stored": []},
         "ViewColorsDialog": {"settings": ViewSettings()},
         "WallLabelsDialog": {"shells": [], "labels": {"pier": ["P1"], "spandrel": ["S1"]}},
         "_DirectionRow": {"direction": 2},

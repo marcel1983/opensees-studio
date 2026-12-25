@@ -384,6 +384,7 @@ CASES: dict[str, Factory] = {
     "MeshCommand": lambda vm, p: mesh.MeshCommand(
         vm, auto_mesh(p, set(JOIN_ELEMENTS), target_size=1.0)
     ),
+    "ApplyHingePlanCommand": lambda vm, p: _hinges(vm, p),
     "BuildSlabCommand": lambda vm, p: BuildSlabCommand(
         vm,
         plan_slab(p, SlabOutline(20.0, tuple(rectangle((3.0, 3.0), 6.0, 6.0)), PLATE, 2.0)),
@@ -447,6 +448,23 @@ CASES: dict[str, Factory] = {
         vm, set(JOIN_NODES), set(JOIN_ELEMENTS), "YZ"
     ),
 }
+
+
+def _hinges(vm: Any, project: Any) -> Any:
+    """Assign → Frame → Concrete Hinges: the plan's lists swapped in; the steel model has no
+    concrete member, so the plan adds the elastic material of a hinge by hand."""
+    from opensees_studio.commands.hinges import ApplyHingePlanCommand
+    from opensees_studio.core import ElasticUniaxial
+    from opensees_studio.services.hinge_model import HingePlan
+
+    spring = ElasticUniaxial(id=max(m.id for m in project.materials) + 1, name="Hinge", E=1e9)
+    plan = HingePlan(
+        materials=[*project.materials, spring],
+        sections=list(project.sections),
+        elements=list(project.elements),
+        changed=1,
+    )
+    return ApplyHingePlanCommand(vm, plan, "Generate 1 member hinge")
 
 
 def _rigid_link(retained: int, constrained: int) -> Any:

@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**105 of 105 cases pass.**
+**113 of 113 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,11 +23,11 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-80 of the 105 cases cite a publication; the others are closed forms,
+88 of the 113 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
-so (⚠️): D-44.
+so (⚠️): D-62, D-63, D-44.
 
 ## Coverage
 
@@ -38,7 +38,7 @@ so (⚠️): D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, special and ordinary walls, coupling beams and flat plate | 15 | 131 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1324,10 +1324,18 @@ so (⚠️): D-44.
 | [D-42](#d-42) | Beam with equilibrium torsion | Design, ACI 318 | 6.5e-03 | ✅ pass |
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 4.7e-03 | ✅ pass |
+| [D-61](#d-61) | Development and splices of the ACI handbook | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
+| [D-62](#d-62) | L column: bending with a turned neutral axis | Design, ACI 318-19 | 1.3e-03 | ✅ pass |
+| [D-63](#d-63) | Circular beam: strength and cracked section | Design, ACI 318-19 | 1.5e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
-| [D-58](#d-58) | Column, hook and footing to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
+| [D-58](#d-58) | Column, hook, footing and beams to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
+| [D-56](#d-56) | Deflection of concrete beams | Design, ACI 318-19 | 1.6e-02 | ✅ pass |
 | [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
+| [D-59](#d-59) | Hinge at the base of a concrete wall | Design, ACI 369.1-22 | 1.4e-04 | ✅ pass |
+| [D-60](#d-60) | Shear of an interior beam-column joint | Design, ACI 369.1-22 | < 1e-06 | ✅ pass |
+| [D-64](#d-64) | Generated hinge of a concrete column | Design, ACI 369.1-22 | 1.7e-04 | ✅ pass |
+| [D-65](#d-65) | Concrete column with a short lap at its base | Design, ACI 369.1-22 | 8.7e-05 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.4e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 1.1e-04 | ✅ pass |
@@ -1492,6 +1500,64 @@ so (⚠️): D-44.
 | 1.2 ΣMnb / ΣMnc |  | 0.748926 | 0.749254 | 4.4e-04 | 5e-03 | ✅ |
 | Capacity shear 2 Mpr / ln | kip | 110.581 | 111 | 3.8e-03 | 5e-03 | ✅ |
 
+<a id="d-61"></a>
+
+### D-61 — Development and splices of the ACI handbook
+
+**Model.** f'c = 5 ksi, fy = 60 ksi; #6 and #7 bars; column 24 x 24 in. with 12 #7 and #4 hoops of 4 legs every 4.5 in., 15.5 ft clear.
+
+**Reference.** Straight bars (Table 25.4.2.3 and Eq. 25.4.2.4a), a hook with ψr = 1.6 and ψo = 1.25, a class B lap, bottom bars at a point of inflection (9.7.3.8.3) and bond splitting of a special column (18.7.4.3). The program uses the SI constants of the code, which are 1 to 2 % away from the inch-pound ones.
+
+**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 1, 2021, Chapter 7, Beam Examples 1 and 4; Chapter 9, Column Example 4, p. 163, 219 to 222, 424 and 425. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| ld, #7 top bar | in | 47.1442 | 48.3 | 2.4e-02 | 3e-02 | ✅ |
+| ld, #7 bottom bar | in | 36.2648 | 37.1 | 2.3e-02 | 3e-02 | ✅ |
+| ld, #6 top bar | in | 32.7123 | 33.1 | 1.2e-02 | 2e-02 | ✅ |
+| ld, #6 bottom bar | in | 25.1633 | 25.5 | 1.3e-02 | 2e-02 | ✅ |
+| ldh, #6 hook in the column | in | 18.6181 | 18.7 | 4.4e-03 | 1e-02 | ✅ |
+| Mn/Vu + la at the point of inflection | in | 68.8216 | 69 | 2.6e-03 | 1e-02 | ✅ |
+| Ktr of the column ties | in | 1.77778 | 1.78 | 1.2e-03 | 5e-03 | ✅ |
+| ld, #7 column bar with Ktr | in | 22.4182 | 22.3 | 5.3e-03 | 1e-02 | ✅ |
+| Class B lap of the column bars | in | 29.1437 | 29 | 5.0e-03 | 1e-02 | ✅ |
+| Bond splitting: 1.25 ld / (lu/2) |  | 0.30132 | 0.3 | 4.4e-03 | 1e-02 | ✅ |
+
+<a id="d-62"></a>
+
+### D-62 — L column: bending with a turned neutral axis
+
+**Model.** Web 300 x 700 mm and flange 800 x 300 mm, 12 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.
+
+**Reference.** The exact strength for a given neutral axis: the stress block is the polygon of the section cut by a line (shoelace formula), with the strain of every bar. The moment about one axis takes the neutral axis whose other moment is zero, found by Newton's method.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Section 22.2. ⚠️ *Not compared with the publication yet.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Use of the surface, neutral axis turned 20° |  | 0.998728 | 1 | 1.3e-03 | 1e-02 | ✅ |
+| Use of the surface, neutral axis turned 140° |  | 0.998854 | 1 | 1.1e-03 | 1e-02 | ✅ |
+| Use of the surface, neutral axis turned 250° |  | 0.998914 | 1 | 1.1e-03 | 1e-02 | ✅ |
+| Mn at 2 000 kN, flange compressed | kN·m | 671.928 | 672.346 | 6.2e-04 | 1e-02 | ✅ |
+| Mn at 2 000 kN, web compressed | kN·m | -684.262 | -683.853 | 6.0e-04 | 1e-02 | ✅ |
+
+<a id="d-63"></a>
+
+### D-63 — Circular beam: strength and cracked section
+
+**Model.** D = 500 mm, 8 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.
+
+**Reference.** The stress block is a polygon of 360 sides cut by a line, with the strain of every bar; the cracked section is summed in 20 000 strips, its neutral axis found by bisection.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Sections 22.2 and 24.2.3. ⚠️ *Not compared with the publication yet.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mn without axial force | kN·m | 190.022 | 189.988 | 1.8e-04 | 1e-02 | ✅ |
+| Mn at 500 kN | kN·m | 256.865 | 257.247 | 1.5e-03 | 1e-02 | ✅ |
+| Depth of the elastic neutral axis | mm | 134.787 | 134.787 | < 1e-06 | 1e-03 | ✅ |
+| Icr of the cracked circle | 10^6 mm4 | 815.857 | 815.857 | < 1e-06 | 1e-03 | ✅ |
+
 <a id="d-44"></a>
 
 ### D-44 — Joist slab and column beside an opening
@@ -1516,19 +1582,21 @@ so (⚠️): D-44.
 
 <a id="d-58"></a>
 
-### D-58 — Column, hook and footing to ACI 318-25
+### D-58 — Column, hook, footing and beams to ACI 318-25
 
-**Model.** 400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; 3 x 3 x 0.7 m footing under 2000 kN.
+**Model.** 400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; 3 x 3 x 0.7 m footing under 2000 kN; perimeter beam with d = 29.5 in, #6 bars and #3 stirrups; 48 in. wide beam on a 24 x 24 in. column.
 
-**Reference.** φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc of a footing on soil taken as rigid (13.2.6.2), by hand.
+**Reference.** φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1), Vc of a footing on soil taken as rigid (13.2.6.2), the stirrups of a perimeter beam (9.7.7.1) and the projection of a wide one past its column (18.6.2.1), by hand.
 
-**Source.** ACI CODE-318-25, *Building Code for Structural Concrete*, Sections 13.2.6.2, 21.2.2.3 and 25.4.3, p. 208, 433, 517 and 518. *Read in the publication.*
+**Source.** ACI CODE-318-25, *Building Code for Structural Concrete*, Sections 9.7.7.1, 13.2.6.2, 18.6.2.1, 21.2.2.3 and 25.4.3, p. 162, 208, 327, 433, 517 and 518. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | φ halfway from 0.1 f'c Ag to the balanced point | - | 0.77524 | 0.775 | 3.1e-04 | 5e-03 | ✅ |
 | Hook of a #10 bar | in | 27.7226 | 27.711 | 4.2e-04 | 2e-03 | ✅ |
 | One-way shear of a rigid footing, Vu / φVc | - | 0.337922 | 0.337922 | < 1e-06 | 1e-06 | ✅ |
+| Perimeter beam: largest stirrup spacing at the supports | in | 6 | 6 | < 1e-06 | 1e-09 | ✅ |
+| Beam wider than its column: projection over its limit | - | 0.714286 | 0.714286 | < 1e-06 | 1e-09 | ✅ |
 
 <a id="d-43"></a>
 
@@ -1547,6 +1615,29 @@ so (⚠️): D-44.
 | Pc, nonsway, βdns = 0.805 | kip | 3504.08 | 3504.4 | 9.1e-05 | 5e-03 | ✅ |
 | Pc, nonsway, βdns = 0.899 | kip | 3330.63 | 3331 | 1.1e-04 | 5e-03 | ✅ |
 | M2,min | kip·ft | 40.1723 | 40.5 | 8.1e-03 | 1e-02 | ✅ |
+
+<a id="d-56"></a>
+
+### D-56 — Deflection of concrete beams
+
+**Model.** Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.
+
+**Reference.** Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The handbook reads its coefficients from charts and rounds to three figures.
+
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Chapter 13, Deflection Examples 1 to 6, p. 156 to 163. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mcr, rectangle | kip·ft | 53.1263 | 53.1 | 4.9e-04 | 5e-03 | ✅ |
+| Icr, rectangle | in⁴ | 11062.4 | 11000 | 5.7e-03 | 1e-02 | ✅ |
+| Ie, rectangle | in⁴ | 11203.3 | 11100 | 9.3e-03 | 1e-02 | ✅ |
+| Icr, T | in⁴ | 147633 | 147000 | 4.3e-03 | 1e-02 | ✅ |
+| Icr, two layers | in⁴ | 79239.9 | 79100 | 1.8e-03 | 1e-02 | ✅ |
+| Ie, 12 x 8 in. | in⁴ | 125.97 | 125.9 | 5.6e-04 | 5e-03 | ✅ |
+| Simple span, dead load | in | 0.838164 | 0.84 | 2.2e-03 | 1e-02 | ✅ |
+| Simple span, dead and live load | in | 1.25508 | 1.24 | 1.2e-02 | 1e-02 | ✅ |
+| Continuous span, dead load | in | 0.220041 | 0.22 | 1.8e-04 | 2e-02 | ✅ |
+| Continuous span, dead and live load | in | 0.649412 | 0.66 | 1.6e-02 | 2e-02 | ✅ |
 
 <a id="d-57"></a>
 
@@ -1584,6 +1675,81 @@ so (⚠️): D-44.
 | b, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
 | a, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
 | b, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
+
+<a id="d-59"></a>
+
+### D-59 — Hinge at the base of a concrete wall
+
+**Model.** A wall of 4.0 x 0.3 m and two storeys of 3 m, of nearly rigid members on a rotational spring of 1e9 N·m/rad, with 1000 kN, pushed until the base turns 0.012.
+
+**Reference.** By hand: every turn is that of the spring; the rotation over lp = lw / 2 is that turn less the elastic one of the storey above lp, with 0.25 EcE Ig and the moment capped at My. My from the bars one by one and the stress block.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Section 7.4.1.1.1, Table 3.1.2.2.4, p. 27, 88. *Read in the publication.*
+
+**Open it.** [D-59_hinge-at-the-base-of-a-concrete-wall.osmodel](../examples/verification/D-59_hinge-at-the-base-of-a-concrete-wall.osmodel).
+
+**Where to read it.** Design → Target Displacement, tab Joints, walls and slabs: wall W, bottom.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| NUD / (Ag f'cE) | - | 0.0297619 | 0.0297619 | < 1e-06 | 1e-06 | ✅ |
+| Yield rotation θyE | rad | 0.0015954 | 0.00159517 | 1.4e-04 | 1e-02 | ✅ |
+| Rotation over lp | rad | 0.0113644 | 0.0113645 | 2.7e-06 | 1e-02 | ✅ |
+
+<a id="d-60"></a>
+
+### D-60 — Shear of an interior beam-column joint
+
+**Model.** Columns of 3 m and beams of 4 m between inflection points, 300 x 500 mm with four bars of 200 mm² at each face, f'c = 28 MPa, pushed 60 mm.
+
+**Reference.** Statics from the base shear V: the beams bring 0.75 V each to the joint, Vj = 2 (0.75 V) (2.0 - hc/2) / (0.9 d) - V; and VJ = 13 √f'c bj hc (psi), an interior joint without beams across nor hoops.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Eq. (4.2.3.2.2a), Tables 4.2.3.2.2 and 4.2.2.2.2d, p. 47 and 53. *Read in the publication.*
+
+**Open it.** [D-60_shear-of-an-interior-beam-column-joint.osmodel](../examples/verification/D-60_shear-of-an-interior-beam-column-joint.osmodel).
+
+**Where to read it.** Design → Target Displacement, tab Joints, walls and slabs: joint N2.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| V / VJ | - | 0.688369 | 0.688369 | < 1e-06 | 1e-03 | ✅ |
+| CP, Table 4.2.2.2.2d | rad | 0.02 | 0.02 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="d-64"></a>
+
+### D-64 — Generated hinge of a concrete column
+
+**Model.** A cantilever of 3 m, 300 x 500 mm with four bars of 200 mm² at each face and ties of 157 mm² every 100 mm, f'c = 28 MPa, fy = 420 MPa, with its hinges generated, pushed 360 mm.
+
+**Reference.** By hand: the largest load is 1.10 My / L, at a displacement 1.10 My L² / 3EI + a L; past b the load is c My / L. My from the bars and the stress block; EI = 0.2 EcE Ig; a, b and c from the equations of the table, with the shear strength of Eq. (4.2.3.1).
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, 3.1.2.2.4 to 3.1.2.2.6, Table 4.2.2.2.2b, Eq. (4.2.3.1), p. 26, 27, 45 and 51. *Read in the publication.*
+
+**Open it.** [D-64_generated-hinge-of-a-concrete-column.osmodel](../examples/verification/D-64_generated-hinge-of-a-concrete-column.osmodel).
+
+**Where to read it.** Display → Pushover curve of the case.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Largest load, 1.10 My / L | N | 52501.4 | 52510.1 | 1.7e-04 | 1e-02 | ✅ |
+| Displacement there | mm | 149.5 | 149.474 | 1.7e-04 | 1e-02 | ✅ |
+| Load past b, c My / L | N | 11456.6 | 11456.8 | 1.2e-05 | 1e-02 | ✅ |
+
+<a id="d-65"></a>
+
+### D-65 — Concrete column with a short lap at its base
+
+**Model.** The column of D-64 with a lap of 300 mm at its lower end.
+
+**Reference.** By hand: fs = 1.25 (lb / ld)^(2/3) fyL, with ld of Table 25.4.2.3 of ACI 318 and the lower-bound strengths; My with that stress; a and b of the columns with inadequate splices.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Eq. (3.5.2), Table 4.2.2.2.2b, p. 34 and 45. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| My with the stress of the lap | N·mm | 9.39283e+07 | 9.39364e+07 | 8.7e-05 | 1e-02 | ✅ |
+| a, spliced | rad | 0.025 | 0.025 | < 1e-06 | 1e-03 | ✅ |
+| b, spliced | rad | 0.06 | 0.06 | < 1e-06 | 1e-03 | ✅ |
 
 <a id="d-39"></a>
 
@@ -2048,7 +2214,7 @@ so (⚠️): D-44.
 
 **Reference.** Pile forces with and without moment, flexure at the face, punching strength with the size effect, and the strut and ties to a corner pile.
 
-**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 2, 2021, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|

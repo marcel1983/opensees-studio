@@ -188,9 +188,11 @@ class ConcreteServiceDialog(FittedDialog):
 
     def settings(self) -> DesignSettings:
         base = self._project.design or DesignSettings()
-        concrete = (base.concrete or ConcreteDesign()).model_copy(
-            update={"serviceability": self.service()}
-        )
+        stored = base.concrete.serviceability if base.concrete is not None else None
+        shown = self.service()
+        if shown == (stored or ConcreteServiceability()):
+            return base  # left as it opened: stored as it was, or still not given
+        concrete = (base.concrete or ConcreteDesign()).model_copy(update={"serviceability": shown})
         return base.model_copy(update={"concrete": concrete})
 
     def report(self) -> ServiceReport | None:
