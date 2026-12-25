@@ -625,7 +625,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   D-47).
 - **Base plates and bolted connections** — Design → Steel Connections → Base
   Plates checks the plate and anchor rods of every column base over the design
-  load sets (AISC Design Guide 1, ACI 318-19 Chapter 17): pinned bases
+  load sets (AISC Design Guide 1, ACI 318 Chapter 17): pinned bases
   concentric, fixed ones with their moment, cantilevers by column kind
   (I-shape, HSS, pipe), and sizing of the plate thickness; uplift with a moment is solved on the rod
   rows with the concrete in compression only. Design → Steel

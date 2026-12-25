@@ -15,8 +15,7 @@ refused instead of silently downgraded).
   Edition box. With 318-25 only the earthquake's part of the shear is amplified, by the
   Ωv and ωv of Table 18.10.3.3.3; the shear limit of a wall with flanges rises up to
   20 % (αsh); and the hoops of coupling beams are spaced by the grade of their bars.
-  Projects keep the edition they have, and the help no longer says that both editions
-  have the same values.
+  The help no longer says that both editions have the same values.
 - **Beams, columns, piles and flexure of walls after ACI 318-25.** With that edition φ is
   held to the line of 21.2.2.3 between 0.1 f'c Ag and the balanced point, which lowers the
   strength of sections with flanges or with more steel in one face, and the beams of a
@@ -70,6 +69,13 @@ refused instead of silently downgraded).
   interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a
   column reduces its critical section. Triangular shells count in the strips, and shells of
   another section inside a strip (a drop panel) are designed with their own thickness.
+
+### Changed
+
+- **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
+  base plate design; 318-19 is still in the Edition box. A project saved with one of those
+  designs stays on 318-19 and gives the same results; its file now names the edition. A
+  project saved without any starts with 318-25.
 
 ## [0.0.95] - 2026-12-24
 

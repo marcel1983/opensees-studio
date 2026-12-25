@@ -10,6 +10,7 @@ import numpy as np
 from opensees_studio.services.verification.base import Case, Check, run_case
 from opensees_studio.services.verification.sources import (
     ACI_318_19,
+    ACI_318_25,
     ACI_MNL_17_V1,
     READ,
     SEAOC_V3,

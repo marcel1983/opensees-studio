@@ -27,8 +27,8 @@ Walls. Here 318-25 changes two things, and both can only lower the strength:
 
 Design → Concrete Reinforcement Design sizes the bars with the same φ. The closed
 stirrups that 318-25 asks of beams along the perimeter (9.7.7.1) are not checked.
-A project saved before the choice existed stays on
-318-19, and its file is unchanged.
+318-25 is the edition of new projects. A project saved with concrete, footing or base
+plate designs before it became the default stays on 318-19, and its results do not change.
 
 # What it checks (ACI 318-19, SI expressions in consistent units)
 - **Axial force and bending** — strain compatibility, εcu = 0.003 and the

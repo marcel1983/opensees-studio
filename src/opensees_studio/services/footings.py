@@ -204,11 +204,6 @@ def default_footing(
     )
 
 
-def edition(settings: DesignSettings) -> str:
-    """The edition of ACI 318 of the project's concrete design."""
-    return settings.concrete.code if settings.concrete is not None else "ACI 318-19"
-
-
 def footing_in_si(
     design: FootingDesign,
     units: UnitSystem,
@@ -489,7 +484,7 @@ def check_footings(
             report.notes.append("No load set with static results: run the cases first.")
             continue
         bar, tension = column_bars(project, settings, support.node_id)
-        footing = footing_in_si(design, units, bar, tension, edition(settings))
+        footing = footing_in_si(design, units, bar, tension, settings.concrete_code)
         result = check_footing(footing, service, strength)
         checked.append((report, result, footing, service))
     tied_sliding([(f, loads, r) for _rep, r, f, loads in checked if f.tied])
@@ -553,7 +548,7 @@ def size_design(
     if not service and not strength:
         return None
     bar, tension = column_bars(project, settings, design.node_id)
-    footing = footing_in_si(design, units, bar, tension, edition(settings))
+    footing = footing_in_si(design, units, bar, tension, settings.concrete_code)
     sized = size_footing(footing, service, strength, limit=settings.ratio_limit)
     if sized is None:
         return None
@@ -758,7 +753,7 @@ def check_combined_footings(
             report.notes.append("No load set with static results: run the cases first.")
             continue
         result = check_combined_footing(
-            combined_in_si(project, design, edition(settings)), service, strength
+            combined_in_si(project, design, settings.concrete_code), service, strength
         )
         finish_report(report, result, settings, units)
     return out
@@ -775,7 +770,7 @@ def size_combined_design(
     if not service and not strength:
         return None
     sized = size_combined_footing(
-        combined_in_si(project, design, edition(settings)),
+        combined_in_si(project, design, settings.concrete_code),
         service,
         strength,
         limit=settings.ratio_limit,
@@ -842,7 +837,6 @@ __all__ = [
     "default_combined",
     "default_footing",
     "design_from_si",
-    "edition",
     "finish_report",
     "footing_in_si",
     "footing_load_sets",

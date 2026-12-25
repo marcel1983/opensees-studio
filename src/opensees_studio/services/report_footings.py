@@ -14,7 +14,7 @@ from typing import Any
 
 from opensees_studio.core.design.ratio_bands import ratio_text
 from opensees_studio.core.number_format import format_number
-from opensees_studio.services.footings import all_footing_reports, edition, footing_load_sets
+from opensees_studio.services.footings import all_footing_reports, footing_load_sets
 from opensees_studio.services.steel_design import load_set_label
 
 Table = Callable[[Sequence[str], Sequence[Sequence[Any]]], str]
@@ -105,7 +105,7 @@ def footings_section(project: Any, results: Mapping[int, Any], settings: Any, ta
     reports = all_footing_reports(project, results, settings)
     service, strength, _notes = footing_load_sets(project, settings)
     out = [
-        f"<h2>Footings — {edition(settings)} and the soil</h2>",
+        f"<h2>Footings — {settings.concrete_code} and the soil</h2>",
         "<p>Soil with the service load sets ("
         + _e(", ".join(load_set_label(project, s) for s in service) or "none")
         + "); concrete with the strength load sets ("
