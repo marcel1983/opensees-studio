@@ -24,12 +24,16 @@ pytestmark = pytest.mark.skipif(not ADDIN.is_dir(), reason="needs the source rep
 
 
 def _source() -> str:
-    return "\n".join((ADDIN / name).read_text(encoding="utf-8") for name in ("Extractor.cs", "Sections.cs"))
+    return "\n".join(
+        (ADDIN / name).read_text(encoding="utf-8") for name in ("Extractor.cs", "Sections.cs")
+    )
 
 
 def _written() -> set[str]:
     source = _source()
-    return set(re.findall(r'\["(\w+)"\]', source)) | set(re.findall(r'Positive\(\w+, "(\w+)"', source))
+    return set(re.findall(r'\["(\w+)"\]', source)) | set(
+        re.findall(r'Positive\(\w+, "(\w+)"', source)
+    )
 
 
 def _records() -> list[type[BaseModel]]:
