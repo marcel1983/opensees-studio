@@ -278,6 +278,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_bar_schedule": "design.bar_schedule",
     "_act_footings": "design.footings",
     "_act_pile_caps": "design.pile_caps",
+    "_act_mats": "design.mats",
     "_act_footing_pressures": "design.footing_pressures",
     "_act_vis_footings": "view.visibility",
     "_act_base_plates": "design.base_plates",
