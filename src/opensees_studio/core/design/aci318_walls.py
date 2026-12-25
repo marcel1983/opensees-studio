@@ -389,6 +389,20 @@ def ash_ratio(ag: float, ach: float, fc: float, fyt: float) -> float:
     return max(0.3 * (ag / ach - 1.0), 0.09) * fc / fyt
 
 
+def boundary_ash(
+    spec: WallSection, length: float, *, fc: float, fyt: float, units: UnitSystem
+) -> tuple[float, float, float]:
+    """``Ash / (s bc)`` of the ``length`` at an end: what Table 18.10.6.4(g) requires and
+    what the ties of ``spec`` give along the length and across the thickness (0 without)."""
+    outside = spec.cover - bar_size(spec.boundary_bar, units)[0] / 2.0  # face to the hoops
+    bc_thick, bc_long = spec.thickness - 2.0 * outside, length - outside
+    need = ash_ratio(spec.thickness * length, bc_thick * bc_long, fc, fyt)
+    if spec.tie is None or spec.tie_spacing is None:
+        return need, 0.0, 0.0
+    leg = bar_size(spec.tie, units)[1] / spec.tie_spacing
+    return need, spec.tie_legs_long * leg / bc_long, spec.tie_legs_thick * leg / bc_thick
+
+
 def hoop_spacing_limit(b: float, db: float, hx: float, mm: float) -> float:
     """18.10.6.4(e): 18.7.5.3 with b/3 in place of a quarter of the least dimension."""
     so = min(max(100.0 + (350.0 - hx / mm) / 3.0, 100.0), 150.0) * mm

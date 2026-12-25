@@ -461,6 +461,7 @@ _CLAUSE = re.compile(r"^(AISI S100-16 )?[A-J]\d[\w.\-]*( |$)")
 
 def _phrase(text: str) -> str:
     from opensees_studio.services.bar_schedule_tables import SPANISH_BARS
+    from opensees_studio.services.concrete_components import component_phrase
     from opensees_studio.services.design_i18n import SPANISH_DESIGN, translate_design
     from opensees_studio.services.moment_connection_check import SPANISH_MOMENT_CONNECTIONS
     from opensees_studio.services.nsp_check import SPANISH_NSP
@@ -484,7 +485,7 @@ def _phrase(text: str) -> str:
         return SPANISH_MOMENT_CONNECTIONS[text]
     if text in SPANISH_SLABS:
         return SPANISH_SLABS[text]
-    wall = wall_phrase(text)
+    wall = wall_phrase(text) or component_phrase(text)
     if wall is not None:
         return wall
     joint = joint_phrase(text)
