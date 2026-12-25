@@ -10,7 +10,6 @@ import numpy as np
 from opensees_studio.services.verification.base import Case, Check, run_case
 from opensees_studio.services.verification.sources import (
     ACI_318_19,
-    ACI_369_1_22,
     ACI_MNL_17_V1,
     READ,
     SEAOC_V3,
@@ -491,40 +490,78 @@ def _torsion_beam() -> list[Check]:
     ]
 
 
-#: Table R4.2.2.2b: NUD/(Ag f'cE), ρt, VMCyDE/VOE, then a and b of a tied and of a spiral column.
-COLUMN_HINGES = (
-    (0.0, 0.0005, 0.2, 0.038, 0.090, 0.053, 0.120),
-    (0.0, 0.0005, 1.5, 0.008, 0.090, 0.005, 0.120),
-    (0.0, 0.0175, 0.2, 0.048, 0.090, 0.075, 0.120),
-    (0.0, 0.0175, 1.5, 0.019, 0.090, 0.027, 0.120),
-    (0.7, 0.0005, 0.2, 0.008, 0.008, 0.011, 0.011),
-    (0.7, 0.0175, 0.2, 0.018, 0.018, 0.033, 0.033),
-)
+def _ribs_and_openings() -> list[Check]:
+    from opensees_studio.core.design.ribbed_strength import (
+        Rib,
+        rib_cracked_inertia,
+        rib_shear_strength,
+        rib_strength,
+    )
+    from opensees_studio.core.design.slab_model import RibbedSlab
+    from opensees_studio.core.design.slab_openings import section_with_openings
+    from opensees_studio.core.ribbed_slab import RibbedMaterial, rib_section, ribbed_properties
 
+    fc, fy, d, steel = 28.0, 420.0, 260.0, 400.0
+    slab = RibbedSlab(
+        section_id=1,
+        kind="joist_block",
+        topping=50.0,
+        rib_depth=250.0,
+        rib_width=120.0,
+        rib_width_top=120.0,
+        spacing=600.0,
+    )
+    section = rib_section(slab)
+    rib = Rib(
+        600.0, 120.0, 120.0, 50.0, 300.0, section.area, section.centroid, section.inertia
+    )  # fmt: skip
+    # Flange 600 x 50 at 275 mm and web 120 x 250 at 125 mm: equal areas, so y = 200 mm.
+    inertia = 600.0 * 50.0**3 / 12.0 + 120.0 * 250.0**3 / 12.0 + 60_000.0 * 75.0**2
+    a = steel * fy / (0.85 * fc * 600.0)
+    n = 200_000.0 / (4700.0 * math.sqrt(fc))
+    x = (-n * steel + math.sqrt((n * steel) ** 2 + 1200.0 * n * steel * d)) / 600.0
+    size = math.sqrt(2.0 / (1.0 + 0.004 * d))
+    stress = 0.66 * size * (steel / (120.0 * d)) ** (1.0 / 3.0) * math.sqrt(fc)
+    stiffness = ribbed_properties(slab, RibbedMaterial(Ec=25e3, nu=0.2, rho=0.0))
 
-def _column_hinges() -> list[Check]:
-    from opensees_studio.core.design.aci369 import column_limits
-
-    out = []
-    for n, rho, shear, *values in COLUMN_HINGES:
-        for spiral, (a, b) in ((False, values[:2]), (True, values[2:])):
-            found = column_limits(
-                theta_y=0.0,
-                axial_ratio=n,
-                rho_t=rho,
-                rho_l=0.02,
-                fyt=1.0,
-                fyl=1.0,
-                fc=0.067,
-                shear_ratio=shear,
-                spiral=spiral,
-            )
-            kind = "spiral" if spiral else "ties"
-            at = f"N = {n:g}, ρt = {rho:g}, V = {shear:g}"
-            # The table prints three decimals: half a thousandth.
-            out.append(Check(f"a, {kind} ({at})", "rad", found.a, a, 0.0005 / a + 1e-6))
-            out.append(Check(f"b, {kind} ({at})", "rad", found.b, b, 0.0005 / b + 1e-6))
-    return out
+    # Column 400 x 400, d = 170 mm. An opening whose tangents from the centre are the
+    # diagonals takes one whole side of the critical section, 570 mm long.
+    side = 570.0
+    opening = [(300.0, -300.0), (500.0, -300.0), (500.0, 300.0), (300.0, 300.0)]
+    cut = section_with_openings(400.0, 400.0, 170.0, 200.0, [opening])
+    assert cut is not None
+    shift = side / 6.0  # the centroid of the three sides left, from the column's centre
+    jc = 2.0 * (side * 170.0**3 / 12.0 + 170.0 * side**3 / 12.0 + 170.0 * side * shift**2)
+    jc += 170.0 * side * (side / 2.0 - shift) ** 2
+    return [
+        Check("Rib: Ig of the T section", "mm4", section.inertia, inertia, 1e-9),
+        Check("Slab: EI along the ribs", "N·mm", stiffness.EI_strong, 25e3 * inertia / 600.0, 1e-9),
+        Check("Slab: EI across the ribs", "N·mm", stiffness.EI_weak, 25e3 * 50.0**3 / 12.0, 1e-9),
+        Check(
+            "Rib: φMn",
+            "kN·m",
+            rib_strength(steel, rib, d, fc, fy, sags=True) / 1e6,
+            0.9 * steel * fy * (d - a / 2.0) / 1e6,
+            1e-9,
+        ),
+        Check(
+            "Rib: φVc",
+            "kN",
+            rib_shear_strength(steel, rib, d, fc) / 1e3,
+            0.75 * 1.1 * stress * 120.0 * d / 1e3,
+            1e-9,
+        ),
+        Check(
+            "Rib: Icr",
+            "mm4",
+            rib_cracked_inertia(steel, rib, d, fc, sags=True),
+            600.0 * x**3 / 3.0 + n * steel * (d - x) ** 2,
+            1e-9,
+        ),
+        Check("Column with an opening: b0", "mm", cut.along_x.b0, 3.0 * side, 1e-9),
+        Check("Column with an opening: Jc", "mm4", cut.along_x.jc, jc, 1e-9),
+        Check("Column with an opening: shift", "mm", abs(cut.shift_x), shift, 1e-9),
+    ]
 
 
 CASES: list[Case] = [
@@ -642,14 +679,17 @@ CASES: list[Case] = [
         ),
     ),
     Case(
-        "D-51",
-        "Hinges of concrete columns: plastic rotations",
-        "Design, ACI 369.1-22",
-        "Parameters a and b of Tables 4.2.2.2.2b and c, against the values the commentary "
-        "prints for the ends of their range (three decimals). The rows that are zero are left out.",
-        "Columns with ties and with spirals, f'cE / fytE = 0.067; N = NUD / (Ag f'cE), "
-        "V = VMCyDE / VOE.",
-        _column_hinges,
-        source=(Citation(ACI_369_1_22, item="Table R4.2.2.2b", page="45", checked=READ),),
+        "D-44",
+        "Joist slab and column beside an opening",
+        "Design, ACI 318-19",
+        "By hand: Ig of the T section by Steiner; φMn = 0.9 As fy (d - a/2) with the block in "
+        "the topping; φVc = 0.75 x 1.1 x 0.66 λs ρw^(1/3) √f'c bw d; Icr of the cracked "
+        "rectangle; b0, centroid and Jc of the three sides an opening leaves (22.6.4.3).",
+        "Ribs 120 mm wide every 600 mm, 250 mm deep under a 50 mm topping, 400 mm² at d = 260 mm; "
+        "column 400 x 400 mm, d = 170 mm. f'c = 28 MPa, fy = 420 MPa.",
+        _ribs_and_openings,
+        source=(
+            Citation(ACI_318_19, item="Sections 8.8, 9.8, 22.2, 22.5.5.1, 22.6.4.3 and 24.2.3"),
+        ),
     ),
 ]
