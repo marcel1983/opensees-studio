@@ -35,10 +35,10 @@ from opensees_studio.services.ifc_export import export_ifc
 from opensees_studio.services.ifc_import import (
     IfcImportError,
     IfcImportOptions,
-    _aisc_candidates,
     import_ifc,
     inspect_ifc,
 )
+from opensees_studio.services.import_common import aisc_candidates
 from opensees_studio.services.persistence import load_project
 from tests.ifc_samples import analytical_portal, physical_frame
 
@@ -381,8 +381,8 @@ def test_our_own_physical_model_rebuilds_the_frame(tmp_path: Path) -> None:
 
 # ──────────────────────────── names and errors ────────────────────────────
 def test_aisc_names_are_found_in_type_names_and_any_case() -> None:
-    assert "W14X90" in _aisc_candidates(["W-Wide Flange:W14x90"])
-    assert "W14X90" in _aisc_candidates(["w14 × 90"])
+    assert "W14X90" in aisc_candidates(["W-Wide Flange:W14x90"])
+    assert "W14X90" in aisc_candidates(["w14 × 90"])
 
 
 def test_a_file_that_is_not_ifc_is_refused(tmp_path: Path) -> None:

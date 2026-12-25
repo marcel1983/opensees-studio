@@ -325,6 +325,10 @@ These are non-obvious things that are easy to break if you don't know:
   calls `_writes_files` and is in `WRITING`, and custom Python never runs. Stdout is the
   protocol: never `print` there. `mcp` is the `assistant` extra, imported inside functions;
   a test that needs it starts with `pytest.importorskip("mcp")`.
+- The Revit link (ADR-0008) is a C# add-in, `integrations/revit`, that writes `.osrevit`,
+  and `services/revit_import.py`, which reads it; `core/revit_exchange.py` is the contract.
+  A field added there is written by the add-in too (`tests/unit/test_revit_addin_contract.py`),
+  and everything in the file is SI and in global axes. `package.py` builds it (.NET SDK 10).
 - What divides bars before a run is `core.mesh_apply.apply_mesh_plan`; `MeshCommand` and
   the API both call it.
 - An unregistered material type is not a crash: `material_forms.form_for`

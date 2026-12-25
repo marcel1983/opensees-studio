@@ -22,6 +22,17 @@ refused instead of silently downgraded).
 - **Documented Python API.** `opensees_studio.api` builds, edits, solves, checks and exports
   a project from a script, and stays stable between releases. The reference is
   [`docs/api.md`](docs/api.md).
+- **Link with Revit.** An add-in for Revit 2023 to 2027 (`integrations/revit`) writes the
+  analytical model, and File → Import → Revit Model makes it a project: members with their
+  sections, turn and end releases, floors and walls with openings as shells that share
+  their joints, supports, levels, load cases, loads and combinations. The add-in compiles
+  for the five versions but has not been tried in Revit yet: check the first model you
+  bring.
+
+### Fixed
+
+- The help of File → Import → IFC said that Revit writes its analytical model to IFC. It
+  does not.
 
 ## [0.0.96] - 2026-12-25
 

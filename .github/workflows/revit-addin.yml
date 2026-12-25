@@ -1,0 +1,32 @@
+name: Revit add-in
+
+# Compiles the add-in for every Revit version it supports. Only when it changes:
+# nothing else in the repository depends on it.
+
+on:
+  pull_request:
+    paths: ["integrations/revit/**", ".github/workflows/revit-addin.yml"]
+  push:
+    branches: [main]
+    paths: ["integrations/revit/**", ".github/workflows/revit-addin.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the Revit add-in
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: "10.0.x"
+      - run: python3 integrations/revit/package.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OpenSeesStudio-Revit
+          path: integrations/revit/dist/*.zip
+          if-no-files-found: error
