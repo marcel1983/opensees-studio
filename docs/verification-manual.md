@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**94 of 94 cases pass.**
+**95 of 95 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-69 of the 94 cases cite a publication; the others are closed forms,
+70 of the 95 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -38,7 +38,7 @@ so (⚠️): none.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls | 17 | 74 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, special and ordinary walls, coupling beams and flat plate | 10 | 83 | 2.4e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, special and ordinary walls, coupling beams and flat plate | 11 | 107 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1210,6 +1210,7 @@ so (⚠️): none.
 | [D-42](#d-42) | Beam with equilibrium torsion | Design, ACI 318 | 6.5e-03 | ✅ pass |
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
+| [D-51](#d-51) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
@@ -1372,6 +1373,43 @@ so (⚠️): none.
 | Ash / (s bc) |  | 0.0079093 | 0.0079 | 1.2e-03 | 5e-03 | ✅ |
 | 1.2 ΣMnb / ΣMnc |  | 0.748926 | 0.749254 | 4.4e-04 | 5e-03 | ✅ |
 | Capacity shear 2 Mpr / ln | kip | 110.581 | 111 | 3.8e-03 | 5e-03 | ✅ |
+
+<a id="d-51"></a>
+
+### D-51 — Hinges of concrete columns: plastic rotations
+
+**Model.** Columns with ties and with spirals, f'cE / fytE = 0.067; N = NUD / (Ag f'cE), V = VMCyDE / VOE.
+
+**Reference.** Parameters a and b of Tables 4.2.2.2.2b and c, against the values the commentary prints for the ends of their range (three decimals). The rows that are zero are left out.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Table R4.2.2.2b, p. 45. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| a, ties (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.037715 | 0.038 | 7.5e-03 | 1e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.05325 | 0.053 | 4.7e-03 | 9e-03 | ✅ |
+| b, spiral (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.007815 | 0.008 | 2.3e-02 | 6e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.00515 | 0.005 | 3.0e-02 | 1e-01 | ✅ |
+| b, spiral (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.048425 | 0.048 | 8.9e-03 | 1e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.07535 | 0.075 | 4.7e-03 | 7e-03 | ✅ |
+| b, spiral (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.018525 | 0.019 | 2.5e-02 | 3e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.02725 | 0.027 | 9.3e-03 | 2e-02 | ✅ |
+| b, spiral (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.007615 | 0.008 | 4.8e-02 | 6e-02 | ✅ |
+| b, ties (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.007615 | 0.008 | 4.8e-02 | 6e-02 | ✅ |
+| a, spiral (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.01125 | 0.011 | 2.3e-02 | 5e-02 | ✅ |
+| b, spiral (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.01125 | 0.011 | 2.3e-02 | 5e-02 | ✅ |
+| a, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
+| b, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
+| a, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
+| b, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
 
 <a id="d-39"></a>
 
