@@ -79,3 +79,34 @@ def test_the_tables_follow_the_interface_language(monkeypatch) -> None:  # type:
     assert shown() == ("Member", "Column")
     monkeypatch.setattr(dialog, "current_language", lambda: "es")
     assert shown() == ("Barra", "Columna")
+
+
+@pytest.mark.gui
+def test_the_walls_and_slabs_have_a_tab(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.design.nsp_model import NspSettings
+    from opensees_studio.core.target_spectrum import TargetSpectrum
+    from opensees_studio.services.verification.design_concrete_hinges import hinged_wall_project
+    from opensees_studio.views.dialogs.target_displacement import TargetDisplacementDialog
+    from tests.integration.test_concrete_components import _push
+
+    project = hinged_wall_project()
+    case, results = _push(project, [1, 2], 4, 0.06, steps=20)
+    project.target_spectra.append(
+        TargetSpectrum(id=1, name="BSE-2N", kind="asce7_16", sds=1.0, sd1=0.6)
+    )
+    assert project.design is not None
+    project.design.nsp = NspSettings(
+        pushover_case_id=case.id, target_spectrum_id=1, ti=0.3, weight=2.0e6
+    )
+    dialog = TargetDisplacementDialog(project, {case.id: results})
+    qtbot.addWidget(dialog)
+    assert dialog.compute() is not None
+    # Neither beams nor columns: the tab with something to show is the one in front.
+    assert dialog.tabs.currentIndex() == 1
+    assert dialog.component_table.model().rowCount() == 2
+    assert "1 IO, 1 LS" in dialog.component_label.text()
+    dialog.rc_joints.setChecked(True)
+    dialog.rc_continuity.setChecked(True)
+    chosen = dialog.settings().concrete_hinges
+    assert chosen.joints_hooped and chosen.slab_continuity_bars
+    assert not chosen.walls_overlapping_hoops

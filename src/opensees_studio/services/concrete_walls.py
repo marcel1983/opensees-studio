@@ -528,17 +528,12 @@ def _special_element_checks(
             )
         )
         return
-    _tie_d, tie_a = bar_size(spec.tie, u.units)
     db, _area = bar_size(spec.boundary_bar, u.units)
-    outside = spec.cover - db / 2.0  # face to the outside of the hoops
-    bc_thick = spec.thickness - 2.0 * outside
-    bc_long = length - outside
-    ag = spec.thickness * length
-    ach = bc_thick * bc_long
-    need = walls.ash_ratio(ag, ach, pier.fc, pier.fyt or pier.fy)
+    bc_thick = spec.thickness - 2.0 * spec.cover + db
+    need, have_long, have_thick = walls.boundary_ash(
+        spec, length, fc=pier.fc, fyt=pier.fyt or pier.fy, units=u.units
+    )
     s = spec.tie_spacing
-    have_long = spec.tie_legs_long * tie_a / (s * bc_long)
-    have_thick = spec.tie_legs_thick * tie_a / (s * bc_thick)
     hx = bc_thick / max(max((line.bars for line in spec.boundary_lines), default=2) - 1, 1)
     s_max = walls.hoop_spacing_limit(spec.thickness, db, hx, u.mm)
     s_max = min(s_max, walls.end_tie_spacing(pier.fy, db, u.mpa, u.mm, near_critical=True))

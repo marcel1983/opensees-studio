@@ -47,8 +47,27 @@ class ConcreteHingeSettings(BaseModel):
     ties_anchored: bool = Field(
         default=True, description="Ties anchored in the core (135° hooks): larger ρt limit."
     )
+    joints_hooped: bool = Field(
+        default=False,
+        description="Hoops in the beam-column joints at hc / 2 or less (Table 4.2.2.2.2d).",
+    )
+    walls_overlapping_hoops: bool = Field(
+        default=False,
+        description="Overlapping hoops at the ends of the walls (Table 7.4.1.1.1a).",
+    )
+    slab_continuity_bars: bool = Field(
+        default=False,
+        description="Bottom bars of the slab continuous through the column cage, each way at "
+        "least 0.5 Vg / (φ fy) (Table 4.4.2.2).",
+    )
     serialize_without_defaults = omit_when_default(
-        "nominal_strengths", "beams", "columns_spliced", "ties_anchored"
+        "nominal_strengths",
+        "beams",
+        "columns_spliced",
+        "ties_anchored",
+        "joints_hooped",
+        "walls_overlapping_hoops",
+        "slab_continuity_bars",
     )
 
 

@@ -1,0 +1,386 @@
+{
+  "schema_version": 3,
+  "meta": {
+    "name": "D-59 Hinge at the base of a concrete wall",
+    "description": "Verification Manual, case D-59.\nModel: A wall of 4.0 x 0.3 m and two storeys of 3 m, of nearly rigid members on a rotational spring of 1e9 N·m/rad, with 1000 kN, pushed until the base turns 0.012.\nReference: By hand: every turn is that of the spring; the rotation over lp = lw / 2 is that turn less the elastic one of the storey above lp, with 0.25 EcE Ig and the moment capped at My. My from the bars one by one and the stress block.\nSource: ACI CODE-369.1-22, Seismic Evaluation and Retrofit of Existing Concrete Buildings, Section 7.4.1.1.1, Table 3.1.2.2.4, p. 27, 88.\nWhere to read it: Design → Target Displacement, tab Joints, walls and slabs: wall W, bottom.",
+    "author": "",
+    "units": "SI (m, N, kg, s, Pa)"
+  },
+  "ndm": 2,
+  "ndf": 3,
+  "coord_systems": [
+    {
+      "name": "Global",
+      "coord": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "grid": {
+        "x_grid_lines": [],
+        "y_grid_lines": [],
+        "z_grid_lines": [],
+        "visible": true,
+        "is_general": false,
+        "hide_all": false,
+        "glue_to_grid": false,
+        "bubble_size": 20
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ]
+    },
+    {
+      "id": 2,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "id": 3,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        3.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "id": 4,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        6.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "id": 1,
+      "name": "Rigid",
+      "type": "Elastic",
+      "E": 10000000000000.0,
+      "eta": 0.0,
+      "Eneg": null
+    },
+    {
+      "id": 2,
+      "name": "Hinge",
+      "type": "Elastic",
+      "E": 1000000000.0,
+      "eta": 0.0,
+      "Eneg": null
+    }
+  ],
+  "sections": [
+    {
+      "id": 1,
+      "name": "",
+      "type": "ElasticSection",
+      "E": 100000000000000.0,
+      "A": 1.2,
+      "Iz": 1.5999999999999999,
+      "Iy": null,
+      "G": null,
+      "J": null,
+      "shape": null
+    }
+  ],
+  "friction_models": [],
+  "elements": [
+    {
+      "id": 1,
+      "name": "",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        2,
+        3
+      ],
+      "section_id": 1,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 2,
+      "name": "",
+      "type": "ElasticBeamColumn",
+      "nodes": [
+        3,
+        4
+      ],
+      "section_id": 1,
+      "geom_transf": "Linear",
+      "rho": 0.0,
+      "consistent_mass": false
+    },
+    {
+      "id": 3,
+      "name": "",
+      "type": "ZeroLength",
+      "nodes": [
+        1,
+        2
+      ],
+      "material_ids": [
+        1,
+        1,
+        2
+      ],
+      "dofs": [
+        1,
+        2,
+        6
+      ],
+      "do_rayleigh": false
+    }
+  ],
+  "mp_constraints": [],
+  "time_series": [
+    {
+      "id": 1,
+      "name": "L",
+      "type": "Linear",
+      "factor": 1.0
+    },
+    {
+      "id": 2,
+      "name": "C",
+      "type": "Constant",
+      "factor": 1.0
+    }
+  ],
+  "load_patterns": [
+    {
+      "id": 1,
+      "name": "H",
+      "type": "Plain",
+      "time_series_id": 1,
+      "nodal_loads": [
+        {
+          "node_id": 4,
+          "forces": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "element_loads": []
+    },
+    {
+      "id": 2,
+      "name": "G",
+      "type": "Plain",
+      "time_series_id": 2,
+      "nodal_loads": [
+        {
+          "node_id": 4,
+          "forces": [
+            0.0,
+            0.0,
+            -1000000.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "element_loads": []
+    }
+  ],
+  "spectra": [],
+  "ground_motions": [],
+  "target_spectra": [
+    {
+      "id": 1,
+      "name": "BSE-2N",
+      "kind": "asce7_16",
+      "sds": 10.0,
+      "sd1": 10.0,
+      "ss": null,
+      "s1": null,
+      "site_class": null,
+      "earthquake_level": null,
+      "fs": null,
+      "f1": null,
+      "asce_site_class": null,
+      "asce_site_class_is_default": false,
+      "fa": null,
+      "fv": null,
+      "tl": null,
+      "periods": [],
+      "sa": [],
+      "damping_ratio": 0.05
+    }
+  ],
+  "analyses": [
+    {
+      "id": 1,
+      "name": "Push",
+      "type": "Pushover",
+      "pattern_ids": [
+        1,
+        2
+      ],
+      "control_node": 4,
+      "control_dof": 1,
+      "target_disp": 0.07200000000000001,
+      "step_size": 0.007200000000000001,
+      "base_nodes": [
+        1
+      ],
+      "system": "BandGeneral",
+      "constraints": "Plain",
+      "algorithm": "Newton",
+      "test": "NormDispIncr",
+      "tolerance": 1e-06,
+      "max_iter": 25,
+      "preload_case_ids": []
+    }
+  ],
+  "design": {
+    "code": "AISC 360-22",
+    "concrete": {
+      "code": "ACI 318-25",
+      "stirrup_area": null,
+      "stirrup_spacing": null,
+      "fyt": null,
+      "lam": 1.0,
+      "transverse": "tied",
+      "walls": [
+        {
+          "name": "W",
+          "element_ids": [
+            1,
+            2
+          ],
+          "section": {
+            "length": 4.0,
+            "thickness": 0.3,
+            "cover": 0.05,
+            "boundary_bar": "φ20",
+            "boundary_lines": [
+              {
+                "distance": 0.05,
+                "bars": 2
+              },
+              {
+                "distance": 0.2,
+                "bars": 2
+              },
+              {
+                "distance": 0.35,
+                "bars": 2
+              },
+              {
+                "distance": 0.49999999999999994,
+                "bars": 2
+              }
+            ],
+            "web_bar": "φ12",
+            "web_spacing": 0.2,
+            "curtains": 2,
+            "horizontal_bar": "φ12",
+            "horizontal_spacing": 0.2
+          },
+          "fc": 28000000.0,
+          "fy": 420000000.0
+        }
+      ]
+    },
+    "nsp": {
+      "pushover_case_id": 1,
+      "target_spectrum_id": 1,
+      "ti": 2.0,
+      "stories": 1,
+      "weight": 1.0
+    }
+  }
+}
