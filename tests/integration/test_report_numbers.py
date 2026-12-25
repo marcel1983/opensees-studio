@@ -298,11 +298,15 @@ REPORT_ALLOWED: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"^\dD, \d DOF per joint \(Z up\)$"), "the model's dimension and DOF count"),
     (re.compile(r"^\d+\xa0\xa0|^\d+\.\d+\xa0\xa0"), "a heading number of the contents"),
     (
-        re.compile(r"^(Soil|Concrete) .*ACI 318-19"),
+        re.compile(r"^(Soil|Concrete) .*ACI 318-(19|25)"),
         "the code's edition in a heading",
     ),
-    (re.compile(r"^Footings — ACI 318-19 and the soil$"), "the code's edition in a heading"),
-    (re.compile(r"^Steel frame check — AISC 360-16$"), "the code's edition in a heading"),
+    (re.compile(r"^Footings — ACI 318-(19|25) and the soil$"), "the code's edition in a heading"),
+    (re.compile(r"^Steel frame check — AISC 360-(16|22)$"), "the code's edition in a heading"),
+    (
+        re.compile(r"^No load set carries second-order effects: AISC 360 Chapter C \(C1\)"),
+        "clauses of AISC 360 in the second-order note (core.design.second_order)",
+    ),
     (
         re.compile(r"^\d+ member\(s\) not checked: their section's material is"),
         "how many members are not of steel (services.member_steel)",
@@ -315,6 +319,7 @@ OWN_TESTS: dict[str, str] = {
     "Reaction totals (about the origin)": "test_reaction_totals.py, test_reaction_totals_run.py",
     "Seismic storey checks": "test_storey_checks.py, test_storey_checks_run.py",
     "Material quantities": "test_material_quantities.py",
+    "Bar bending schedule": "test_bar_schedule.py, test_bar_schedule_dialog.py",
 }
 
 

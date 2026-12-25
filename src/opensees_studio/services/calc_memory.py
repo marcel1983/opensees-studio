@@ -21,6 +21,7 @@ from opensees_studio.core.design.aisi_s100 import cold_formed_member
 from opensees_studio.core.design.ratio_bands import ratio_text
 from opensees_studio.core.i18n import resource
 from opensees_studio.core.labels import label_of
+from opensees_studio.core.number_format import format_number
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.design_i18n import translate_design
@@ -331,7 +332,7 @@ def _governing_parts(member: Any, labels: dict[str, str]) -> tuple[str, str, str
 def _place(member: Any, check: Any, labels: dict[str, str]) -> tuple[str, str]:
     """The load set and the station where the ratio of a limit state is largest."""
     load_set, station = member.places.get(check.name, (member.load_set, member.station))
-    return _tr(labels, load_set), f"{station:.2f}"
+    return _tr(labels, load_set), format_number(station)
 
 
 def _member_shape(project: Any, shape_name: str, element_id: int = 0) -> object | None:

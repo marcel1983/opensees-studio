@@ -44,7 +44,9 @@ def _elastoplastic_step() -> list[Check]:
     )
     project.analyses.append(case)
     u = run_case(project, case).node_disp_history(2)[:, 0]
-    top = int(np.argmax(u))
+    # The first peak, where it yields: the elastic swings after it reach the same height
+    # to round-off, so the largest value of the history may be any of them.
+    top = int(np.argmax(np.diff(u) < 0))
     uy = fy / k
     ductility = 1 / (2 * (1 - ratio))
     # From the peak it unloads elastically and swings about um - (fy - F) / k.

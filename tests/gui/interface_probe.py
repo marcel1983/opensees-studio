@@ -135,6 +135,7 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
     from opensees_studio.core.model_tables import joint_table
     from opensees_studio.core.number_format import with_copy_text
     from opensees_studio.core.object_info import node_info
+    from opensees_studio.core.slab_outline import SlabOutline
     from opensees_studio.core.units import UnitSystem
     from opensees_studio.core.view_settings import ViewSettings
     from opensees_studio.services.engines import SolverSettings
@@ -198,6 +199,14 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
         "StartPage": {"recent": RecentFiles()},
         "SupportSpringDialog": {"kind": "area"},
         "ViewColorsDialog": {"settings": ViewSettings()},
+        # The fork's dialogs (fork PRs #497-#524).
+        "_DirectionRow": {"direction": 2},
+        "_Form": {"kind": "flange_plate"},
+        "SlabOutlineDialog": {
+            "slab": SlabOutline(3.0, ((0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)), 1, 0.5)
+        },
+        "VerificationDialog": {"log": lambda _text: None},
+        "WallLabelsDialog": {"shells": [], "labels": {}},
     }
 
 

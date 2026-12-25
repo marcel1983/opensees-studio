@@ -405,9 +405,11 @@ CASES: dict[str, Factory] = {
     "AddLoadPatternCommand": lambda vm, p: sp.AddLoadPatternCommand(
         vm, PlainLoadPattern(id=40, name="NEW", time_series_id=1)
     ),
-    "SetPatternNodalLoadsCommand": lambda vm, p: sp.SetPatternNodalLoadsCommand(
-        vm, 4, [NodalLoad(node_id=18, forces=(1.0, 0.0, 0.0, 0.0, 0.0, 0.0))]
+    "SetPatternLoadsCommand": lambda vm, p: sp.SetPatternLoadsCommand(
+        vm, 4, {"nodal_loads": [NodalLoad(node_id=18, forces=(1.0, 0.0, 0.0, 0.0, 0.0, 0.0))]}
     ),
+    "SetPatternLiveLoadCommand": lambda vm, p: _pattern_live_load(vm, p),
+    "BuildSlabCommand": lambda vm, p: _slab(vm, p),
     "AddNotionalLoadsCommand": lambda vm, p: stability.AddNotionalLoadsCommand(
         vm,
         [PlainLoadPattern(id=41, name="N", time_series_id=41)],
@@ -426,6 +428,36 @@ CASES: dict[str, Factory] = {
         vm, set(JOIN_NODES), set(JOIN_ELEMENTS), "YZ"
     ),
 }
+
+
+def _pattern_live_load(vm: Any, project: Any) -> Any:
+    """Define → Pattern Live Load on the first live case the project's cases guess."""
+    from opensees_studio.commands.pattern_live_load import SetPatternLiveLoadCommand
+    from opensees_studio.core.design.live_load_model import PatternLiveLoad
+    from opensees_studio.core.pattern_live_load import (
+        guessed_pattern_cases,
+        patternable_cases,
+        plan_pattern_live_load,
+    )
+
+    cases = guessed_pattern_cases(project) or [c.id for c in patternable_cases(project)][:1]
+    plan = plan_pattern_live_load(project, PatternLiveLoad(case_ids=cases[:1]))
+    return SetPatternLiveLoadCommand(vm, plan)
+
+
+def _slab(vm: Any, project: Any) -> Any:
+    """Define → Slab with Openings: a 4 x 3 m slab with a 1 m opening, away from the model."""
+    from opensees_studio.commands.slab_outline import BuildSlabCommand
+    from opensees_studio.core.slab_outline import SlabOutline, plan_slab, rectangle
+
+    slab = SlabOutline(
+        50.0,
+        ((100.0, 100.0), (104.0, 100.0), (104.0, 103.0), (100.0, 103.0)),
+        project.sections[0].id,
+        0.5,
+        openings=(tuple(rectangle((102.0, 101.5), 1.0, 1.0)),),
+    )
+    return BuildSlabCommand(vm, plan_slab(project, slab), group_name="Audit slab")
 
 
 def _rigid_link(retained: int, constrained: int) -> Any:
