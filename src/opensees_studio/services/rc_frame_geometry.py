@@ -74,14 +74,38 @@ class RcFrame:
     def beam_clear_span(self, element_id: int) -> float:
         """L less half the depth along the beam of the column at each end."""
         beam = self.members[element_id]
-        out = beam.length
+        out = (
+            beam.length
+            - sum(self.support_depth(element_id, n) for n in beam.element.nodes[:2]) / 2.0
+        )
+        return max(out, 1e-9)
+
+    def support_depth(self, element_id: int, node: int) -> float:
+        """The depth along the beam of the column at ``node``, 0 without one."""
+        joint = self.joints.get(node)
+        if joint is None:
+            return 0.0
+        axis = self.members[element_id].axis
+        return max(
+            (self.members[c].depth_along(axis) for c in joint.below + joint.above), default=0.0
+        )
+
+    def beam_width_limit(self, element_id: int, factor: float) -> tuple[float, float] | None:
+        """``(c2, projection)`` of the column that lets the beam be the least wide (18.6.2.1(c)).
+
+        A beam centred on its column may pass it on each side by the smaller of c2 and
+        ``factor`` c1: c1 along the beam, c2 across it. None without a column.
+        """
+        beam = self.members[element_id]
+        across = np.array([-beam.axis[1], beam.axis[0], 0.0])
+        found: list[tuple[float, float]] = []
         for node in beam.element.nodes[:2]:
             joint = self.joints.get(node)
-            if joint is None:
-                continue
-            depths = [self.members[c].depth_along(beam.axis) for c in joint.below + joint.above]
-            out -= max(depths, default=0.0) / 2.0
-        return max(out, 1e-9)
+            for c in joint.below + joint.above if joint is not None else []:
+                column = self.members[c]
+                c1, c2 = column.depth_along(beam.axis), column.depth_along(across)
+                found.append((c2, min(c2, factor * c1)))
+        return min(found, key=lambda at: at[0] + 2.0 * at[1], default=None)
 
     def column_clear_height(self, element_id: int) -> float:
         """L less the deepest beam at the top joint (the bottom is a footing or a slab)."""

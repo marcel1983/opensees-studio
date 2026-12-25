@@ -177,7 +177,7 @@ def test_a_waffle_slab_with_solid_heads(tmp_path) -> None:  # type: ignore[no-un
         update={"slabs": [_design([strip], 3.0, columns=[column])]}
     )
     html = slabs_section(project, results, lambda h, r: f"{h}{r}")
-    title = "Shear of the ribs (ACI 318-19 22.5, 8.8, 9.8)"
+    title = "Shear of the ribs (ACI 318-25 22.5, 8.8, 9.8)"
     assert title in html and _phrase(title) != title and _phrase("Per rib") == "Por nervio"
 
 

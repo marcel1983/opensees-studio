@@ -1,8 +1,8 @@
 """Design → Base Plate & Anchors and Design → Bolted Connection: two calculators.
 
 * :class:`BasePlateDialog` — a column base plate after AISC Design Guide 1 with
-  the anchor rods after ACI 318-19 Chapter 17 (:mod:`core.design.base_plate`).
-  The demands can come from the reaction of the selected support in a solved
+  the anchor rods after ACI 318 Chapter 17 (:mod:`core.design.base_plate`), with the
+  edition of the project's concrete design unless another is chosen. The demands can come from the reaction of the selected support in a solved
   case.
 * :class:`BoltedConnectionDialog` — prying action of a tee or end plate and the
   most loaded bolt of an eccentrically loaded group (:mod:`core.design.bolt_groups`).
@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QDialogButtonBox,
     QFormLayout,
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
 
 from opensees_studio.core.design.base_plate import BasePlate, check_base_plate
 from opensees_studio.core.design.bolt_groups import eccentric_bolt_group, prying_action
+from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import (
@@ -59,7 +61,7 @@ class BasePlateDialog(FittedDialog):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Base Plate & Anchors (AISC DG1, ACI 318-19 Ch. 17)")
+        self.setWindowTitle("Base Plate & Anchors (AISC DG1, ACI 318 Ch. 17)")
         self.setProperty(TOPIC_PROPERTY, "design.base_plate")
         self._project = project
         self._results = results
@@ -73,6 +75,20 @@ class BasePlateDialog(FittedDialog):
         layout = QVBoxLayout(self)
         form = QFormLayout()
         L, S, F = lab.length, lab.stress, lab.force
+        self._edition = QComboBox()
+        self._edition.addItems(["ACI 318-19", "ACI 318-25"])
+        self._edition.setCurrentText((project.design or DesignSettings()).concrete_code)
+        self._edition.setToolTip("Edition of ACI 318 for the anchor rods of this calculator.")
+        self._redundant = QCheckBox("Redundant connection")
+        self._redundant.setToolTip(
+            "ACI 318-25: φ = 0.75 for the concrete breakout instead of 0.65. Only when the "
+            "failure of one anchor does not make the column lose its place."
+        )
+        self._supplementary = QCheckBox("Supplementary reinforcement")
+        self._supplementary.setToolTip(
+            "ACI 318-25: ψa = 1.0 instead of 0.95. Bars that tie the breakout cone to the footing."
+        )
+        form.addRow("Edition:", self._edition)
         self._d = _field(308 * mm)
         self._bf = _field(305 * mm)
         self._n = _field(450 * mm)
@@ -116,6 +132,10 @@ class BasePlateDialog(FittedDialog):
         for label, widget in rows:
             form.addRow(label, widget)
             widget.valueChanged.connect(self._refresh)
+        for box in (self._redundant, self._supplementary):
+            form.addRow("", box)
+            box.toggled.connect(self._refresh)
+        self._edition.currentTextChanged.connect(self._refresh)
         layout.addLayout(form)
         self._case = QComboBox()
         for cid, result in results.items():
@@ -158,6 +178,9 @@ class BasePlateDialog(FittedDialog):
             mpa=mpa,
             mm=mm,
             newton=newton,
+            code=self._edition.currentText(),
+            redundant=self._redundant.isChecked(),
+            supplementary_reinforcement=self._supplementary.isChecked(),
         )
 
     def _load_reaction(self) -> None:
@@ -181,6 +204,9 @@ class BasePlateDialog(FittedDialog):
         self._vu.setValue(float(shear))
 
     def _refresh(self) -> None:
+        latest = self._edition.currentText() == "ACI 318-25"
+        self._redundant.setEnabled(latest)
+        self._supplementary.setEnabled(latest)
         try:
             result = check_base_plate(
                 self.plate(), pu=self._pu.value(), mu=self._mu.value(), vu=self._vu.value()

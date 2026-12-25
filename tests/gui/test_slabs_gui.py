@@ -106,3 +106,14 @@ def test_the_openings_of_the_slab_are_listed(qtbot, tmp_path) -> None:  # type: 
     dialog.check()
     assert dialog.opening_table.rowCount() == 2
     assert {dialog.opening_table.item(r, 0).text() for r in range(2)} == {"1"}
+
+
+@pytest.mark.gui
+def test_the_edition_is_that_of_the_concrete_design(qtbot, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    project = _plate()
+    results = OpenSeesRunner(project).run(project.analyses[0], results_dir=tmp_path)
+    dialog = SlabsDialog(project, {1: results})
+    qtbot.addWidget(dialog)
+    assert dialog.settings().concrete_code == "ACI 318-25"
+    dialog.edition.setCurrentIndex(dialog.edition.findText("ACI 318-19"))
+    assert dialog.settings().concrete_code == "ACI 318-19"

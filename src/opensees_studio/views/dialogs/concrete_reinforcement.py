@@ -231,6 +231,12 @@ class ConcreteReinforcementDialog(FittedDialog):
                     names=", ".join(found.stuck)
                 )
             )
+        if found.wide:
+            lines.append(
+                tr(
+                    "{names}: not enlarged, the columns do not allow a wider beam (18.6.2.1(c))."
+                ).format(names=", ".join(found.wide))
+            )
         if found.changes:
             lines.append(
                 tr(
