@@ -114,7 +114,7 @@ def test_the_strength_is_that_of_the_face_in_compression(axis: str, sense: float
     step = len(results.control_disp) - 1
     frame = rc_frame(project, ConcreteDesign())
     member = frame.members[1]
-    model = concrete_hinges._Member(
+    model = concrete_hinges.HingeMember(
         project, frame, member, DesignSettings(), ConcreteHingeSettings()
     )
     motion = [global_motion(3, results.node_disp[n][step]) for n in (1, 2)]

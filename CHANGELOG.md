@@ -126,6 +126,13 @@ refused instead of silently downgraded).
   end columns and roof joints, the bottom bars at the points of inflection and the bond of
   special columns; Concrete Reinforcement Design picks smaller bars when the lightest ones do
   not develop. Verification Manual D-61.
+- **Concrete hinges generated in the model.** Assign → Frame → Concrete Hinges (ACI 369.1)
+  puts a hinge at both ends of the concrete beams and columns, with the strength of their bars,
+  the rotations a, b and c of ACI 369.1-22 and its effective stiffness, and takes them out
+  again. Verification Manual D-64.
+- **Splices, embedment, hooks and ties by member** in the concrete hinges, each end apart. With
+  the length provided, the strength is that of the stress the bars develop (Eq. 3.5.2 and
+  3.5.3). Verification Manual D-65.
 
 ### Changed
 

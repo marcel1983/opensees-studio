@@ -144,6 +144,8 @@ TITLES = {
     "Hinges of concrete columns: plastic rotations": "Rótulas de columnas de concreto: rotaciones plásticas",
     "Hinge at the base of a concrete wall": "Rótula en la base de un muro de concreto",
     "Shear of an interior beam-column joint": "Corte de un nudo viga-columna interior",
+    "Generated hinge of a concrete column": "Rótula generada de una columna de concreto",
+    "Concrete column with a short lap at its base": "Columna de concreto con un empalme corto en la base",
     "Column, hook, footing and beams to ACI 318-25": "Columna, gancho, zapata y vigas según ACI 318-25",
     "Perimeter beam: largest stirrup spacing at the supports": "Viga perimetral: mayor separación de estribos en los apoyos",
     "Beam wider than its column: projection over its limit": "Viga más ancha que su columna: saliente sobre su límite",
@@ -231,6 +233,12 @@ TITLES = {
 }
 
 QUANTITIES = {
+    "Largest load, 1.10 My / L": "Carga máxima, 1.10 My / L",
+    "Displacement there": "Desplazamiento en ese punto",
+    "Load past b, c My / L": "Carga después de b, c My / L",
+    "My with the stress of the lap": "My con el esfuerzo del empalme",
+    "a, spliced": "a, con empalme",
+    "b, spliced": "b, con empalme",
     "Force in the flange plate": "Fuerza en la placa de ala",
     "Width of the Whitmore section": "Ancho de la sección de Whitmore",
     "Vertical force on the column, Vc": "Fuerza vertical en la columna, Vc",

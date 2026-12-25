@@ -482,6 +482,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_assign_trapezoidal_load": "assign.trapezoidal_load",
     "_act_assign_temperature_load": "assign.temperature_load",
     "_act_assign_hinge": "assign.hinge",
+    "_act_concrete_hinges": "assign.concrete_hinges",
     "_act_assign_wall": "assign.wall",
     "_act_assign_tendon": "assign.tendon",
     "_act_assign_pile": "assign.pile_springs",
