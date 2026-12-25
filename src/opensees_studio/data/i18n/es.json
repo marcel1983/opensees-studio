@@ -4935,5 +4935,20 @@
  "Not anchored": "Sin anclar",
  "Length provided": "Longitud provista",
  "Hooks": "Ganchos",
- "{n} member(s) with answers of their own": "{n} barras con respuestas propias"
+ "{n} member(s) with answers of their own": "{n} barras con respuestas propias",
+ "Connect AI Assistant": "Conectar asistente de IA",
+ "Let Claude or another AI assistant create, analyse and check projects": "Permite que Claude u otro asistente de IA cree, analice y revise proyectos",
+ "An AI assistant on this computer (Claude, VS Code, Cursor…) can create, analyse and check projects with OpenSees Studio. Choose the folder it may use, copy the text below and paste it in the assistant's settings.": "Un asistente de IA en esta computadora (Claude, VS Code, Cursor…) puede crear, analizar y revisar proyectos con OpenSees Studio. Elija la carpeta que puede usar, copie el texto de abajo y péguelo en la configuración del asistente.",
+ "Assistant": "Asistente",
+ "Project folder": "Carpeta de proyectos",
+ "Read only: it saves and exports nothing": "Solo lectura: no guarda ni exporta nada",
+ "The assistant reads and writes only in that folder. What it reads is sent to its provider. Review its models and results as you would anybody else's.": "El asistente lee y escribe solo en esa carpeta. Lo que lee se envía a su proveedor. Revise sus modelos y resultados como revisaría los de cualquier persona.",
+ "In Claude Desktop: Settings → Developer → Edit Config. Paste this in the file that opens (if it already has mcpServers, add only the opensees-studio entry there), save it, quit Claude Desktop completely and open it again.": "En Claude Desktop: Settings → Developer → Edit Config. Pegue esto en el archivo que se abre (si ya tiene mcpServers, agregue ahí solo la entrada opensees-studio), guárdelo, cierre Claude Desktop por completo y ábralo de nuevo.",
+ "Run this line in a terminal, then start Claude Code.": "Ejecute esta línea en una terminal y después abra Claude Code.",
+ "In VS Code: Command Palette → MCP: Open User Configuration. Paste this in mcp.json (if it already has servers, add only the opensees-studio entry there).": "En VS Code: Command Palette → MCP: Open User Configuration. Pegue esto en mcp.json (si ya tiene servers, agregue ahí solo la entrada opensees-studio).",
+ "Paste this in the assistant's MCP settings.": "Pegue esto en la configuración MCP del asistente.",
+ "This installation lacks the 'mcp' package: install it with pip install \"mcp>=2.4,<3\".": "A esta instalación le falta el paquete 'mcp': instálelo con pip install \"mcp>=2.4,<3\".",
+ "Choose a folder that exists.": "Elija una carpeta que exista.",
+ "Copied.": "Copiado.",
+ "Cursor and others": "Cursor y otros"
 }

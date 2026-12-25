@@ -82,6 +82,7 @@ from opensees_studio.views.canvas3d.shell_contour_renderer import ShellContourRe
 from opensees_studio.views.controllers import Shell
 from opensees_studio.views.controllers.analysis import AnalysisController
 from opensees_studio.views.controllers.areas import AreasController
+from opensees_studio.views.controllers.assistant import AssistantController
 from opensees_studio.views.controllers.building import BuildingController
 from opensees_studio.views.controllers.design import DesignController
 from opensees_studio.views.controllers.display import DisplayController
@@ -350,6 +351,7 @@ class MainWindow(QMainWindow):
             shell, refresh=lambda converter: self._refresh_displayed_units(converter)
         )
         self.verification = VerificationController(shell)
+        self.assistant = AssistantController(shell)
         #: The post-processing views of the Display menu and the dock each one opens.
         self.display: DisplayController = DisplayController(
             shell,
@@ -1185,7 +1187,7 @@ class MainWindow(QMainWindow):
         m_help.addAction(self._act_help_contents)
         m_help.addAction(act("help.shortcuts"))
         m_help.addSeparator()
-        for name in ("verify_calculations", "performance", "about"):
+        for name in ("verify_calculations", "connect_assistant", "performance", "about"):
             m_help.addAction(act(f"help.{name}"))
 
         # A greyed-out entry's tooltip says what it waits for (_explain_disabled_actions).

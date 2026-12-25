@@ -76,6 +76,7 @@ ICO_SIZES = (16, 24, 32, 48, 64, 128, 256)
 RELEASE_VERSION_ENV = "OPENSEES_STUDIO_RELEASE_VERSION"
 
 CLI_FLAG = "--run-analysis-cli"  # opensees_studio.child_cli.CLI_FLAG
+ASSISTANT_FLAG = "--assistant"  # opensees_studio.child_cli.ASSISTANT_FLAG
 SMOKE_PROJECT = ROOT / "examples" / "cantilever.osmodel"
 SMOKE_CASE = 1  # Static, "Tip-Load"
 
@@ -377,6 +378,52 @@ def _solve_example(out_dir: Path) -> list[str]:
     ]
 
 
+def _smoke_assistant(exe: Path, engine_dir: Path, folder: Path) -> None:
+    """Help → Connect AI Assistant in the bundle: a client builds, solves and saves a model."""
+    import asyncio
+
+    from mcp import Client, StdioServerParameters
+
+    env = {**os.environ, "OPENSEES_STUDIO_ENGINE_PATH": str(engine_dir)}
+    # The chosen folder is a setting of the user's; the server reads it from there.
+    env["OPENSEES_STUDIO_DATA_DIR"] = str(folder / "data")
+    (folder / "data").mkdir(parents=True)
+    solver = {"engine": "openseespy", "package_dir": str(engine_dir)}
+    (folder / "data" / "solver.json").write_text(json.dumps(solver), encoding="utf-8")
+    server = StdioServerParameters(
+        command=str(exe), args=[ASSISTANT_FLAG, "--folder", str(folder)], env=env
+    )
+
+    async def talk() -> int:
+        async with Client(server, read_timeout_seconds=300) as client:
+            calls: list[tuple[str, dict[str, object]]] = [
+                ("new_project", {"name": "Smoke"}),
+                (
+                    "create_building",
+                    {
+                        "spans_x": [6],
+                        "spans_y": [5],
+                        "storey_heights": [3],
+                        "loads": {"code": "asce7_lrfd", "floor_dead": 4, "floor_live": 2},
+                    },
+                ),
+                ("run_analysis", {}),
+                ("check_design", {"material": "steel"}),
+                ("save_project", {"path": "smoke.osmodel"}),
+            ]
+            for name, arguments in calls:
+                result = await client.call_tool(name, arguments)
+                text = result.content[0].text
+                if result.is_error or (name == "run_analysis" and '"finished"' not in text):
+                    raise SystemExit(f"[smoke] the assistant's {name} failed: {text}")
+            return len((await client.list_tools()).tools)
+
+    count = asyncio.run(talk())
+    if not (folder / "smoke.osmodel").is_file():
+        raise SystemExit("[smoke] the assistant server saved no project")
+    print(f"[smoke] ok: the AI assistant server answers ({count} tools)")
+
+
 def _smoke_verification(exe: Path, engine_dir: Path) -> None:
     """Help → Verify Calculations in the bundle: every case of the manual passes."""
     from opensees_studio.services.verification.record import CaseRecord
@@ -451,6 +498,7 @@ def smoke_test(engine_dir: Path | None = None, exe: Path | None = None) -> None:
             f"{', '.join(f.name for f in results)}"
         )
         _smoke_verification(exe, engine)
+        _smoke_assistant(exe, engine, tmp / "assistant")
 
 
 def _stop(proc: subprocess.Popen[str]) -> None:

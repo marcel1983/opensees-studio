@@ -9,6 +9,20 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **AI assistants.** Help → Connect AI Assistant gives the text that lets Claude Desktop,
+  Claude Code, VS Code or another assistant with the Model Context Protocol work with the
+  projects of a folder you choose: create a building or a warehouse, or a model member by
+  member, add loads and code combinations, solve, read result tables, check steel and
+  concrete, and save or export the report. It works on the files, not on the open window;
+  it cannot leave the folder, replaces no file unless told to and runs no custom Python.
+  The desktop program needs nothing else installed; a Python install has the new
+  `assistant` extra.
+- **Documented Python API.** `opensees_studio.api` builds, edits, solves, checks and exports
+  a project from a script, and stays stable between releases. The reference is
+  [`docs/api.md`](docs/api.md).
+
 ## [0.0.96] - 2026-12-25
 
 **Check again the concrete columns and special moment frames designed with 0.0.95
