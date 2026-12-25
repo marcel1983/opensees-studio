@@ -469,10 +469,14 @@ def _special_frame(
     from opensees_studio.services.concrete_special import SpecialFrameChecks
 
     checks = SpecialFrameChecks(project, concrete, demands, demands.alternatives)
-    round_members = 0
+    round_beams = 0
     for result in report.members:
         member = checks.frame.members.get(result.element_id)
-        round_members += member is not None and isinstance(member.geometry, CircGeometry)
+        round_beams += (
+            member is not None
+            and member.kind == "beam"
+            and isinstance(member.geometry, CircGeometry)
+        )
         if result.status == "not designed":
             continue
         for check in checks.member_checks(result.element_id, shear.fyt, shear.av, shear.spacing):
@@ -490,7 +494,5 @@ def _special_frame(
         f"Special moment frame ({report.code} Chapter 18): capacity shear, end hoops and "
         "confinement, 18.6.3.2, strong column (not at the roof) and joint shear."
     )
-    if round_members:
-        report.notes.append(
-            "The confinement and capacity shear of Chapter 18 are not checked in circular columns."
-        )
+    if round_beams:
+        report.notes.append("The rules of 18.6 for beams are not checked in circular beams.")

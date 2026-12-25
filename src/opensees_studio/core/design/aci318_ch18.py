@@ -27,6 +27,9 @@ Columns (18.7):
   held by a hoop corner or a crosstie (so hx is the bar spacing, ≤ 350 mm),
   so ≤ min(least dimension / 4, 6 db, 100 + (350 - hx) / 3 within 100-150 mm)
   and Ash / (s bc) of Table 18.7.5.4; elsewhere s ≤ min(6 db, 150 mm);
+- circular hoops and spirals hold every bar, so hx has no limit of its own and only
+  sets so; ρs is that of Table 18.7.5.4 (d) to (f), and a ring has six bars or more
+  (18.7.4.2);
 - 18.7.6: the design shear from the probable moments of the column at its
   ends (the largest over the axial forces it sees), Vc = 0 when Pu < Ag f'c /
   20 and the earthquake part is at least half of Ve.
@@ -245,6 +248,73 @@ def confinement(
     ratio = max(factors)
     # Ash across y (legs along y resist the shear along y) uses bc perpendicular: bc_z.
     return Confinement(length, spacing, (ratio * bc_z, ratio * bc_y))
+
+
+@dataclass(frozen=True)
+class RoundConfinement:
+    """Circular hoops or spiral of a column end zone (18.7.5)."""
+
+    length: float
+    """lo."""
+    spacing_limit: float
+    """The least of D/4, 6 db and so (18.7.5.3)."""
+    rho_s: float
+    """Volume of the hoops over that of the core inside their outer edge (Table 18.7.5.4)."""
+    core: float
+    """Diameter of that core."""
+
+    def provided(self, area: float, diameter: float, spacing: float) -> float:
+        """ρs of a hoop or spiral bar of ``area`` and ``diameter`` every ``spacing``."""
+        return 4.0 * area * (self.core - diameter) / (self.core**2 * spacing)
+
+    def spacing(self, area: float, diameter: float) -> float:
+        """The largest spacing that gives ρs and stays within the limit."""
+        return min(self.spacing_limit, self.provided(area, diameter, 1.0) / self.rho_s)
+
+
+def round_confinement(
+    *,
+    diameter: float,
+    cover: float,
+    tie: float,
+    bar: float,
+    bar_gap: float,
+    clear_height: float,
+    fc: float,
+    fyt: float,
+    pu: float,
+    mpa: float,
+    mm: float,
+) -> RoundConfinement:
+    """lo, the spacing and ρs of a circular column (``cover`` to the longitudinal bars).
+
+    ``bar_gap`` is the distance between the centres of two adjacent bars: the hx of so.
+    """
+    so = min(150.0 * mm, max(100.0 * mm, 100.0 * mm + (350.0 * mm - bar_gap) / 3.0))
+    core = diameter - 2.0 * (cover - tie)
+    ag, ach = math.pi * diameter**2 / 4.0, math.pi * core**2 / 4.0
+    factors = [0.45 * (ag / ach - 1.0) * fc / fyt, 0.12 * fc / fyt]
+    if high_axial_force(pu, ag, fc, mpa):
+        kf = max(1.0, fc / (175.0 * mpa) + 0.6)
+        factors.append(0.35 * kf * pu / (fyt * ach))
+    return RoundConfinement(
+        max(diameter, clear_height / 6.0, 450.0 * mm),
+        min(diameter / 4.0, 6.0 * bar, so),
+        max(factors),
+        core,
+    )
+
+
+def round_column_checks_ch18(*, diameter: float, rho: float, bars: int, mm: float) -> list[Check]:
+    """18.7.2.1(a), 18.7.4.1 and the six bars of 18.7.4.2 of a circular column."""
+    return [
+        Check(
+            "SMF column: least dimension ≥ 300 mm", 300.0 * mm / diameter, "18.7.2.1(a)", "300 / D"
+        ),
+        Check("SMF column: ρ ≥ 0.01", 0.01 / rho if rho > 0 else math.inf, "18.7.4.1", "0.01 / ρ"),
+        Check("SMF column: ρ ≤ 0.06", rho / 0.06, "18.7.4.1", "ρ / 0.06"),
+        Check("SMF column: six bars", 6.0 / bars if bars else math.inf, "18.7.4.2", "6 / n"),
+    ]
 
 
 def column_checks_ch18(

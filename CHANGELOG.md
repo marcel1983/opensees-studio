@@ -117,11 +117,18 @@ refused instead of silently downgraded).
   you allow) and the columns larger, for every member of the section, designs the bars again,
   and runs the cases with the new sizes. In a special moment frame, a column whose ties are
   not enough now also tries layouts with more bars, each with its tie leg.
+- **Circular columns in special moment frames** (ACI 318 18.7). Concrete Reinforcement
+  Design gives them closer hoops at the ends, or a spiral with one pitch, for the
+  confinement ρs and the capacity shear, and enough bars for the strong-column rule;
+  Concrete Frame Check verifies the same.
 
 ### Changed
 
 - **Results changed: concrete frame check.** Columns and the beams that meet them carry
   second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
+- **Results changed: circular columns in special moment frames.** They now have the
+  Chapter 18 checks, so a column that passed can fail. Their joints take the column as a
+  square of the same area (hc = 0.886 D instead of D), which raises 20 db/hc.
 - The beam sheets draw each bar as the piece to cut: the added bars over an inner
   support are one bar instead of two halves, long bars show their laps, and in a
   special moment frame the stirrups are closer along them (18.6.3.3).

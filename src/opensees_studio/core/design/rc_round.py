@@ -11,7 +11,9 @@ and ``d = 0.8 D`` (22.5.2.2) and the two legs a circular tie crosses it with.
 * **Spiral**: ``ρs ≥ 0.45 (Ag/Ach - 1) f'c / fyt`` (25.7.3.3) and a clear pitch of
   25 to 75 mm (25.7.3.1), in steps of 5 mm.
 
-The Chapter 18 rules of special moment frames are not applied to circular columns.
+In a special moment frame (``special``) the strong-column rule sets the least ``Mn``;
+the ends get hoops for the confinement of 18.7.5 and the capacity shear of 18.7.6, with
+``Vc = 0`` under ``Ag f'c / 20``. A spiral keeps the pitch of the ends all the way.
 """
 
 from __future__ import annotations
@@ -22,10 +24,18 @@ from collections.abc import Sequence
 import numpy as np
 
 from opensees_studio.core.design.aci318 import RcSection, check_station, interaction_curve
+from opensees_studio.core.design.aci318_ch18 import (
+    RoundConfinement,
+    column_capacity_shear,
+    largest_moment_over,
+    round_confinement,
+    smallest_moment_over,
+)
 from opensees_studio.core.design.aci318_torsion import TorsionSteel
 from opensees_studio.core.design.rc_design import (
     Bar,
     ColumnDesign,
+    SpecialColumn,
     StirrupDesign,
     column_torsion,
     stirrup_spacing,
@@ -104,6 +114,11 @@ def spiral_pitch_limit(
     return pitch if pitch - tie.diameter >= 25.0 * mm - 1e-9 else None
 
 
+def round_bar_gap(geometry: CircGeometry, bar: float, n: int) -> float:
+    """Distance between the centres of two adjacent bars of the ring (``bar``: diameter)."""
+    return (geometry.diameter - 2.0 * geometry.cover - bar) * math.sin(math.pi / max(n, 2))
+
+
 def _ties(
     section: RcSection,
     geometry: CircGeometry,
@@ -115,6 +130,7 @@ def _ties(
     mm: float,
     lam: float,
     torsion: TorsionSteel | None,
+    s_max: float = math.inf,
 ) -> StirrupDesign | None:
     diameter = geometry.diameter
     for tie in ties:
@@ -126,22 +142,10 @@ def _ties(
         )
         if cap is None:
             continue
-        spacing = stirrup_spacing(
-            v,
-            diameter,
-            0.8 * diameter,
-            section.fc,
-            fyt,
-            section.mpa,
-            mm,
-            tie,
-            2,
-            lam=lam,
-            nu_over_ag=max(0.0, nu) / geometry.gross_area,
-            # The steps of stirrup_spacing are 25 mm: a spiral keeps its own pitch below.
-            s_cap=None if spiral else cap,
-            torsion=torsion,
-        )
+        cap = min(cap, s_max)
+        # The steps of stirrup_spacing are 25 mm: a spiral keeps its own pitch below.
+        limit = None if spiral else cap
+        spacing = _shear_spacing(section, geometry, v, nu, tie, fyt, mm, lam, torsion, cap=limit)
         if spacing is None:
             continue
         if spiral:
@@ -149,6 +153,95 @@ def _ties(
         if spacing >= (25.0 * mm + tie.diameter if spiral else 75.0 * mm):
             return StirrupDesign(tie, 2, spacing)
     return None
+
+
+def _special_ties(
+    section: RcSection,
+    geometry: CircGeometry,
+    v: float,
+    ve: float,
+    nu: float,
+    axial: tuple[float, float],
+    bar: Bar,
+    n: int,
+    ties: Sequence[Bar],
+    fyt: float,
+    mm: float,
+    lam: float,
+    torsion: TorsionSteel | None,
+    clear_height: float,
+) -> tuple[StirrupDesign, float, float] | None:
+    """``(ties of the middle, spacing at the ends, lo)`` of 18.7.5 and 18.7.6; None if none work.
+
+    ``axial`` is the least and the largest axial force; ``ve`` the capacity shear.
+    """
+    diameter = geometry.diameter
+    spiral = section.transverse == "spiral"
+    no_vc = axial[0] < geometry.gross_area * section.fc / 20.0
+    rest = min(6.0 * bar.diameter, 150.0 * mm)  # 18.7.5.5
+    for least, tie in [(least, t) for least in (75.0, 50.0) for t in ties]:
+        middle = _ties(
+            section, geometry, max(v, ve), nu, bar, [tie], fyt, mm, lam, torsion, s_max=rest
+        )
+        if middle is None or middle.spacing is None:
+            continue
+        conf: RoundConfinement = round_confinement(
+            diameter=diameter,
+            cover=geometry.cover,
+            tie=tie.diameter,
+            bar=bar.diameter,
+            bar_gap=round_bar_gap(geometry, bar.diameter, n),
+            clear_height=clear_height,
+            fc=section.fc,
+            fyt=fyt,
+            pu=axial[1],
+            mpa=section.mpa,
+            mm=mm,
+        )
+        by_shear = _shear_spacing(
+            section, geometry, max(v, ve), nu, tie, fyt, mm, lam, torsion, no_vc=no_vc
+        )
+        if by_shear is None:
+            continue
+        step = (5.0 if spiral else 25.0) * mm
+        end = min(by_shear, conf.spacing(tie.area, tie.diameter), middle.spacing)
+        end = math.floor(end / step + 1e-9) * step
+        if end >= (25.0 * mm + tie.diameter if spiral else least * mm) - 1e-9:
+            return middle, end, conf.length
+    return None
+
+
+def _shear_spacing(
+    section: RcSection,
+    geometry: CircGeometry,
+    v: float,
+    nu: float,
+    tie: Bar,
+    fyt: float,
+    mm: float,
+    lam: float,
+    torsion: TorsionSteel | None,
+    *,
+    cap: float | None = None,
+    no_vc: bool = False,
+) -> float | None:
+    """:func:`~core.design.rc_design.stirrup_spacing` of a circle: bw = D, d = 0.8 D, two legs."""
+    return stirrup_spacing(
+        v,
+        geometry.diameter,
+        0.8 * geometry.diameter,
+        section.fc,
+        fyt,
+        section.mpa,
+        mm,
+        tie,
+        2,
+        lam=lam,
+        nu_over_ag=max(0.0, nu) / geometry.gross_area,
+        s_cap=cap,
+        no_vc=no_vc,
+        torsion=torsion,
+    )
 
 
 def design_round_column(
@@ -165,11 +258,12 @@ def design_round_column(
     lam: float = 1.0,
     torsion: float = 0.0,
     compatibility: bool = False,
+    special: SpecialColumn | None = None,
 ) -> ColumnDesign:
     """The lightest ring of bars carrying ``demands`` (rows pu, m3, m2 and torsion), and its ties.
 
     ``shear`` is ``(resultant shear, Nu)``. The count of bars is the result's
-    ``n_top``, and ``n_side`` is 0.
+    ``n_top``, and ``n_side`` is 0. ``special`` adds the rules of Chapter 18.
     """
     v, nu = shear
     least = float(demands[:, 0].min()) if len(demands) else nu
@@ -178,17 +272,26 @@ def design_round_column(
     notes: list[str] = []
     chosen: tuple[float, Bar, int] | None = None
     ratio = math.inf
+    axial = (float(demands[:, 0].min()), float(demands[:, 0].max())) if len(demands) else (nu, nu)
     candidates = round_candidates(geometry, bars, mm, rho_max)
     for candidate in candidates:
         steel, bar, n = candidate
-        found = round_ratio(
-            with_bars(section, round_bars(geometry, bar, n)), geometry, demands, 1.0
-        )
-        if found <= 1.0:
-            chosen, ratio = candidate, found
-            break
+        trial = with_bars(section, round_bars(geometry, bar, n))
+        found = round_ratio(trial, geometry, demands, 1.0)
+        if found > 1.0:
+            continue
+        if special is not None and any(
+            smallest_moment_over(trial, axis, axial) < need
+            for axis, need in special.min_moment.items()
+        ):
+            continue
+        chosen, ratio = candidate, found
+        break
     if chosen is None:
-        notes.append(f"no layout with ρ ≤ {rho_max:.0%} carries the demands: enlarge the section")
+        rule = " and the strong-column rule" if special is not None else ""
+        notes.append(
+            f"no layout with ρ ≤ {rho_max:.0%} carries the demands{rule}: enlarge the section"
+        )
         if candidates:
             chosen = max(candidates, key=lambda c: c[0])
             steel, bar, n = chosen
@@ -196,17 +299,47 @@ def design_round_column(
     if chosen is None:
         return ColumnDesign(None, 0, 0, ratio, StirrupDesign(ties[-1], 2, None), 0.0, notes)
     steel, bar, n = chosen
-    tie = _ties(section, geometry, v, nu, bar, ties, fyt, mm, lam, steel_t)
+    end: tuple[float, float] | None = None
+    ve: float | None = None
+    if special is None:
+        tie = _ties(section, geometry, v, nu, bar, ties, fyt, mm, lam, steel_t)
+    else:
+        trial = with_bars(section, round_bars(geometry, bar, n))
+        mpr = max(largest_moment_over(trial, axis, axial, probable=True) for axis in ("y", "z"))
+        ve = column_capacity_shear(mpr, special.clear_height)
+        found_ties = _special_ties(
+            section, geometry, v, ve, nu, axial, bar, n, ties, fyt, mm, lam, steel_t,
+            special.clear_height,
+        )  # fmt: skip
+        tie = None
+        if found_ties is not None:
+            tie, at_end, lo = found_ties
+            if section.transverse == "spiral":
+                tie = StirrupDesign(tie.bar, tie.legs, at_end)
+            else:
+                end = (at_end, lo)
     if tie is None:
         tie = StirrupDesign(ties[-1], 2, None)
         notes.append(
             "the ties cannot carry the shear or confine the core: enlarge the section or f'c"
         )
-    return ColumnDesign(bar, n, 0, ratio, tie, steel / geometry.gross_area, notes)
+    return ColumnDesign(
+        bar,
+        n,
+        0,
+        ratio,
+        tie,
+        steel / geometry.gross_area,
+        notes,
+        end_spacing=end[0] if end else None,
+        end_length=end[1] if end else None,
+        capacity_shear=(ve, ve) if ve is not None else None,
+    )
 
 
 __all__ = [
     "design_round_column",
+    "round_bar_gap",
     "round_bars",
     "round_candidates",
     "round_ratio",

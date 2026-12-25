@@ -9,13 +9,14 @@ beam (along X or Y, by its larger plan component), a vertical one a column.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 from opensees_studio.core.design.aci318 import RcSection
-from opensees_studio.core.design.rc_shapes import RcGeometry
+from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.geometry.local_axes import frame_local_axes
@@ -47,6 +48,13 @@ class RcMember:
         along_y = abs(float(self.local_y @ direction))
         along_z = abs(float(self.local_z @ direction))
         return self.geometry.h if along_y >= along_z else self.geometry.b
+
+    def joint_depth(self, direction: np.ndarray) -> float:
+        """h of the joint along ``direction``: a circle counts as the square of its area
+        (R15.5.2.2 and R18.8.2.3)."""
+        if isinstance(self.geometry, CircGeometry):
+            return math.sqrt(self.geometry.gross_area)
+        return self.depth_along(direction)
 
     def curve_for(self, direction: np.ndarray) -> str:
         """The interaction curve of a column bent by beams along ``direction``.

@@ -60,12 +60,14 @@ def detail_cells(
     """Top, bottom and transverse bars of a member as the table and the memory show them."""
     if detail is None:
         return "—", "—", "—"
-    if isinstance(detail, RcColumnDetail) and detail.n_round is not None:
-        tie = f"{detail.tie} @ {format_number(detail.spacing * length_factor)}"
-        return f"{detail.n_round} {detail.bar}", "", tie
     if isinstance(detail, RcColumnDetail):
+        spacing = format_number(detail.spacing * length_factor)
+        if detail.spacing_end is not None:
+            spacing = f"{format_number(detail.spacing_end * length_factor)} / {spacing}"
+        ties = f"{detail.tie} @ {spacing}"
+        if detail.n_round is not None:
+            return f"{detail.n_round} {detail.bar}", "", ties
         bars = f"{detail.bar_count} {detail.bar} ({detail.n_top} × {detail.n_side + 2})"
-        ties = f"{detail.tie} @ {format_number(detail.spacing * length_factor)}"
         return bars, "", ties
     top = " / ".join(g.label() for g in detail.top)
     bottom = " / ".join(g.label() for g in detail.bottom)
