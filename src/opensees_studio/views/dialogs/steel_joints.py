@@ -289,6 +289,9 @@ class _Form(QWidget):
         if spec.kind == "flag":
             return QCheckBox(tr(spec.label))
         combo = QComboBox()
+        # A long grade name must not make the form wider than its scroll area.
+        combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        combo.setMinimumContentsLength(12)
         if spec.kind == "choice":
             for text, value in spec.choices:
                 combo.addItem(tr(text), value)
