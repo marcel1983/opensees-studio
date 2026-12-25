@@ -40,8 +40,9 @@ from opensees_studio.core.design.rc_detail_model import (
     RcBeamDetail,
     RcColumnDetail,
 )
+from opensees_studio.core.design.rc_flanged import design_flanged_column, overhang_count
 from opensees_studio.core.design.rc_round import design_round_column
-from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
+from opensees_studio.core.design.rc_shapes import CircGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
@@ -241,8 +242,6 @@ def design_reinforcement(
             if geometry is None
             else "a circular beam is checked but not designed"
             if kind == "beam" and isinstance(geometry, CircGeometry)
-            else "a T or L column is checked but not designed"
-            if kind == "column" and isinstance(geometry, RectGeometry) and geometry.flanged
             else "no load set with results"
             if not demands.alternatives
             else None
@@ -567,9 +566,74 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
     )
 
 
+def _flanged_row(context: _Context, member: _Member) -> RcDesignRow:
+    """A T or L column, by the interaction surface of its section."""
+    last, geometry, eid = len(_GRID) - 1, member.geometry, member.element.id
+    points = {
+        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        for v in member.rows
+        for k in (0, last // 2, last)
+    } | {(n, sign * m3, m2, 0.0) for n, m3, m2 in member.extra for sign in (1.0, -1.0)}
+    ends = [(v, k) for v in member.rows for k in (0, last)]
+    special: SpecialColumn | None = None
+    placed: list[str] = []
+    if context.frame is not None and eid in context.frame.members:
+        special, placed = _special_column(context, eid)
+    column = design_flanged_column(
+        member.rc,
+        geometry,
+        np.asarray(sorted(points), dtype=float),
+        (
+            max(abs(float(v["V2"][k])) for v, k in ends),
+            max(abs(float(v["V3"][k])) for v, k in ends),
+            max(0.0, min(float(v["N"][k]) for v, k in ends)),
+        ),
+        fyt=context.fyt,
+        mm=context.mm,
+        bars=context.column_bars,
+        ties=context.ties,
+        lam=context.concrete.lam,
+        torsion=max(abs(float(v["T"][k])) for v, k in ends),
+        compatibility=context.compatibility,
+        special=special,
+    )
+    ok = column.ok and not member.failures
+    detail = None
+    if ok and column.bar is not None and column.ties is not None:
+        detail = RcColumnDetail(
+            element_id=eid,
+            bar=column.bar.name,
+            n_top=2,
+            n_side=column.n_side,
+            n_flange=column.n_flange,
+            overhangs=2 if overhang_count(geometry) == 2 else 1,
+            cover=portable(geometry.cover),
+            tie=column.ties.bar.name,
+            spacing=portable(column.ties.spacing or 75.0 * context.mm),
+            spacing_end=portable(column.end_spacing) if column.end_spacing else None,
+            end_length=portable(column.end_length) if column.end_length else None,
+        )
+    required = {"rho": portable(column.rho)}
+    if math.isfinite(column.ratio):
+        required["ratio"] = portable(column.ratio)
+    if special is not None:
+        required.update({f"Mn,min {k}": portable(v) for k, v in special.min_moment.items()})
+    return RcDesignRow(
+        eid,
+        member.name,
+        "column",
+        detail,
+        "OK" if ok else "NG",
+        required,
+        column.notes + member.failures + placed,
+    )
+
+
 def _column_row(context: _Context, member: _Member) -> RcDesignRow:
     if isinstance(member.geometry, CircGeometry):
         return _round_row(context, member)
+    if member.geometry.flanged:
+        return _flanged_row(context, member)
     mm = context.mm
     rows = member.rows
     last = len(_GRID) - 1

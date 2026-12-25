@@ -61,6 +61,12 @@ section's own bars.
   same limits. With *Transverse reinforcement: spiral* in the frame check the
   pitch follows 25.7.3: ρs ≥ 0.45 (Ag/Ach − 1) f'c/fyt and 25 to 75 mm clear.
 
+- **T or L columns**: two closed hoops, one around the web and one around the flange, with a
+  bar in each of their corners, `n` more on each side of the web and `m` on each face of an
+  overhang. The strength is the interaction surface of the frame check. The web takes the
+  shear along y and the flange the shear along z. The sheet of columns, the bending schedule
+  and the quantities show both hoops and the crossties.
+
 # Torsion
 Torsion under φTth (22.7.4.1) is neglected. Above it:
 - the stirrups are closed, with 135° hooks (25.7.1.6), and each outer leg takes its
@@ -103,6 +109,9 @@ Check uses the same choice.
   capacity shear rules. Hoops are closer over lo, at s ≤ min(D/4, 6 db, so) and ρs of
   Table 18.7.5.4; a spiral keeps the pitch of the ends over the whole height. Shear at
   the ends has Vc = 0 when Pu < Ag f'c/20 (18.7.6.2.1).
+- T or L columns: the web and the flange are confined as two rectangles, each with its share
+  of Pu, and every bar has the leg of a hoop or a crosstie. In the joint the column is bf wide
+  for the beams along the flange and b for those along the web.
 
 # Bars that develop
 The bars must fit their hooks in the end columns and in the roof joints, hold at the points
@@ -134,5 +143,4 @@ those of the old sections, so leave **Run all cases after applying** ticked and 
 the new weight and stiffness may ask for one more round.
 
 # Limits
-Not designed here: circular beams and T or L
-columns (these two are checked, not designed).
+Not designed here: circular beams, which are checked.

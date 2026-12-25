@@ -952,6 +952,19 @@ def _tie_rows(rows: _Rows, ctype: ColumnType, drawing: ConcreteDrawing, mm: floa
         count = column_tie_count(clear, joint, detail, mm, lap)
         hoop = _hoop(ctype.b, ctype.h, ctype.cover, ds)
         rows.add(detail.tie, ds, hoop, TIES, count, [eid])
+        if detail.n_flange is not None:
+            wide = ctype.b + sum(ctype.overhangs)
+            second = _hoop(wide, ctype.hf, ctype.cover, ds)
+            rows.add(detail.tie, ds, second, TIES, count, [eid])
+            of_web, of_flange = ctype.flange_crossties(drawing)
+            for n, across in (
+                (len(of_web), hoop.dims[0]),
+                (len(of_flange) * detail.overhangs, second.dims[1]),
+            ):
+                if n > 0:
+                    tie = BarShape(CROSSTIE, (across,))
+                    rows.add(detail.tie, ds, tie, TIE_LEGS, count * n, [eid])
+            continue
         for legs, length in ((len(along_z) - 2, hoop.dims[1]), (len(along_y) - 2, hoop.dims[0])):
             if legs > 0:
                 rows.add(

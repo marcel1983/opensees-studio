@@ -127,6 +127,12 @@ refused instead of silently downgraded).
   special columns; Concrete Reinforcement Design picks smaller bars when the lightest ones do
   not develop. Verification Manual D-61.
 
+- **Design of T and L columns.** Concrete Reinforcement Design lays out their bars in the
+  web and the flange, each with its hoop, in ordinary and special moment frames (18.7), and
+  the column sheet, the bar bending schedule and Material Quantities show them. The strength
+  is the interaction surface with the neutral axis turned, checked against exact polygons in
+  the Verification Manual (D-62).
+
 ### Changed
 
 - **Results changed: concrete frame check.** Columns and the beams that meet them carry
@@ -137,6 +143,10 @@ refused instead of silently downgraded).
 - **Results changed: members with designed bars.** A beam or column whose bars do not
   develop is now NG in the frame check, and a new design may give smaller bars. Added bars in
   the drawings and the bending schedule are longer where ld governed.
+- **Results changed: T and L columns.** The frame check compares the axial force and both
+  moments with the interaction surface. Before it bent the section about two fixed axes, which
+  gave these shapes, above all the L, more strength than they have: some columns that passed
+  can now fail.
 - The beam sheets draw each bar as the piece to cut: the added bars over an inner
   support are one bar instead of two halves, long bars show their laps, and in a
   special moment frame the stirrups are closer along them (18.6.3.3).

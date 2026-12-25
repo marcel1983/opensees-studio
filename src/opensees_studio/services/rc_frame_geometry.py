@@ -54,7 +54,17 @@ class RcMember:
         (R15.5.2.2 and R18.8.2.3)."""
         if isinstance(self.geometry, CircGeometry):
             return math.sqrt(self.geometry.gross_area)
+        if self.geometry.flanged and self.curve_for(direction) == "z":
+            return self.geometry.bf
         return self.depth_along(direction)
+
+    def joint_width(self, direction: np.ndarray) -> float:
+        """The width of the joint across ``direction``: the web's or the flange's of a T or L."""
+        if isinstance(self.geometry, CircGeometry):
+            return math.sqrt(self.geometry.gross_area)
+        if self.curve_for(direction) == "y":
+            return self.geometry.b
+        return self.geometry.hf if self.geometry.flanged else self.geometry.h
 
     def curve_for(self, direction: np.ndarray) -> str:
         """The interaction curve of a column bent by beams along ``direction``.
