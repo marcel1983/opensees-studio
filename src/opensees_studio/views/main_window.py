@@ -323,7 +323,9 @@ class MainWindow(QMainWindow):
             apply_view_settings=lambda: self.visibility.restore_from_project(),
         )
         self.library = LibraryController(shell, new_project=lambda: self.files.new_blank())
-        self.members = MembersController(shell)
+        self.members = MembersController(
+            shell, results=lambda: self.results.current(self._vm.project)
+        )
         self.patterns = PatternsController(shell, new_project=lambda: self.files.new_blank())
         #: The camera, the working plane and its level, a grid line view, what is hidden.
         self.viewport = ViewportController(shell, action=lambda action_id: self.action(action_id))
@@ -922,6 +924,7 @@ class MainWindow(QMainWindow):
             self.action("assign.temperature_load"),
             self.action("assign.tendon"),
             self.action("assign.hinge"),
+            self.action("assign.concrete_hinges"),
             self.action("assign.wall"),
             None,
             self.action("assign.line_springs"),

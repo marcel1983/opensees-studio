@@ -72,7 +72,7 @@ def test_the_tables_follow_the_interface_language(monkeypatch) -> None:  # type:
     from opensees_studio.views.dialogs import target_displacement as dialog
 
     def shown() -> tuple[str, str]:
-        model = dialog._table_model(HINGE_HEADERS, [["Column"] * len(HINGE_HEADERS)])
+        model = dialog.table_model(HINGE_HEADERS, [["Column"] * len(HINGE_HEADERS)])
         header = model.headerData(0, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole)
         return header, model.data(model.index(0, 2), Qt.ItemDataRole.DisplayRole)
 

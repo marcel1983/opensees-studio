@@ -419,7 +419,7 @@ def _member_parts(ctx: _Context, element: Any, length: float) -> tuple[str, list
         return f"A = {_mm2(ctx, element.area)} mm²", [
             _Part(kind, material, element.area, element.unit_weight)
         ]
-    if isinstance(element, BeamWithHingesElement):
+    if isinstance(element, BeamWithHingesElement) and element.section_id is None:
         # The interior's own area, of the material the hinge sections are made of.
         hinge = _section_parts(ctx, element.section_i_id, length)
         main = next((p for p in hinge if p.kind != REINFORCEMENT), None)

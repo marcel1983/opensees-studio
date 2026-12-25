@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from PySide6.QtCore import QObject
@@ -46,11 +47,15 @@ class MembersController(QObject):
     assigns the new one in one undo step (``AssignElementFieldsCommand``).
     """
 
-    def __init__(self, shell: Shell) -> None:
+    def __init__(
+        self, shell: Shell, results: Callable[[], Mapping[int, Any]] | None = None
+    ) -> None:
         super().__init__(shell.window)
         self._shell = shell
         self._vm = shell.vm
         self._window = shell.window
+        #: The results of the session by case, for the forces a generated hinge needs.
+        self._results = results or dict
 
     # ── section and material ──────────────────────────────────────────
     def assign_section(self) -> None:
@@ -353,6 +358,29 @@ class MembersController(QObject):
                 )
         self._vm.apply_command(ReplaceElementsCommand(self._vm, replacements))
         self._shell.log(f"Converted {len(sel_elements)} element(s) to BeamWithHinges.")
+
+    def assign_concrete_hinges(self) -> None:
+        """Assign → Frame → Concrete Hinges: those of ACI 369.1-22, one undo step."""
+        from opensees_studio.commands.hinges import ApplyHingePlanCommand
+        from opensees_studio.views.dialogs.concrete_hinge_model import ConcreteHingeModelDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        selected = set(self._shell.canvas().selection.elements)
+        dialog = ConcreteHingeModelDialog(project, self._results(), selected, self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted or dialog.plan is None:
+            return
+        plan, count = dialog.plan, dialog.plan.changed
+        if dialog.removing:
+            command = ApplyHingePlanCommand(self._vm, plan, f"Remove {count} member hinges")
+        else:
+            command = ApplyHingePlanCommand(
+                self._vm, plan, f"Hinges of {count} concrete members", dialog.design()
+            )
+        self._vm.apply_command(command)
+        verb = "removed from" if dialog.removing else "put in"
+        self._shell.log(f"Concrete hinges (ACI 369.1-22) {verb} {count} member(s).")
 
     def assign_wall(self) -> None:
         """Assign → Frame → RC Wall: selected vertical members to MVLEM, one undo step."""

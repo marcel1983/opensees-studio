@@ -295,6 +295,157 @@ def _joint_shear() -> list[Check]:
     ]
 
 
+#: The generated hinges: a cantilever of the section above, its ties and its lap, mm and MPa.
+HEIGHT, TIE_AREA, TIE_SPACING, LAP = 3000.0, 157.0, 100.0, 300.0
+FC, FY = 28.0, 420.0
+
+
+def hinged_cantilever_project(lap: float | None = None) -> Any:
+    """A cantilever column with the hinges of Assign → Frame → Concrete Hinges in it."""
+    import numpy as np
+
+    from opensees_studio.core import (
+        Concrete01,
+        ForceBeamColumn,
+        LinearTimeSeries,
+        NodalLoad,
+        Node,
+        PlainLoadPattern,
+        Project,
+        ProjectMeta,
+        Steel02,
+        UnitSystem,
+    )
+    from opensees_studio.core.design.nsp_model import (
+        ConcreteHingeSettings,
+        MemberHinge,
+        NspSettings,
+    )
+    from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
+    from opensees_studio.services.hinge_model import plan_hinges
+
+    members = [MemberHinge(element_id=1, end_i="splice", length=lap)] if lap else []
+    choices = ConcreteHingeSettings(members=members)
+    concrete = ConcreteDesign(stirrup_area=TIE_AREA, stirrup_spacing=TIE_SPACING, fyt=FY)
+    project = Project(
+        meta=ProjectMeta(units=UnitSystem.SI_MM_N),
+        ndm=2,
+        ndf=3,
+        nodes=[
+            Node(id=1, coords=(0.0, 0.0, 0.0), restraint=(True,) * 6),
+            Node(id=2, coords=(0.0, 0.0, HEIGHT)),
+        ],
+        materials=[
+            Concrete01(id=1, name="C", fpc=-FC, epsc0=-0.002, fpcu=-24.0, epsU=-0.02),
+            Steel02(id=2, name="S", Fy=FY, E0=2e5, b=0.01, R0=18, cR1=0.925, cR2=0.15),
+        ],
+        sections=[_rc(1, "C300x500")],
+        elements=[ForceBeamColumn(id=1, nodes=(1, 2), section_id=1)],
+        time_series=[LinearTimeSeries(id=1, name="L")],
+        load_patterns=[
+            PlainLoadPattern(
+                id=1,
+                name="H",
+                time_series_id=1,
+                nodal_loads=[NodalLoad(node_id=2, forces=(1.0, 0.0, 0.0, 0.0, 0.0, 0.0))],
+            )
+        ],
+        design=DesignSettings(concrete=concrete, nsp=NspSettings(concrete_hinges=choices)),
+    )
+    plan = plan_hinges(project, {1: np.zeros((1, 6))}, choices)
+    project.materials[:], project.sections[:] = plan.materials, plan.sections
+    project.elements[:] = plan.elements
+    return project
+
+
+def _column_strength(fs: float) -> float:
+    """``Mn`` by hand without axial force: two rows of 800 mm², the stress block, N·mm."""
+    area, far, near = 4.0 * BAR, H - 50.0, 50.0
+    low, high = 1.0, H
+    for _ in range(80):
+        c = (low + high) / 2.0
+        block = 0.85 * FC * B * 0.85 * c
+        top = area * (max(-fs, min(fs, 600.0 * (c - near) / c)) - 0.85 * FC * (near < 0.85 * c))
+        low, high = (c, high) if block + top < area * fs else (low, c)
+    return block * (far - 0.425 * c) + top * (far - near)
+
+
+def _column_table(my_i: float, my_j: float) -> tuple[float, float, float, float]:
+    """``ρt``, ``a``, ``b`` and ``c`` of Table 4.2.2.2.2b without axial force, by hand."""
+    d, rho = H - 50.0, TIE_AREA / (B * TIE_SPACING)
+    shear = (my_i + my_j) / HEIGHT
+    psi = 145.0377
+    m_vd = min(4.0, max(2.0, max(my_i, my_j) / (shear * d)))
+    concrete = 6.0 * math.sqrt(FC * psi) / m_vd * 0.8 * B * H / psi
+    strength = TIE_AREA * FY * d / TIE_SPACING + concrete
+    a = 0.042 + 0.63 * rho - 0.023 * max(shear / strength, 0.2)
+    # b at N = 0 is 0.5 / 5 - 0.01, and c is 0.24.
+    return rho, a, 0.09, 0.24
+
+
+def _generated_hinge() -> list[Check]:
+    from opensees_studio.core import PushoverCase
+
+    project = hinged_cantilever_project()
+    case = PushoverCase(
+        id=1,
+        name="Push",
+        pattern_ids=[1],
+        control_node=2,
+        control_dof=1,
+        target_disp=360.0,
+        step_size=0.5,
+        base_nodes=[1],
+    )
+    project.analyses.append(case)
+    results = run_case(project, case)
+    load = [abs(float(v)) for v in results.base_shear]
+    peak = max(range(len(load)), key=load.__getitem__)
+    my = _column_strength(FY)
+    _rho, a, _b, c = _column_table(my, my)
+    ei = 0.2 * 4700.0 * math.sqrt(FC) * B * H**3 / 12.0
+    elastic = 1.1 * my * HEIGHT**2 / (3.0 * ei)
+    return [
+        Check("Largest load, 1.10 My / L", "N", load[peak], 1.1 * my / HEIGHT, 0.01),
+        Check(
+            "Displacement there",
+            "mm",
+            float(results.control_disp[peak]),
+            elastic + a * HEIGHT,
+            0.01,
+        ),
+        Check("Load past b, c My / L", "N", load[-1], c * my / HEIGHT, 0.01),
+    ]
+
+
+def _short_lap() -> list[Check]:
+    from opensees_studio.core.design.settings import ConcreteDesign
+    from opensees_studio.services.concrete_hinges import Bending, HingeMember
+    from opensees_studio.services.rc_frame_geometry import rc_frame
+
+    project = hinged_cantilever_project(LAP)
+    assert project.design is not None and project.design.nsp is not None
+    choices = project.design.nsp.concrete_hinges
+    frame = rc_frame(project, project.design.concrete or ConcreteDesign())
+    model = HingeMember(project, frame, frame.members[1], project.design, choices)
+    # ld of Table 25.4.2.3 with the lower-bound strengths; Eq. (3.5.2).
+    diameter = math.sqrt(4.0 * BAR / math.pi)
+    required = FY / 1.25 / (2.1 * math.sqrt(FC / 1.5)) * diameter
+    stress = 1.25 * (LAP / required) ** (2.0 / 3.0) * FY / 1.25
+    weak, full = _column_strength(stress), _column_strength(FY)
+    rho, a, b, _c = _column_table(weak, full)
+    bending = Bending("y", (weak, -full), (0.0, 0.0), (weak + full) / HEIGHT, 0.0)
+    base = model.states(bending, 0.0, 0.0)[0]
+    spliced = min(min(rho, 0.0075) * FY / (8.0 * 8.0 * BAR / (B * H) * FY), 0.025, a)
+    return [
+        Check("My with the stress of the lap", "N·mm", base.strength, weak, 0.01),
+        Check("a, spliced", "rad", base.limits.a, spliced, 1e-3),
+        Check(
+            "b, spliced", "rad", base.limits.b, min(max(0.012 + 12.0 * rho, spliced), 0.06, b), 1e-3
+        ),
+    ]
+
+
 CASES = [
     Case(
         "D-57",
@@ -343,5 +494,42 @@ CASES = [
             ),
         ),
         read="Design → Target Displacement, tab Joints, walls and slabs: joint N2",
+    ),
+    Case(
+        "D-64",
+        "Generated hinge of a concrete column",
+        "Design, ACI 369.1-22",
+        "By hand: the largest load is 1.10 My / L, at a displacement 1.10 My L² / 3EI + a L; past b "
+        "the load is c My / L. My from the bars and the stress block; EI = 0.2 EcE Ig; a, b and c "
+        "from the equations of the table, with the shear strength of Eq. (4.2.3.1).",
+        "A cantilever of 3 m, 300 x 500 mm with four bars of 200 mm² at each face and ties of "
+        "157 mm² every 100 mm, f'c = 28 MPa, fy = 420 MPa, with its hinges generated, pushed 360 mm.",
+        _generated_hinge,
+        source=(
+            Citation(
+                ACI_369_1_22,
+                item="3.1.2.2.4 to 3.1.2.2.6, Table 4.2.2.2.2b, Eq. (4.2.3.1)",
+                page="26, 27, 45 and 51",
+                checked=READ,
+            ),
+        ),
+        read="Display → Pushover curve of the case",
+    ),
+    Case(
+        "D-65",
+        "Concrete column with a short lap at its base",
+        "Design, ACI 369.1-22",
+        "By hand: fs = 1.25 (lb / ld)^(2/3) fyL, with ld of Table 25.4.2.3 of ACI 318 and the "
+        "lower-bound strengths; My with that stress; a and b of the columns with inadequate splices.",
+        "The column of D-64 with a lap of 300 mm at its lower end.",
+        _short_lap,
+        source=(
+            Citation(
+                ACI_369_1_22,
+                item="Eq. (3.5.2), Table 4.2.2.2.2b",
+                page="34 and 45",
+                checked=READ,
+            ),
+        ),
     ),
 ]

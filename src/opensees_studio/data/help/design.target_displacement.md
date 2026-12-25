@@ -2,7 +2,7 @@
 title: Design → Target Displacement (ASCE 41-23)
 group: Design
 summary: The target displacement of the Nonlinear Static Procedure on a pushover case, and the IO, LS and CP levels of the steel hinges and the concrete members, joints, walls and slabs there.
-see_also: analyze.cases, display.pushover, mechanics.pushover, mechanics.spectra, design.record_suite
+see_also: assign.concrete_hinges, analyze.cases, display.pushover, mechanics.pushover, mechanics.spectra, design.record_suite
 order: 526
 ---
 
@@ -63,8 +63,10 @@ Design → Concrete Frame Check.
   `θy |M| / My`. `θy = My L / 6EI` with the effective stiffness of Table
   3.1.2.2.4: 0.2 EcIg for a beam; for a column 0.2 EcIg up to a gravity load of
   0.1 Ag f'c and 0.7 EcIg from 0.5 Ag f'c on. `My` is the flexural strength
-  without φ. This stiffness is not put in your model: give it to the elastic
-  members with Assign → Frame → Property Modifiers.
+  without φ. Assign → Frame → Concrete Hinges puts this stiffness and the hinges in
+  the model; there the elastic part comes from the moments of both ends, and θp is the
+  rotation of the hinge. Without it, give the stiffness to the elastic members with
+  Assign → Frame → Property Modifiers.
 - **IO, LS, CP** — `0.15a` (up to 0.005), `0.5b` and `0.7b`, with a and b of Table
   4.2.2.2.2a (beams), 4.2.2.2.2b (columns) or 4.2.2.2.2c (circular columns with a
   spiral).
@@ -87,6 +89,9 @@ What the model does not say is asked in the tab:
 - **Strengths are nominal** — multiplies f'c by 1.50 and the steel by 1.25 (Table
   2.2.1.2). Leave it off when the model already has the expected strengths, which
   is what the analysis should use.
+- **Splices and Anchorage by Member** — the members, and the ends, that differ from the
+  answers above. With the length of the lap or of the embedment, the strength is that of
+  the stress the bars develop (Eq. 3.5.2). See Assign → Frame → Concrete Hinges.
 
 A 3D column is assessed about both axes and the row shows the more demanded one;
 the two are not combined. Model each beam and column as one element from joint to

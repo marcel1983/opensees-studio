@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**111 of 111 cases pass.**
+**113 of 113 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-86 of the 111 cases cite a publication; the others are closed forms,
+88 of the 113 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -38,7 +38,7 @@ so (⚠️): D-62, D-63, D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 21 | 167 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1334,6 +1334,8 @@ so (⚠️): D-62, D-63, D-44.
 | [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
 | [D-59](#d-59) | Hinge at the base of a concrete wall | Design, ACI 369.1-22 | 1.4e-04 | ✅ pass |
 | [D-60](#d-60) | Shear of an interior beam-column joint | Design, ACI 369.1-22 | < 1e-06 | ✅ pass |
+| [D-64](#d-64) | Generated hinge of a concrete column | Design, ACI 369.1-22 | 3.2e-03 | ✅ pass |
+| [D-65](#d-65) | Concrete column with a short lap at its base | Design, ACI 369.1-22 | 2.5e-05 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
@@ -1712,6 +1714,42 @@ so (⚠️): D-62, D-63, D-44.
 |---|---|---|---|---|---|---|
 | V / VJ | - | 0.688369 | 0.688369 | < 1e-06 | 1e-03 | ✅ |
 | CP, Table 4.2.2.2.2d | rad | 0.02 | 0.02 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="d-64"></a>
+
+### D-64 — Generated hinge of a concrete column
+
+**Model.** A cantilever of 3 m, 300 x 500 mm with four bars of 200 mm² at each face and ties of 157 mm² every 100 mm, f'c = 28 MPa, fy = 420 MPa, with its hinges generated, pushed 360 mm.
+
+**Reference.** By hand: the largest load is 1.10 My / L, at a displacement 1.10 My L² / 3EI + a L; past b the load is c My / L. My from the bars and the stress block; EI = 0.2 EcE Ig; a, b and c from the equations of the table, with the shear strength of Eq. (4.2.3.1).
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, 3.1.2.2.4 to 3.1.2.2.6, Table 4.2.2.2.2b, Eq. (4.2.3.1), p. 26, 27, 45 and 51. *Read in the publication.*
+
+**Open it.** [D-64_generated-hinge-of-a-concrete-column.osmodel](../examples/verification/D-64_generated-hinge-of-a-concrete-column.osmodel).
+
+**Where to read it.** Display → Pushover curve of the case.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Largest load, 1.10 My / L | N | 52552.3 | 52510.1 | 8.0e-04 | 1e-02 | ✅ |
+| Displacement there | mm | 149 | 149.474 | 3.2e-03 | 1e-02 | ✅ |
+| Load past b, c My / L | N | 11466 | 11456.8 | 8.1e-04 | 1e-02 | ✅ |
+
+<a id="d-65"></a>
+
+### D-65 — Concrete column with a short lap at its base
+
+**Model.** The column of D-64 with a lap of 300 mm at its lower end.
+
+**Reference.** By hand: fs = 1.25 (lb / ld)^(2/3) fyL, with ld of Table 25.4.2.3 of ACI 318 and the lower-bound strengths; My with that stress; a and b of the columns with inadequate splices.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Eq. (3.5.2), Table 4.2.2.2.2b, p. 34 and 45. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| My with the stress of the lap | N·mm | 9.3934e+07 | 9.39364e+07 | 2.5e-05 | 1e-02 | ✅ |
+| a, spliced | rad | 0.025 | 0.025 | < 1e-06 | 1e-03 | ✅ |
+| b, spliced | rad | 0.06 | 0.06 | < 1e-06 | 1e-03 | ✅ |
 
 <a id="d-39"></a>
 

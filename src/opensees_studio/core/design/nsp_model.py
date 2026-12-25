@@ -25,6 +25,39 @@ NspSystem = Literal[
 ]
 
 
+HingeEndCondition = Literal["flexure", "splice", "embedment"]
+
+
+class MemberHinge(BaseModel):
+    """What controls the ends of one beam or column, instead of the project's answer."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    element_id: PositiveInt
+    end_i: HingeEndCondition | None = Field(
+        default=None,
+        description="End i: developed bars, a splice or the embedment (None: project).",
+    )
+    end_j: HingeEndCondition | None = None
+    length: PositiveFloat | None = Field(
+        default=None,
+        description="Length provided, of the lap or of the embedment, for Eq. (3.5.2) and (3.5.3). "
+        "None: too short, with the bars at yield.",
+    )
+    hooked: bool = Field(default=False, description="The bars embedded in the joint have hooks.")
+    ties_anchored: bool | None = Field(
+        default=None, description="Ties anchored in the core (None: project)."
+    )
+    serialize_without_defaults = omit_when_default(
+        "end_i", "end_j", "length", "hooked", "ties_anchored"
+    )
+
+    @property
+    def is_default(self) -> bool:
+        """Nothing here differs from the project's answers."""
+        return self == MemberHinge(element_id=self.element_id)
+
+
 class ConcreteHingeSettings(BaseModel):
     """What the ACI 369.1-22 hinge tables need that the model does not say."""
 
@@ -60,6 +93,10 @@ class ConcreteHingeSettings(BaseModel):
         description="Bottom bars of the slab continuous through the column cage, each way at "
         "least 0.5 Vg / (φ fy) (Table 4.4.2.2).",
     )
+    members: list[MemberHinge] = Field(
+        default_factory=list,
+        description="The beams and columns that differ from the answers above.",
+    )
     serialize_without_defaults = omit_when_default(
         "nominal_strengths",
         "beams",
@@ -68,7 +105,30 @@ class ConcreteHingeSettings(BaseModel):
         "joints_hooped",
         "walls_overlapping_hoops",
         "slab_continuity_bars",
+        "members",
     )
+
+    def member(self, element_id: int) -> MemberHinge:
+        """The answers for one member, all ``None`` when it follows the project."""
+        return next(
+            (m for m in self.members if m.element_id == element_id),
+            MemberHinge(element_id=element_id),
+        )
+
+    def condition(self, element_id: int, end: str, kind: str) -> HingeEndCondition:
+        """What controls end ``i`` or ``j`` of a ``beam`` or a ``column``."""
+        choice = self.member(element_id)
+        own = choice.end_i if end == "i" else choice.end_j
+        if own is not None:
+            return own
+        if kind == "beam":
+            return self.beams
+        return "splice" if self.columns_spliced else "flexure"
+
+    def anchored(self, element_id: int) -> bool:
+        """Whether the ties of the member are anchored in its core."""
+        own = self.member(element_id).ties_anchored
+        return self.ties_anchored if own is None else own
 
 
 class NspSettings(BaseModel):
