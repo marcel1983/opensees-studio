@@ -86,12 +86,20 @@ class RcColumnDetail(BaseModel):
     spiral: bool = False
     """The tie of a circular column is a spiral and ``spacing`` its pitch."""
 
-    serialize_without_defaults = omit_when_default("n_round", "spiral")
+    n_flange: NonNegativeInt | None = None
+    """T or L column: bars on each long face of an overhang, between its corner and the web.
+    ``n_side`` is then those on each side of the web and ``n_top`` does not apply."""
+    overhangs: Literal[1, 2] = 1
+    """Overhangs of the flange of that column: 2 for a T, 1 for an L."""
+
+    serialize_without_defaults = omit_when_default("n_round", "spiral", "n_flange", "overhangs")
 
     @property
     def bar_count(self) -> int:
         if self.n_round is not None:
             return self.n_round
+        if self.n_flange is not None:  # rc_flanged.flanged_count
+            return 6 + 2 * self.n_side + self.overhangs * (2 + 2 * self.n_flange)
         return 2 * self.n_top + 2 * self.n_side
 
 

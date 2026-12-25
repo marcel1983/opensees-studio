@@ -13,6 +13,7 @@ capacity of the two senses.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -27,8 +28,9 @@ from opensees_studio.core.design.aci318 import (
     check_station,
     interaction_curve,
 )
+from opensees_studio.core.design.rc_biaxial import BiaxialSurface
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail
-from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
+from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.pattern_live_load import stale_note
@@ -226,6 +228,12 @@ def _length(project: Any, element: Any) -> float:
     return float(np.linalg.norm(j - i))
 
 
+def _upright(project: Any, element: Any) -> bool:
+    """Whether a member is a column (within 10° of the vertical)."""
+    i, j = (np.asarray(project.node(n).coords, dtype=float) for n in element.nodes[:2])
+    return abs(float((j - i)[-1])) >= math.cos(math.radians(10.0)) * float(np.linalg.norm(j - i))
+
+
 def load_set_demands(
     project: Any, results: Mapping[int, Any], settings: DesignSettings
 ) -> LoadSetDemands:
@@ -315,6 +323,7 @@ def concrete_frame_check(
     fyt = shear.fyt
     curves_cache: dict[int, tuple[RcSection, dict[str, Any]]] = {}
     geometries: dict[int, RcGeometry | None] = {}
+    surfaces: dict[int, BiaxialSurface] = {}
     mm = length_scale(UnitSystem.SI_MM_N, project.meta.units)
     compatibility = concrete.torsion == "compatibility"
     for element in project.elements:
@@ -348,6 +357,14 @@ def concrete_frame_check(
             detail = None
             result.notes.append("Designed bars ignored: they are not of this section.")
         length = _length(project, element)
+        surface: BiaxialSurface | None = None
+        if isinstance(geometry, RectGeometry) and geometry.flanged and _upright(project, element):
+            if detail is not None:
+                surface = BiaxialSurface(zones[0][0])
+            else:
+                if fibre.id not in surfaces:
+                    surfaces[fibre.id] = BiaxialSurface(rc)
+                surface = surfaces[fibre.id]
         report.members.append(result)
         result.section = fibre.name or f"#{fibre.id}"
         if not alternatives:
@@ -398,6 +415,7 @@ def concrete_frame_check(
                         geometry=geometry,
                         compatibility=compatibility,
                         mm=mm,
+                        surface=surface,
                     )
                     for sign in ((1.0, -1.0) if m2 != 0.0 else (1.0,))
                 ]

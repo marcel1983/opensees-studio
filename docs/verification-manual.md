@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**109 of 109 cases pass.**
+**110 of 110 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,11 +23,11 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-84 of the 109 cases cite a publication; the others are closed forms,
+85 of the 110 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
-so (⚠️): D-44.
+so (⚠️): D-62, D-44.
 
 ## Coverage
 
@@ -38,7 +38,7 @@ so (⚠️): D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 19 | 158 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 20 | 163 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1325,6 +1325,7 @@ so (⚠️): D-44.
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-61](#d-61) | Development and splices of the ACI handbook | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
+| [D-62](#d-62) | L column: bending with a turned neutral axis | Design, ACI 318-19 | 1.3e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-58](#d-58) | Column, hook, footing and beams to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
@@ -1518,6 +1519,24 @@ so (⚠️): D-44.
 | ld, #7 column bar with Ktr | in | 22.4182 | 22.3 | 5.3e-03 | 1e-02 | ✅ |
 | Class B lap of the column bars | in | 29.1437 | 29 | 5.0e-03 | 1e-02 | ✅ |
 | Bond splitting: 1.25 ld / (lu/2) |  | 0.30132 | 0.3 | 4.4e-03 | 1e-02 | ✅ |
+
+<a id="d-62"></a>
+
+### D-62 — L column: bending with a turned neutral axis
+
+**Model.** Web 300 x 700 mm and flange 800 x 300 mm, 12 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.
+
+**Reference.** The exact strength for a given neutral axis: the stress block is the polygon of the section cut by a line (shoelace formula), with the strain of every bar. The moment about one axis takes the neutral axis whose other moment is zero, found by Newton's method.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Section 22.2. ⚠️ *Not compared with the publication yet.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Use of the surface, neutral axis turned 20° |  | 0.998728 | 1 | 1.3e-03 | 1e-02 | ✅ |
+| Use of the surface, neutral axis turned 140° |  | 0.998854 | 1 | 1.1e-03 | 1e-02 | ✅ |
+| Use of the surface, neutral axis turned 250° |  | 0.998914 | 1 | 1.1e-03 | 1e-02 | ✅ |
+| Mn at 2 000 kN, flange compressed | kN·m | 671.928 | 672.346 | 6.2e-04 | 1e-02 | ✅ |
+| Mn at 2 000 kN, web compressed | kN·m | -684.262 | -683.853 | 6.0e-04 | 1e-02 | ✅ |
 
 <a id="d-44"></a>
 

@@ -30,7 +30,8 @@ import numpy as np
 
 from opensees_studio.core.design.footing import hooked_development_length
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
-from opensees_studio.core.design.rc_shapes import RectGeometry
+from opensees_studio.core.design.rc_flanged import flanged_faces
+from opensees_studio.core.design.rc_shapes import RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.drawings.framing import plan_levels, plan_system
 from opensees_studio.core.grid_view import default_window
@@ -200,6 +201,40 @@ class ColumnType:
     """The smallest clear height of its columns, mm."""
     elements: list[int] = field(default_factory=list)
     """Every column of this type."""
+    hf: float = 0.0
+    """Thickness of the flange of a T or an L (0: none), mm."""
+    overhangs: tuple[float, float] = (0.0, 0.0)
+    """What the flange sticks out of the web towards -z and +z, mm."""
+    flange_side: float = 1.0
+    """The side of local y the flange is on."""
+
+    @property
+    def geometry(self) -> RectGeometry:
+        return RectGeometry(
+            h=self.h,
+            b=self.b,
+            yc=0.0,
+            zc=0.0,
+            cover=self.cover,
+            hf=self.hf,
+            overhangs=self.overhangs,
+            flange_side=self.flange_side,
+        )
+
+    def flange_crossties(self, drawing: ConcreteDrawing) -> tuple[list[int], list[int]]:
+        """T or L: which of the ``n_side`` bars of the web and of the ``n_flange`` of each
+        overhang have a crosstie, from 1. All of them in a special frame (18.7.5.2)."""
+        detail = self.detail
+        d = drawing.developments[detail.bar].diameter
+        along, across = flanged_faces(self.geometry, d)
+        out = []
+        for count, length in ((detail.n_side, along), (detail.n_flange or 0, across)):
+            inner = list(range(1, count + 1))
+            if detail.spacing_end is None:
+                tied = supported_bars(count + 2, length, d)
+                inner = [k for k in inner if k in tied]
+            out.append(inner)
+        return out[0], out[1]
 
     def legs(self, drawing: ConcreteDrawing) -> tuple[list[int], list[int]]:
         """Bars with a tie leg on a ±y face (along z) and on a ±z face (along y, corners in).
@@ -399,6 +434,13 @@ def _run(
     )
 
 
+def _flange(geometry: RcGeometry, mm: float) -> tuple[Any, ...]:
+    if not isinstance(geometry, RectGeometry) or not geometry.flanged:
+        return ()
+    sizes = (geometry.hf, *geometry.overhangs)
+    return (*(round(v / mm) for v in sizes), geometry.flange_side)
+
+
 def _columns(project: Any, frame: RcFrame, details: dict[int, Any], mm: float) -> list[ColumnType]:
     window = default_window(project.meta.units)
     xs, ys = _grid(project)
@@ -408,22 +450,29 @@ def _columns(project: Any, frame: RcFrame, details: dict[int, Any], mm: float) -
         detail = details.get(eid)
         if member.kind != "column" or not isinstance(detail, RcColumnDetail):
             continue
-        key = (
-            member.name.split(" (")[0],
+        name = member.name.split(" (")[0]
+        key: tuple[Any, ...] = (
+            name,
             round(member.geometry.b / mm),
             round(member.geometry.h / mm),
             detail.model_dump_json(exclude={"element_id"}),
+            *_flange(member.geometry, mm),
         )
         if key not in types:
             types[key] = ColumnType(
                 "",
-                key[0],
+                name,
                 member.geometry.b / mm,
                 member.geometry.h / mm,
                 detail,
                 detail.cover / mm,
                 clear_height=math.inf,
             )
+            if isinstance(member.geometry, RectGeometry) and detail.n_flange is not None:
+                left, right = member.geometry.overhangs
+                types[key].hf = member.geometry.hf / mm
+                types[key].overhangs = (left / mm, right / mm)
+                types[key].flange_side = member.geometry.flange_side
         ctype = types[key]
         ctype.elements.append(eid)
         bottom, top = frame.column_ends(eid)

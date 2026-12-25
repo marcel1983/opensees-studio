@@ -94,3 +94,67 @@ def elastoplastic_history(
         trial = k * (u - plastic)
         force.append(math.copysign(min(abs(trial), yield_accel), trial))
     return np.array(disp), np.array(force), dissipated
+
+
+def clipped_strength(
+    outline: Any, bars: Any, towards: float, depth: float, *, fc: float, fy: float, beta1: float
+) -> tuple[float, float, float]:
+    """``(Pn, My, Mz)`` of a concrete polygon with its neutral axis at ``depth`` from the most
+    compressed corner, looking along the angle ``towards`` (N and mm).
+
+    The stress block is the polygon itself, cut by the line of the block and integrated
+    along its sides: no fibres. ``outline`` is ``(y, z)`` and ``bars`` are ``(y, z, area)``.
+    """
+    points = [(float(y), float(z)) for y, z in outline]
+    _area, y0, z0 = _polygon(points)
+    uy, uz = math.cos(towards), math.sin(towards)
+    top = max(y * uy + z * uz for y, z in points)
+    level = top - beta1 * depth
+    block = []
+    for (y1, z1), (y2, z2) in pairwise([*points, points[0]]):
+        t1, t2 = y1 * uy + z1 * uz - level, y2 * uy + z2 * uz - level
+        if t1 >= 0.0:
+            block.append((y1, z1))
+        if (t1 >= 0.0) != (t2 >= 0.0):
+            s = t1 / (t1 - t2)
+            block.append((y1 + s * (y2 - y1), z1 + s * (z2 - z1)))
+    area, yc, zc = _polygon(block)
+    axial = 0.85 * fc * area
+    along, across = axial * (yc - y0), axial * (zc - z0)
+    for y, z, steel in bars:
+        below = top - (y * uy + z * uz)
+        stress = max(-fy, min(fy, 200_000.0 * 0.003 * (depth - below) / depth))
+        force = steel * (stress - (0.85 * fc if below <= beta1 * depth else 0.0))
+        axial, along, across = axial + force, along + force * (y - y0), across + force * (z - z0)
+    return axial, along, across
+
+
+def _polygon(points: list[tuple[float, float]]) -> tuple[float, float, float]:
+    """Area and centroid by the shoelace formula."""
+    area = first = second = 0.0
+    for (y1, z1), (y2, z2) in pairwise([*points, points[0]]):
+        turn = y1 * z2 - y2 * z1
+        area += turn / 2.0
+        first += (y1 + y2) * turn / 6.0
+        second += (z1 + z2) * turn / 6.0
+    return abs(area), first / area, second / area
+
+
+def moment_about_one_axis(strength: Any, axial: float, start: tuple[float, float]) -> float:
+    """The My of ``strength(angle, depth) -> (P, My, Mz)`` at ``axial`` with ``Mz = 0``: the
+    neutral axis turned and moved by Newton's method from ``start``."""
+    at = np.array(start, dtype=float)
+    size = abs(strength(*at)[1])
+    for _ in range(60):
+        p, _my, mz = strength(*at)
+        miss = np.array([(p - axial) / abs(axial), mz / size])
+        if float(np.abs(miss).max()) < 1e-10:
+            break
+        slope = np.empty((2, 2))
+        for k, step in enumerate((1e-6, 1e-4)):
+            moved = at.copy()
+            moved[k] += step
+            p2, _my2, mz2 = strength(*moved)
+            slope[:, k] = ((p2 - p) / abs(axial) / step, (mz2 - mz) / size / step)
+        at -= 0.7 * np.linalg.solve(slope, miss)
+    return float(strength(*at)[1])

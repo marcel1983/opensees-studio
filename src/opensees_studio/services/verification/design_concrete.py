@@ -492,6 +492,54 @@ def _handbook_development() -> list[Check]:
     ]
 
 
+def _ell_column() -> list[Check]:
+    """An L of 700 x 800 mm, 300 mm thick, with 12 φ20: the surface against cut polygons."""
+    from opensees_studio.core.design.aci318 import RcSection
+    from opensees_studio.core.design.rc_biaxial import BiaxialSurface
+    from opensees_studio.core.design.rc_design import Bar
+    from opensees_studio.core.design.rc_flanged import flanged_bars
+    from opensees_studio.core.design.rc_shapes import RectGeometry
+    from opensees_studio.services.verification.references import (
+        clipped_strength,
+        moment_about_one_axis,
+    )
+
+    fc, fy = 28.0, 420.0
+    column = RectGeometry(
+        h=700.0, b=300.0, yc=0.0, zc=0.0, cover=50.0, hf=300.0, overhangs=(0.0, 500.0)
+    )
+    bars = flanged_bars(column, Bar("φ20", 20.0, 314.16), 1, 1)
+    outline = [(-350, -150), (350, -150), (350, 650), (50, 650), (50, 150), (-350, 150)]
+    side = 10.0
+    grid = [
+        (y, z, side**2)
+        for y in np.arange(-345.0, 350.0, side)
+        for z in np.arange(-145.0, 650.0, side)
+        if z < 150.0 or y > 50.0
+    ]
+    section = RcSection(np.array(grid), bars, fc=fc, fy=fy, es=200_000.0, mpa=1.0)
+    surface = BiaxialSurface(section, nominal=True)
+
+    def exact(angle: float, depth: float) -> tuple[float, float, float]:
+        return clipped_strength(outline, bars, angle, depth, fc=fc, fy=fy, beta1=0.85)
+
+    out = []
+    for degrees, depth in ((20.0, 300.0), (140.0, 350.0), (250.0, 450.0)):
+        use = surface.ratio(*exact(math.radians(degrees), depth))
+        name = f"Use of the surface, neutral axis turned {degrees:.0f}°"
+        out.append(Check(name, "", use, 1.0, 1e-2))
+    axial = 2.0e6
+    for sense, start in ((1.0, (-0.6, 300.0)), (-1.0, (2.6, 400.0))):
+        moment = moment_about_one_axis(exact, axial, start)
+        trial = sense * 1e8
+        ours = trial / surface.ratio(axial, trial, 0.0)
+        name = (
+            "Mn at 2 000 kN, flange compressed" if sense > 0 else "Mn at 2 000 kN, web compressed"
+        )
+        out.append(Check(name, "kN·m", ours / 1e6, moment / 1e6, 1e-2))
+    return out
+
+
 def _torsion_beam() -> list[Check]:
     from opensees_studio.core.design import aci318_torsion as torsion
     from opensees_studio.core.design.rc_shapes import RectGeometry
@@ -891,6 +939,18 @@ CASES: list[Case] = [
                 checked=READ,
             ),
         ),
+    ),
+    Case(
+        "D-62",
+        "L column: bending with a turned neutral axis",
+        "Design, ACI 318-19",
+        "The exact strength for a given neutral axis: the stress block is the polygon of the "
+        "section cut by a line (shoelace formula), with the strain of every bar. The moment about "
+        "one axis takes the neutral axis whose other moment is zero, found by Newton's method.",
+        "Web 300 x 700 mm and flange 800 x 300 mm, 12 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, "
+        "φ = 1.",
+        _ell_column,
+        source=(Citation(ACI_318_19, item="Section 22.2"),),
     ),
     Case(
         "D-44",

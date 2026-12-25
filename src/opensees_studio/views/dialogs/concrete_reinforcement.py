@@ -67,6 +67,8 @@ def detail_cells(
         ties = f"{detail.tie} @ {spacing}"
         if detail.n_round is not None:
             return f"{detail.n_round} {detail.bar}", "", ties
+        if detail.n_flange is not None:
+            return f"{detail.bar_count} {detail.bar}", "", ties
         bars = f"{detail.bar_count} {detail.bar} ({detail.n_top} × {detail.n_side + 2})"
         return bars, "", ties
     top = " / ".join(g.label() for g in detail.top)
@@ -97,7 +99,7 @@ class ConcreteReinforcementDialog(FittedDialog):
         layout = QVBoxLayout(self)
         intro = QLabel(
             "Designs the bars and stirrups of every reinforced concrete beam (rectangle, T or "
-            "L) and column (rectangle or circle) over the load sets of Design → Concrete Frame "
+            "L) and column (rectangle, circle, T or L) over the load sets of Design → Concrete Frame "
             "Check: beams per face at each end and in the middle, columns for axial force with "
             "biaxial bending, and torsion in both. "
             "OK keeps the bars; the frame check then reads them instead of the section's."

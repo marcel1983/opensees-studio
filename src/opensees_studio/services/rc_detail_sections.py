@@ -24,6 +24,7 @@ from opensees_studio.core.design.rc_design import (
     with_bars,
 )
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
+from opensees_studio.core.design.rc_flanged import flanged_bars, overhang_count
 from opensees_studio.core.design.rc_round import round_bars
 from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.geometry.local_axes import frame_local_axes
@@ -164,8 +165,15 @@ def section_geometry(fibre: FiberSection) -> RcGeometry | None:
 
 def detail_fits(detail: RcBeamDetail | RcColumnDetail, geometry: RcGeometry | None) -> bool:
     """Whether the saved bars belong to this shape (the section may have changed since)."""
-    round_detail = isinstance(detail, RcColumnDetail) and detail.n_round is not None
-    return geometry is not None and round_detail == isinstance(geometry, CircGeometry)
+    if geometry is None:
+        return False
+    if isinstance(geometry, CircGeometry):
+        return isinstance(detail, RcColumnDetail) and detail.n_round is not None
+    if isinstance(detail, RcBeamDetail):
+        return True
+    if geometry.flanged:
+        return detail.n_flange is not None and detail.overhangs == overhang_count(geometry)
+    return detail.n_round is None and detail.n_flange is None
 
 
 def positive_y_is_up(project: Any, element: Any) -> bool:
@@ -186,7 +194,10 @@ def detail_sections(
         assert isinstance(detail, RcColumnDetail) and detail.n_round is not None
         return [with_bars(rc, round_bars(geometry, bar(detail.bar, units), detail.n_round))]
     if isinstance(detail, RcColumnDetail):
-        layout = column_bars(geometry, bar(detail.bar, units), detail.n_top, detail.n_side)
+        size = bar(detail.bar, units)
+        if detail.n_flange is not None:
+            return [with_bars(rc, flanged_bars(geometry, size, detail.n_side, detail.n_flange))]
+        layout = column_bars(geometry, size, detail.n_top, detail.n_side)
         return [with_bars(rc, layout)]
     out = []
     side = (bar(detail.side.bar, units), detail.side.n) if detail.side is not None else None
