@@ -595,7 +595,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   Concrete Section Wizard's or any other, also when the analysis uses its
   cracked elastic twin): P-M interaction by strain compatibility with φ by the
   net tensile strain, biaxial bending (Bresler), shear with the given stirrups,
-  torsion (stirrups, bars and section size), minimum steel and εt ≥ 0.004 in beams, with the ratios
+  torsion (stirrups, bars and section size), slender columns (moment
+  magnification), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
@@ -737,7 +738,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   and footing schedule (S-602), then base plate and shear tab details (S-5xx,
   AWS weld symbols), and when concrete bars were designed the beam elevations
   with their bars, stirrups and sections (S-3xx) and the column schedule
-  (S-4xx) with the development and splice lengths. A value
+  (S-4xx) with the development and splice lengths, and the bar bending schedule
+  with the steel to order (S-603 on; also Design → Bar Bending Schedule). A value
   the model does not give reads POR DEFINIR and is listed after the export.
 - **Meshing** — Edit → Mesh: split members into pieces no longer than a target
   size (their section, material and distributed loads follow them), subdivide

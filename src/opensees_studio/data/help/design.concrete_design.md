@@ -2,7 +2,7 @@
 title: Design → Concrete Reinforcement Design (ACI 318)
 group: Design
 summary: Bars and stirrups of every RC beam and column, from the results.
-see_also: design.live_load_reduction, design.concrete_check, define.concrete_section
+see_also: design.bar_schedule, design.live_load_reduction, design.concrete_check, define.concrete_section
 order: 481
 ---
 
@@ -73,6 +73,12 @@ Torsion under φTth (22.7.4.1) is neglected. Above it:
 **Torsion** chooses *Equilibrium* (all of Tu, the default) or *Compatibility*
 (Tu up to φTcr, 22.7.3.2). It is saved with the project and Design → Concrete
 Frame Check uses the same choice.
+
+# Slender columns
+**Slenderness** magnifies the moments as the frame check does (6.6.4), with (EI)eff from
+the concrete alone, 0.4 Ec Ig/(1 + βdns), because the bars are not known yet. A column over
+0.75 Pc, over 1.4 times its first-order moment, or in a storey with δs > 1.5 is NG: it
+needs a larger section or a stiffer frame, not more bars.
 
 # Special moment frame (Chapter 18)
 **Frame system** chooses the rules: *Ordinary* is the above; *Special moment
