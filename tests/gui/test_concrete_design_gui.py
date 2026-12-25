@@ -38,7 +38,7 @@ def test_the_edition_is_stored_cited_and_the_walls_are_kept(qtbot) -> None:  # t
     project = aci_beam_project()
     pier = WallPier.model_construct(name="W1", element_ids=[1])  # carried as is
     project.design = (project.design or DesignSettings()).model_copy(
-        update={"concrete": ConcreteDesign.model_construct(walls=[pier])}
+        update={"concrete": ConcreteDesign.model_construct(code="ACI 318-19", walls=[pier])}
     )
     results = {1: OpenSeesRunner(project).run(project.analyses[0])}
     dialog = ConcreteDesignDialog(project, results)
@@ -67,7 +67,11 @@ def test_the_torsion_is_stored_and_the_rest_of_the_settings_is_kept(qtbot) -> No
     qtbot.addWidget(dialog)
     assert dialog._torsion.currentData() == "equilibrium"
     dialog._torsion.setCurrentIndex(dialog._torsion.findData("compatibility"))
+    dialog._slenderness.setCurrentIndex(dialog._slenderness.findData("neglected"))
+    dialog._sustained.setValue(0.8)
     concrete = dialog.settings().concrete
+    assert concrete is not None
+    assert (concrete.slenderness, concrete.sustained_ratio) == ("neglected", 0.8)
     assert concrete is not None and concrete.torsion == "compatibility"
     assert concrete.coupling_beams == kept["coupling_beams"]
     assert concrete.piles == kept["piles"]

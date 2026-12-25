@@ -11,13 +11,26 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Bar bending schedule.** Design → Bar Bending Schedule lists every bar of the
+  designed beams, columns and footings with its mark, a sketch of its shape, the
+  out-to-out dimensions, the length to cut (bends and hooks of ACI 318 Tables 25.3.1
+  and 25.3.2), the count and the mass, and how many commercial bars to buy of each
+  size (12 m, or the length you set). Bars longer than that are lapped where the code
+  allows. It exports to XLSX or ODS and is in the report, the results workbook and the
+  drawings (sheets S-603 on), and the beam, column and footing sheets carry its marks.
 - **Special walls and coupling beams after ACI 318-25.** Design → Concrete Walls has an
   Edition box. With 318-25 only the earthquake's part of the shear is amplified, by the
   Ωv and ωv of Table 18.10.3.3.3; the shear limit of a wall with flanges rises up to
   20 % (αsh); and the hoops of coupling beams are spaced by the grade of their bars.
-  Projects keep the edition they have. The lower φ of 318-25 for flexure with axial force
-  (21.2.2.3) is not applied yet, and the help no longer says that both editions
-  have the same values.
+  The help no longer says that both editions have the same values.
+- **Beams, columns, piles and flexure of walls after ACI 318-25.** With that edition φ is
+  held to the line of 21.2.2.3 between 0.1 f'c Ag and the balanced point, which lowers the
+  strength of sections with flanges or with more steel in one face, and the beams of a
+  special moment frame need the larger, not the smaller, of 0.3 h and 250 mm (18.6.2.1).
+- **Footings and hooks after ACI 318-25.** Footings take the edition of the concrete
+  design: Vc = 0.17 λ √f'c b d in one-way shear and no size effect in punching (13.2.6.2).
+  The 90° hooks of footings, pile caps and drawings have the length of 25.4.3.1, with the
+  coefficient of the inch-pound edition (the SI edition has a misprint).
 - **Anchor rods after ACI 318-25.** Design → Base Plates has the same Edition box. With
   318-25 the concrete breakout takes the new φ and ψa, with ticks for a redundant
   connection and for supplementary reinforcement, and tension with shear is checked
@@ -63,6 +76,32 @@ refused instead of silently downgraded).
   interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a
   column reduces its critical section. Triangular shells count in the strips, and shells of
   another section inside a strip (a drop panel) are designed with their own thickness.
+- **Slender concrete columns** (ACI 318 6.6.4). Design → Concrete Frame Check and
+  Concrete Reinforcement Design magnify the column moments: the loads that sway a storey by
+  1/(1 − Q), which the beams get too, and each slender column along its length. Cases
+  with P-Delta are not magnified for sway. The dialogs can neglect it. Verification
+  Manual D-43.
+
+### Changed
+
+- **Results changed: concrete frame check.** Columns and the beams that meet them carry
+  second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
+
+### Changed
+
+- The beam sheets draw each bar as the piece to cut: the added bars over an inner
+  support are one bar instead of two halves, long bars show their laps, and in a
+  special moment frame the stirrups are closer along them (18.6.3.3).
+- Material Quantities counts the reinforcement of designed beams and columns from the
+  bending schedule, with stirrups, ties, hooks and laps, instead of the bars of the
+  section.
+
+### Changed
+
+- **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
+  base plate design; 318-19 is still in the Edition box. A project saved with one of those
+  designs stays on 318-19 and gives the same results; its file now names the edition. A
+  project saved without any starts with 318-25.
 
 - **Hinges of concrete beams and columns at the target displacement (ACI
   369.1-22).** Design → Target Displacement and the report list, for both ends of

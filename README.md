@@ -590,12 +590,13 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   every message box; the help pages, the Console, OpenSees command and
   parameter names, and messages that carry values stay in English). In Spanish a frame member is a *barra* and a
   frame structure a *pórtico*.
-- **Concrete design** — Design → Concrete Frame Check (ACI 318-19) checks
+- **Concrete design** — Design → Concrete Frame Check (ACI 318) checks
   every member whose section is a fibre section of concrete and bars (the
   Concrete Section Wizard's or any other, also when the analysis uses its
   cracked elastic twin): P-M interaction by strain compatibility with φ by the
   net tensile strain, biaxial bending (Bresler), shear with the given stirrups,
-  torsion (stirrups, bars and section size), minimum steel and εt ≥ 0.004 in beams, with the ratios
+  torsion (stirrups, bars and section size), slender columns (moment
+  magnification), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
@@ -604,7 +605,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   the report's concrete chapter read them. A special moment frame adds ACI 318
   Chapter 18 to both: capacity shear, confined column ends, strong column and
   the beam-column joints.
-- **Footings** — Design → Footings (ACI 318-19, Soil) checks an isolated
+- **Footings** — Design → Footings (ACI 318, Soil) checks an isolated
   footing under every support: soil pressure with one- or two-way eccentricity
   and partial contact, overturning and sliding with the service combinations;
   one-way shear, punching, flexure, minimum steel, bearing and development with
@@ -625,7 +626,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   D-47).
 - **Base plates and bolted connections** — Design → Steel Connections → Base
   Plates checks the plate and anchor rods of every column base over the design
-  load sets (AISC Design Guide 1, ACI 318-19 Chapter 17): pinned bases
+  load sets (AISC Design Guide 1, ACI 318 Chapter 17): pinned bases
   concentric, fixed ones with their moment, cantilevers by column kind
   (I-shape, HSS, pipe), and sizing of the plate thickness; uplift with a moment is solved on the rod
   rows with the concrete in compression only. Design → Steel
@@ -737,7 +738,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   and footing schedule (S-602), then base plate and shear tab details (S-5xx,
   AWS weld symbols), and when concrete bars were designed the beam elevations
   with their bars, stirrups and sections (S-3xx) and the column schedule
-  (S-4xx) with the development and splice lengths. A value
+  (S-4xx) with the development and splice lengths, and the bar bending schedule
+  with the steel to order (S-603 on; also Design → Bar Bending Schedule). A value
   the model does not give reads POR DEFINIR and is listed after the export.
 - **Meshing** — Edit → Mesh: split members into pieces no longer than a target
   size (their section, material and distributed loads follow them), subdivide
