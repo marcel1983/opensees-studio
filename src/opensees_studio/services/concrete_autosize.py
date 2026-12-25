@@ -7,7 +7,9 @@ whole group grows. When the project keeps the settings of the deflection check
 (``ConcreteDesign.serviceability``), a beam section whose spans deflect too much grows too.
 
 * A **beam** gains depth up to ``MAX_SLIMNESS`` times its width, or to the largest depth
-  the user allows, and then width. The flange of a T or an L keeps its size.
+  the user allows, and then width. The flange of a T or an L keeps its size. In a special
+  moment frame it never gets wider than its columns allow (18.6.2.1(c)): it gains more
+  depth instead, or stays as it is.
 * A **rectangular column** gains the same on both sides, a **circular** one its diameter.
 
 The cover stays, and the fibre section, its elastic twins and the size in their names
@@ -24,6 +26,7 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from opensees_studio.core.building import rectangle_torsion_constant
+from opensees_studio.core.design.aci318_ch18 import projection_factor
 from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.sections import (
@@ -47,6 +50,7 @@ from opensees_studio.services.concrete_serviceability import (
     service_fields,
 )
 from opensees_studio.services.rc_detail_sections import section_geometry
+from opensees_studio.services.rc_frame_geometry import rc_frame
 
 #: Depth over width a beam grows to before it gets wider.
 MAX_SLIMNESS = 2.5
@@ -79,6 +83,8 @@ class AutosizeResult:
     changes: list[SectionResize] = field(default_factory=list)
     stuck: list[str] = field(default_factory=list)
     """Names of the sections that fail at any size tried; they keep theirs."""
+    wide: list[str] = field(default_factory=list)
+    """Names of the beam sections their columns do not let grow (18.6.2.1(c))."""
     notes: list[str] = field(default_factory=list)
 
     def sections(self) -> list[Any]:
@@ -106,19 +112,45 @@ def size_step(units: UnitSystem) -> float:
 
 
 def grown(
-    geometry: RcGeometry, kind: str, step: float, max_depth: float | None = None
+    geometry: RcGeometry,
+    kind: str,
+    step: float,
+    max_depth: float | None = None,
+    max_width: float | None = None,
 ) -> RcGeometry:
-    """``geometry`` one step larger, as a ``beam`` or a ``column``."""
+    """``geometry`` one step larger, as a ``beam`` or a ``column``.
+
+    A beam that may get neither deeper (``max_depth``) nor wider (``max_width``) comes back
+    as it is.
+    """
     if isinstance(geometry, CircGeometry):
         return replace(geometry, diameter=portable(geometry.diameter + step))
     deeper = portable(geometry.h + step)
     if kind == "column":
         return _widened(replace(geometry, h=deeper), step)
-    if deeper <= MAX_SLIMNESS * geometry.b * (1.0 + 1e-9) and (
-        max_depth is None or deeper <= max_depth * (1.0 + 1e-9)
-    ):
+    allowed = max_depth is None or deeper <= max_depth * (1.0 + 1e-9)
+    if allowed and deeper <= MAX_SLIMNESS * geometry.b * (1.0 + 1e-9):
         return replace(geometry, h=deeper)
-    return _widened(geometry, step)
+    if max_width is None or geometry.b + step <= max_width * (1.0 + 1e-9):
+        return _widened(geometry, step)
+    return replace(geometry, h=deeper) if allowed else geometry
+
+
+def _width_limits(
+    project: Any, concrete: ConcreteDesign, fibres: Mapping[int, int]
+) -> dict[int, float]:
+    """Per beam section of a special frame, the widest its columns allow (18.6.2.1(c))."""
+    if concrete.frame_system != "special":
+        return {}
+    frame = rc_frame(project, concrete)
+    factor = projection_factor(concrete.latest_edition)
+    out: dict[int, float] = {}
+    for eid, member in frame.members.items():
+        column = frame.beam_width_limit(eid, factor) if member.kind == "beam" else None
+        if column is not None and eid in fibres:
+            widest = column[0] + 2.0 * column[1]
+            out[fibres[eid]] = min(out.get(fibres[eid], widest), widest)
+    return out
 
 
 def _widened(geometry: RectGeometry, step: float) -> RectGeometry:
@@ -334,6 +366,7 @@ def enlarge_sections(
 
     changes: dict[int, SectionResize] = {}
     stuck: set[int] = set()
+    wide: set[int] = set()
     columns: set[int] = set()
     trial = project
     round_ = 0
@@ -347,7 +380,9 @@ def enlarge_sections(
         kinds = {row.element_id: row.kind for row in report.rows}
         first: dict[int, int] = {}
         for row in report.rows:
-            if row.status == "NG":
+            if row.too_wide:
+                wide.add(fibre_of[row.element_id])
+            elif row.status == "NG":
                 first.setdefault(fibre_of[row.element_id], row.element_id)
         failing = dict.fromkeys(first, "")
         if fields is not None and probe is None:
@@ -356,7 +391,7 @@ def enlarge_sections(
             for span in service.spans:
                 if max(span.live / span.live_limit, span.long_term / span.long_term_limit) > 1.0:
                     failing.setdefault(fibre_of[span.element_ids[0]], "deflection")
-        failing = {fid: why for fid, why in failing.items() if fid not in stuck}
+        failing = {fid: why for fid, why in failing.items() if fid not in stuck | wide}
         if (not failing or round_ >= MAX_ROUNDS) and probe is not None:
             probe = None
             continue
@@ -364,6 +399,7 @@ def enlarge_sections(
             break
         round_ += 1
         probe = {first[fid] for fid in failing if fid in first} or None
+        limits = _width_limits(trial, concrete, fibre_of)
         for fid, why in failing.items():
             fibre = sections[fid]
             geometry = section_geometry(fibre)
@@ -372,7 +408,11 @@ def enlarge_sections(
             if any(kinds.get(e) == "column" for e in members[fid]):
                 columns.add(fid)
             kind = "column" if fid in columns else "beam"
-            bigger = grown(now, kind, step, max_depth)
+            bigger = grown(now, kind, step, max_depth, limits.get(fid))
+            if bigger == now:
+                wide.add(fid)
+                changes.pop(fid, None)
+                continue
             change = SectionResize(
                 fid,
                 fibre.name or "",
@@ -393,6 +433,12 @@ def enlarge_sections(
             changes[fid] = change
         trial = _with_sections(project, changes)
     out = AutosizeResult(trial, report, sorted(changes.values(), key=lambda c: c.section_id))
+    if wide:
+        out.wide = [sections[fid].name or f"#{fid}" for fid in sorted(wide)]
+        out.notes.append(
+            f"{', '.join(out.wide)}: not enlarged, the columns do not allow a wider beam "
+            "(18.6.2.1(c))."
+        )
     if stuck:
         out.stuck = [sections[fid].name or f"#{fid}" for fid in sorted(stuck)]
         out.notes.append(

@@ -38,7 +38,7 @@ so (⚠️): D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 16 | 141 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 16 | 143 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1325,7 +1325,7 @@ so (⚠️): D-44.
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
-| [D-58](#d-58) | Column, hook and footing to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
+| [D-58](#d-58) | Column, hook, footing and beams to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
 | [D-56](#d-56) | Deflection of concrete beams | Design, ACI 318-19 | 1.6e-02 | ✅ pass |
 | [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
@@ -1517,19 +1517,21 @@ so (⚠️): D-44.
 
 <a id="d-58"></a>
 
-### D-58 — Column, hook and footing to ACI 318-25
+### D-58 — Column, hook, footing and beams to ACI 318-25
 
-**Model.** 400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; 3 x 3 x 0.7 m footing under 2000 kN.
+**Model.** 400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; 3 x 3 x 0.7 m footing under 2000 kN; perimeter beam with d = 29.5 in, #6 bars and #3 stirrups; 48 in. wide beam on a 24 x 24 in. column.
 
-**Reference.** φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc of a footing on soil taken as rigid (13.2.6.2), by hand.
+**Reference.** φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1), Vc of a footing on soil taken as rigid (13.2.6.2), the stirrups of a perimeter beam (9.7.7.1) and the projection of a wide one past its column (18.6.2.1), by hand.
 
-**Source.** ACI CODE-318-25, *Building Code for Structural Concrete*, Sections 13.2.6.2, 21.2.2.3 and 25.4.3, p. 208, 433, 517 and 518. *Read in the publication.*
+**Source.** ACI CODE-318-25, *Building Code for Structural Concrete*, Sections 9.7.7.1, 13.2.6.2, 18.6.2.1, 21.2.2.3 and 25.4.3, p. 162, 208, 327, 433, 517 and 518. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | φ halfway from 0.1 f'c Ag to the balanced point | - | 0.77524 | 0.775 | 3.1e-04 | 5e-03 | ✅ |
 | Hook of a #10 bar | in | 27.7226 | 27.711 | 4.2e-04 | 2e-03 | ✅ |
 | One-way shear of a rigid footing, Vu / φVc | - | 0.337922 | 0.337922 | < 1e-06 | 1e-06 | ✅ |
+| Perimeter beam: largest stirrup spacing at the supports | in | 6 | 6 | < 1e-06 | 1e-09 | ✅ |
+| Beam wider than its column: projection over its limit | - | 0.714286 | 0.714286 | < 1e-06 | 1e-09 | ✅ |
 
 <a id="d-43"></a>
 

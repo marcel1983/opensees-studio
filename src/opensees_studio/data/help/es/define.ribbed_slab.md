@@ -31,7 +31,7 @@ Losa con huecos.
   empiezan en 8 kN/m³; conviene escribir el dato del fabricante. Cero si el
   encofrado se retira.
 - **Bloques tan resistentes como las viguetas**: los rellenos estructurales de ACI
-  318-19 8.8.2 y 9.8.2, que permiten una capa más delgada.
+  318 8.8.2 y 9.8.2, que permiten una capa más delgada.
 
 # Qué calcula, por unidad de ancho, sin fisurar
 - **A lo largo de los nervios**: la sección T de una separación, respecto de su
@@ -46,7 +46,7 @@ maciza, como en toda cáscara del programa: la excentricidad entre las dos no se
 modela.
 
 # Los límites de la norma
-El asistente compara la losa con ACI 318-19 8.8 (reticular) y 9.8 (una dirección):
+El asistente compara la losa con ACI 318 8.8 (reticular) y 9.8 (una dirección):
 nervios de al menos 100 mm de ancho y de altura bajo la capa hasta 3,5 veces su
 ancho, separación libre hasta 750 mm, y una capa de al menos 1/12 de la separación
 libre y 50 mm (40 mm sobre rellenos estructurales). Dentro de ellos se puede tomar

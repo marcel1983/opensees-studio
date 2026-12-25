@@ -569,6 +569,8 @@ def _ribs_and_openings() -> list[Check]:
 
 def _edition_25() -> list[Check]:
     from opensees_studio.core.design.aci318 import RcSection, curve_paths, interaction_curve
+    from opensees_studio.core.design.aci318_ch18 import projection_factor, width_past_column
+    from opensees_studio.core.design.aci318_perimeter import end_spacing
     from opensees_studio.core.design.footing import (
         Footing,
         FootingLoad,
@@ -606,6 +608,9 @@ def _edition_25() -> list[Check]:
     result = check_footing(footing, [], [FootingLoad((0.0, 0.0, 2.0e6))])
     depth = 700.0 - 75.0 - 8.0
     shear = 2.0e6 / 3000.0 * (1500.0 - 250.0 - depth)
+    # A 48 in. wide beam on a 24 x 24 in. column.
+    wide = width_past_column(48.0, (24.0, min(24.0, projection_factor(True) * 24.0)))
+    assert wide is not None
     return [
         Check("φ halfway from 0.1 f'c Ag to the balanced point", "-", near.phi, 0.775, 5e-3),
         Check(
@@ -621,6 +626,20 @@ def _edition_25() -> list[Check]:
             result.ratio("One-way shear (X direction)"),
             shear / (0.75 * 0.17 * math.sqrt(fc) * 3000.0 * depth),
             1e-6,
+        ),
+        Check(
+            "Perimeter beam: largest stirrup spacing at the supports",
+            "in",
+            end_spacing(29.5, 0.75, 0.375, 1.0 / 25.4),
+            6.0,
+            1e-9,
+        ),
+        Check(
+            "Beam wider than its column: projection over its limit",
+            "-",
+            wide.ratio,
+            12.0 / 16.8,
+            1e-9,
         ),
     ]
 
@@ -836,18 +855,20 @@ CASES: list[Case] = [
     ),
     Case(
         "D-58",
-        "Column, hook and footing to ACI 318-25",
+        "Column, hook, footing and beams to ACI 318-25",
         "Design, ACI 318-25",
-        "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc "
-        "of a footing on soil taken as rigid (13.2.6.2), by hand.",
+        "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1), Vc "
+        "of a footing on soil taken as rigid (13.2.6.2), the stirrups of a perimeter beam "
+        "(9.7.7.1) and the projection of a wide one past its column (18.6.2.1), by hand.",
         "400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; "
-        "3 x 3 x 0.7 m footing under 2000 kN.",
+        "3 x 3 x 0.7 m footing under 2000 kN; perimeter beam with d = 29.5 in, #6 bars and #3 "
+        "stirrups; 48 in. wide beam on a 24 x 24 in. column.",
         _edition_25,
         source=(
             Citation(
                 ACI_318_25,
-                item="Sections 13.2.6.2, 21.2.2.3 and 25.4.3",
-                page="208, 433, 517 and 518",
+                item="Sections 9.7.7.1, 13.2.6.2, 18.6.2.1, 21.2.2.3 and 25.4.3",
+                page="162, 208, 327, 433, 517 and 518",
                 checked=READ,
             ),
         ),

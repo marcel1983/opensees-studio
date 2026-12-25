@@ -28,7 +28,7 @@ afterwards, for example with Define → Slab with Openings.
 - **Filler unit weight**: the mean weight of the blocks or formers that stay, over
   the whole space they fill. Hollow concrete blocks start at 8 kN/m³; type the
   maker's value. Zero when the forms are removed.
-- **Blocks as strong as the joists**: the structural fillers of ACI 318-19 8.8.2
+- **Blocks as strong as the joists**: the structural fillers of ACI 318 8.8.2
   and 9.8.2, which allow a thinner topping.
 
 # What it computes, per unit width, uncracked

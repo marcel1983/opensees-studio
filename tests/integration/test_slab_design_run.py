@@ -151,7 +151,7 @@ def test_the_slab_check(solved) -> None:  # type: ignore[no-untyped-def]
 
     project.design = DesignSettings(slabs=[design])
     html = slabs_section(project, results, lambda h, rows: f"{h}{rows}")
-    assert "Deflection (ACI 318-19 24.2)" in html and "'CS'" in html
+    assert "Deflection (ACI 318-25 24.2)" in html and "'CS'" in html
     assert _phrase("Slabs — ACI 318-19") == "Losas — ACI 318-19"
 
 
