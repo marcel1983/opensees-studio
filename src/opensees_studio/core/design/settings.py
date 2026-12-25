@@ -283,7 +283,7 @@ LEGACY_CONCRETE_CODE = "ACI 318-19"
 """The edition of a saved design that does not name one: it was written before the choice
 existed, or while 318-19 was the default and was left out of the file."""
 
-_CONCRETE_USERS = ("footings", "combined_footings", "pile_caps", "base_plates")
+_CONCRETE_USERS = ("footings", "combined_footings", "pile_caps", "base_plates", "slabs")
 """The designs outside :class:`ConcreteDesign` that follow its edition."""
 
 
@@ -351,7 +351,7 @@ class ConcreteDesign(BaseModel):
         default=NEW_CONCRETE_CODE,
         description=(
             "Edition of ACI 318 for the beams, columns, walls, coupling beams, piles, pile "
-            "caps, footings and anchor rods."
+            "caps, footings, slabs and anchor rods."
         ),
     )
 
@@ -698,7 +698,7 @@ class DesignSettings(BaseModel):
     )
     slabs: list[SlabDesign] = Field(
         default_factory=list,
-        description="Design → Slabs: strips, columns and materials of two-way slabs (ACI 318-19).",
+        description="Design → Slabs: strips, columns and materials of two-way slabs (ACI 318).",
     )
     ribbed_slabs: list[RibbedSlab] = Field(
         default_factory=list,

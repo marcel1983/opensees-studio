@@ -17,6 +17,8 @@ from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.services.concrete_design import concrete_frame_check
+from opensees_studio.services.concrete_perimeter import NOTE as PERIMETER_NOTE
+from opensees_studio.services.concrete_perimeter import PLANE_NOTE
 from opensees_studio.services.concrete_serviceability import (
     concrete_service_check,
     deflection_scale,
@@ -151,6 +153,19 @@ SPANISH_RC: dict[str, str] = {
     "SMF beam: capacity shear Ve": "Viga PEM: cortante por capacidad Ve",
     "SMF beam: clear span ≥ 4 d": "Viga PEM: luz libre ≥ 4 d",
     "SMF beam: hoop spacing at the ends": "Viga PEM: separación de aros en los extremos",
+    "SMF beam: projection past the column": "Viga PEM: saliente respecto a la columna",
+    "Perimeter beam: stirrup spacing": "Viga perimetral: separación de estribos",
+    "Perimeter beam: stirrup spacing at the supports": (
+        "Viga perimetral: separación de estribos en los apoyos"
+    ),
+    PERIMETER_NOTE: (
+        "Vigas perimetrales, las del contorno exterior de cada piso: estribos cerrados con la "
+        "separación de 9.7.7.1(c)."
+    ),
+    PLANE_NOTE: (
+        "Un modelo plano no dice qué vigas son perimetrales: la separación de estribos de "
+        "9.7.7.1(c) no está en estos resultados."
+    ),
     "SMF beam: width": "Viga PEM: ancho",
     "SMF beam: ρ ≤ 0.025": "Viga PEM: ρ ≤ 0.025",
     "SMF column: aspect ≥ 0.4": "Columna PEM: relación de lados ≥ 0.4",

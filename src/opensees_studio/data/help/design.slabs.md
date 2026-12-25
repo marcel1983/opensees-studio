@@ -1,7 +1,7 @@
 ---
-title: Design → Slabs (ACI 318-19)
+title: Design → Slabs (ACI 318)
 group: Design
-summary: Two-way slabs modelled with shells: design strips with moments integrated from the shells, strip reinforcement, two-way shear at the columns and cracked long-term deflection, per ACI 318-19 Chapters 8, 22 and 24.
+summary: Two-way slabs modelled with shells: design strips with moments integrated from the shells, strip reinforcement, two-way shear at the columns and cracked long-term deflection, per ACI 318 Chapters 8, 22 and 24.
 see_also: analyze.auto_mesh, assign.diaphragm, define.slab_outline, define.ribbed_slab, design.footings, design.concrete_design, define.load_combinations
 order: 484
 ---
@@ -12,6 +12,8 @@ columns and beams meet it at joints. Lengths and stresses are in the
 project's units.
 
 # Slab
+- **Edition**: ACI 318-19 or 318-25, for all the concrete design of the project. The
+  slab checks have the same clauses and values in both; it changes what the report cites.
 - **Elevation**, **thickness**, **cover to bar centre** (of the outer layer)
   and **bar diameter**: `d = h - cover - db/2`, the mean of the two layers.
 - **f'c**, **fy**.

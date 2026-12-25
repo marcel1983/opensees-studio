@@ -7,7 +7,8 @@ Concrete Frame Check checks. Every function works in the project's units, with
 
 Beams (18.6):
 
-- 18.6.2.1: ln ≥ 4 d, bw ≥ min(0.3 h, 250 mm), the larger of the two in 318-25;
+- 18.6.2.1: ln ≥ 4 d, bw ≥ min(0.3 h, 250 mm), the larger of the two in 318-25, and a
+  projection past each side of the column of at most c2 and 0.75 c1 (0.7 c1 in 318-25);
 - 18.6.3.1: ρ ≤ 0.025 on each face, two bars continuous on each face;
 - 18.6.3.2: at a joint face Mn+ ≥ Mn- / 2, and anywhere Mn of both senses ≥
   1/4 of the largest Mn at either face;
@@ -98,6 +99,24 @@ def smallest_moment_over(section: RcSection, axis: str, axial: Sequence[float]) 
 
 
 # ── beams ────────────────────────────────────────────────────────────
+
+
+def projection_factor(latest: bool) -> float:
+    """Of c1 in 18.6.2.1(c): 0.75, or the 0.7 that the text of 318-25 prints (its Figure
+    R18.6.2 keeps 0.75)."""
+    return 0.70 if latest else 0.75
+
+
+def width_past_column(b: float, column: tuple[float, float] | None) -> Check | None:
+    """18.6.2.1(c): a beam wider than its column, ``(c2, projection allowed)``; else None."""
+    if column is None or b <= column[0] * (1.0 + 1e-9):
+        return None
+    return Check(
+        "SMF beam: projection past the column",
+        (b - column[0]) / 2.0 / column[1],
+        "18.6.2.1(c)",
+        "(bw - c2) / 2 / limit",
+    )
 
 
 def beam_hoop_spacing(d: float, smallest_bar: float, mm: float) -> float:

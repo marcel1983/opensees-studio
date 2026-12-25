@@ -45,3 +45,28 @@ def test_bolted_connection_dialog_reports_both(qtbot) -> None:  # type: ignore[n
     qtbot.addWidget(dialog)
     text = dialog._summary.text()
     assert "Prying: Q =" in text and "most loaded bolt" in text
+
+
+@pytest.mark.gui
+def test_the_edition_of_the_rods_starts_with_the_project_s(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
+    from opensees_studio.views.dialogs.connection_calculators import BasePlateDialog
+
+    project = Project(ndm=3, ndf=6)
+    project.design = DesignSettings(concrete=ConcreteDesign(code="ACI 318-19"))
+    dialog = BasePlateDialog(project, {})
+    qtbot.addWidget(dialog)
+    assert dialog._edition.currentText() == "ACI 318-19"
+    assert not dialog._redundant.isEnabled()
+    dialog._pu.setValue(-50e3)
+    before = dialog._summary.text()
+    dialog._edition.setCurrentIndex(dialog._edition.findText("ACI 318-25"))
+    assert dialog._redundant.isEnabled() and dialog._supplementary.isEnabled()
+    assert dialog._summary.text() != before
+    plain = dialog._summary.text()
+    dialog._redundant.setChecked(True)
+    assert dialog._summary.text() != plain
+    assert project.design.concrete_code == "ACI 318-19"  # only this calculator
+    fresh = BasePlateDialog(Project(ndm=3, ndf=6), {})
+    qtbot.addWidget(fresh)
+    assert fresh._edition.currentText() == "ACI 318-25"

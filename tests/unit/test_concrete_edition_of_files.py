@@ -9,6 +9,7 @@ import pytest
 
 from opensees_studio.core import Project
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
+from opensees_studio.core.design.slab_model import SlabDesign
 from opensees_studio.services.footings import FootingSupport, default_footing
 from opensees_studio.services.persistence import load_project, save_project
 
@@ -56,3 +57,22 @@ def test_a_new_file_stays_on_318_25(tmp_path: Path, concrete: ConcreteDesign | N
     save_project(_project(concrete, footing=True), path)
     project = load_project(path)
     assert project.design is not None and project.design.concrete_code == "ACI 318-25"
+
+
+def test_an_older_file_with_only_slabs_stays_on_318_19(tmp_path: Path) -> None:
+    path = tmp_path / "slabs.osmodel"
+    project = Project(ndm=3, ndf=6)
+    slab = SlabDesign(
+        name="Floor 1",
+        elevation=3.0,
+        thickness=0.2,
+        cover=0.02,
+        bar_diameter=0.012,
+        fc=28e6,
+        fy=420e6,
+    )
+    project.design = DesignSettings(slabs=[slab])
+    save_project(project, path)
+    _without_edition(path)
+    old = load_project(path)
+    assert old.design is not None and old.design.concrete_code == "ACI 318-19"

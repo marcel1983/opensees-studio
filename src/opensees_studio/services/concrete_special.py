@@ -32,8 +32,10 @@ from opensees_studio.core.design.aci318_ch18 import (
     joint_shear_ratio,
     largest_moment_over,
     moment_strengths,
+    projection_factor,
     smallest_moment_over,
     strong_column_ratio,
+    width_past_column,
 )
 from opensees_studio.core.design.rc_design import bar_spacing
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
@@ -167,6 +169,11 @@ class SpecialFrameChecks:
             mm=mm,
             latest=self.concrete.latest_edition,
         )
+        latest = self.concrete.latest_edition
+        if wide := width_past_column(
+            b, self.frame.beam_width_limit(eid, projection_factor(latest))
+        ):
+            out.append(wide)
         gravity = max(
             (abs(float(v["V2"][0]) - float(v["V2"][-1])) / 2.0 for v in self._values(eid)),
             default=0.0,
