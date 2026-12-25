@@ -193,3 +193,16 @@ def test_another_engine_runs_while_the_opensees_tools_wait(qtbot, monkeypatch) -
     assert mw._act_run.isEnabled() and mw._act_run_all.isEnabled()
     assert not mw._act_check_stability.isEnabled()
     assert not mw._act_material_tester.isEnabled()
+
+
+@pytest.mark.gui
+def test_the_cases_at_a_time_are_kept(qtbot) -> None:  # type: ignore[no-untyped-def]
+    dialog = SolverSettingsDialog(engines.SolverSettings())
+    qtbot.addWidget(dialog)
+    assert dialog.settings().workers == 0
+    assert dialog._workers.text().startswith("Automatic (")
+    dialog._workers.setValue(1)
+    engines.save_settings(dialog.settings())
+    again = SolverSettingsDialog(engines.load_settings())
+    qtbot.addWidget(again)
+    assert again.settings().workers == 1

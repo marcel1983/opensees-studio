@@ -33,6 +33,7 @@ from typing import Any
 from opensees_studio.child_cli import ALLOW_CUSTOM_COMMANDS_FLAG, analysis_cli_command
 from opensees_studio.core.combinations import fingerprint_matches, model_fingerprint
 from opensees_studio.core.custom_commands import enabled_blocks, untrusted_blocks_message
+from opensees_studio.services import cpu_budget
 from opensees_studio.services.persistence import (
     PROJECT_FILE_SUFFIX,
     RUN_SNAPSHOT_SUFFIX,
@@ -72,6 +73,8 @@ class BatchJob:
     error: str = ""
     #: The user trusts the files of this batch: their custom Python blocks run.
     allow_custom_commands: bool = False
+    #: Cases of this project solved at the same time.
+    workers: int = 1
 
     @property
     def out_dir(self) -> Path:
@@ -207,10 +210,17 @@ def job_arguments(job: BatchJob) -> list[str]:
         str(job.out_dir),
         "--record-db",
         str(job.db_path),
+        "--workers",
+        str(job.workers),
     ]
     if job.allow_custom_commands:
         arguments.append(ALLOW_CUSTOM_COMMANDS_FLAG)
     return arguments
+
+
+def workers_per_job(setting: int, jobs: int) -> int:
+    """Cases each of ``jobs`` projects solves at a time: they share the processor."""
+    return max(1, cpu_budget.requested_workers(setting) // max(1, jobs))
 
 
 def job_command(job: BatchJob) -> list[str]:

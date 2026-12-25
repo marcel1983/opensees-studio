@@ -4719,5 +4719,9 @@
  "100 % of one + a share of the others": "100 % de una + una fracción de las otras",
  "Accidental eccentricity as a fraction of the floor's dimension across the earthquake: 0.05 by ASCE 7 12.8.4.2 and NSCM 9.8, 0.1 by RNC-07 Art. 32 d. Each floor takes its force times it as a static torque; 0 leaves the torsion out.": "Excentricidad accidental como fracción de la dimensión del piso perpendicular al sismo: 0.05 según ASCE 7 12.8.4.2 y NSCM 9.8, 0.1 según RNC-07 Art. 32 d. Cada piso recibe su fuerza por esa excentricidad como momento torsor estático; 0 deja fuera la torsión.",
  "How the peaks of the directions are joined: the square root of the sum of the squares (NSCM Ec. 8.2-13), or the worst of 100 % of one direction plus the share of the others (RNC-07 Art. 32 f).": "Cómo se unen los máximos de las direcciones: la raíz de la suma de los cuadrados (NSCM Ec. 8.2-13), o el peor de 100 % de una dirección más la fracción de las otras (RNC-07 Art. 32 f).",
- "Accidental torsion": "Torsión accidental"
+ "Accidental torsion": "Torsión accidental",
+ "Running {count} cases, {workers} at a time ({finished} finished)": "Ejecutando {count} casos, {workers} a la vez ({finished} terminados)",
+ "Cases at a time": "Casos a la vez",
+ "Automatic ({n})": "Automático ({n})",
+ "Analysis cases solved at the same time, each in its own process. Automatic takes the processor's physical cores less one; 1 solves one after another.": "Casos de análisis que se resuelven al mismo tiempo, cada uno en su propio proceso. Automático usa los núcleos físicos del procesador menos uno; con 1 se resuelven uno tras otro."
 }

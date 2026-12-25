@@ -3,7 +3,8 @@
 Runs the chosen cases of many projects unattended, each in its own analysis
 child (``opensees_studio.run``, through
 :func:`~opensees_studio.child_cli.analysis_cli_command`), up to ``--jobs`` at a
-time. Every project keeps its results beside it (``<stem>_batch_results/`` and
+time; the cases of each project share the processor cores that are left (Options →
+Solver → Cases at a time). Every project keeps its results beside it (``<stem>_batch_results/`` and
 ``<stem>_results.sqlite``, see :mod:`opensees_studio.services.batch`), so
 opening it later shows them without solving again.
 
@@ -188,6 +189,11 @@ def main(argv: list[str] | None = None) -> int:
         return EXIT_SOME_FAILED
     print(f"Batch: {len(jobs)} project(s), {max(1, args.jobs)} at a time.", flush=True)
 
+    from opensees_studio.services.engines import load_settings
+
+    workers = batch.workers_per_job(load_settings().workers, min(max(1, args.jobs), len(jobs)))
+    for job in jobs:
+        job.workers = workers
     runner = _Batch(env)
     results: dict[int, BatchOutcome] = {}
     runnable = []

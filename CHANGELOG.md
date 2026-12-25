@@ -11,6 +11,13 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Analysis cases solved in parallel.** Run All Cases, Run Selected Cases, the cases of
+  a combination and File → Run Batch solve several cases at the same time, each in its
+  own process. Options → Solver → Cases at a time sets how many; by default the
+  processor's physical cores less one, and fewer when free memory is short. Each case
+  writes in its own folder and its files are moved to the results only when they are
+  complete, so the results are the same as one after another. The analysis command line
+  takes `--workers N` (default 1).
 - **Special walls and coupling beams after ACI 318-25.** Design → Concrete Walls has an
   Edition box. With 318-25 only the earthquake's part of the shear is amplified, by the
   Ωv and ωv of Table 18.10.3.3.3; the shear limit of a wall with flanges rises up to
