@@ -14,6 +14,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     _design("design_basis", "Design &Basis (AISC)…"),
     _design("direct_analysis", "Direct &Analysis Method…"),
     _design("notional_loads", "Generate &Notional Loads (DAM)…"),
+    _design("live_load_reduction", "Live Load Reduct&ion…"),
     # Members.
     _design("member_classification", "&Member Classification…"),
     _design("built_up", "B&uilt-Up Shapes…"),
@@ -56,7 +57,7 @@ DESIGN_ACTIONS: tuple[ActionSpec, ...] = (
     # Concrete and foundations.
     _design("concrete_check", "Co&ncrete Frame Check (ACI 318-19)…"),
     _design("concrete_design", "Concrete &Reinforcement Design (ACI 318-19)…"),
-    _design("concrete_walls", "Concrete &Walls (ACI 318-19 18.10)…"),
+    _design("concrete_walls", "Concrete &Walls (ACI 318-19)…"),
     _design("concrete_piles", "Concrete &Piles (ACI 318-19 18.13.5)…"),
     _design("slabs", "S&labs (ACI 318-19)…"),
     _design("concrete_tank", "Concrete &Tank Reinforcement (ACI 350-20)…"),

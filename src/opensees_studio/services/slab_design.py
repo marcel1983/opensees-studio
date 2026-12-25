@@ -43,6 +43,7 @@ from opensees_studio.core.design.slab_model import SlabColumnSpec, SlabDesign, S
 from opensees_studio.core.geometry.local_axes import frame_local_axes
 from opensees_studio.core.labels import node_label
 from opensees_studio.core.number_format import format_number
+from opensees_studio.core.pattern_live_load import stale_note
 from opensees_studio.core.ribbed_slab import ribbed_of
 from opensees_studio.core.units import UnitSystem, force_scale, length_scale, stress_scale
 from opensees_studio.services.results import StaticResults
@@ -660,6 +661,8 @@ def check_slab(project: Any, results: Mapping[int, Any], design: SlabDesign) -> 
     if not alternatives:
         report.notes.append("No strength load set with static results: nothing was checked.")
         return report
+    if note := stale_note(project):
+        report.notes.append(note)
     region = slab_region(project, design.elevation)
     cuts = {
         spec.name: _strip_cuts(

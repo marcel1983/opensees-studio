@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**88 of 88 cases pass.**
+**95 of 95 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-64 of the 88 cases cite a publication; the others are closed forms,
+70 of the 95 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -35,10 +35,10 @@ so (⚠️): D-44.
 |---|---|---|---|---|---|---|---|
 | [A1](#section-a1) | Analysis | Linear static | Beams, trusses, shells, settlement, temperature, influence lines, staged construction, chained cases and load combinations | 16 | 45 | 3.6e-02 | ✅ pass |
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
-| [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 8 | 19 | 3.6e-04 | ✅ pass |
+| [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls | 17 | 74 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, special wall, coupling beams and flat plate | 5 | 42 | 9.4e-03 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, special and ordinary walls, coupling beams and flat plate | 11 | 92 | 2.4e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -594,6 +594,7 @@ so (⚠️): D-44.
 | [V-30](#v-30) | Damped free vibration | Dynamics, time history | 5.1e-05 | ✅ pass |
 | [V-31](#v-31) | Harmonic load and resonance | Dynamics, time history | 5.7e-05 | ✅ pass |
 | [V-32](#v-32) | Two-storey shear building: modes, SRSS and CQC | Dynamics, response spectrum | < 1e-06 | ✅ pass |
+| [V-38](#v-38) | Rigid floor: accidental torsion and two directions | Dynamics, response spectrum | < 1e-06 | ✅ pass |
 | [V-33](#v-33) | Elastic oscillator under a ground motion | Dynamics, time history | 3.6e-04 | ✅ pass |
 
 <a id="v-10"></a>
@@ -730,6 +731,27 @@ so (⚠️): D-44.
 | Period, mode 2 | s | 0.194161 | 0.194161 | < 1e-06 | 1e-09 | ✅ |
 | Base shear, SRSS | N | 113842 | 113842 | < 1e-06 | 1e-09 | ✅ |
 | Base shear, CQC | N | 113898 | 113898 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="v-38"></a>
+
+### V-38 — Rigid floor: accidental torsion and two directions
+
+**Model.** A rigid 8 × 6 m floor of 40 t on four equal corner columns 3 m tall, hinged to the floor out of its plane; flat spectrum Sa = 3 m/s².
+
+**Reference.** Base shear V = m Sa, accidental torque T = V 0.05 L (L across the earthquake), shared by k = 3EI/h³ and Kθ = Σk(x² + y²) + ΣGJ/h; the directions by SRSS and by 100 % + 30 %.
+
+**Source.** Derived here from the principles named above; no publication is cited.
+
+**Open it.** [V-38_rigid-floor-accidental-torsion-and-two-directions.osmodel](../examples/verification/V-38_rigid-floor-accidental-torsion-and-two-directions.osmodel).
+
+**Where to read it.** cases *X*, *XY SRSS* and *XY 100+30*: reaction Fx of joint N1; Results, Reaction totals: ΣMz.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Accidental torque, spectrum in X | N·m | 36000 | 36000 | < 1e-06 | 1e-09 | ✅ |
+| Corner column shear, X | N | 31001.6 | 31001.6 | < 1e-06 | 1e-06 | ✅ |
+| Corner column shear, X and Y by SRSS | N | 31030.4 | 31030.4 | < 1e-06 | 1e-06 | ✅ |
+| Corner column shear, 100 % + 30 % | N | 31402.3 | 31402.3 | < 1e-06 | 1e-06 | ✅ |
 
 <a id="v-33"></a>
 
@@ -1181,11 +1203,17 @@ so (⚠️): D-44.
 
 | Case | Title | Group | Max. error | Verdict |
 |---|---|---|---|---|
-| [D-15](#d-15) | ACI 318: reinforced concrete beam and column | Design, ACI 318-19 | 1.9e-03 | ✅ pass |
+| [D-15](#d-15) | ACI 318: reinforced concrete beam and column | Design, ACI 318-19 | 9.2e-05 | ✅ pass |
 | [D-19](#d-19) | Special structural wall | Design, ACI 318-19 | 9.4e-03 | ✅ pass |
 | [D-20](#d-20) | Coupling beams with diagonal bars | Design, ACI 318-19 | 1.7e-03 | ✅ pass |
 | [D-21](#d-21) | Two-way flat plate: direct design and punching | Design, ACI 318 | 6.5e-03 | ✅ pass |
+| [D-42](#d-42) | Beam with equilibrium torsion | Design, ACI 318 | 6.5e-03 | ✅ pass |
+| [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
+| [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
+| [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
+| [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
+| [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
 
 <a id="d-15"></a>
 
@@ -1204,7 +1232,7 @@ so (⚠️): D-44.
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Beam flexure ratio Mu / φMn | - | 1.83844 | 1.83827 | 9.2e-05 | 1e-02 | ✅ |
-| Beam shear ratio Vu / φVn | - | 0.770257 | 0.768823 | 1.9e-03 | 2e-02 | ✅ |
+| Beam shear ratio Vu / φVn | - | 0.768823 | 0.768823 | < 1e-06 | 2e-02 | ✅ |
 | Column P0 | N | 4.06788e+06 | 4.06788e+06 | < 1e-06 | 1e-09 | ✅ |
 | Column balanced Pb | N | 1.55585e+06 | 1.55585e+06 | < 1e-06 | 1e-03 | ✅ |
 
@@ -1276,6 +1304,76 @@ so (⚠️): D-44.
 | Corner column: vu | psi | 108.36 | 108.37 | 9.2e-05 | 1e-03 | ✅ |
 | φvc | psi | 188.515 | 189.74 | 6.5e-03 | 1e-02 | ✅ |
 
+<a id="d-42"></a>
+
+### D-42 — Beam with equilibrium torsion
+
+**Model.** 14 x 24 in. beam, 1.5 in. clear cover, #4 stirrups, f'c = 4 ksi, fy = 60 ksi, Vu = 57.14 kip and Tu = 28 kip·ft at d from the face.
+
+**Reference.** Closed stirrups At/s = Tu / (φ 2 Ao fyt cot θ), longitudinal steel Al and the stress of shear with torsion. The example is to ACI 318-14; ACI 318-19 gives the same here.
+
+**Source.** StructurePoint, *Design of Reinforced Concrete Beam with Equilibrium Torsion (ACI 318-14)*. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| φTcr | kip·ft | 23.3362 | 23.49 | 6.5e-03 | 1e-02 | ✅ |
+| Aoh | in2 | 215.25 | 215.25 | < 1e-06 | 1e-03 | ✅ |
+| ph | in | 62 | 62 | < 1e-06 | 1e-03 | ✅ |
+| At/s, one leg | in2/in | 0.0204049 | 0.0204 | 2.4e-04 | 5e-03 | ✅ |
+| (Av + 2 At)/s | in2/in | 0.0703576 | 0.0704 | 6.0e-04 | 5e-03 | ✅ |
+| Al | in2 | 1.2651 | 1.265 | 8.3e-05 | 5e-03 | ✅ |
+| Shear and torsion stress over its limit |  | 0.689903 | 0.686485 | 5.0e-03 | 1e-02 | ✅ |
+| Maximum stirrup spacing ph/8 | in | 7.75 | 7.75 | < 1e-06 | 1e-03 | ✅ |
+
+<a id="d-48"></a>
+
+### D-48 — Beams of the ACI handbook: flanges and torsion
+
+**Model.** 18 x 30 in. floor beams with a 7 in. slab (T and L) and a 16 x 24 in. beam under 61 kip and 53 kip·ft; f'c = 5 ksi, fy = 60 ksi.
+
+**Reference.** Strength of the steel the examples ask for, shear of a web with a flange, and torsion in equilibrium or reduced to cracking.
+
+**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 1, 2021, Chapter 7, Beam Examples 1, 3, 4, 8 and 9, p. 151 to 290. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| φMn, T of 120 in., As = 2.49 in2 | kip·ft | 306.484 | 306 | 1.6e-03 | 1e-02 | ✅ |
+| φMn, T of 120 in., As = 2.17 in2 | kip·ft | 267.244 | 267 | 9.1e-04 | 1e-02 | ✅ |
+| φMn, L of 52 in., As = 1.81 in2 | kip·ft | 222.794 | 223 | 9.2e-04 | 1e-02 | ✅ |
+| φMn, L of 52 in., As = 1.57 in2 | kip·ft | 193.472 | 195 | 7.8e-03 | 1e-02 | ✅ |
+| Vc, T beam | kip | 71.6605 | 70 | 2.4e-02 | 3e-02 | ✅ |
+| Vc, L beam | kip | 71.921 | 70.3 | 2.3e-02 | 3e-02 | ✅ |
+| φTth, T girder | kip·ft | 17.3547 | 17.5 | 8.3e-03 | 1e-02 | ✅ |
+| φTth, L beam | kip·ft | 15.1952 | 15.3 | 6.8e-03 | 1e-02 | ✅ |
+| At/s, one leg | in2/in | 0.0324438 | 0.0324 | 1.4e-03 | 5e-03 | ✅ |
+| (Av + 2 At)/s | in2/in | 0.0902235 | 0.0901 | 1.4e-03 | 5e-03 | ✅ |
+| Al | in2 | 2.14129 | 2.14 | 6.0e-04 | 5e-03 | ✅ |
+| Shear and torsion stress over its limit |  | 0.787993 | 0.784906 | 3.9e-03 | 1e-02 | ✅ |
+| Tu, reduced to φTcr | kip·ft | 32.3737 | 32.6 | 6.9e-03 | 1e-02 | ✅ |
+| Al with the reduced Tu | in2 | 1.30795 | 1.32 | 9.1e-03 | 1e-02 | ✅ |
+
+<a id="d-49"></a>
+
+### D-49 — Columns of the ACI handbook, special moment frame
+
+**Model.** 24 x 24 in. column with 8 #8 and with 12 #7, #4 hoops of 4 legs, f'c = 5 ksi, fy = 60 ksi, 15.5 ft clear.
+
+**Reference.** Nominal and probable strength, hoops of the ends under Pu > 0.3 Ag f'c, strong column and capacity shear. The strengths the handbook reads at 456 and 432 kip are 3 to 6 % over the exact ones and are left out.
+
+**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 1, 2021, Chapter 9, Columns Examples 2, 3 and 4, p. 403 to 426. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mn, 8 #8, Pn = 2530 kip | kip·in | 2659.21 | 2664 | 1.8e-03 | 1e-02 | ✅ |
+| Mn, 8 #8, Pn = 848 kip | kip·in | 9346.2 | 9373 | 2.9e-03 | 1e-02 | ✅ |
+| Mn, 12 #7, Pn = 872 kip | kip·in | 9670.87 | 9720 | 5.1e-03 | 1e-02 | ✅ |
+| Mpr, 12 #7, Pn = 872 kip | kip·in | 10217.9 | 10284 | 6.4e-03 | 1e-02 | ✅ |
+| lo | in | 31 | 31 | < 1e-06 | 5e-03 | ✅ |
+| so | in | 5.25 | 5.25 | < 1e-06 | 5e-03 | ✅ |
+| Ash / (s bc) |  | 0.0079093 | 0.0079 | 1.2e-03 | 5e-03 | ✅ |
+| 1.2 ΣMnb / ΣMnc |  | 0.748926 | 0.749254 | 4.4e-04 | 5e-03 | ✅ |
+| Capacity shear 2 Mpr / ln | kip | 110.581 | 111 | 3.8e-03 | 5e-03 | ✅ |
+
 <a id="d-44"></a>
 
 ### D-44 — Joist slab and column beside an opening
@@ -1297,6 +1395,76 @@ so (⚠️): D-44.
 | Column with an opening: b0 | mm | 1710 | 1710 | < 1e-06 | 1e-09 | ✅ |
 | Column with an opening: Jc | mm4 | 1.0961e+10 | 1.0961e+10 | < 1e-06 | 1e-09 | ✅ |
 | Column with an opening: shift | mm | 95 | 95 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="d-39"></a>
+
+### D-39 — Special wall of shells, by its pier label
+
+**Model.** The wall of D-19, 366 x 20 in. and eight storeys, modelled with 96 shells under one pier label, with the storey loads of Table 1-1.
+
+**Reference.** The forces at the base, φMn, ωv and the web steel ratio printed in the example.
+
+**Source.** SEAOC, *2012 IBC Structural/Seismic Design Manual*, Volume 3: Examples for Concrete Buildings, Design Example 1, p. 4, 6, 10 and 19. *Read in the publication.*
+
+**Open it.** [D-39_special-wall-of-shells-by-its-pier-label.osmodel](../examples/verification/D-39_special-wall-of-shells-by-its-pier-label.osmodel).
+
+**Where to read it.** Design → Concrete Walls, tab Check: wall P1, member Story1.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Pu at the base, 0.686 PD | kip | 1056.44 | 1060 | 3.4e-03 | 5e-03 | ✅ |
+| Mu at the base | kip·ft | 73340 | 73000 | 4.7e-03 | 1e-02 | ✅ |
+| Vu at the base | kip | 1420 | 1420 | < 1e-06 | 1e-03 | ✅ |
+| φMn at the base | kip·ft | 77148.3 | 77900 | 9.6e-03 | 1e-02 | ✅ |
+| ωv, eight storeys | - | 1.56709 | 1.57 | 1.9e-03 | 5e-03 | ✅ |
+| Web steel ratio ρl | - | 0.00877778 | 0.0088 | 2.5e-03 | 5e-03 | ✅ |
+
+<a id="d-40"></a>
+
+### D-40 — Ordinary wall of shells
+
+**Model.** Cantilever of 4.0 x 0.20 m and two storeys of 3.5 m, 700 kN sideways and 900 kN down at each floor, f'c = 28 MPa, fy = 420 MPa; two curtains of φ16 and φ12 at 0.20 m.
+
+**Reference.** Statics for the forces at the base; Vn = (αc √f'c + ρt fyt) Acv with αc = 0.21 for hw/lw = 1.75; Eq. (11.6.2) and Eq. (11.5.3.1) by hand.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Sections 11.5.3, 11.5.4, 11.6 and 11.7, p. 174 to 176 of the Spanish edition. *Read in the publication.*
+
+**Open it.** [D-40_ordinary-wall-of-shells.osmodel](../examples/verification/D-40_ordinary-wall-of-shells.osmodel).
+
+**Where to read it.** Design → Concrete Walls, tab Check: wall P1, member Story1.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Pu at the base | N | 1.8e+06 | 1.8e+06 | < 1e-06 | 1e-06 | ✅ |
+| Mu at the base | N·m | 7.35e+06 | 7.35e+06 | < 1e-06 | 1e-06 | ✅ |
+| Vu at the base | N | 1.4e+06 | 1.4e+06 | < 1e-06 | 1e-06 | ✅ |
+| φVn | N | 2.09176e+06 | 2.09176e+06 | < 1e-06 | 1e-06 | ✅ |
+| ρt the shear needs | - | 0.0029098 | 0.0029098 | < 1e-06 | 1e-06 | ✅ |
+| ρl,min / ρl | - | 0.283655 | 0.283655 | < 1e-06 | 1e-06 | ✅ |
+| Pu / φPn, out of plane | - | 0.320682 | 0.320682 | < 1e-06 | 1e-06 | ✅ |
+| Horizontal bar spacing / its limit | - | 0.444444 | 0.444444 | < 1e-06 | 1e-06 | ✅ |
+
+<a id="d-41"></a>
+
+### D-41 — T wall of shells
+
+**Model.** Web of 4.0 m to the middle of a flange 3.0 m wide, 0.25 m thick, 7 m high; 300 kN along the web, 60 kN across it and 1200 kN down at the top. Four φ25 at each end of the web, φ12 at 0.25 m in two curtains in the rest.
+
+**Reference.** Statics about the centroid of the T, and φMn for both senses by strain compatibility with exact rectangles and a list of bars.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Sections 18.10.5.2, 21.2.2 and 22.2, p. 334, 405 to 406 and 412 to 415 of the Spanish edition. *Read in the publication.*
+
+**Open it.** [D-41_t-wall-of-shells.osmodel](../examples/verification/D-41_t-wall-of-shells.osmodel).
+
+**Where to read it.** Design → Concrete Walls, tab Check: wall T1, member Story1.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Area of the T | m2 | 1.71875 | 1.71875 | < 1e-06 | 1e-09 | ✅ |
+| Mu along the web, about the centroid | N·m | 2.055e+06 | 2.055e+06 | < 1e-06 | 1e-06 | ✅ |
+| Mu across the web | N·m | 420000 | 420000 | < 1e-06 | 1e-06 | ✅ |
+| φMn, flange in compression | N·m | 7.03588e+06 | 7.03653e+06 | 9.3e-05 | 1e-02 | ✅ |
+| φMn, flange in tension | N·m | 1.17353e+07 | 1.1739e+07 | 3.1e-04 | 1e-02 | ✅ |
 
 <a id="section-d3"></a>
 
