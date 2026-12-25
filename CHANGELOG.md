@@ -9,6 +9,15 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+## [0.0.96] - 2026-12-25
+
+**Check again the concrete columns and special moment frames designed with 0.0.95
+or earlier before building from them.** Open the project, run the analysis and then
+Design → Concrete Frame Check. Those versions gave T and L columns, above all the L,
+more strength than they have; did not add the second-order moments of slender columns;
+did not apply the Chapter 18 rules to circular columns of special moment frames; and
+did not check whether the designed bars develop. The details are under Results changed.
+
 ### Added
 
 - **Bar bending schedule.** Design → Bar Bending Schedule lists every bar of the
@@ -126,51 +135,6 @@ refused instead of silently downgraded).
   end columns and roof joints, the bottom bars at the points of inflection and the bond of
   special columns; Concrete Reinforcement Design picks smaller bars when the lightest ones do
   not develop. Verification Manual D-61.
-- **Concrete hinges generated in the model.** Assign → Frame → Concrete Hinges (ACI 369.1)
-  puts a hinge at both ends of the concrete beams and columns, with the strength of their bars,
-  the rotations a, b and c of ACI 369.1-22 and its effective stiffness, and takes them out
-  again. Verification Manual D-64.
-- **Splices, embedment, hooks and ties by member** in the concrete hinges, each end apart. With
-  the length provided, the strength is that of the stress the bars develop (Eq. 3.5.2 and
-  3.5.3). Verification Manual D-65.
-
-- **Design of T and L columns.** Concrete Reinforcement Design lays out their bars in the
-  web and the flange, each with its hoop, in ordinary and special moment frames (18.7), and
-  the column sheet, the bar bending schedule and Material Quantities show them. The strength
-  is the interaction surface with the neutral axis turned, checked against exact polygons in
-  the Verification Manual (D-62).
-
-- **Design of circular beams.** Concrete Reinforcement Design gives them a ring of equal bars
-  and circular hoops for bending, shear, torsion and the axial force, and Concrete Deflection
-  and Cracking checks them too. They are in the beam sheets, the bar bending schedule and
-  Material Quantities. Verification Manual D-63. Those of a special moment frame are only
-  checked.
-
-### Changed
-
-- **Results changed: concrete frame check.** Columns and the beams that meet them carry
-  second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
-- **Results changed: circular columns in special moment frames.** They now have the
-  Chapter 18 checks, so a column that passed can fail. Their joints take the column as a
-  square of the same area (hc = 0.886 D instead of D), which raises 20 db/hc.
-- **Results changed: members with designed bars.** A beam or column whose bars do not
-  develop is now NG in the frame check, and a new design may give smaller bars. Added bars in
-  the drawings and the bending schedule are longer where ld governed.
-- **Results changed: T and L columns.** The frame check compares the axial force and both
-  moments with the interaction surface. Before it bent the section about two fixed axes, which
-  gave these shapes, above all the L, more strength than they have: some columns that passed
-  can now fail.
-- The beam sheets draw each bar as the piece to cut: the added bars over an inner
-  support are one bar instead of two halves, long bars show their laps, and in a
-  special moment frame the stirrups are closer along them (18.6.3.3).
-- Material Quantities counts the reinforcement of designed beams and columns from the
-  bending schedule, with stirrups, ties, hooks and laps, instead of the bars of the
-  section.
-- **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
-  base plate design; 318-19 is still in the Edition box. A project saved with one of those
-  designs stays on 318-19 and gives the same results; its file now names the edition. A
-  project saved without any starts with 318-25.
-
 - **Hinges of concrete beams and columns at the target displacement (ACI
   369.1-22).** Design → Target Displacement and the report list, for both ends of
   every concrete beam and column, the plastic rotation at δt against the IO, LS and
@@ -185,6 +149,51 @@ refused instead of silently downgraded).
   use their plastic or chord rotation and slab-column connections the rotation of the
   joint, with limits that fall with the gravity shear. Joints are checked in shear; one
   past its strength is flagged so that you model it. Post-tensioned slabs are not covered.
+- **Concrete hinges generated in the model.** Assign → Frame → Concrete Hinges (ACI 369.1)
+  puts a hinge at both ends of the concrete beams and columns, with the strength of their bars,
+  the rotations a, b and c of ACI 369.1-22 and its effective stiffness, and takes them out
+  again. Verification Manual D-64.
+- **Splices, embedment, hooks and ties by member** in the concrete hinges, each end apart. With
+  the length provided, the strength is that of the stress the bars develop (Eq. 3.5.2 and
+  3.5.3). Verification Manual D-65.
+- **Design of T and L columns.** Concrete Reinforcement Design lays out their bars in the
+  web and the flange, each with its hoop, in ordinary and special moment frames (18.7), and
+  the column sheet, the bar bending schedule and Material Quantities show them. The strength
+  is the interaction surface with the neutral axis turned, checked against exact polygons in
+  the Verification Manual (D-62).
+- **Design of circular beams.** Concrete Reinforcement Design gives them a ring of equal bars
+  and circular hoops for bending, shear, torsion and the axial force, and Concrete Deflection
+  and Cracking checks them too. They are in the beam sheets, the bar bending schedule and
+  Material Quantities. Verification Manual D-63. Those of a special moment frame are only
+  checked.
+
+### Changed
+
+- The beam sheets draw each bar as the piece to cut: the added bars over an inner
+  support are one bar instead of two halves, long bars show their laps, and in a
+  special moment frame the stirrups are closer along them (18.6.3.3).
+- Material Quantities counts the reinforcement of designed beams and columns from the
+  bending schedule, with stirrups, ties, hooks and laps, instead of the bars of the
+  section.
+- **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
+  base plate design; 318-19 is still in the Edition box. A project saved with one of those
+  designs stays on 318-19, so the new edition does not change its results; its file now
+  names the edition. A project saved without any starts with 318-25.
+
+### Results changed
+
+- **Concrete frame check.** Columns and the beams that meet them carry
+  second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
+- **Circular columns in special moment frames.** They now have the
+  Chapter 18 checks, so a column that passed can fail. Their joints take the column as a
+  square of the same area (hc = 0.886 D instead of D), which raises 20 db/hc.
+- **Members with designed bars.** A beam or column whose bars do not
+  develop is now NG in the frame check, and a new design may give smaller bars. Added bars in
+  the drawings and the bending schedule are longer where ld governed.
+- **T and L columns.** The frame check compares the axial force and both
+  moments with the interaction surface. Before it bent the section about two fixed axes, which
+  gave these shapes, above all the L, more strength than they have: some columns that passed
+  can now fail.
 
 ## [0.0.95] - 2026-12-24
 
