@@ -122,6 +122,7 @@ TITLES = {
     ),
     "Ordinary wall of shells": "Muro ordinario de cáscaras",
     "T wall of shells": "Muro T de cáscaras",
+    "Shear of special walls to ACI 318-25": "Corte de muros especiales según ACI 318-25",
     "Coupling beams with diagonal bars": "Vigas de acople con barras diagonales",
     "Two-way flat plate: direct design and punching": (
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
@@ -171,6 +172,9 @@ TITLES = {
         "Cabezal sobre cinco pilotes, con puntal y tensor"
     ),
     "Pile cap on eight piles": "Cabezal sobre ocho pilotes",
+    "Mat foundation on soil springs, with a moment": (
+        "Losa de fundación sobre resortes de suelo, con momento"
+    ),
     "Static results in the report": "Resultados estáticos en el reporte",
     "The same report in every unit system": "El mismo reporte en cada sistema de unidades",
     "Modal and response spectrum results in the report": (
@@ -426,6 +430,13 @@ QUANTITIES = {
     "Vu at the base": "Vu en la base",
     "φMn at the base": "φMn en la base",
     "ωv, eight storeys": "ωv, ocho pisos",
+    "Tall wall: Ωv": "Muro alto: Ωv",
+    "Tall wall: ωv": "Muro alto: ωv",
+    "Tall wall: Ve": "Muro alto: Ve",
+    "T wall: Ωv": "Muro T: Ωv",
+    "T wall: Vu": "Muro T: Vu",
+    "T wall: Ve": "Muro T: Ve",
+    "T wall: φVn at its limit": "Muro T: φVn en su límite",
     "Web steel ratio ρl": "Cuantía del alma ρl",
     "Area of the T": "Área de la T",
     "Mu along the web, about the centroid": "Mu a lo largo del alma, respecto al centroide",
@@ -521,6 +532,11 @@ QUANTITIES = {
     "smallest pile force": "menor fuerza de pilote",
     "Mu at the face of the column": "Mu en la cara de la columna",
     "φvc of the punching section": "φvc de la sección de punzonamiento",
+    "Largest soil pressure": "Mayor presión del suelo",
+    "Smallest soil pressure": "Menor presión del suelo",
+    "One-way shear at d": "Corte en una dirección a d",
+    "Two-way shear force": "Fuerza de punzonamiento",
+    "Two-way shear stress": "Esfuerzo de punzonamiento",
     "Strut angle": "Ángulo del puntal",
     "Strut force": "Fuerza del puntal",
     "Strut strength at the pile, φFns": "Resistencia del puntal en el pilote, φFns",

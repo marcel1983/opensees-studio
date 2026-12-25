@@ -659,7 +659,7 @@ class DesignController(QObject):
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
     def concrete_walls(self) -> None:
-        """Design → Concrete Walls: define structural walls and check them (ACI 318-19)."""
+        """Design → Concrete Walls: define structural walls and check them (ACI 318)."""
         from opensees_studio.views.dialogs.concrete_walls import ConcreteWallsDialog
 
         project = self._vm.project
@@ -679,7 +679,7 @@ class DesignController(QObject):
         if report is not None and report.walls:
             failing = sum(1 for w in report.walls if w.status == "NG")
             self._shell.log(
-                f"Concrete walls (ACI 318-19): {len(report.walls)} checked, {failing} fail"
+                f"Concrete walls ({report.code}): {len(report.walls)} checked, {failing} fail"
             )
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
@@ -1035,6 +1035,26 @@ class DesignController(QObject):
             f"Pile caps: {len(settings.pile_caps)} cap(s)"
             + (f", over the limit: {', '.join(failing)}." if failing else ".")
         )
+
+    def mats(self) -> None:
+        """Design → Mat Foundations: mats of shells on area springs, ACI 318 and the soil."""
+        from opensees_studio.views.dialogs.mats import MatsDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = MatsDialog(project, self._results(), self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings != (project.design or DesignSettings()):
+            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(
+                f"Mat foundations: {len(settings.mats)} mat(s), "
+                f"largest ratio {format_number(report.worst)}."
+            )
 
     def footing_pressures(self) -> None:
         """Design → Footing Pressure Plan: the soil pressure under every footing, in plan."""
