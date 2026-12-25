@@ -1211,7 +1211,7 @@ so (⚠️): D-44.
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
-| [D-51](#d-51) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
+| [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
@@ -1398,9 +1398,9 @@ so (⚠️): D-44.
 | Column with an opening: Jc | mm4 | 1.0961e+10 | 1.0961e+10 | < 1e-06 | 1e-09 | ✅ |
 | Column with an opening: shift | mm | 95 | 95 | < 1e-06 | 1e-09 | ✅ |
 
-<a id="d-51"></a>
+<a id="d-57"></a>
 
-### D-51 — Hinges of concrete columns: plastic rotations
+### D-57 — Hinges of concrete columns: plastic rotations
 
 **Model.** Columns with ties and with spirals, f'cE / fytE = 0.067; N = NUD / (Ag f'cE), V = VMCyDE / VOE.
 

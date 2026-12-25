@@ -43,7 +43,7 @@ def _column_hinges() -> list[Check]:
 
 CASES = [
     Case(
-        "D-51",
+        "D-57",
         "Hinges of concrete columns: plastic rotations",
         "Design, ACI 369.1-22",
         "Parameters a and b of Tables 4.2.2.2.2b and c, against the values the commentary "
