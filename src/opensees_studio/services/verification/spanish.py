@@ -10,6 +10,8 @@ name with English words left.
 
 from __future__ import annotations
 
+from opensees_studio.services.steel_joints_i18n import joint_phrase
+
 SECTIONS = {
     "Analysis": "Análisis",
     "Design": "Diseño",
@@ -112,6 +114,17 @@ TITLES = {
     "AISC 360-22: what changed from 360-16": "AISC 360-22: lo que cambió desde 360-16",
     "Four-bolt extended end plate": "Placa de extremo extendida de cuatro pernos",
     "Eight-bolt stiffened end plate": "Placa de extremo rigidizada de ocho pernos",
+    "AISC 360: bolted flange-plated moment connection": (
+        "AISC 360: conexión a momento con placas de ala empernadas"
+    ),
+    "AISC 360: welded flange-plated moment connection": (
+        "AISC 360: conexión a momento con placas de ala soldadas"
+    ),
+    "AISC 360: gusset of a brace at a beam and a column": (
+        "AISC 360: gusset de una riostra en la esquina de viga y columna"
+    ),
+    "AISC 360: slotted HSS brace on a gusset": "AISC 360: riostra HSS ranurada sobre un gusset",
+    "AISC 360 Chapter K: joints of HSS trusses": ("AISC 360 Capítulo K: nudos de cerchas de HSS"),
     "Special plate shear wall: tension field and beam forces": (
         "Muro especial de placa de acero: campo de tracción y fuerzas en la viga"
     ),
@@ -128,7 +141,13 @@ TITLES = {
         "Losa plana en dos direcciones: diseño directo y punzonamiento"
     ),
     "Beams of the ACI handbook: flanges and torsion": "Vigas del manual del ACI: alas y torsión",
+    "Hinges of concrete columns: plastic rotations": "Rótulas de columnas de concreto: rotaciones plásticas",
+    "Column, hook and footing to ACI 318-25": "Columna, gancho y zapata según ACI 318-25",
+    "φ halfway from 0.1 f'c Ag to the balanced point": "φ a mitad entre 0.1 f'c Ag y el punto balanceado",
+    "Hook of a #10 bar": "Gancho de una varilla #10",
+    "One-way shear of a rigid footing, Vu / φVc": "Corte en una dirección de una zapata rígida, Vu / φVc",
     "Columns of the ACI handbook, special moment frame": "Columnas del manual del ACI, pórtico especial",
+    "Deflection of concrete beams": "Flecha de vigas de concreto",
     "Slender column in a sway frame": "Columna esbelta en un pórtico con desplazamiento lateral",
     "Beam with equilibrium torsion": "Viga con torsión de equilibrio",
     "Joist slab and column beside an opening": "Losa de viguetas y columna junto a un hueco",
@@ -197,6 +216,13 @@ TITLES = {
 }
 
 QUANTITIES = {
+    "Force in the flange plate": "Fuerza en la placa de ala",
+    "Width of the Whitmore section": "Ancho de la sección de Whitmore",
+    "Vertical force on the column, Vc": "Fuerza vertical en la columna, Vc",
+    "Horizontal force on the column, Hc": "Fuerza horizontal en la columna, Hc",
+    "Vertical force on the beam, Vb": "Fuerza vertical en la viga, Vb",
+    "Horizontal force on the beam, Hb": "Fuerza horizontal en la viga, Hb",
+    "Fillet leg needed on the beam": "Cateto de filete necesario en la viga",
     "Tip deflection": "Flecha en la punta",
     "Tip rotation": "Giro en la punta",
     "Base shear": "Corte en la base",
@@ -417,6 +443,15 @@ QUANTITIES = {
     "φTth, L beam": "φTth, viga L",
     "Tu, reduced to φTcr": "Tu, reducido a φTcr",
     "Al with the reduced Tu": "Al con el Tu reducido",
+    "Mcr, rectangle": "Mcr, rectángulo",
+    "Icr, rectangle": "Icr, rectángulo",
+    "Ie, 12 x 8 in.": "Ie, 12 x 8 in",
+    "Ie, rectangle": "Ie, rectángulo",
+    "Icr, two layers": "Icr, dos capas",
+    "Simple span, dead load": "Tramo simple, carga muerta",
+    "Simple span, dead and live load": "Tramo simple, carga muerta y viva",
+    "Continuous span, dead load": "Tramo continuo, carga muerta",
+    "Continuous span, dead and live load": "Tramo continuo, carga muerta y viva",
     "Stability index Q": "Índice de estabilidad Q",
     "Pc, sway, βds = 0": "Pc, con desplazamiento lateral, βds = 0",
     "Pc, nonsway, βdns = 0.805": "Pc, sin desplazamiento lateral, βdns = 0.805",
@@ -599,6 +634,10 @@ QUANTITIES = {
     "Shear demand": "Corte solicitante",
     "Values printed as computed": "Valores impresos igual que calculados",
     "Steel mass": "Masa de acero",
+    "a, ties": "a, estribos",
+    "b, ties": "b, estribos",
+    "a, spiral": "a, espiral",
+    "b, spiral": "b, espiral",
     "values equal to the results": "valores iguales a los resultados",
     "Cells that agree, .xlsx and .ods": "Celdas que coinciden, .xlsx y .ods",
 }
@@ -610,6 +649,11 @@ def spanish(text: str) -> str:
     """``text`` in Spanish: known as a whole, or part by part."""
     if text in _ALL:
         return _ALL[text]
+    example, comma, joint = text.partition(", ")
+    if comma and example.startswith("8.") and joint_phrase(joint):  # Design Guide 24
+        return f"{example}, {joint_phrase(joint)}"
+    if joint := joint_phrase(text) or "":
+        return joint
     if text.endswith(")") and " (" in text:
         name, _, inside = text[:-1].partition(" (")
         return f"{spanish(name)} ({spanish(inside)})"

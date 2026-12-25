@@ -11,7 +11,7 @@ project invalid.
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, PositiveInt
 
@@ -42,6 +42,7 @@ from opensees_studio.core.design.settings_base import DesignLoadSet as DesignLoa
 from opensees_studio.core.design.shear_tab_model import ShearTabDesign
 from opensees_studio.core.design.slab_model import RibbedSlab, SlabDesign
 from opensees_studio.core.design.spsw_model import SpswSettings
+from opensees_studio.core.design.steel_joint_model import SteelJoint
 from opensees_studio.core.design.storey_checks_model import StoreyCheckSettings
 from opensees_studio.core.design.wall_model import CouplingBeam, PileDesign, WallPier
 
@@ -275,16 +276,82 @@ class DeflectionLimit(BaseModel):
     )
 
 
+NEW_CONCRETE_CODE: Literal["ACI 318-25"] = "ACI 318-25"
+"""The edition of ACI 318 of a new project."""
+
+LEGACY_CONCRETE_CODE = "ACI 318-19"
+"""The edition of a saved design that does not name one: it was written before the choice
+existed, or while 318-19 was the default and was left out of the file."""
+
+_CONCRETE_USERS = ("footings", "combined_footings", "pile_caps", "base_plates")
+"""The designs outside :class:`ConcreteDesign` that follow its edition."""
+
+
+def name_concrete_edition(design: Any, code: str) -> None:
+    """Write ``code`` in a design payload whose concrete does not name its edition.
+
+    A save names the edition in use, so a file without one is known to be older.
+    """
+    if not isinstance(design, dict):
+        return
+    concrete = design.get("concrete")
+    if isinstance(concrete, dict):
+        concrete.setdefault("code", code)
+    elif any(design.get(name) for name in _CONCRETE_USERS):
+        design["concrete"] = {"code": code}
+
+
+class ConcreteServiceability(BaseModel):
+    """Design → Concrete Deflection and Cracking: ACI 318 24.2 and 24.3 (project units)."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    dead_cases: list[PositiveInt] = Field(
+        default_factory=list,
+        description="Static cases of the dead load; both lists empty = by their names.",
+    )
+    live_cases: list[PositiveInt] = Field(
+        default_factory=list, description="Static cases of the live load."
+    )
+    sustained_live: float = Field(
+        default=0.5, ge=0.0, le=1.0, description="Share of the live load that stays (24.2.4)."
+    )
+    months: float = Field(
+        default=60.0, ge=0.0, description="Age of the long-term deflection, for ξ (24.2.4.1.3)."
+    )
+    live_divisor: PositiveFloat = Field(
+        default=360.0, description="Immediate deflection of the live load: l / divisor."
+    )
+    long_term_divisor: PositiveFloat = Field(
+        default=480.0,
+        description="Long-term deflection plus the immediate one of the live load: l / divisor.",
+    )
+    fs_two_thirds: bool = Field(
+        default=False,
+        description="Take fs = (2/3) fy for the crack control instead of the service moment's "
+        "(24.3.2.1).",
+    )
+    serialize_without_defaults = omit_when_default(
+        "dead_cases",
+        "live_cases",
+        "sustained_live",
+        "months",
+        "live_divisor",
+        "long_term_divisor",
+        "fs_two_thirds",
+    )
+
+
 class ConcreteDesign(BaseModel):
     """ACI 318 settings of Design → Concrete Frame Check (project units)."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
 
     code: Literal["ACI 318-19", "ACI 318-25"] = Field(
-        default="ACI 318-19",
+        default=NEW_CONCRETE_CODE,
         description=(
-            "Edition of ACI 318. Special walls, coupling beams, pile caps and anchor "
-            "rods follow what 318-25 changes; the other checks only cite it, with the values of 318-19."
+            "Edition of ACI 318 for the beams, columns, walls, coupling beams, piles, pile "
+            "caps, footings and anchor rods."
         ),
     )
 
@@ -325,6 +392,11 @@ class ConcreteDesign(BaseModel):
         le=1.0,
         description="βdns: sustained over total factored axial force (6.6.4.4.4; 0.6 by R6.6.4.4.4).",
     )
+    serviceability: ConcreteServiceability | None = Field(
+        default=None,
+        description="Deflection and cracking of the beams (ACI 318-19 24.2, 24.3); None = the "
+        "defaults, and no chapter in the report.",
+    )
     walls: list[WallPier] = Field(
         default_factory=list,
         description="Structural walls, special (ACI 318-19 18.10) or ordinary (Chapter 11).",
@@ -338,16 +410,21 @@ class ConcreteDesign(BaseModel):
         description="Cast-in-place concrete piles (ACI 318-19 18.13.5.7).",
     )
     serialize_without_defaults = omit_when_default(
-        "code",
         "members",
         "frame_system",
         "torsion",
         "slenderness",
         "sustained_ratio",
+        "serviceability",
         "walls",
         "coupling_beams",
         "piles",
     )
+
+    @property
+    def latest_edition(self) -> bool:
+        """Whether the checks follow ACI 318-25."""
+        return self.code == "ACI 318-25"
 
     def detail_of(self, element_id: int) -> RcBeamDetail | RcColumnDetail | None:
         return next((m for m in self.members if m.element_id == element_id), None)
@@ -403,8 +480,14 @@ class DesignSettings(BaseModel):
         "gamma_m",
         "live_load_reduction",
         "pattern_live_load",
+        "steel_joints",
         "bar_stock_length",
     )
+
+    @property
+    def concrete_code(self) -> str:
+        """The edition of ACI 318 of every concrete check of the project."""
+        return (self.concrete or ConcreteDesign()).code
 
     code: Literal["AISC 360-16", "AISC 360-22", "EN 1993-1-1:2022"] = Field(
         default="AISC 360-22",
@@ -496,6 +579,13 @@ class DesignSettings(BaseModel):
     shear_tabs: list[ShearTabDesign] = Field(
         default_factory=list,
         description="Shear tab of each simple beam end (Design → Steel Connections → Connections by Joint).",
+    )
+    steel_joints: list[SteelJoint] = Field(
+        default_factory=list,
+        description=(
+            "Flange plates, gussets and HSS joints (Design → Steel Connections → Flange "
+            "Plates, Gussets and HSS Joints)."
+        ),
     )
     built_up: list[BuiltUpShape] = Field(
         default_factory=list,

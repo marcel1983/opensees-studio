@@ -592,7 +592,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   every message box; the help pages, the Console, OpenSees command and
   parameter names, and messages that carry values stay in English). In Spanish a frame member is a *barra* and a
   frame structure a *pórtico*.
-- **Concrete design** — Design → Concrete Frame Check (ACI 318-19) checks
+- **Concrete design** — Design → Concrete Frame Check (ACI 318) checks
   every member whose section is a fibre section of concrete and bars (the
   Concrete Section Wizard's or any other, also when the analysis uses its
   cracked elastic twin): P-M interaction by strain compatibility with φ by the
@@ -600,6 +600,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   torsion (stirrups, bars and section size), slender columns (moment
   magnification), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
+  Deflection and Cracking checks the beams under the service loads with their
+  cracked stiffness: immediate and long-term deflection (24.2) and the bar spacing
+  that controls cracks (24.3). Design → Concrete
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
   bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with
@@ -607,7 +610,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   the report's concrete chapter read them. A special moment frame adds ACI 318
   Chapter 18 to both: capacity shear, confined column ends, strong column and
   the beam-column joints.
-- **Footings** — Design → Footings (ACI 318-19, Soil) checks an isolated
+- **Footings** — Design → Footings (ACI 318, Soil) checks an isolated
   footing under every support: soil pressure with one- or two-way eccentricity
   and partial contact, overturning and sliding with the service combinations;
   one-way shear, punching, flexure, minimum steel, bearing and development with
@@ -628,14 +631,18 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   D-47).
 - **Base plates and bolted connections** — Design → Steel Connections → Base
   Plates checks the plate and anchor rods of every column base over the design
-  load sets (AISC Design Guide 1, ACI 318-19 Chapter 17): pinned bases
+  load sets (AISC Design Guide 1, ACI 318 Chapter 17): pinned bases
   concentric, fixed ones with their moment, cantilevers by column kind
   (I-shape, HSS, pipe), and sizing of the plate thickness; uplift with a moment is solved on the rod
   rows with the concrete in compression only. Design → Steel
   Connections → Connections by Joint classifies every member end (beam to column
   flange or web, beam to girder, brace, splice, base), suggests the connection,
   and checks the shear tabs of simple beam ends (AISC Manual Part 10). Design →
-  Connection Calculators → Base Plate & Anchors and Bolted Connection (prying
+  Steel Connections → Flange Plates, Gussets and HSS Joints checks bolted or
+  welded flange-plated moment connections, gussets of braces and truss diagonals
+  (Whitmore section, uniform force method) and welded K, T, Y and cross joints of
+  HSS trusses (AISC 360-22 Chapters J and K), with a first detail suggested from
+  the members (Verification Manual D-51 to D-55). Design → Connection Calculators → Base Plate & Anchors and Bolted Connection (prying
   action, eccentric bolt groups) remain as calculators that can read the demands
   from a support's reaction. The Design menu follows the order of a steel
   design: basis and Direct Analysis, members, the check and its results, then

@@ -725,7 +725,7 @@ class DesignController(QObject):
         if report is not None and report.piles:
             failing = sum(1 for p in report.piles if p.status == "NG")
             self._shell.log(
-                f"Concrete piles (ACI 318-19 18.13.5): {len(report.piles)} checked, {failing} fail"
+                f"Concrete piles (ACI 318 18.13.5): {len(report.piles)} checked, {failing} fail"
             )
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
@@ -888,6 +888,32 @@ class DesignController(QObject):
             + (f", over the limit: {', '.join(failing)}." if failing else ".")
         )
 
+    def steel_joints(self) -> None:
+        """Design → Flange Plates, Gussets and HSS Joints: AISC 360-22 Chapters J and K."""
+        from opensees_studio.views.dialogs.steel_joints import SteelJointsDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        selection = self._shell.canvas().selection
+        dialog = SteelJointsDialog(
+            project,
+            self._results(),
+            elements=frozenset(selection.elements),
+            nodes=frozenset(selection.nodes),
+            parent=self._window,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings.steel_joints != (project.design or DesignSettings()).steel_joints:
+            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        failing = [r.label for r in dialog.check().rows if r.status == "NG"]
+        self._shell.log(
+            f"{len(settings.steel_joints)} flange plate, gusset and HSS joint(s)"
+            + (f", over the limit: {', '.join(failing)}." if failing else ".")
+        )
+
     def gussets(self) -> None:
         """Design → Gussets: edit the AISC 341 SCBF gusset plates."""
         project = self._vm.project
@@ -969,7 +995,7 @@ class DesignController(QObject):
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:
-            self._shell.log(f"Concrete frame check (ACI 318-19): {report.summary()}")
+            self._shell.log(f"Concrete frame check ({report.code}): {report.summary()}")
             for note in report.notes:
                 self._shell.log(note)
             if dialog.show_ratios_requested:
@@ -992,7 +1018,7 @@ class DesignController(QObject):
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:
-            self._shell.log(f"Concrete reinforcement design (ACI 318-19): {report.summary()}")
+            self._shell.log(f"Concrete reinforcement design (ACI 318): {report.summary()}")
             for note in report.notes:
                 self._shell.log(note)
 
@@ -1031,6 +1057,25 @@ class DesignController(QObject):
             QMessageBox.critical(self._window, tr("Export failed"), str(exc))
             return
         self._shell.log(f"Bar bending schedule written: {path}")
+
+    def concrete_service(self) -> None:
+        """Design → Concrete Deflection and Cracking: the beams under the service loads."""
+        from opensees_studio.views.dialogs.concrete_service import ConcreteServiceDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = ConcreteServiceDialog(project, self._results(), self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings != project.design:
+            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(f"Concrete deflection and cracking: {report.summary()}")
+            for note in report.notes:
+                self._shell.log(note)
 
     def footings(self) -> None:
         """Design → Footings: an isolated footing under every support, ACI 318-19 and the soil."""

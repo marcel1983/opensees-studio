@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**98 of 98 cases pass.**
+**106 of 106 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-73 of the 98 cases cite a publication; the others are closed forms,
+81 of the 106 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -37,8 +37,8 @@ so (⚠️): D-44.
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
-| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls | 17 | 74 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, special and ordinary walls, coupling beams and flat plate | 13 | 104 | 2.4e-02 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 16 | 141 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -887,6 +887,11 @@ so (⚠️): D-44.
 | [D-16](#d-16) | Four-bolt extended end plate | Design, AISC Design Guide 4 | 1.1e-03 | ✅ pass |
 | [D-17](#d-17) | Eight-bolt stiffened end plate | Design, AISC Design Guide 4 | 5.7e-04 | ✅ pass |
 | [D-18](#d-18) | Special plate shear wall: tension field and beam forces | Design, AISC 341 | 5.2e-03 | ✅ pass |
+| [D-51](#d-51) | AISC 360: bolted flange-plated moment connection | Design, AISC 360-22 | 4.3e-03 | ✅ pass |
+| [D-52](#d-52) | AISC 360: welded flange-plated moment connection | Design, AISC 360-22 | 3.4e-03 | ✅ pass |
+| [D-53](#d-53) | AISC 360: gusset of a brace at a beam and a column | Design, AISC 360-22 | 3.5e-03 | ✅ pass |
+| [D-54](#d-54) | AISC 360: slotted HSS brace on a gusset | Design, AISC 360-22 | 2.8e-03 | ✅ pass |
+| [D-55](#d-55) | AISC 360 Chapter K: joints of HSS trusses | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
 
 <a id="d-01"></a>
 
@@ -1197,6 +1202,115 @@ so (⚠️): D-44.
 | Hinge moment with 329 kip | kip·in | 9596.09 | 9620 | 2.5e-03 | 1e-02 | ✅ |
 | Hinge moment with 137 kip | kip·in | 10644.1 | 10700 | 5.2e-03 | 1e-02 | ✅ |
 
+<a id="d-51"></a>
+
+### D-51 — AISC 360: bolted flange-plated moment connection
+
+**Model.** W18X50 beam on the flange of a W14X99 column, plates of 7 x 3/4 in. with eight 7/8 in. A325-N bolts, web plate of 3/8 in. with three bolts. Mu = 252 kip-ft, Vu = 42 kip.
+
+**Reference.** Force of the flange plates and available strengths of the plates, their bolts, the web plate and the column (LRFD).
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example II.B-1, p. IIB-2 to IIB-19. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Force in the flange plate | kip | 161.28 | 161 | 1.7e-03 | 6e-03 | ✅ |
+| Top plate: bolts, bearing and tearout | kip | 194.828 | 194 | 4.3e-03 | 6e-03 | ✅ |
+| Top plate: block shear of the beam flange | kip | 294.547 | 294 | 1.9e-03 | 6e-03 | ✅ |
+| Top plate: tension yielding | kip | 236.25 | 237 | 3.2e-03 | 6e-03 | ✅ |
+| Top plate: tension rupture | kip | 182.812 | 183 | 1.0e-03 | 6e-03 | ✅ |
+| Top plate: block shear | kip | 299.812 | 300 | 6.3e-04 | 6e-03 | ✅ |
+| Top plate: compression | kip | 236.25 | 237 | 3.2e-03 | 6e-03 | ✅ |
+| Web plate: bolts, bearing and tearout | kip | 71.33 | 71.2 | 1.8e-03 | 6e-03 | ✅ |
+| Web plate: shear yielding | kip | 101.25 | 101 | 2.5e-03 | 6e-03 | ✅ |
+| Web plate: shear rupture | kip | 65.8125 | 65.9 | 1.3e-03 | 6e-03 | ✅ |
+| Web plate: block shear | kip | 82.2656 | 82.2 | 8.0e-04 | 6e-03 | ✅ |
+| Column: flange local bending | kip | 171.113 | 171 | 6.6e-04 | 6e-03 | ✅ |
+| Column: web local crippling | kip | 232.268 | 233 | 3.1e-03 | 6e-03 | ✅ |
+
+<a id="d-52"></a>
+
+### D-52 — AISC 360: welded flange-plated moment connection
+
+**Model.** The members and forces of D-51; top plate of 6 x 1 in. and bottom plate of 8 3/4 x 3/4 in., 5/16 in. fillets to the beam.
+
+**Reference.** Force of the flange plates and available strengths of the plates and of the weld to the beam (LRFD).
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example II.B-2, p. IIB-20 to IIB-26. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Force in the flange plate | kip | 160.212 | 160 | 1.3e-03 | 5e-03 | ✅ |
+| Top plate: tension yielding | kip | 270 | 270 | < 1e-06 | 5e-03 | ✅ |
+| Top plate: weld to the beam | kip | 168.432 | 169 | 3.4e-03 | 5e-03 | ✅ |
+| Bottom plate: compression | kip | 295.312 | 295 | 1.1e-03 | 5e-03 | ✅ |
+
+<a id="d-53"></a>
+
+### D-53 — AISC 360: gusset of a brace at a beam and a column
+
+**Model.** 2L8X6X1 brace with 840 kip and fourteen 7/8 in. A325-X bolts, gusset of 1 in., W21X83 beam on the flange of a W14X90 column.
+
+**Reference.** Whitmore section, bolts, net section, block shear, forces of the uniform force method and weld to the beam (LRFD).
+
+**Source.** L. S. Muir and W. A. Thornton, AISC Design Guide 29, *Vertical Bracing Connections: Analysis and Design*, 2014, Example 5.1, p. 43 to 58. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Width of the Whitmore section | in | 23.7846 | 23.8 | 6.5e-04 | 3e-03 | ✅ |
+| Brace: bolts, bearing and tearout | kip | 856.673 | 856 | 7.9e-04 | 5e-03 | ✅ |
+| Brace: net section of the brace | kip | 876.971 | 879 | 2.3e-03 | 5e-03 | ✅ |
+| Brace: block shear of the brace | kip | 936.3 | 938 | 1.8e-03 | 5e-03 | ✅ |
+| Brace: block shear of the gusset | kip | 858 | 855 | 3.5e-03 | 5e-03 | ✅ |
+| Vertical force on the column, Vc | kip | 301.896 | 302 | 3.4e-04 | 3e-03 | ✅ |
+| Horizontal force on the column, Hc | kip | 176.106 | 176 | 6.0e-04 | 3e-03 | ✅ |
+| Vertical force on the beam, Vb | kip | 269.191 | 269 | 7.1e-04 | 3e-03 | ✅ |
+| Horizontal force on the beam, Hb | kip | 439.897 | 440 | 2.3e-04 | 3e-03 | ✅ |
+| Beam: gusset shear yielding | kip | 945 | 945 | < 1e-06 | 3e-03 | ✅ |
+| Beam: gusset normal yielding | kip | 1417.5 | 1420 | 1.8e-03 | 3e-03 | ✅ |
+| Fillet leg needed on the beam | 1/16 in | 6.18522 | 6.2 | 2.4e-03 | 3e-03 | ✅ |
+
+<a id="d-54"></a>
+
+### D-54 — AISC 360: slotted HSS brace on a gusset
+
+**Model.** A 1/2 in. gusset slotted 16 in. into a HSS6X4X3/8 and into a HSS6.000X0.500.
+
+**Reference.** Shear lag factor U and tensile rupture of the net section (LRFD).
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Examples D.4 and D.5, p. D-11 to D-16. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| HSS6X4X3/8: U | - | 0.918935 | 0.919 | 7.1e-05 | 1e-03 | ✅ |
+| HSS6X4X3/8: φt Pn | kip | 247.309 | 248 | 2.8e-03 | 3e-03 | ✅ |
+| HSS6.000X0.500: U | - | 0.991481 | 0.991 | 4.9e-04 | 1e-03 | ✅ |
+| HSS6.000X0.500: φt Pn | kip | 348.862 | 349 | 3.9e-04 | 3e-03 | ✅ |
+
+<a id="d-55"></a>
+
+### D-55 — AISC 360 Chapter K: joints of HSS trusses
+
+**Model.** The members of the examples, with the wall thicknesses and areas printed there.
+
+**Reference.** Available strengths of a round Y and an overlapped round K joint, and of a cross, an overlapped K and an unbalanced gapped K joint of rectangular HSS (LRFD).
+
+**Source.** J. Packer, D. Sherman and M. Lecce, AISC Design Guide 24, *Hollow Structural Section Connections*, 2010, Examples 8.1 to 8.5, p. 100, 102, 106, 110 and 115. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| 8.1, Branch: chord plastification (T, Y) | kip | 91.9054 | 91.8 | 1.1e-03 | 1e-02 | ✅ |
+| 8.1, Branch: chord punching (T, Y) | kip | 179.234 | 180 | 4.3e-03 | 1e-02 | ✅ |
+| 8.2, Post: chord plastification (K) | kip | 193.588 | 194 | 2.1e-03 | 6e-03 | ✅ |
+| 8.2, Diagonal: chord plastification (K) | kip | 252.711 | 254 | 5.1e-03 | 6e-03 | ✅ |
+| 8.3, Branch: chord side walls, yielding (cross) | kip | 441.535 | 442 | 1.1e-03 | 5e-03 | ✅ |
+| 8.3, Branch: chord side walls, buckling (cross) | kip | 75.3574 | 75.4 | 5.7e-04 | 5e-03 | ✅ |
+| 8.4, Overlapping: branch, uneven load (K, overlapped) | kip | 150.632 | 151 | 2.4e-03 | 5e-03 | ✅ |
+| 8.4, Through: branch, uneven load (K, overlapped) | kip | 235.111 | 236 | 3.8e-03 | 5e-03 | ✅ |
+| 8.5, Branch: chord wall plastification (K) | kip | 414.944 | 415 | 1.3e-04 | 5e-03 | ✅ |
+| 8.5, Branch: chord wall plastification (cross) | kip | 276.363 | 277 | 2.3e-03 | 5e-03 | ✅ |
+| 8.5, Branch: K + X, sum of ratios | - | 0.714947 | 0.714 | 1.3e-03 | 6e-03 | ✅ |
+
 <a id="section-d2"></a>
 
 ## D2 — Design: reinforced concrete
@@ -1211,7 +1325,10 @@ so (⚠️): D-44.
 | [D-48](#d-48) | Beams of the ACI handbook: flanges and torsion | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
+| [D-58](#d-58) | Column, hook and footing to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
+| [D-56](#d-56) | Deflection of concrete beams | Design, ACI 318-19 | 1.6e-02 | ✅ pass |
+| [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
@@ -1398,6 +1515,22 @@ so (⚠️): D-44.
 | Column with an opening: Jc | mm4 | 1.0961e+10 | 1.0961e+10 | < 1e-06 | 1e-09 | ✅ |
 | Column with an opening: shift | mm | 95 | 95 | < 1e-06 | 1e-09 | ✅ |
 
+<a id="d-58"></a>
+
+### D-58 — Column, hook and footing to ACI 318-25
+
+**Model.** 400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; 3 x 3 x 0.7 m footing under 2000 kN.
+
+**Reference.** φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc of a footing on soil taken as rigid (13.2.6.2), by hand.
+
+**Source.** ACI CODE-318-25, *Building Code for Structural Concrete*, Sections 13.2.6.2, 21.2.2.3 and 25.4.3, p. 208, 433, 517 and 518. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| φ halfway from 0.1 f'c Ag to the balanced point | - | 0.77524 | 0.775 | 3.1e-04 | 5e-03 | ✅ |
+| Hook of a #10 bar | in | 27.7226 | 27.711 | 4.2e-04 | 2e-03 | ✅ |
+| One-way shear of a rigid footing, Vu / φVc | - | 0.337922 | 0.337922 | < 1e-06 | 1e-06 | ✅ |
+
 <a id="d-43"></a>
 
 ### D-43 — Slender column in a sway frame
@@ -1415,6 +1548,66 @@ so (⚠️): D-44.
 | Pc, nonsway, βdns = 0.805 | kip | 3504.08 | 3504.4 | 9.1e-05 | 5e-03 | ✅ |
 | Pc, nonsway, βdns = 0.899 | kip | 3330.63 | 3331 | 1.1e-04 | 5e-03 | ✅ |
 | M2,min | kip·ft | 40.1723 | 40.5 | 8.1e-03 | 1e-02 | ✅ |
+
+<a id="d-56"></a>
+
+### D-56 — Deflection of concrete beams
+
+**Model.** Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.
+
+**Reference.** Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The handbook reads its coefficients from charts and rounds to three figures.
+
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Chapter 13, Deflection Examples 1 to 6, p. 156 to 163. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mcr, rectangle | kip·ft | 53.1263 | 53.1 | 4.9e-04 | 5e-03 | ✅ |
+| Icr, rectangle | in⁴ | 11062.4 | 11000 | 5.7e-03 | 1e-02 | ✅ |
+| Ie, rectangle | in⁴ | 11203.3 | 11100 | 9.3e-03 | 1e-02 | ✅ |
+| Icr, T | in⁴ | 147633 | 147000 | 4.3e-03 | 1e-02 | ✅ |
+| Icr, two layers | in⁴ | 79239.9 | 79100 | 1.8e-03 | 1e-02 | ✅ |
+| Ie, 12 x 8 in. | in⁴ | 125.97 | 125.9 | 5.6e-04 | 5e-03 | ✅ |
+| Simple span, dead load | in | 0.838164 | 0.84 | 2.2e-03 | 1e-02 | ✅ |
+| Simple span, dead and live load | in | 1.25508 | 1.24 | 1.2e-02 | 1e-02 | ✅ |
+| Continuous span, dead load | in | 0.220041 | 0.22 | 1.8e-04 | 2e-02 | ✅ |
+| Continuous span, dead and live load | in | 0.649412 | 0.66 | 1.6e-02 | 2e-02 | ✅ |
+
+<a id="d-57"></a>
+
+### D-57 — Hinges of concrete columns: plastic rotations
+
+**Model.** Columns with ties and with spirals, f'cE / fytE = 0.067; N = NUD / (Ag f'cE), V = VMCyDE / VOE.
+
+**Reference.** Parameters a and b of Tables 4.2.2.2.2b and c, against the values the commentary prints for the ends of their range (three decimals). The rows that are zero are left out.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Table R4.2.2.2b, p. 45. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| a, ties (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.037715 | 0.038 | 7.5e-03 | 1e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.05325 | 0.053 | 4.7e-03 | 9e-03 | ✅ |
+| b, spiral (N = 0, ρt = 0.0005, V = 0.2) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.007815 | 0.008 | 2.3e-02 | 6e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.00515 | 0.005 | 3.0e-02 | 1e-01 | ✅ |
+| b, spiral (N = 0, ρt = 0.0005, V = 1.5) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.048425 | 0.048 | 8.9e-03 | 1e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.07535 | 0.075 | 4.7e-03 | 7e-03 | ✅ |
+| b, spiral (N = 0, ρt = 0.0175, V = 0.2) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.018525 | 0.019 | 2.5e-02 | 3e-02 | ✅ |
+| b, ties (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.09 | 0.09 | < 1e-06 | 6e-03 | ✅ |
+| a, spiral (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.02725 | 0.027 | 9.3e-03 | 2e-02 | ✅ |
+| b, spiral (N = 0, ρt = 0.0175, V = 1.5) | rad | 0.12 | 0.12 | < 1e-06 | 4e-03 | ✅ |
+| a, ties (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.007615 | 0.008 | 4.8e-02 | 6e-02 | ✅ |
+| b, ties (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.007615 | 0.008 | 4.8e-02 | 6e-02 | ✅ |
+| a, spiral (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.01125 | 0.011 | 2.3e-02 | 5e-02 | ✅ |
+| b, spiral (N = 0.7, ρt = 0.0005, V = 0.2) | rad | 0.01125 | 0.011 | 2.3e-02 | 5e-02 | ✅ |
+| a, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
+| b, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
+| a, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
+| b, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
 
 <a id="d-39"></a>
 
@@ -1879,7 +2072,7 @@ so (⚠️): D-44.
 
 **Reference.** Pile forces with and without moment, flexure at the face, punching strength with the size effect, and the strut and ties to a corner pile.
 
-**Source.** ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 2, 2021, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
+**Source.** ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2, Strut-and-tie Example 5, p. 246 to 259. *Read in the publication.*
 
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|

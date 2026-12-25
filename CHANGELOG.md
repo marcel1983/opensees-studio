@@ -22,9 +22,15 @@ refused instead of silently downgraded).
   Edition box. With 318-25 only the earthquake's part of the shear is amplified, by the
   Ωv and ωv of Table 18.10.3.3.3; the shear limit of a wall with flanges rises up to
   20 % (αsh); and the hoops of coupling beams are spaced by the grade of their bars.
-  Projects keep the edition they have. The lower φ of 318-25 for flexure with axial force
-  (21.2.2.3) is not applied yet, and the help no longer says that both editions
-  have the same values.
+  The help no longer says that both editions have the same values.
+- **Beams, columns, piles and flexure of walls after ACI 318-25.** With that edition φ is
+  held to the line of 21.2.2.3 between 0.1 f'c Ag and the balanced point, which lowers the
+  strength of sections with flanges or with more steel in one face, and the beams of a
+  special moment frame need the larger, not the smaller, of 0.3 h and 250 mm (18.6.2.1).
+- **Footings and hooks after ACI 318-25.** Footings take the edition of the concrete
+  design: Vc = 0.17 λ √f'c b d in one-way shear and no size effect in punching (13.2.6.2).
+  The 90° hooks of footings, pile caps and drawings have the length of 25.4.3.1, with the
+  coefficient of the inch-pound edition (the SI edition has a misprint).
 - **Anchor rods after ACI 318-25.** Design → Base Plates has the same Edition box. With
   318-25 the concrete breakout takes the new φ and ψa, with ticks for a redundant
   connection and for supplementary reinforcement, and tension with shear is checked
@@ -70,11 +76,26 @@ refused instead of silently downgraded).
   interrupts, those to add at its sides and the limit of 8.5.4.2; an opening within `4h` of a
   column reduces its critical section. Triangular shells count in the strips, and shells of
   another section inside a strip (a drop panel) are designed with their own thickness.
+- **Flange plates, gussets and HSS joints.** Design → Steel Connections → Flange
+  Plates, Gussets and HSS Joints checks, with AISC 360-22 Chapters J and K, moment
+  connections with bolted or welded plates on the beam flanges, gusset plates of
+  braces and truss diagonals without seismic requirements (uniform force method), and
+  welded K, T, Y and cross joints of HSS trusses. It suggests a first detail from the
+  members and takes the forces from the design load sets; the report and the
+  calculation memory print the checks, in English and Spanish. Connections by Joint
+  now suggests them. Compared with the AISC Design Examples v16 and Design Guides 24
+  and 29 (Verification Manual D-51 to D-55).
 - **Slender concrete columns** (ACI 318 6.6.4). Design → Concrete Frame Check and
   Concrete Reinforcement Design magnify the column moments: the loads that sway a storey by
   1/(1 − Q), which the beams get too, and each slender column along its length. Cases
   with P-Delta are not magnified for sway. The dialogs can neglect it. Verification
   Manual D-43.
+- **Deflection and cracking of concrete beams** (ACI 318 24.2 and 24.3). Design → Concrete
+  Deflection and Cracking finds each span between its supports, deflects it with the
+  cracked stiffness of its designed bars, adds the long-term part of the sustained load and
+  compares it with Table 24.2.2, and checks the spacing of the bars that controls the
+  cracks. The calculation memory has the tables once the settings are kept. Verification
+  Manual D-56.
 - **Analysis cases solved in parallel.** Run All Cases, Run Selected Cases, the cases of
   a combination and File → Run Batch solve several cases at the same time, each in its
   own process. Options → Solver → Cases at a time sets how many; by default the
@@ -87,15 +108,25 @@ refused instead of silently downgraded).
 
 - **Results changed: concrete frame check.** Columns and the beams that meet them carry
   second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
-
-### Changed
-
 - The beam sheets draw each bar as the piece to cut: the added bars over an inner
   support are one bar instead of two halves, long bars show their laps, and in a
   special moment frame the stirrups are closer along them (18.6.3.3).
 - Material Quantities counts the reinforcement of designed beams and columns from the
   bending schedule, with stirrups, ties, hooks and laps, instead of the bars of the
   section.
+- **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
+  base plate design; 318-19 is still in the Edition box. A project saved with one of those
+  designs stays on 318-19 and gives the same results; its file now names the edition. A
+  project saved without any starts with 318-25.
+
+- **Hinges of concrete beams and columns at the target displacement (ACI
+  369.1-22).** Design → Target Displacement and the report list, for both ends of
+  every concrete beam and column, the plastic rotation at δt against the IO, LS and
+  CP limits of ASCE 41-23 Chapter 10, next to the steel table. The limits depend on
+  the axial load, the stirrups and the shear at yielding. The dialog asks what the
+  model does not say: splices, embedment, the hooks of the ties, and whether the
+  strengths are nominal. Joints, walls and slab-column connections are not assessed
+  yet.
 
 ## [0.0.95] - 2026-12-24
 

@@ -89,6 +89,7 @@ AISC_360_16 = "ANSI/AISC 360-16, *Specification for Structural Steel Buildings*"
 AISC_360_22 = "ANSI/AISC 360-22, *Specification for Structural Steel Buildings*"
 AISC_341_22 = "ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*"
 ACI_318_19 = "ACI 318-19, *Building Code Requirements for Structural Concrete*"
+ACI_369_1_22 = "ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*"
 ACI_318_25 = "ACI CODE-318-25, *Building Code for Structural Concrete*"
 ACI_MNL_17_V1 = "ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 1, 2021"
 ACI_MNL_17 = "ACI MNL-17(21), *ACI Reinforced Concrete Design Handbook*, Volume 2, 2021"
@@ -102,6 +103,14 @@ AISC_DG4 = (
 )
 AISC_DG11 = "AISC Design Guide 11, *Vibrations of Steel-Framed Structural Systems*, 2nd ed."
 AISC_DG20 = "AISC Design Guide 20, *Steel Plate Shear Walls*"
+AISC_DG24 = (
+    "J. Packer, D. Sherman and M. Lecce, AISC Design Guide 24, *Hollow Structural Section "
+    "Connections*, 2010"
+)
+AISC_DG29 = (
+    "L. S. Muir and W. A. Thornton, AISC Design Guide 29, *Vertical Bracing "
+    "Connections: Analysis and Design*, 2014"
+)
 AISI_MANUAL_2002 = "AISI, *Manual Cold-Formed Steel Design*, 2002 edition"
 AISI_DSM_GUIDE = "AISI, *Direct Strength Method (DSM) Design Guide*, CF06-1, 2006"
 SDI_DDM4 = "Steel Deck Institute, *Diaphragm Design Manual*, 4th ed., 2015"
@@ -112,6 +121,7 @@ STRUCTUREPOINT_FLAT_PLATE = (
     "StructurePoint, *Two-Way Flat Plate Concrete Floor System Analysis and Design "
     "(ACI 318-14)*, version of April 10, 2023"
 )
+ACI_MNL_17 = "ACI MNL-17(21), *Reinforced Concrete Design Handbook*, Vol. 2"
 STRUCTUREPOINT_SWAY = (
     "StructurePoint, *Slender Concrete Column Design in Sway Frames, Moment Magnification "
     "Method (ACI 318-19)*"

@@ -10,6 +10,8 @@ import numpy as np
 from opensees_studio.services.verification.base import Case, Check, run_case
 from opensees_studio.services.verification.sources import (
     ACI_318_19,
+    ACI_318_25,
+    ACI_MNL_17,
     ACI_MNL_17_V1,
     READ,
     SEAOC_V3,
@@ -565,6 +567,64 @@ def _ribs_and_openings() -> list[Check]:
     ]
 
 
+def _edition_25() -> list[Check]:
+    from opensees_studio.core.design.aci318 import RcSection, curve_paths, interaction_curve
+    from opensees_studio.core.design.footing import (
+        Footing,
+        FootingLoad,
+        check_footing,
+        hooked_development_length,
+    )
+
+    # 400 x 600 mm column with 4000 mm2 of compression bars and 1000 mm2 of tension bars.
+    b, h, d, inset, fc, fy, es = 400.0, 600.0, 540.0, 60.0, 28.0, 420.0, 200e3
+    top, bottom = 4000.0, 1000.0
+
+    def axial(c: float) -> float:
+        push = min(fy, 0.003 * (c - inset) / c * es) - 0.85 * fc
+        pull = max(-fy, 0.003 * (c - d) / c * es)
+        return 0.85 * fc * 0.85 * c * b + top * push + bottom * pull
+
+    balanced = axial(d * 0.003 / (0.003 + fy / es))
+    start = 0.1 * fc * b * h
+    middle = (start + balanced) / 2.0
+    edges = np.linspace(-h / 2.0, h / 2.0, 1201)
+    ys = 0.5 * (edges[:-1] + edges[1:])
+    concrete = np.column_stack([ys, np.zeros_like(ys), np.diff(edges) * b])
+    reach = h / 2.0 - inset
+    bars = np.array(
+        [(y, z, a / 2.0) for y, a in ((reach, top), (-reach, bottom)) for z in (-140.0, 140.0)]
+    )
+    section = RcSection(concrete, bars, fc=fc, fy=fy, es=es, mpa=1.0, limit_phi=True)
+    path, _other = curve_paths(interaction_curve(section, "y", points=2000))
+    near = min(path, key=lambda p: abs(p.pn - middle))
+
+    # A #10 hook in 4000 psi concrete, and a 3 m footing under 2000 kN.
+    psi = 0.006894757293168361
+    hook = hooked_development_length(1.27 * 25.4, 4000.0 * psi, 60_000.0 * psi, code="ACI 318-25")
+    footing = Footing(3000.0, 3000.0, 700.0, 500.0, 500.0, fc=fc, code="ACI 318-25")
+    result = check_footing(footing, [], [FootingLoad((0.0, 0.0, 2.0e6))])
+    depth = 700.0 - 75.0 - 8.0
+    shear = 2.0e6 / 3000.0 * (1500.0 - 250.0 - depth)
+    return [
+        Check("φ halfway from 0.1 f'c Ag to the balanced point", "-", near.phi, 0.775, 5e-3),
+        Check(
+            "Hook of a #10 bar",
+            "in",
+            hook / 25.4,
+            60_000.0 * 1.15 / (50.0 * math.sqrt(4000.0)) * 1.27,
+            2e-3,
+        ),
+        Check(
+            "One-way shear of a rigid footing, Vu / φVc",
+            "-",
+            result.ratio("One-way shear (X direction)"),
+            shear / (0.75 * 0.17 * math.sqrt(fc) * 3000.0 * depth),
+            1e-6,
+        ),
+    ]
+
+
 def _slender_column() -> list[Check]:
     from opensees_studio.core.design import aci318_slenderness as slenderness
 
@@ -593,6 +653,56 @@ def _slender_column() -> list[Check]:
         Check("Pc, nonsway, βdns = 0.899", "kip", sixth, 3331.0, 5e-3),
         # 15 mm is 0.591 in., not 0.6.
         Check("M2,min", "kip·ft", least / 12.0, 40.5, 1.2e-2),
+    ]
+
+
+def _beam_deflection() -> list[Check]:
+    """Examples 1 to 6 of the deflection chapter; its factors come from charts."""
+    from opensees_studio.core.design.aci318_serviceability import ServiceSection, deflected_shape
+
+    es, ft_kip = 29e6, 12e3
+
+    def beam(h: float, b: float, bars: Any, n: float, fc: float, **flange: Any) -> ServiceSection:
+        return ServiceSection(h, b, bars, es / n, es, 7.5 * math.sqrt(fc), **flange)
+
+    x = np.linspace(0.0, 480.0, 97)
+    t = x / 480.0
+    simple = beam(24.0, 14.0, ((21.4, 6.24),), 8.0, 4000.0)
+
+    def deflection(moment: float) -> float:
+        curve = 4.0 * moment * ft_kip * t * (1.0 - t)
+        inertia = simple.effective_inertia(moment * ft_kip)
+        return float(deflected_shape(x, curve / (simple.ec * inertia)).max())
+
+    tee = beam(38.0, 24.0, ((35.1, 28.08),), 9.0, 4000.0, bf=45.0, hf=6.5)
+    double = beam(40.0, 18.0, ((2.6, 6.54), (35.4, 13.62)), 9.0, 4000.0)
+    middle = beam(34.0, 20.0, ((31.2, 6.35),), 9.0, 3000.0)
+
+    def continuous(sagging: float, left: float, right: float) -> float:
+        """The fifth example with the middle's Ie, as 24.2.3.7 allows."""
+        arrow = sagging + (left + right) / 2.0
+        curve = 4.0 * arrow * t * (1.0 - t) - left * (1.0 - t) - right * t
+        inertia = middle.effective_inertia(sagging * ft_kip)
+        return float(deflected_shape(x, curve * ft_kip / (middle.ec * inertia)).max())
+
+    shallow = ServiceSection(8.0, 12.0, ((7.0, 0.4),), es / 7.2, es, 7.5 * math.sqrt(5000.0))
+    return [
+        Check("Mcr, rectangle", "kip·ft", simple.cracking_moment / ft_kip, 53.1, 5e-3),
+        Check("Icr, rectangle", "in⁴", simple.cracked()[1], 11000.0, 1e-2),
+        Check("Ie, rectangle", "in⁴", simple.effective_inertia(177.0 * ft_kip), 11100.0, 1.5e-2),
+        Check("Icr, T", "in⁴", tee.cracked()[1], 147000.0, 1e-2),
+        Check("Icr, two layers", "in⁴", double.cracked()[1], 79100.0, 1e-2),
+        Check("Ie, 12 x 8 in.", "in⁴", shallow.effective_inertia(7.5 * ft_kip), 125.9, 5e-3),
+        Check("Simple span, dead load", "in", deflection(120.0), 0.84, 1.5e-2),
+        Check("Simple span, dead and live load", "in", deflection(177.0), 1.24, 1.5e-2),
+        Check("Continuous span, dead load", "in", continuous(140.0, 140.0, 280.0), 0.22, 2e-2),
+        Check(
+            "Continuous span, dead and live load",
+            "in",
+            continuous(328.0, 320.0, 545.0),
+            0.66,
+            2e-2,
+        ),
     ]
 
 
@@ -725,6 +835,24 @@ CASES: list[Case] = [
         ),
     ),
     Case(
+        "D-58",
+        "Column, hook and footing to ACI 318-25",
+        "Design, ACI 318-25",
+        "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc "
+        "of a footing on soil taken as rigid (13.2.6.2), by hand.",
+        "400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; "
+        "3 x 3 x 0.7 m footing under 2000 kN.",
+        _edition_25,
+        source=(
+            Citation(
+                ACI_318_25,
+                item="Sections 13.2.6.2, 21.2.2.3 and 25.4.3",
+                page="208, 433, 517 and 518",
+                checked=READ,
+            ),
+        ),
+    ),
+    Case(
         "D-43",
         "Slender column in a sway frame",
         "Design, ACI 318-19",
@@ -734,5 +862,23 @@ CASES: list[Case] = [
         "ΣPu = 2293 kip, Δo = 0.16 in. under Vus = 20 kip.",
         _slender_column,
         source=(Citation(STRUCTUREPOINT_SWAY, checked=READ),),
+    ),
+    Case(
+        "D-56",
+        "Deflection of concrete beams",
+        "Design, ACI 318-19",
+        "Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The "
+        "handbook reads its coefficients from charts and rounds to three figures.",
+        "Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. "
+        "of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.",
+        _beam_deflection,
+        source=(
+            Citation(
+                ACI_MNL_17,
+                item="Chapter 13, Deflection Examples 1 to 6",
+                page="156 to 163",
+                checked=READ,
+            ),
+        ),
     ),
 ]
