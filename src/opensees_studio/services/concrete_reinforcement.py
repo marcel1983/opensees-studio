@@ -360,7 +360,7 @@ def _special_bars(context: _Context, element: Any) -> list[Any]:
     assert frame is not None
     beam = frame.members[element.id]
     depths = [
-        frame.members[c].depth_along(beam.axis)
+        frame.members[c].joint_depth(beam.axis)
         for node in element.nodes[:2]
         if (joint := frame.joints.get(node)) is not None
         for c in joint.below + joint.above
@@ -431,6 +431,10 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
         for k in (0, last // 2, last)
     } | {(n, -m3, m2, 0.0) for n, m3, m2 in member.extra}
     ends = [(v, k) for v in member.rows for k in (0, last)]
+    special: SpecialColumn | None = None
+    placed: list[str] = []
+    if context.frame is not None and member.element.id in context.frame.members:
+        special, placed = _special_column(context, member.element.id)
     column = design_round_column(
         member.rc,
         member.geometry,
@@ -446,6 +450,7 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
         lam=context.concrete.lam,
         torsion=max(abs(float(v["T"][k])) for v, k in ends),
         compatibility=context.compatibility,
+        special=special,
     )
     detail = None
     ok = column.ok and not member.failures
@@ -460,18 +465,20 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
             cover=portable(member.geometry.cover),
             tie=column.ties.bar.name,
             spacing=portable(column.ties.spacing or 75.0 * context.mm),
+            spacing_end=portable(column.end_spacing) if column.end_spacing else None,
+            end_length=portable(column.end_length) if column.end_length else None,
         )
-    notes = list(column.notes) + member.failures
-    if context.concrete.frame_system == "special":
-        notes.append("the Chapter 18 rules are not applied to a circular column")
+    required = {"ratio": portable(column.ratio), "rho": portable(column.rho)}
+    if special is not None:
+        required.update({f"Mn,min {k}": portable(v) for k, v in special.min_moment.items()})
     return RcDesignRow(
         member.element.id,
         member.name,
         "column",
         detail,
         "OK" if ok else "NG",
-        {"ratio": portable(column.ratio), "rho": portable(column.rho)},
-        notes,
+        required,
+        column.notes + member.failures + placed,
     )
 
 

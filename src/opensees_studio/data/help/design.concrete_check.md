@@ -70,9 +70,12 @@ ratios, the moment rules of 18.6.3.2, hoop spacing, confinement Ash, capacity
 shear of beams and columns), and every beam-column joint gets the strong
 column ratio 1.2 ΣMnb/ΣMnc (18.7.3.2), the joint shear Vj/φVn with φ = 0.85
 and γ of Table 18.8.4.3 (18.8.4), and 20 db ≤ hc for beam bars through an
-interior joint (18.8.2.3). The joints are listed in the calculation memory. In a
-circular column the confinement and the capacity shear of Chapter 18 are not
-checked, and the report says so; its joints are, with Aj = π D²/4.
+interior joint (18.8.2.3). The joints are listed in the calculation memory.
+
+A circular column is checked with the volumetric ratio ρs of its hoops or spiral
+(Table 18.7.5.4) instead of Ash, and with at least six bars (18.7.4.2). In its joints
+it counts as a square of the same area, hc = 0.886 D (R15.5.2.2). Circular beams are
+not checked against 18.6, and the report says so.
 
 # Slender columns
 With **Slenderness** set to *Magnify the column moments*, the default, columns carry

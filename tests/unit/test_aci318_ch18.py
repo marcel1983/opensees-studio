@@ -110,3 +110,41 @@ def test_column_rules_of_18_7() -> None:
     assert by["SMF column: ρ ≥ 0.01"] == pytest.approx(0.01 / 0.0162)
     assert by["SMF column: hx"] == pytest.approx(200 / 350)
     assert ch18.column_capacity_shear(500e6, 2100.0) == pytest.approx(1e9 / 2100)
+
+
+def test_round_column_confinement_by_hand() -> None:
+    # D 600, 40 mm clear cover, φ12 hoops (52 to the bars), core 600 - 80 = 520 mm.
+    values = {
+        "diameter": 600.0,
+        "cover": 52.0,
+        "tie": 12.0,
+        "bar": 25.0,
+        "bar_gap": 200.0,
+        "clear_height": 3000.0,
+        "fc": 28.0,
+        "fyt": 420.0,
+        "mpa": MPA,
+        "mm": MM,
+    }
+    conf = ch18.round_confinement(**values, pu=1.0e6)
+    assert conf.core == pytest.approx(520.0)
+    assert conf.length == pytest.approx(600.0)  # max(D, 3000 / 6, 450)
+    assert conf.spacing_limit == pytest.approx(150.0)  # D/4 = 6 db = so = 150
+    by_area = 0.45 * ((600.0 / 520.0) ** 2 - 1.0) * 28.0 / 420.0
+    assert conf.rho_s == pytest.approx(by_area)
+    # Volume of one hoop, π (Dc - db) Ab, over that of the core in one spacing.
+    hoop = math.pi * (520.0 - 12.0) * 113.0 / (math.pi * 520.0**2 / 4.0 * 100.0)
+    assert conf.provided(113.0, 12.0, 100.0) == pytest.approx(hoop)
+    s = conf.spacing(113.0, 12.0)
+    assert conf.provided(113.0, 12.0, s) == pytest.approx(conf.rho_s)
+    # Pu > 0.3 Ag f'c adds 0.35 kf Pu / (fyt Ach), kf = 1.
+    big = ch18.round_confinement(**values, pu=5.0e6)
+    assert big.rho_s == pytest.approx(0.35 * 5.0e6 / (420.0 * math.pi * 520.0**2 / 4.0))
+
+
+def test_round_column_rules_of_18_7() -> None:
+    checks = ch18.round_column_checks_ch18(diameter=400.0, rho=0.02, bars=5, mm=MM)
+    by = {c.name: c.ratio for c in checks}
+    assert by["SMF column: least dimension ≥ 300 mm"] == pytest.approx(0.75)
+    assert by["SMF column: six bars"] == pytest.approx(1.2)
+    assert by["SMF column: ρ ≤ 0.06"] == pytest.approx(1 / 3)

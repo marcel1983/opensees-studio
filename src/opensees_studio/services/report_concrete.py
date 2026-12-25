@@ -99,9 +99,8 @@ SPANISH_RC: dict[str, str] = {
         "La torsión sobre el umbral (22.7) necesita estribos cerrados con ganchos de 135° "
         "(25.7.1.6); se redujo a φTcr donde era mayor, como torsión de compatibilidad (22.7.3.2)."
     ),
-    "The confinement and capacity shear of Chapter 18 are not checked in circular columns.": (
-        "En las columnas circulares no se verifican el confinamiento ni el cortante por "
-        "capacidad del capítulo 18."
+    "The rules of 18.6 for beams are not checked in circular beams.": (
+        "Las reglas de 18.6 para vigas no se verifican en las vigas circulares."
     ),
     "In the bottom bars, + 2 × n are the torsion bars on the two side faces, along the whole "
     "beam.": (
@@ -156,6 +155,8 @@ SPANISH_RC: dict[str, str] = {
     "SMF column: aspect ≥ 0.4": "Columna PEM: relación de lados ≥ 0.4",
     "SMF column: capacity shear Ve": "Columna PEM: cortante por capacidad Ve",
     "SMF column: confinement Ash": "Columna PEM: confinamiento Ash",
+    "SMF column: confinement ρs": "Columna PEM: confinamiento ρs",
+    "SMF column: six bars": "Columna PEM: seis barras",
     "SMF column: hoop spacing so": "Columna PEM: separación de aros so",
     "SMF column: hx": "Columna PEM: hx",
     "SMF column: least dimension ≥ 300 mm": "Columna PEM: dimensión menor ≥ 300 mm",
@@ -178,9 +179,12 @@ def _bars(
     """Kind, top, bottom, transverse and source of a member's bars."""
     if isinstance(detail, RcColumnDetail):
         bars = f"{detail.bar_count} {detail.bar}"
-        ties = f"{detail.legs} {detail.tie} @ {format_number(detail.spacing / mm)}"
+        spacing = format_number(detail.spacing / mm)
+        if detail.spacing_end is not None:
+            spacing = f"{format_number(detail.spacing_end / mm)} / {spacing}"
+        ties = f"{detail.legs} {detail.tie} @ {spacing}"
         if detail.spiral:
-            ties = f"{detail.tie} @ {format_number(detail.spacing / mm)} (spiral)"
+            ties = f"{detail.tie} @ {spacing} (spiral)"
         return "Column", bars, "", ties, "Designed"
     if isinstance(detail, RcBeamDetail):
         ties = (

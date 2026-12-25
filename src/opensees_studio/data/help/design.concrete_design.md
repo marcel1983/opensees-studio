@@ -96,6 +96,10 @@ Check uses the same choice.
   (18.7.3.2, the beams' strengths split over the columns at the joint; not at
   the roof), confined ends lo = max(h, ln/6, 450 mm) with s ≤ min(b/4, 6 db,
   so) and Ash of Table 18.7.5.4, and the capacity shear 2 Mpr/ln (18.7.6).
+- Circular columns: D ≥ 300 mm, at least six bars, and the same strong column and
+  capacity shear rules. Hoops are closer over lo, at s ≤ min(D/4, 6 db, so) and ρs of
+  Table 18.7.5.4; a spiral keeps the pitch of the ends over the whole height. Shear at
+  the ends has Vc = 0 when Pu < Ag f'c/20 (18.7.6.2.1).
 
 # Enlarging the sections
 A member marked **NG** has no layout that works within these limits. After a design,
@@ -117,6 +121,5 @@ those of the old sections, so leave **Run all cases after applying** ticked and 
 the new weight and stiffness may ask for one more round.
 
 # Limits
-Not designed here: development lengths and splices,
-circular beams and T or L columns (these two are checked, not
-designed), and the Chapter 18 rules of circular columns.
+Not designed here: development lengths and splices, and circular beams and T or L
+columns (these two are checked, not designed).
