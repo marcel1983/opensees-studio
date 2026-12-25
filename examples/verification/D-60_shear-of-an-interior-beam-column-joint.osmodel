@@ -1,0 +1,420 @@
+{
+  "schema_version": 3,
+  "meta": {
+    "name": "D-60 Shear of an interior beam-column joint",
+    "description": "Verification Manual, case D-60.\nModel: Columns of 3 m and beams of 4 m between inflection points, 300 x 500 mm with four bars of 200 mm² at each face, f'c = 28 MPa, pushed 60 mm.\nReference: Statics from the base shear V: the beams bring 0.75 V each to the joint, Vj = 2 (0.75 V) (2.0 - hc/2) / (0.9 d) - V; and VJ = 13 √f'c bj hc (psi), an interior joint without beams across nor hoops.\nSource: ACI CODE-369.1-22, Seismic Evaluation and Retrofit of Existing Concrete Buildings, Eq. (4.2.3.2.2a), Tables 4.2.3.2.2 and 4.2.2.2.2d, p. 47 and 53.\nWhere to read it: Design → Target Displacement, tab Joints, walls and slabs: joint N2.",
+    "author": "",
+    "units": "SI (mm, N, t, s, MPa)"
+  },
+  "ndm": 2,
+  "ndf": 3,
+  "coord_systems": [
+    {
+      "name": "Global",
+      "coord": {
+        "origin": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "rotation_deg": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "grid": {
+        "x_grid_lines": [],
+        "y_grid_lines": [],
+        "z_grid_lines": [],
+        "visible": true,
+        "is_general": false,
+        "hide_all": false,
+        "glue_to_grid": false,
+        "bubble_size": 20
+      }
+    }
+  ],
+  "nodes": [
+    {
+      "id": 1,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "id": 2,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        1500.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "id": 3,
+      "name": "",
+      "coords": [
+        0.0,
+        0.0,
+        3000.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "id": 4,
+      "name": "",
+      "coords": [
+        -2000.0,
+        0.0,
+        1500.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    },
+    {
+      "id": 5,
+      "name": "",
+      "coords": [
+        2000.0,
+        0.0,
+        1500.0
+      ],
+      "mass": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "restraint": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "id": 1,
+      "name": "C",
+      "type": "Concrete01",
+      "fpc": -28.0,
+      "epsc0": -0.002,
+      "fpcu": -24.0,
+      "epsU": -0.02
+    },
+    {
+      "id": 2,
+      "name": "S",
+      "type": "Steel02",
+      "Fy": 420.0,
+      "E0": 200000.0,
+      "b": 0.01,
+      "R0": 18.0,
+      "cR1": 0.925,
+      "cR2": 0.15
+    }
+  ],
+  "sections": [
+    {
+      "id": 1,
+      "name": "C300x500",
+      "type": "FiberSection",
+      "GJ": null,
+      "patches": [
+        {
+          "kind": "rect",
+          "material_id": 1,
+          "n_fib_y": 20,
+          "n_fib_z": 4,
+          "y_i": -250.0,
+          "z_i": -150.0,
+          "y_j": 250.0,
+          "z_j": 150.0
+        }
+      ],
+      "layers": [
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": -200.0,
+          "z_start": -100.0,
+          "y_end": -200.0,
+          "z_end": 100.0
+        },
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": 200.0,
+          "z_start": -100.0,
+          "y_end": 200.0,
+          "z_end": 100.0
+        }
+      ],
+      "fibres": []
+    },
+    {
+      "id": 2,
+      "name": "B300x500",
+      "type": "FiberSection",
+      "GJ": null,
+      "patches": [
+        {
+          "kind": "rect",
+          "material_id": 1,
+          "n_fib_y": 20,
+          "n_fib_z": 4,
+          "y_i": -250.0,
+          "z_i": -150.0,
+          "y_j": 250.0,
+          "z_j": 150.0
+        }
+      ],
+      "layers": [
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": -200.0,
+          "z_start": -100.0,
+          "y_end": -200.0,
+          "z_end": 100.0
+        },
+        {
+          "kind": "straight",
+          "material_id": 2,
+          "n_bars": 4,
+          "bar_area": 200.0,
+          "y_start": 200.0,
+          "z_start": -100.0,
+          "y_end": 200.0,
+          "z_end": 100.0
+        }
+      ],
+      "fibres": []
+    }
+  ],
+  "friction_models": [],
+  "elements": [
+    {
+      "id": 1,
+      "name": "",
+      "type": "ForceBeamColumn",
+      "nodes": [
+        1,
+        2
+      ],
+      "section_id": 1,
+      "integration_points": 5,
+      "geom_transf": "Linear",
+      "max_iter": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": 2,
+      "name": "",
+      "type": "ForceBeamColumn",
+      "nodes": [
+        2,
+        3
+      ],
+      "section_id": 1,
+      "integration_points": 5,
+      "geom_transf": "Linear",
+      "max_iter": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": 3,
+      "name": "",
+      "type": "ForceBeamColumn",
+      "nodes": [
+        4,
+        2
+      ],
+      "section_id": 2,
+      "integration_points": 5,
+      "geom_transf": "Linear",
+      "max_iter": 10,
+      "tolerance": 1e-12
+    },
+    {
+      "id": 4,
+      "name": "",
+      "type": "ForceBeamColumn",
+      "nodes": [
+        2,
+        5
+      ],
+      "section_id": 2,
+      "integration_points": 5,
+      "geom_transf": "Linear",
+      "max_iter": 10,
+      "tolerance": 1e-12
+    }
+  ],
+  "mp_constraints": [],
+  "time_series": [
+    {
+      "id": 1,
+      "name": "L",
+      "type": "Linear",
+      "factor": 1.0
+    }
+  ],
+  "load_patterns": [
+    {
+      "id": 1,
+      "name": "H",
+      "type": "Plain",
+      "time_series_id": 1,
+      "nodal_loads": [
+        {
+          "node_id": 3,
+          "forces": [
+            1.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0
+          ]
+        }
+      ],
+      "element_loads": []
+    }
+  ],
+  "spectra": [],
+  "ground_motions": [],
+  "target_spectra": [
+    {
+      "id": 1,
+      "name": "BSE-2N",
+      "kind": "asce7_16",
+      "sds": 10.0,
+      "sd1": 10.0,
+      "ss": null,
+      "s1": null,
+      "site_class": null,
+      "earthquake_level": null,
+      "fs": null,
+      "f1": null,
+      "asce_site_class": null,
+      "asce_site_class_is_default": false,
+      "fa": null,
+      "fv": null,
+      "tl": null,
+      "periods": [],
+      "sa": [],
+      "damping_ratio": 0.05
+    }
+  ],
+  "analyses": [
+    {
+      "id": 1,
+      "name": "Push",
+      "type": "Pushover",
+      "pattern_ids": [
+        1
+      ],
+      "control_node": 3,
+      "control_dof": 1,
+      "target_disp": 60.0,
+      "step_size": 1.0,
+      "base_nodes": [
+        1
+      ],
+      "system": "BandGeneral",
+      "constraints": "Plain",
+      "algorithm": "Newton",
+      "test": "NormDispIncr",
+      "tolerance": 1e-06,
+      "max_iter": 25,
+      "preload_case_ids": []
+    }
+  ],
+  "design": {
+    "code": "AISC 360-22",
+    "nsp": {
+      "pushover_case_id": 1,
+      "target_spectrum_id": 1,
+      "ti": 2.0,
+      "stories": 1,
+      "weight": 1.0
+    }
+  }
+}

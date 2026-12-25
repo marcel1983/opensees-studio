@@ -1,7 +1,7 @@
 ---
 title: Design → Target Displacement (ASCE 41-23)
 group: Design
-summary: The target displacement of the Nonlinear Static Procedure on a pushover case, and the IO, LS and CP levels of the steel and concrete hinges there.
+summary: The target displacement of the Nonlinear Static Procedure on a pushover case, and the IO, LS and CP levels of the steel hinges and the concrete members, joints, walls and slabs there.
 see_also: analyze.cases, display.pushover, mechanics.pushover, mechanics.spectra, design.record_suite
 order: 526
 ---
@@ -90,9 +90,58 @@ What the model does not say is asked in the tab:
 
 A 3D column is assessed about both axes and the row shows the more demanded one;
 the two are not combined. Model each beam and column as one element from joint to
-joint: a member cut in pieces is read piece by piece. Joints, walls, coupling
-beams (also any beam with a span under four depths) and slab-column connections
-have their own tables and are not assessed.
+joint: a member cut in pieces is read piece by piece.
+
+# Joints, walls and slabs
+The **Joints, walls and slabs** tab assesses the rest of a concrete building at the
+same step, with the other tables of ACI 369.1-22. **V/Vo** is the shear over the shear
+strength that sorts each component in its table, **Demand** what is compared with the
+IO, LS and CP limits, and **Measure** says what it is.
+
+**Walls** are those of Design → Concrete Walls, of bars or of shells with pier labels, a
+row per storey with its more demanded end.
+
+- The shears are scaled until the most demanded section of the wall reaches `1.15 My`. If
+  they are then under the shear strength (18.10.4 of ACI 318, or the shear friction of
+  22.9 with a roughened joint; no φ), flexure controls; otherwise shear does.
+- **Flexure** (Tables 7.4.1.1.1a and b): the *total* rotation over `lp`, half the length of
+  the wall or the storey height if less. The rotation comes from the displacements of the
+  model; where its joints are more than lp apart, the elastic rotation of the rest, with
+  0.25 EcIg, is taken off. The table with better limits needs two curtains, enough end
+  bars, and hoops with 70 % of the Ash of ACI 318 at 8 bar diameters or less (7.3.2). The
+  vertical bars are taken as spliced well enough: check it on the drawings.
+- **Shear** (Table 7.4.1.1.2): the drift of the storey.
+- **Force-controlled**: a web with less than 0.001 of steel either way, or a wall controlled
+  by shear with more than 0.15 Ag f'c. The row gives the forces over the lower-bound
+  strengths, and above 1 it is beyond CP.
+
+**Coupling beams** are those of Design → Concrete Walls. If `2 My / ln` is at most the shear
+strength, the plastic rotation goes to Table 7.6.2a; if not, the chord rotation goes to
+7.6.2b. Both are measured from the faces of the walls.
+
+**Joints** are where the concrete beams meet a concrete column, in each direction. Their
+shear is that of the beam moments at the faces of the column less the shear of the
+columns, and their strength that of Eq. (4.2.3.2.2a). A joint under its strength is
+elastic and meets IO. In a model of bars the joint is rigid, so one past its strength is
+shown as **Yields: model it**, with the limits of Table 4.2.2.2.2d for the shear strain
+that a model of the joint would give.
+
+**Slab-column connections** are the columns of Design → Slabs. The plastic rotation is that of
+the joint less 0.01 (the slab's chord is taken as level), against Table 4.4.2.2 at the
+gravity shear over the punching strength. Above 0.6 without continuous bottom bars the
+connection is force-controlled, by its shear stress at δt. Post-tensioned slabs are not
+covered.
+
+What the model does not say is asked here too, and off is the conservative answer:
+
+- **Hoops in the joints at hc / 2 or less** — the lines "C" of the joint tables.
+- **Overlapping hoops at the ends of the walls** — more rotation in slender conforming walls.
+- **Bottom bars of the slab continuous through the columns** — each way, at least
+  `0.5 Vg / (φ fy)` inside the column's cage.
+
+**Strengths are nominal**, in the tab of the concrete hinges, applies here as well, with
+1.10 instead of 1.25 for the vertical bars of the walls (7.2.1). Table 4.2.2.2.2d prints
+b = 0.2 for one interior joint; it is taken as 0.02, its CP.
 
 # Steel hinges
 The **Steel hinges** tab assesses every end of every beam and column whose
@@ -116,4 +165,4 @@ that reaches δt, as ASCE 41-23 Chapter 9 asks through AISC 342-22:
   ">CP".
 
 Braces, HSS, channels and other shapes are not assessed, nor is bending about
-the weak axis. The report repeats both tables.
+the weak axis. The report repeats the three tables.

@@ -19,7 +19,7 @@ from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.mass_source import total_translational_mass
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import gravity
-from opensees_studio.services import concrete_hinges, steel_hinges
+from opensees_studio.services import concrete_components, concrete_hinges, steel_hinges
 from opensees_studio.services.results import ModalResults, PushoverResults
 
 
@@ -131,6 +131,7 @@ SPANISH_NSP: dict[str, str] = {
     "Target displacement δt": "Desplazamiento objetivo δt",
     **steel_hinges.SPANISH_HINGES,
     **concrete_hinges.SPANISH_HINGES,
+    **concrete_components.SPANISH_COMPONENTS,
 }
 
 
@@ -160,5 +161,13 @@ def nsp_section(project: Any, results: Mapping[int, Any], table: Any) -> str:
         out += [
             "<h3>Hinges of concrete beams and columns at δt — ACI 369.1-22</h3>",
             table(concrete_hinges.HINGE_HEADERS, concrete_hinges.hinge_rows(concrete)),
+        ]
+    others, _notes = concrete_components.at_target(project, results, settings, result.delta_t)
+    if others:
+        out += [
+            f"<h3>{concrete_components.COMPONENT_TITLE}</h3>",
+            table(
+                concrete_components.COMPONENT_HEADERS, concrete_components.component_rows(others)
+            ),
         ]
     return "".join(out)

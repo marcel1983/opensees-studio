@@ -35,7 +35,7 @@ from opensees_studio.core.design.nsp_model import ConcreteHingeSettings, NspSett
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.nsp import TargetDisplacement
 from opensees_studio.core.number_format import format_number
-from opensees_studio.services import concrete_hinges, steel_hinges
+from opensees_studio.services import concrete_components, concrete_hinges, steel_hinges
 from opensees_studio.services.nsp_check import (
     SPANISH_NSP,
     NspError,
@@ -43,6 +43,7 @@ from opensees_studio.services.nsp_check import (
     first_period,
     nsp_table,
 )
+from opensees_studio.services.nsp_component import JOINT_YIELDS
 from opensees_studio.services.result_tables import ResultTable
 from opensees_studio.services.results import PushoverResults
 from opensees_studio.views.docks.results_panel import ResultTableModel
@@ -86,8 +87,12 @@ def _combo(items: tuple[tuple[str, str], ...], current: str) -> QComboBox:
 def _table_model(headers: list[str], rows: list[list[str]]) -> ResultTableModel:
     """The table in the interface's language, with the words of the report."""
     if current_language() == "es":
-        headers = [SPANISH_NSP.get(h, h) for h in headers]
-        rows = [[SPANISH_NSP.get(cell, cell) for cell in row] for row in rows]
+
+        def spanish(text: str) -> str:
+            return SPANISH_NSP.get(text) or concrete_components.component_phrase(text) or text
+
+        headers = [spanish(h) for h in headers]
+        rows = [[spanish(cell) for cell in row] for row in rows]
     return ResultTableModel(ResultTable("", headers, rows))  # type: ignore[arg-type]
 
 
@@ -103,6 +108,7 @@ class TargetDisplacementDialog(FittedDialog):
         self.outcome: TargetDisplacement | None = None
         self.hinge_states: list[steel_hinges.HingeState] = []
         self.concrete_states: list[concrete_hinges.ConcreteHingeState] = []
+        self.component_states: list[concrete_components.ComponentState] = []
         stored = (project.design.nsp if project.design is not None else None) or NspSettings()
         self.setWindowTitle("Target Displacement (ASCE 41-23)")
         self.setProperty(TOPIC_PROPERTY, "design.target_displacement")
@@ -175,6 +181,9 @@ class TargetDisplacementDialog(FittedDialog):
         steel_box.addWidget(self.hinge_label)
         steel_box.addWidget(self.hinges, 1)
         self.tabs.addTab(self._concrete_page(stored.concrete_hinges), tr("Concrete hinges"))
+        self.tabs.addTab(
+            self._components_page(stored.concrete_hinges), tr("Joints, walls and slabs")
+        )
         self.tabs.addTab(steel, tr("Steel hinges"))
         layout.addWidget(self.tabs, 1)
         buttons = QDialogButtonBox(
@@ -208,6 +217,29 @@ class TargetDisplacementDialog(FittedDialog):
         box.addWidget(self.concrete_label)
         self.concrete_table = QTableView()
         box.addWidget(self.concrete_table, 1)
+        return page
+
+    def _components_page(self, stored: ConcreteHingeSettings) -> QWidget:
+        page = QWidget()
+        box = QVBoxLayout(page)
+        self.rc_joints = QCheckBox("Hoops in the joints at hc / 2 or less")
+        self.rc_joints.setChecked(stored.joints_hooped)
+        self.rc_overlap = QCheckBox("Overlapping hoops at the ends of the walls")
+        self.rc_overlap.setChecked(stored.walls_overlapping_hoops)
+        self.rc_continuity = QCheckBox("Bottom bars of the slab continuous through the columns")
+        self.rc_continuity.setChecked(stored.slab_continuity_bars)
+        ticks = QHBoxLayout()
+        for tick in (self.rc_joints, self.rc_overlap, self.rc_continuity):
+            ticks.addWidget(tick)
+        ticks.addStretch(1)
+        box.addLayout(ticks)
+        self.component_label = QLabel(
+            "Concrete joints, walls, coupling beams and slab-column connections at δt "
+            "(ACI 369.1-22 Tables 4.2.2.2.2d, 4.4.2.2, 7.4.1.1.1, 7.4.1.1.2 and 7.6.2):"
+        )
+        box.addWidget(self.component_label)
+        self.component_table = QTableView()
+        box.addWidget(self.component_table, 1)
         return page
 
     @staticmethod
@@ -248,6 +280,9 @@ class TargetDisplacementDialog(FittedDialog):
                 beams=self.rc_beams.currentData(),
                 columns_spliced=self.rc_spliced.isChecked(),
                 ties_anchored=self.rc_ties.isChecked(),
+                joints_hooped=self.rc_joints.isChecked(),
+                walls_overlapping_hoops=self.rc_overlap.isChecked(),
+                slab_continuity_bars=self.rc_continuity.isChecked(),
             ),
         )
 
@@ -264,6 +299,11 @@ class TargetDisplacementDialog(FittedDialog):
         self._draw(result)
         self._show_hinges(result)
         self._show_concrete(result)
+        self._show_components(result)
+        if self.component_states and not self.concrete_states and not self.hinge_states:
+            self.tabs.setCurrentIndex(1)
+        elif self.hinge_states and not self.concrete_states:
+            self.tabs.setCurrentIndex(2)
         if result.notes:
             self.message.show_message(" ".join(result.notes), "warning")
         else:
@@ -306,8 +346,33 @@ class TargetDisplacementDialog(FittedDialog):
             if states
             else tr("No concrete beam or column to assess (ACI 369.1-22).")
         )
-        if self.hinge_states and not states:
-            self.tabs.setCurrentIndex(1)
+
+    def _show_components(self, result: TargetDisplacement) -> None:
+        states, notes = concrete_components.at_target(
+            self._project, self._results, self.settings(), result.delta_t
+        )
+        self.component_states = states
+        rows = concrete_components.component_rows(states)
+        self.component_table.setModel(_table_model(concrete_components.COMPONENT_HEADERS, rows))
+        counts = concrete_components.summary(states)
+        text = (
+            tr(
+                "Concrete joints, walls and slab-column connections at δt (ACI 369.1-22): {io} IO, "
+                "{ls} LS, {cp} CP, {over} beyond CP, {yields} joints that yield"
+            ).format(
+                io=counts["IO"],
+                ls=counts["LS"],
+                cp=counts["CP"],
+                over=counts[">CP"],
+                yields=counts[JOINT_YIELDS],
+            )
+            if states
+            else tr(
+                "No concrete joint, and no wall, coupling beam or slab column defined in the "
+                "Design menu, to assess (ACI 369.1-22)."
+            )
+        )
+        self.component_label.setText("\n".join([text, *notes]))
 
     def _draw(self, result: TargetDisplacement) -> None:
         curve = self._results.get(self.pushover.currentData())

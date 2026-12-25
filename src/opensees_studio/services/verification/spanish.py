@@ -142,6 +142,8 @@ TITLES = {
     ),
     "Beams of the ACI handbook: flanges and torsion": "Vigas del manual del ACI: alas y torsión",
     "Hinges of concrete columns: plastic rotations": "Rótulas de columnas de concreto: rotaciones plásticas",
+    "Hinge at the base of a concrete wall": "Rótula en la base de un muro de concreto",
+    "Shear of an interior beam-column joint": "Corte de un nudo viga-columna interior",
     "Column, hook and footing to ACI 318-25": "Columna, gancho y zapata según ACI 318-25",
     "φ halfway from 0.1 f'c Ag to the balanced point": "φ a mitad entre 0.1 f'c Ag y el punto balanceado",
     "Hook of a #10 bar": "Gancho de una varilla #10",
@@ -638,6 +640,9 @@ QUANTITIES = {
     "b, ties": "b, estribos",
     "a, spiral": "a, espiral",
     "b, spiral": "b, espiral",
+    "Yield rotation θyE": "Rotación de fluencia θyE",
+    "Rotation over lp": "Rotación en lp",
+    "CP, Table 4.2.2.2.2d": "CP, tabla 4.2.2.2.2d",
     "values equal to the results": "valores iguales a los resultados",
     "Cells that agree, .xlsx and .ods": "Celdas que coinciden, .xlsx y .ods",
 }

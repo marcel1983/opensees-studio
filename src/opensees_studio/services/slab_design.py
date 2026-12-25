@@ -525,6 +525,49 @@ def _punching_rows(
     return rows
 
 
+def two_way_strength(
+    project: Any, design: SlabDesign, column: SlabColumnSpec, fc_factor: float = 1.0
+) -> float:
+    """``vc b0 d`` at ``column`` without φ, in project units, with ``f'c`` times ``fc_factor``."""
+    s = _scales(project.meta.units)
+    h, d, _bar = _depth(design, s)
+    cx, cy = column.c_x * s.length, column.c_y * s.length
+    section = _sections(column, cx, cy, d)[0]
+    region = slab_region(project, design.elevation)
+    if (reduced := punching_section(project, column, region, h, d, s.length)) is not None:
+        section = reduced.along_x
+    vc = two_way_shear.punching_vc(
+        design.fc * fc_factor * s.stress,
+        d,
+        section.b0,
+        max(cx, cy) / min(cx, cy),
+        section.alpha_s,
+        design.lam,
+    )
+    return vc * section.b0 * d / s.force
+
+
+def two_way_ratio(
+    project: Any,
+    results: StaticResults,
+    design: SlabDesign,
+    column: SlabColumnSpec,
+    fc_factor: float = 1.0,
+) -> float:
+    """The shear stress at ``column``, with its moments, over ``vc`` without φ."""
+    alone = design.model_copy(update={"columns": [column], "fc": design.fc * fc_factor})
+    rows = _punching_rows(
+        project,
+        {1: results},
+        alone,
+        [("", {1: 1.0})],
+        _scales(project.meta.units),
+        slab_region(project, design.elevation),
+        [],
+    )
+    return rows[0].ratio * two_way_shear.PHI_SHEAR if rows else math.inf
+
+
 def _sections_at_columns(
     project: Any, design: SlabDesign, region: SlabRegion
 ) -> dict[int, set[int]]:

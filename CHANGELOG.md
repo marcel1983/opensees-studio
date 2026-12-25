@@ -130,8 +130,14 @@ refused instead of silently downgraded).
   CP limits of ASCE 41-23 Chapter 10, next to the steel table. The limits depend on
   the axial load, the stirrups and the shear at yielding. The dialog asks what the
   model does not say: splices, embedment, the hooks of the ties, and whether the
-  strengths are nominal. Joints, walls and slab-column connections are not assessed
-  yet.
+  strengths are nominal.
+- **Concrete joints, walls, coupling beams and slab-column connections at the target
+  displacement (ACI 369.1-22).** A new tab of Design → Target Displacement, also in the
+  report. Walls, of bars or shells, are sorted by what controls them: the rotation over
+  the hinge length, the storey drift, or the forces against the strengths. Coupling beams
+  use their plastic or chord rotation and slab-column connections the rotation of the
+  joint, with limits that fall with the gravity shear. Joints are checked in shear; one
+  past its strength is flagged so that you model it. Post-tensioned slabs are not covered.
 
 ## [0.0.95] - 2026-12-24
 

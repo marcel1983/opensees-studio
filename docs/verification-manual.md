@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**106 of 106 cases pass.**
+**108 of 108 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-81 of the 106 cases cite a publication; the others are closed forms,
+83 of the 108 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -38,7 +38,7 @@ so (⚠️): D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 16 | 141 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 18 | 146 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1329,6 +1329,8 @@ so (⚠️): D-44.
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
 | [D-56](#d-56) | Deflection of concrete beams | Design, ACI 318-19 | 1.6e-02 | ✅ pass |
 | [D-57](#d-57) | Hinges of concrete columns: plastic rotations | Design, ACI 369.1-22 | 4.8e-02 | ✅ pass |
+| [D-59](#d-59) | Hinge at the base of a concrete wall | Design, ACI 369.1-22 | 1.4e-04 | ✅ pass |
+| [D-60](#d-60) | Shear of an interior beam-column joint | Design, ACI 369.1-22 | < 1e-06 | ✅ pass |
 | [D-39](#d-39) | Special wall of shells, by its pier label | Design, ACI 318-19 | 9.6e-03 | ✅ pass |
 | [D-40](#d-40) | Ordinary wall of shells | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-41](#d-41) | T wall of shells | Design, ACI 318-19 | 3.1e-04 | ✅ pass |
@@ -1608,6 +1610,45 @@ so (⚠️): D-44.
 | b, ties (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.018325 | 0.018 | 1.8e-02 | 3e-02 | ✅ |
 | a, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
 | b, spiral (N = 0.7, ρt = 0.0175, V = 0.2) | rad | 0.03335 | 0.033 | 1.1e-02 | 2e-02 | ✅ |
+
+<a id="d-59"></a>
+
+### D-59 — Hinge at the base of a concrete wall
+
+**Model.** A wall of 4.0 x 0.3 m and two storeys of 3 m, of nearly rigid members on a rotational spring of 1e9 N·m/rad, with 1000 kN, pushed until the base turns 0.012.
+
+**Reference.** By hand: every turn is that of the spring; the rotation over lp = lw / 2 is that turn less the elastic one of the storey above lp, with 0.25 EcE Ig and the moment capped at My. My from the bars one by one and the stress block.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Section 7.4.1.1.1, Table 3.1.2.2.4, p. 27, 88. *Read in the publication.*
+
+**Open it.** [D-59_hinge-at-the-base-of-a-concrete-wall.osmodel](../examples/verification/D-59_hinge-at-the-base-of-a-concrete-wall.osmodel).
+
+**Where to read it.** Design → Target Displacement, tab Joints, walls and slabs: wall W, bottom.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| NUD / (Ag f'cE) | - | 0.0297619 | 0.0297619 | < 1e-06 | 1e-06 | ✅ |
+| Yield rotation θyE | rad | 0.0015954 | 0.00159517 | 1.4e-04 | 1e-02 | ✅ |
+| Rotation over lp | rad | 0.0113644 | 0.0113645 | 2.7e-06 | 1e-02 | ✅ |
+
+<a id="d-60"></a>
+
+### D-60 — Shear of an interior beam-column joint
+
+**Model.** Columns of 3 m and beams of 4 m between inflection points, 300 x 500 mm with four bars of 200 mm² at each face, f'c = 28 MPa, pushed 60 mm.
+
+**Reference.** Statics from the base shear V: the beams bring 0.75 V each to the joint, Vj = 2 (0.75 V) (2.0 - hc/2) / (0.9 d) - V; and VJ = 13 √f'c bj hc (psi), an interior joint without beams across nor hoops.
+
+**Source.** ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*, Eq. (4.2.3.2.2a), Tables 4.2.3.2.2 and 4.2.2.2.2d, p. 47 and 53. *Read in the publication.*
+
+**Open it.** [D-60_shear-of-an-interior-beam-column-joint.osmodel](../examples/verification/D-60_shear-of-an-interior-beam-column-joint.osmodel).
+
+**Where to read it.** Design → Target Displacement, tab Joints, walls and slabs: joint N2.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| V / VJ | - | 0.688369 | 0.688369 | < 1e-06 | 1e-03 | ✅ |
+| CP, Table 4.2.2.2.2d | rad | 0.02 | 0.02 | < 1e-06 | 1e-09 | ✅ |
 
 <a id="d-39"></a>
 
