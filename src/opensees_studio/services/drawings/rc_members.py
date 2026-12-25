@@ -153,6 +153,8 @@ class BeamRun:
     """Flange thickness of a T or an L, mm (0: a rectangle)."""
     overhangs: tuple[float, float] = (0.0, 0.0)
     flange_on_top: bool = True
+    n_round: int = 0
+    """Bars of the ring of a circular beam (0: not one); ``b`` and ``h`` are its diameter."""
 
     def signature(self) -> tuple[Any, ...]:
         return (
@@ -162,6 +164,7 @@ class BeamRun:
             round(self.hf),
             tuple(round(o) for o in self.overhangs),
             self.flange_on_top,
+            self.n_round,
             tuple(s.signature() for s in self.spans),
         )
 
@@ -420,6 +423,8 @@ def _run(
             "overhangs": (geometry.overhangs[0] / mm, geometry.overhangs[1] / mm),
             "flange_on_top": (geometry.flange_side > 0) == detail0.top_is_positive_y,
         }
+    elif detail0.n_round is not None:
+        flange = {"n_round": detail0.n_round}
     return BeamRun(
         direction,
         line,

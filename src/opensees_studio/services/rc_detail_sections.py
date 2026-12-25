@@ -168,9 +168,9 @@ def detail_fits(detail: RcBeamDetail | RcColumnDetail, geometry: RcGeometry | No
     if geometry is None:
         return False
     if isinstance(geometry, CircGeometry):
-        return isinstance(detail, RcColumnDetail) and detail.n_round is not None
+        return detail.n_round is not None
     if isinstance(detail, RcBeamDetail):
-        return True
+        return detail.n_round is None
     if geometry.flanged:
         return detail.n_flange is not None and detail.overhangs == overhang_count(geometry)
     return detail.n_round is None and detail.n_flange is None
@@ -191,8 +191,9 @@ def detail_sections(
 ) -> list[RcSection]:
     """One section per zone of a beam (end i, middle, end j), or the column's one."""
     if isinstance(geometry, CircGeometry):
-        assert isinstance(detail, RcColumnDetail) and detail.n_round is not None
-        return [with_bars(rc, round_bars(geometry, bar(detail.bar, units), detail.n_round))]
+        assert detail.n_round is not None  # detail_fits
+        name = detail.bar if isinstance(detail, RcColumnDetail) else detail.top[1].bar
+        return [with_bars(rc, round_bars(geometry, bar(name, units), detail.n_round))]
     if isinstance(detail, RcColumnDetail):
         size = bar(detail.bar, units)
         if detail.n_flange is not None:

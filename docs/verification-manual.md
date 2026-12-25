@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**112 of 112 cases pass.**
+**113 of 113 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,11 +23,11 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-87 of the 112 cases cite a publication; the others are closed forms,
+88 of the 113 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
-so (⚠️): D-62, D-44.
+so (⚠️): D-62, D-63, D-44.
 
 ## Coverage
 
@@ -38,7 +38,7 @@ so (⚠️): D-62, D-44.
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
 | [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
-| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 22 | 169 | 4.8e-02 | ✅ pass |
+| [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
@@ -1326,6 +1326,7 @@ so (⚠️): D-62, D-44.
 | [D-49](#d-49) | Columns of the ACI handbook, special moment frame | Design, ACI 318-19 | 6.4e-03 | ✅ pass |
 | [D-61](#d-61) | Development and splices of the ACI handbook | Design, ACI 318-19 | 2.4e-02 | ✅ pass |
 | [D-62](#d-62) | L column: bending with a turned neutral axis | Design, ACI 318-19 | 1.3e-03 | ✅ pass |
+| [D-63](#d-63) | Circular beam: strength and cracked section | Design, ACI 318-19 | 1.5e-03 | ✅ pass |
 | [D-44](#d-44) | Joist slab and column beside an opening | Design, ACI 318-19 | < 1e-06 | ✅ pass |
 | [D-58](#d-58) | Column, hook, footing and beams to ACI 318-25 | Design, ACI 318-25 | 4.2e-04 | ✅ pass |
 | [D-43](#d-43) | Slender column in a sway frame | Design, ACI 318-19 | 8.1e-03 | ✅ pass |
@@ -1539,6 +1540,23 @@ so (⚠️): D-62, D-44.
 | Use of the surface, neutral axis turned 250° |  | 0.998914 | 1 | 1.1e-03 | 1e-02 | ✅ |
 | Mn at 2 000 kN, flange compressed | kN·m | 671.928 | 672.346 | 6.2e-04 | 1e-02 | ✅ |
 | Mn at 2 000 kN, web compressed | kN·m | -684.262 | -683.853 | 6.0e-04 | 1e-02 | ✅ |
+
+<a id="d-63"></a>
+
+### D-63 — Circular beam: strength and cracked section
+
+**Model.** D = 500 mm, 8 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.
+
+**Reference.** The stress block is a polygon of 360 sides cut by a line, with the strain of every bar; the cracked section is summed in 20 000 strips, its neutral axis found by bisection.
+
+**Source.** ACI 318-19, *Building Code Requirements for Structural Concrete*, Sections 22.2 and 24.2.3. ⚠️ *Not compared with the publication yet.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mn without axial force | kN·m | 190.022 | 189.988 | 1.8e-04 | 1e-02 | ✅ |
+| Mn at 500 kN | kN·m | 256.865 | 257.247 | 1.5e-03 | 1e-02 | ✅ |
+| Depth of the elastic neutral axis | mm | 134.787 | 134.787 | < 1e-06 | 1e-03 | ✅ |
+| Icr of the cracked circle | 10^6 mm4 | 815.857 | 815.857 | < 1e-06 | 1e-03 | ✅ |
 
 <a id="d-44"></a>
 

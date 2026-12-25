@@ -41,7 +41,7 @@ from opensees_studio.core.design.rc_detail_model import (
     RcColumnDetail,
 )
 from opensees_studio.core.design.rc_flanged import design_flanged_column, overhang_count
-from opensees_studio.core.design.rc_round import design_round_column
+from opensees_studio.core.design.rc_round import design_round_beam, design_round_column
 from opensees_studio.core.design.rc_shapes import CircGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
@@ -240,8 +240,8 @@ def design_reinforcement(
             if kind is None
             else "the section is not a rectangle, a T, an L or a circle with bars"
             if geometry is None
-            else "a circular beam is checked but not designed"
-            if kind == "beam" and isinstance(geometry, CircGeometry)
+            else "a circular beam is not designed for a special moment frame: 18.6 is for a web"
+            if special and kind == "beam" and isinstance(geometry, CircGeometry)
             else "no load set with results"
             if not demands.alternatives
             else None
@@ -351,7 +351,57 @@ def _largest_bar(detail: RcBeamDetail | RcColumnDetail, units: UnitSystem) -> fl
     return max(bar(g.bar, units).diameter for g in (*detail.top, *detail.bottom) if g.n)
 
 
+def _round_beam_row(context: _Context, member: _Member) -> RcDesignRow:
+    """A circular beam: one ring of bars for every station, and its hoops."""
+    element, geometry = member.element, member.geometry
+    points = {
+        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        for v in member.rows
+        for k in range(len(_GRID))
+    }
+    shear, twist = [0.0, 0.0], [0.0, 0.0]
+    for v in member.rows:
+        for k, station in enumerate(_GRID):
+            middle = int(zone_of(float(station)) == 1)
+            shear[middle] = max(shear[middle], math.hypot(float(v["V2"][k]), float(v["V3"][k])))
+            twist[middle] = max(twist[middle], abs(float(v["T"][k])))
+    beam = design_round_beam(
+        member.rc,
+        geometry,
+        np.asarray(sorted(points), dtype=float),
+        (shear[0], shear[1]),
+        fyt=context.fyt,
+        mm=context.mm,
+        bars=context.beam_bars,
+        hoops=context.ties,
+        lam=context.concrete.lam,
+        torsion=(twist[0], twist[1]),
+        compatibility=context.compatibility,
+        perimeter=context.perimeter is not None and context.perimeter.at_support(element.id),
+    )
+    detail: RcBeamDetail | None = None
+    required = {"ratio": portable(beam.ratio)} if math.isfinite(beam.ratio) else {}
+    if beam.ok and beam.bar is not None and beam.hoop is not None:
+        half = BarGroup(n=beam.n // 2, bar=beam.bar.name)
+        detail = RcBeamDetail(
+            element_id=element.id,
+            top=(half, half, half),
+            bottom=(half, half, half),
+            top_is_positive_y=positive_y_is_up(context.project, element),
+            cover=portable(geometry.cover),
+            stirrup=beam.hoop.name,
+            spacing_end=portable(beam.spacing_end or 75.0 * context.mm),
+            spacing_middle=portable(beam.spacing_middle or 75.0 * context.mm),
+            end_length=portable(2.0 * geometry.diameter),
+            n_round=beam.n,
+        )
+    status = "OK" if beam.ok else "NG"
+    return RcDesignRow(element.id, member.name, "beam", detail, status, required, beam.notes)
+
+
 def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
+    if isinstance(member.geometry, CircGeometry):
+        return _round_beam_row(context, member)
     project, mm = context.project, context.mm
     element, geometry, rc = member.element, member.geometry, member.rc
     m_pos, m_neg, shear, twist = [0.0] * 3, [0.0] * 3, [0.0] * 3, [0.0] * 3
