@@ -30,7 +30,9 @@ from opensees_studio.services.concrete_design import (
     load_set_demands,
 )
 from opensees_studio.services.concrete_reinforcement import apply_design, design_reinforcement
+from opensees_studio.services.concrete_slenderness import FrameSway
 from opensees_studio.services.opensees_runner import OpenSeesRunner
+from opensees_studio.services.rc_frame_geometry import rc_frame
 from opensees_studio.services.report import build_report
 from opensees_studio.services.report_i18n import translate_html
 
@@ -177,3 +179,17 @@ def test_an_unstable_column_is_not_designed() -> None:
     check = concrete_frame_check(project, results, settings)
     member = next(m for m in check.members if m.element_id == 1)
     assert member.status == "NG" and np.isfinite(member.ratio)
+
+
+def test_round_off_of_a_gravity_case_is_no_storey_shear() -> None:
+    """Each processor leaves its own round-off: a flexibility read from it is any number."""
+    project, results = _portal(400e3, 0.0)
+    noise = np.random.default_rng(7)
+    for found in results.values():
+        for forces in (found.element_forces, found.node_disp):
+            largest = max(float(np.abs(v).max()) for v in forces.values())
+            for key, value in forces.items():
+                shake = noise.standard_normal(np.shape(value))
+                forces[key] = np.asarray(value) + 1e-14 * largest * shake
+    sway = FrameSway(project, results, rc_frame(project, ConcreteDesign()))
+    assert all(flexibility == 0.0 for storey in sway.storeys for flexibility in storey.flexibility)
