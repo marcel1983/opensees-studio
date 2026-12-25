@@ -106,7 +106,7 @@ def rib_shear_strength(steel: float, rib: Rib, d: float, fc: float, lam: float =
     """``φ Vc`` of a rib without stirrups, with ``steel`` in tension there."""
     size = min(math.sqrt(2.0 / (1.0 + 0.004 * d)), 1.0)
     ratio = steel / (rib.web * d)
-    stress = min(0.66 * size * ratio ** (1.0 / 3.0), 0.42) * lam * sqrt_fc(fc)
+    stress = min(0.66 * size * float(ratio ** (1.0 / 3.0)), 0.42) * lam * sqrt_fc(fc)
     return PHI_SHEAR * (1.1 if rib.joist else 1.0) * stress * rib.web * d
 
 
