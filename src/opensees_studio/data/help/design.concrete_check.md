@@ -44,10 +44,13 @@ plate designs before it became the default stays on 318-19, and its results do n
   station's Mu is compared with φMn at its Pu, using the bars on the side the
   moment puts in tension.
 - **Biaxial bending** — Bresler's reciprocal load method above 0.1 f'c Ag, the
-  linear load contour below.
+  linear load contour below. A T or L column takes its interaction surface instead: the
+  neutral axis turns with the moment, so every direction and depth of it is computed and
+  (Pu, Mu3, Mu2) is measured on that surface, as one check, *Flexure (biaxial)*.
 - **Shear** — Vc = (0.17 λ √f'c + Nu/(6 Ag)) bw d, Vs = Av fyt d / s with the
   stirrups given here (the same for every member), Vs ≤ 0.66 √f'c bw d, φ = 0.75.
-  bw is the web of a T or an L. A circular member takes the resultant of V2 and
+  bw is the web of a T or an L; the shear along z of a column whose flange has bars and a
+  hoop of its own takes the flange, bw = hf. A circular member takes the resultant of V2 and
   V3 with bw = D and d = 0.8 D (22.5.2.2), and the resultant moment.
 - **Torsion** — below φ 0.083 λ √f'c Acp²/pcp (22.7.4.1) it is neglected. Above it
   the member needs closed stirrups with 135° hooks, taken as given here, and four
@@ -80,7 +83,8 @@ interior joint (18.8.2.3). The joints are listed in the calculation memory.
 
 A circular column is checked with the volumetric ratio ρs of its hoops or spiral
 (Table 18.7.5.4) instead of Ash, and with at least six bars (18.7.4.2). In its joints
-it counts as a square of the same area, hc = 0.886 D (R15.5.2.2). Circular beams are
+it counts as a square of the same area, hc = 0.886 D (R15.5.2.2). A T or L column
+is confined as two rectangles, its web and its flange. Circular beams are
 not checked against 18.6, and the report says so.
 
 A beam wider than its column may go past it on each side by the smaller of c2 and 0.75 c1

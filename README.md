@@ -605,11 +605,12 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   that controls cracks (24.3). Design → Concrete
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
-  bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with
-  its ties) from the results; the bars are saved per member, a section
+  bars) and rectangular, circular, T or L column (the lightest layout carrying axial force
+  with biaxial bending, with its ties) from the results; the bars are saved per member, a section
   no bars can carry is enlarged on request, and the check and
   the report's concrete chapter read them. A special moment frame adds ACI 318
-  Chapter 18 to both, and the bars must develop at their joints: capacity shear, confined ends of rectangular and circular columns, strong column and
+  Chapter 18 to both, and the bars must develop at their joints: capacity shear, confined ends
+  of columns, strong column and
   the beam-column joints.
 - **Footings** — Design → Footings (ACI 318, Soil) checks an isolated
   footing under every support: soil pressure with one- or two-way eccentricity

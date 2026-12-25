@@ -33,6 +33,7 @@ from opensees_studio.core.design.aci318 import (
     CurvePoint,
     RcSection,
     ShearReinforcement,
+    flange_tied,
     interaction_curve,
     section_depths,
 )
@@ -45,7 +46,7 @@ from opensees_studio.core.design.nsp_model import (
 )
 from opensees_studio.core.design.rc_detail_model import RcColumnDetail
 from opensees_studio.core.design.rc_development import hook_length, straight_length
-from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
+from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.labels import element_label
 from opensees_studio.core.number_format import format_number
@@ -259,7 +260,11 @@ class HingeMember:
         return max(sums) / self.clear + gravity
 
     def width(self, axis: Axis) -> float:
-        return self.member.geometry.b if axis == "y" else self.member.geometry.h
+        geometry = self.member.geometry
+        if axis == "z" and isinstance(geometry, RectGeometry):
+            # The flange of a T or L column takes the shear along z in its own hoop.
+            return geometry.hf if flange_tied(self.ends[0], geometry) else geometry.h
+        return geometry.b
 
     def depth(self, end: int, axis: Axis, sense: float) -> float:
         return self._depth(self.ends[end], axis, sense)

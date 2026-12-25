@@ -86,6 +86,7 @@ SPANISH_RC: dict[str, str] = {
     "Torsion threshold": "Umbral de torsión",
     "Shear (resultant)": "Cortante (resultante)",
     "Flexure (resultant) with axial force": "Flexión (resultante) con carga axial",
+    "Flexure (biaxial) with axial force": "Flexión (biaxial) con carga axial",
     "Shear and torsion: section size": "Cortante y torsión: tamaño de la sección",
     "Shear and torsion: stirrups": "Cortante y torsión: estribos",
     "Torsion: longitudinal steel": "Torsión: acero longitudinal",

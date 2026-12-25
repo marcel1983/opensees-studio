@@ -34,6 +34,7 @@ from opensees_studio.core.design.rc_development import (
     straight_length,
     transverse_index,
 )
+from opensees_studio.core.design.rc_flanged import flanged_gaps
 from opensees_studio.core.design.rc_round import round_bar_gap
 from opensees_studio.core.design.rc_shapes import CircGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
@@ -138,7 +139,7 @@ class DevelopmentChecks:
                 scale = max(float(np.abs(m).max()) for m in moments)
                 if not self.special and pull <= _NOISE * scale:
                     continue
-                across = _across(column, member) / mm
+                across = column.joint_width(member.axis) / mm
                 db = self._size(group.bar)
                 need = self._hook(
                     member,
@@ -221,6 +222,10 @@ class DevelopmentChecks:
         if isinstance(geometry, CircGeometry):
             gap = round_bar_gap(geometry, db * mm, detail.bar_count) / mm
             ktr = transverse_index(tie, spacing, 1)  # each splitting plane crosses one bar
+        elif detail.n_flange is not None:
+            # The simplification of 25.4.2.4: without the ties.
+            gap = min(flanged_gaps(geometry, db * mm, detail.n_side, detail.n_flange)) / mm
+            ktr = 0.0
         else:
             faces = (
                 (geometry.b / mm, detail.n_top, detail.legs),
@@ -285,14 +290,6 @@ class DevelopmentChecks:
         ys, zs = np.abs(rc.bars[:, 0] - y0), np.abs(rc.bars[:, 1] - z0)
         pull = float((m3 * ys / iz + m2 * zs / iy).max()) if iz > 0 and iy > 0 else 0.0
         return pull > n / float(area.sum())
-
-
-def _across(column: RcMember, beam: RcMember) -> float:
-    """The width of ``column`` across ``beam``."""
-    geometry = column.geometry
-    if isinstance(geometry, CircGeometry):
-        return column.joint_depth(beam.axis)
-    return geometry.b if column.depth_along(beam.axis) == geometry.h else geometry.h
 
 
 def _worst(checks: list[Check]) -> list[Check]:
