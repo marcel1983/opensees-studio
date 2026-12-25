@@ -43,7 +43,7 @@ refused instead of silently downgraded).
 - **The wall tables of the report name the unit** of the bar and tie spacings.
 - **A concrete member pulled past what its bars carry, with bending about both axes, is reported as failing** instead of stopping the check with an error.
 
-Entries after this repository's own come from marcel1983's fork, its releases 0.0.86 to 0.0.95 and what followed (fork PRs #343–#524); the fork numbers its releases on its own.
+Entries after this repository's own come from marcel1983's fork, its releases 0.0.86 to 0.0.95 and what followed (fork PRs #343–#533); the fork numbers its releases on its own.
 
 **Check again the concrete special moment frames designed with the fork's 0.0.94 or earlier
 before building from them.** Open the project, run the analysis and then Design →
@@ -1278,6 +1278,52 @@ flagged. The details are under Results changed.
   25 % and 12 %) agree; the example's modal case is first order, so its
   periods are 4 to 8 % shorter. The manual's response history records are not
   published.
+- **Perimeter beams after ACI 318-25.** With that edition the frame check and the
+  reinforcement design space the stirrups of the beams around the outside of each floor
+  after 9.7.7.1: d/2 along the beam and, near the supports, d/4, 8 bar diameters, 24
+  stirrup diameters or 300 mm. The program finds those beams in the model.
+- **Beams wider than their column.** In a special moment frame the check and the design
+  compare how far the beam goes past the column with 18.6.2.1(c), in both editions, and
+  Enlarge Sections That Fail no longer widens a beam beyond it.
+- **Edition of ACI 318 in the slabs and in the Base Plate & Anchors calculator.** The slab
+  checks give the same values with both; the calculator took 318-19 always.
+- **Analysis cases solved in parallel.** Run All Cases, Run Selected Cases, the cases of
+  a combination and File → Run Batch solve several cases at the same time, each in its
+  own process. Options → Solver → Cases at a time sets how many; by default the
+  processor's physical cores less one, and fewer when free memory is short. Each case
+  writes in its own folder and its files are moved to the results only when they are
+  complete, so the results are the same as one after another. The analysis command line
+  takes `--workers N` (default 1).
+- **Deflection and cracking of concrete beams** (ACI 318 24.2 and 24.3). Design → Concrete
+  Deflection and Cracking finds each span between its supports, deflects it with the
+  cracked stiffness of its designed bars, adds the long-term part of the sustained load and
+  compares it with Table 24.2.2, and checks the spacing of the bars that controls the
+  cracks. The calculation memory has the tables once the settings are kept. Verification
+  Manual D-56.
+- **Concrete sections that grow when no bars can carry the forces.** Design → Concrete
+  Reinforcement Design → Enlarge Sections That Fail makes the beams deeper (up to the depth
+  you allow) and the columns larger, for every member of the section, designs the bars again,
+  and runs the cases with the new sizes. In a special moment frame, a column whose ties are
+  not enough now also tries layouts with more bars, each with its tie leg.
+- **Circular columns in special moment frames** (ACI 318 18.7). Concrete Reinforcement
+  Design gives them closer hoops at the ends, or a spiral with one pitch, for the
+  confinement ρs and the capacity shear, and enough bars for the strong-column rule;
+  Concrete Frame Check verifies the same.
+- **Development and splices of beam and column bars** (ACI 318 25.4, 25.5, 9.7.3.8.3,
+  18.7.4.3 and 18.8.5). Concrete Frame Check verifies the hooks of the designed bars in the
+  end columns and roof joints, the bottom bars at the points of inflection and the bond of
+  special columns; Concrete Reinforcement Design picks smaller bars when the lightest ones do
+  not develop. Verification Manual D-61.
+- **Design of T and L columns.** Concrete Reinforcement Design lays out their bars in the
+  web and the flange, each with its hoop, in ordinary and special moment frames (18.7), and
+  the column sheet, the bar bending schedule and Material Quantities show them. The strength
+  is the interaction surface with the neutral axis turned, checked against exact polygons in
+  the Verification Manual (D-62).
+- **Design of circular beams.** Concrete Reinforcement Design gives them a ring of equal bars
+  and circular hoops for bending, shear, torsion and the axial force, and Concrete Deflection
+  and Cracking checks them too. They are in the beam sheets, the bar bending schedule and
+  Material Quantities. Verification Manual D-63. Those of a special moment frame are only
+  checked.
 
 ### Changed
 
@@ -1435,6 +1481,30 @@ flagged. The details are under Results changed.
   compared with them (V-24, D-05 and D-07 to D-15) now give the page of each
   clause. No equation or expected value changed; D-12 to D-14 now say that they
   check nominal strengths, and D-13 gives all the dimensions it uses.
+- **Results changed: circular columns in special moment frames.** They now have the
+  Chapter 18 checks, so a column that passed can fail. Their joints take the column as a
+  square of the same area (hc = 0.886 D instead of D), which raises 20 db/hc.
+- **Results changed: members with designed bars.** A beam or column whose bars do not
+  develop is now NG in the frame check, and a new design may give smaller bars. Added bars in
+  the drawings and the bending schedule are longer where ld governed.
+- **Results changed: T and L columns.** The frame check compares the axial force and both
+  moments with the interaction surface. Before it bent the section about two fixed axes, which
+  gave these shapes, above all the L, more strength than they have: some columns that passed
+  can now fail.
+- **Hinges of concrete beams and columns at the target displacement (ACI
+  369.1-22).** Design → Target Displacement and the report list, for both ends of
+  every concrete beam and column, the plastic rotation at δt against the IO, LS and
+  CP limits of ASCE 41-23 Chapter 10, next to the steel table. The limits depend on
+  the axial load, the stirrups and the shear at yielding. The dialog asks what the
+  model does not say: splices, embedment, the hooks of the ties, and whether the
+  strengths are nominal.
+- **Concrete joints, walls, coupling beams and slab-column connections at the target
+  displacement (ACI 369.1-22).** A new tab of Design → Target Displacement, also in the
+  report. Walls, of bars or shells, are sorted by what controls them: the rotation over
+  the hinge length, the storey drift, or the forces against the strengths. Coupling beams
+  use their plastic or chord rotation and slab-column connections the rotation of the
+  joint, with limits that fall with the gravity shear. Joints are checked in shear; one
+  past its strength is flagged so that you model it. Post-tensioned slabs are not covered.
 
 ### Results changed
 

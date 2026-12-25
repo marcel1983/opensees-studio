@@ -191,6 +191,7 @@
  "side_bar_label": "{0} {1} {2} SIDE L={3}",
  "legs": "{0} LEGS",
  "stirrup_label": "STIRRUPS {bars}: 1@{first}, {count}@{end} EACH END, REST @{rest} (END {length})",
+ "hoop_label": "HOOPS {bars}: 1@{first}, {count}@{end} EACH END, REST @{rest} (END {length})",
  "lap_stirrups": "AT LAP SPLICES @{0}: {1} IN TOTAL",
  "side_bars_short": "2 x {0} {1} SIDE",
  "ties_label": "TIES {0} ({1} x {2} LEGS)",

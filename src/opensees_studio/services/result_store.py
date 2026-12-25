@@ -62,6 +62,17 @@ def results_file_name(case_id: int) -> str:
     return f"case_{case_id}.results.h5"
 
 
+def is_results_file(path: Path) -> bool:
+    """True for an existing HDF5 file, closed properly by whoever wrote it."""
+    import h5py
+
+    try:
+        with h5py.File(path, "r"):
+            return True
+    except OSError:
+        return False
+
+
 # ─────────────────────── helpers ───────────────────────
 def _write_int_dict(group: Any, name: str, data: dict[int, np.ndarray]) -> None:
     sub = group.create_group(name)
@@ -248,7 +259,10 @@ def write_manifest(out_dir: str | Path, entries: list[dict[str, Any]], project: 
 # ─────────────────────── read ───────────────────────
 def load_manifest(out_dir: str | Path) -> dict[str, Any]:
     """Read ``manifest.json`` from ``out_dir``."""
-    return json.loads((Path(out_dir) / MANIFEST_NAME).read_text(encoding="utf-8"))
+    manifest: dict[str, Any] = json.loads(
+        (Path(out_dir) / MANIFEST_NAME).read_text(encoding="utf-8")
+    )
+    return manifest
 
 
 def _fallback_warnings(entry: dict[str, Any]) -> list[str]:

@@ -13,6 +13,7 @@ capacity of the two senses.
 
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
@@ -21,6 +22,7 @@ import numpy as np
 
 from opensees_studio.core.design.aci318 import (
     SI_FORMULAS_NOTE,
+    Check,
     RcSection,
     ShearReinforcement,
     beam_checks,
@@ -33,7 +35,9 @@ from opensees_studio.core.design.concrete_outline import (
     annular_sector,
     rectangle,
 )
-from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
+from opensees_studio.core.design.rc_biaxial import BiaxialSurface
+from opensees_studio.core.design.rc_detail_model import RcBeamDetail
+from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.pattern_live_load import stale_note
@@ -274,6 +278,12 @@ def _length(project: Any, element: Any) -> float:
     return float(np.linalg.norm(j - i))
 
 
+def _upright(project: Any, element: Any) -> bool:
+    """Whether a member is a column (within 10° of the vertical)."""
+    i, j = (np.asarray(project.node(n).coords, dtype=float) for n in element.nodes[:2])
+    return abs(float((j - i)[-1])) >= math.cos(math.radians(10.0)) * float(np.linalg.norm(j - i))
+
+
 def load_set_demands(
     project: Any, results: Mapping[int, Any], settings: DesignSettings
 ) -> LoadSetDemands:
@@ -351,9 +361,11 @@ def concrete_frame_check(
     """Check every RC frame member against ACI 318 over the chosen load sets.
 
     With 318-25 (``ConcreteDesign.code``) φ is also held to 21.2.2.3 and the beams of a
-    special frame need the width of its 18.6.2.1; the least Vc of its 22.5.5.1.1 is
+    special frame need the width of its 18.6.2.1, the stirrups of perimeter beams 9.7.7.1; the least Vc of its 22.5.5.1.1 is
     below the one used. The joint φ = 0.85 is 21.2.4.3 in 318-19 and 21.2.4.4 in 318-25.
     """
+    from opensees_studio.services.concrete_perimeter import perimeter_notes, perimeter_of
+
     settings = settings or DesignSettings()
     concrete = settings.concrete or ConcreteDesign()
     report = ConcreteReport(code=concrete.code)
@@ -362,12 +374,14 @@ def concrete_frame_check(
     report.load_sets += demands.labels
     alternatives = demands.alternatives
     slender = column_slenderness(project, results, concrete, demands)
+    perimeter = perimeter_of(project, concrete)
 
     sections = {s.id: s for s in project.sections}
     shear = default_shear = stirrups_of(project, concrete)
     fyt = shear.fyt
     curves_cache: dict[int, tuple[RcSection, dict[str, Any]]] = {}
     geometries: dict[int, RcGeometry | None] = {}
+    surfaces: dict[int, BiaxialSurface] = {}
     mm = length_scale(UnitSystem.SI_MM_N, project.meta.units)
     compatibility = concrete.torsion == "compatibility"
     for element in project.elements:
@@ -401,6 +415,14 @@ def concrete_frame_check(
             detail = None
             result.notes.append("Designed bars ignored: they are not of this section.")
         length = _length(project, element)
+        surface: BiaxialSurface | None = None
+        if isinstance(geometry, RectGeometry) and geometry.flanged and _upright(project, element):
+            if detail is not None:
+                surface = BiaxialSurface(zones[0][0])
+            else:
+                if fibre.id not in surfaces:
+                    surfaces[fibre.id] = BiaxialSurface(rc)
+                surface = surfaces[fibre.id]
         report.members.append(result)
         result.section = fibre.name or f"#{fibre.id}"
         if geometry is None and rc.gross_area < 0.9 * rc.height(0) * rc.height(1):
@@ -421,6 +443,7 @@ def concrete_frame_check(
             shear: Any,
             fast: bool,
             geometry: RcGeometry | None = geometry,
+            surface: BiaxialSurface | None = surface,
         ) -> Any:
             """The station's checks; M2 with both signs, the smaller capacity counts."""
             m2 = at["M2"]
@@ -440,6 +463,7 @@ def concrete_frame_check(
                     geometry=geometry,
                     compatibility=compatibility,
                     mm=mm,
+                    surface=surface,
                 )
                 for sign in ((1.0, -1.0) if m2 != 0.0 else (1.0,))
             ]
@@ -507,6 +531,14 @@ def concrete_frame_check(
                 result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
                 if worst is None or check.ratio > worst[0]:
                     worst = (check.ratio, check, "detailing", 0.0)
+        if perimeter is not None:
+            own_bars = detail if isinstance(detail, RcBeamDetail) else None
+            for check in perimeter.checks(
+                element.id, [z for z, _c in zones], own_bars, default_shear
+            ):
+                result.ratios[check.name] = check.ratio
+                if worst is None or check.ratio > worst[0]:
+                    worst = (check.ratio, check, "detailing", 0.0)
         if detail is not None:
             result.section += " (designed bars)"
         if worst is None:
@@ -521,11 +553,14 @@ def concrete_frame_check(
     if concrete.frame_system == "special" and alternatives:
         _special_frame(project, concrete, demands, report, default_shear, settings.ratio_limit)
     report.notes.append(SI_FORMULAS_NOTE)
+    if concrete.members and alternatives:
+        _development(project, concrete, demands, report, settings.ratio_limit)
     report.notes.append(
         f"Shear reinforcement: Av = {default_shear.av:g}, s = {default_shear.spacing:g}, "
         f"fyt = {default_shear.fyt:g} (project units) for every member without designed bars."
     )
     report.notes += slenderness_notes(slender)
+    report.notes += perimeter_notes(project, concrete, perimeter)
     if any(
         name.startswith(("Torsion:", "Shear and torsion"))
         for m in report.members
@@ -542,6 +577,42 @@ def concrete_frame_check(
     return report
 
 
+def _add_check(result: RcMemberResult, check: Check, load_set: str) -> None:
+    """Add a check of the whole member, which governs when its ratio is the largest."""
+    result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
+    if check.ratio > result.ratio:
+        result.ratio, result.check, result.clause = check.ratio, check.name, check.clause
+        result.detail, result.load_set, result.station = check.detail, load_set, 0.0
+
+
+def _development(
+    project: Any,
+    concrete: ConcreteDesign,
+    demands: LoadSetDemands,
+    report: ConcreteReport,
+    limit: float,
+) -> None:
+    """Add the development of the designed bars to their members."""
+    from opensees_studio.services.concrete_development import DevelopmentChecks
+    from opensees_studio.services.rc_frame_geometry import rc_frame
+
+    frame = rc_frame(project, concrete)
+    checks = DevelopmentChecks(project, concrete, frame)
+    for result in report.members:
+        detail = concrete.detail_of(result.element_id)
+        member = frame.members.get(result.element_id)
+        if detail is None or member is None or result.status == "not designed":
+            continue
+        if not detail_fits(detail, member.geometry):
+            continue
+        values = [demands.values(alt, result.element_id) for _label, alt in demands.alternatives]
+        found, notes = checks.member_checks(detail, values)
+        for check in found:
+            _add_check(result, check, "detailing")
+        result.notes += notes
+        result.status = "NG" if result.ratio > limit else "OK"
+
+
 def _special_frame(
     project: Any,
     concrete: ConcreteDesign,
@@ -554,28 +625,23 @@ def _special_frame(
     from opensees_studio.services.concrete_special import SpecialFrameChecks
 
     checks = SpecialFrameChecks(project, concrete, demands, demands.alternatives)
-    round_members = 0
+    round_beams = 0
     for result in report.members:
         member = checks.frame.members.get(result.element_id)
-        round_members += member is not None and isinstance(member.geometry, CircGeometry)
+        round_beams += (
+            member is not None
+            and member.kind == "beam"
+            and isinstance(member.geometry, CircGeometry)
+        )
         if result.status == "not designed":
             continue
         for check in checks.member_checks(result.element_id, shear.fyt, shear.av, shear.spacing):
-            result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
-            if check.ratio > result.ratio:
-                result.ratio, result.check, result.clause = check.ratio, check.name, check.clause
-                result.detail, result.load_set, result.station = (
-                    check.detail,
-                    "capacity design",
-                    0.0,
-                )
+            _add_check(result, check, "capacity design")
         result.status = "NG" if result.ratio > limit else "OK"
     report.joints = checks.joints()
     report.notes.append(
         f"Special moment frame ({report.code} Chapter 18): capacity shear, end hoops and "
         "confinement, 18.6.3.2, strong column (not at the roof) and joint shear."
     )
-    if round_members:
-        report.notes.append(
-            "The confinement and capacity shear of Chapter 18 are not checked in circular columns."
-        )
+    if round_beams:
+        report.notes.append("The rules of 18.6 for beams are not checked in circular beams.")

@@ -9,13 +9,14 @@ beam (along X or Y, by its larger plan component), a vertical one a column.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 
 from opensees_studio.core.design.aci318 import RcSection
-from opensees_studio.core.design.rc_shapes import RcGeometry
+from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.geometry.local_axes import frame_local_axes
@@ -48,6 +49,23 @@ class RcMember:
         along_z = abs(float(self.local_z @ direction))
         return self.geometry.h if along_y >= along_z else self.geometry.b
 
+    def joint_depth(self, direction: np.ndarray) -> float:
+        """h of the joint along ``direction``: a circle counts as the square of its area
+        (R15.5.2.2 and R18.8.2.3)."""
+        if isinstance(self.geometry, CircGeometry):
+            return math.sqrt(self.geometry.gross_area)
+        if self.geometry.flanged and self.curve_for(direction) == "z":
+            return self.geometry.bf
+        return self.depth_along(direction)
+
+    def joint_width(self, direction: np.ndarray) -> float:
+        """The width of the joint across ``direction``: the web's or the flange's of a T or L."""
+        if isinstance(self.geometry, CircGeometry):
+            return math.sqrt(self.geometry.gross_area)
+        if self.curve_for(direction) == "y":
+            return self.geometry.b
+        return self.geometry.hf if self.geometry.flanged else self.geometry.h
+
     def curve_for(self, direction: np.ndarray) -> str:
         """The interaction curve of a column bent by beams along ``direction``.
 
@@ -74,14 +92,38 @@ class RcFrame:
     def beam_clear_span(self, element_id: int) -> float:
         """L less half the depth along the beam of the column at each end."""
         beam = self.members[element_id]
-        out = beam.length
+        out = (
+            beam.length
+            - sum(self.support_depth(element_id, n) for n in beam.element.nodes[:2]) / 2.0
+        )
+        return max(out, 1e-9)
+
+    def support_depth(self, element_id: int, node: int) -> float:
+        """The depth along the beam of the column at ``node``, 0 without one."""
+        joint = self.joints.get(node)
+        if joint is None:
+            return 0.0
+        axis = self.members[element_id].axis
+        return max(
+            (self.members[c].depth_along(axis) for c in joint.below + joint.above), default=0.0
+        )
+
+    def beam_width_limit(self, element_id: int, factor: float) -> tuple[float, float] | None:
+        """``(c2, projection)`` of the column that lets the beam be the least wide (18.6.2.1(c)).
+
+        A beam centred on its column may pass it on each side by the smaller of c2 and
+        ``factor`` c1: c1 along the beam, c2 across it. None without a column.
+        """
+        beam = self.members[element_id]
+        across = np.array([-beam.axis[1], beam.axis[0], 0.0])
+        found: list[tuple[float, float]] = []
         for node in beam.element.nodes[:2]:
             joint = self.joints.get(node)
-            if joint is None:
-                continue
-            depths = [self.members[c].depth_along(beam.axis) for c in joint.below + joint.above]
-            out -= max(depths, default=0.0) / 2.0
-        return max(out, 1e-9)
+            for c in joint.below + joint.above if joint is not None else []:
+                column = self.members[c]
+                c1, c2 = column.depth_along(beam.axis), column.depth_along(across)
+                found.append((c2, min(c2, factor * c1)))
+        return min(found, key=lambda at: at[0] + 2.0 * at[1], default=None)
 
     def column_clear_height(self, element_id: int) -> float:
         """L less the deepest beam at the top joint (the bottom is a footing or a slab)."""

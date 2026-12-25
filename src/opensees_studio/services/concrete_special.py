@@ -32,11 +32,21 @@ from opensees_studio.core.design.aci318_ch18 import (
     joint_shear_ratio,
     largest_moment_over,
     moment_strengths,
+    projection_factor,
+    round_column_checks_ch18,
+    round_confinement,
     smallest_moment_over,
     strong_column_ratio,
+    width_past_column,
 )
 from opensees_studio.core.design.rc_design import bar_spacing
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
+from opensees_studio.core.design.rc_flanged import (
+    flanged_confinement,
+    flanged_gaps,
+    shear_webs,
+)
+from opensees_studio.core.design.rc_round import round_bar_gap
 from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.units import UnitSystem, length_scale
@@ -133,10 +143,16 @@ class SpecialFrameChecks:
         self, element_id: int, fyt: float, default_av: float, default_s: float
     ) -> list[Check]:
         member = self.frame.members.get(element_id)
-        if member is None or isinstance(member.geometry, CircGeometry):
-            return []  # the confinement of a circular column is not covered
+        if member is None:
+            return []
         if member.kind == "beam":
+            if isinstance(member.geometry, CircGeometry):
+                return []  # 18.6.2.1 is written for a web of width bw
             return self._beam(member, fyt, default_av, default_s)
+        if isinstance(member.geometry, CircGeometry):
+            return self._round_column(member, member.geometry, fyt, default_av, default_s)
+        if member.geometry.flanged:
+            return self._flanged_column(member, member.geometry, fyt, default_av, default_s)
         return self._column(member, fyt, default_av, default_s)
 
     def _beam(self, member: RcMember, fyt: float, av: float, s: float) -> list[Check]:
@@ -167,6 +183,11 @@ class SpecialFrameChecks:
             mm=mm,
             latest=self.concrete.latest_edition,
         )
+        latest = self.concrete.latest_edition
+        if wide := width_past_column(
+            b, self.frame.beam_width_limit(eid, projection_factor(latest))
+        ):
+            out.append(wide)
         gravity = max(
             (abs(float(v["V2"][0]) - float(v["V2"][-1])) / 2.0 for v in self._values(eid)),
             default=0.0,
@@ -183,7 +204,7 @@ class SpecialFrameChecks:
 
     def _column(self, member: RcMember, fyt: float, av: float, s: float) -> list[Check]:
         geometry, mm = member.geometry, self.mm
-        assert isinstance(geometry, RectGeometry)  # member_checks leaves circles out
+        assert isinstance(geometry, RectGeometry)  # a circle goes to _round_column
         eid = member.element.id
         rc = self._zone(eid, 0)
         detail = self.bars[eid].detail
@@ -243,6 +264,115 @@ class SpecialFrameChecks:
         out.append(Check("SMF column: capacity shear Ve", worst, "18.7.6", "Ve / φVn"))
         return out
 
+    def _flanged_column(
+        self, member: RcMember, geometry: RectGeometry, fyt: float, av: float, s: float
+    ) -> list[Check]:
+        """A T or an L: its web and its flange are confined as two rectangles."""
+        mm, eid = self.mm, member.element.id
+        rc = self._zone(eid, 0)
+        detail = self.bars[eid].detail
+        axial = [-float(v["N"][k]) for v in self._values(eid) for k in (0, -1)] or [0.0]
+        area, s_end, n_side, n_flange = av / 2.0, s, 0, 0
+        if isinstance(detail, RcColumnDetail):
+            area = bar(detail.tie, self.units).area
+            s_end = detail.spacing_end or detail.spacing
+            n_side, n_flange = detail.n_side, detail.n_flange or 0
+        tie_d = math.sqrt(4.0 * area / math.pi)
+        bar_d = math.sqrt(4.0 * float(rc.bars[:, 2].max()) / math.pi)
+        clear = self.frame.column_clear_height(eid)
+        gross = geometry.gross_area
+        out = [
+            c
+            for c in column_checks_ch18(
+                b=min(geometry.b, geometry.hf),
+                h=max(geometry.b, geometry.hf),
+                rho=rc.steel_area / gross,
+                hx=max(flanged_gaps(geometry, bar_d, n_side, n_flange)),
+                hx_max=hx_limit(max(axial), gross, rc.fc, mpa=rc.mpa, mm=mm),
+                mm=mm,
+            )
+            if "aspect" not in c.name  # 18.7.2.1 (b) is written for a rectangle
+        ]
+        conf = flanged_confinement(
+            geometry,
+            bar=bar_d,
+            tie=tie_d,
+            n_side=n_side,
+            n_flange=n_flange,
+            clear_height=clear,
+            fc=rc.fc,
+            fyt=fyt,
+            pu=max(axial),
+            mpa=rc.mpa,
+            mm=mm,
+        )
+        so = s_end / conf.spacing_limit
+        out.append(Check("SMF column: hoop spacing so", so, "18.7.5.3", "s / so"))
+        ash = s_end / conf.spacing(area)
+        out.append(Check("SMF column: confinement Ash", ash, "18.7.5.4", "Ash,req / Ash"))
+        sqrt_fc = math.sqrt(rc.fc / rc.mpa) * rc.mpa
+        worst = 0.0
+        for axis, (bw, d) in zip(("y", "z"), shear_webs(geometry, bar_d), strict=True):
+            ve = column_capacity_shear(largest_moment_over(rc, axis, axial, True), clear)
+            vc = 0.0 if min(axial) < gross * rc.fc / 20.0 else 0.17 * sqrt_fc * bw * d
+            vs = min(2.0 * area * fyt * d / s_end, 0.66 * sqrt_fc * bw * d)
+            worst = max(worst, ve / (0.75 * (vc + vs)))
+        out.append(Check("SMF column: capacity shear Ve", worst, "18.7.6", "Ve / φVn"))
+        return out
+
+    def _round_column(
+        self, member: RcMember, geometry: CircGeometry, fyt: float, av: float, s: float
+    ) -> list[Check]:
+        """A circular column: hoops or a spiral, with the volumetric ratio of 18.7.5.4."""
+        mm, eid = self.mm, member.element.id
+        rc = self._zone(eid, 0)
+        detail = self.bars[eid].detail
+        area, s_end = av / 2.0, s
+        if isinstance(detail, RcColumnDetail):
+            area = bar(detail.tie, self.units).area
+            s_end = detail.spacing_end or detail.spacing
+        tie_d = math.sqrt(4.0 * area / math.pi)
+        bar_d = math.sqrt(4.0 * float(rc.bars[:, 2].min()) / math.pi)
+        count = len(rc.bars)
+        out = round_column_checks_ch18(
+            diameter=geometry.diameter,
+            rho=rc.steel_area / geometry.gross_area,
+            bars=count,
+            mm=mm,
+        )
+        axial = [-float(v["N"][k]) for v in self._values(eid) for k in (0, -1)] or [0.0]
+        clear = self.frame.column_clear_height(eid)
+        conf = round_confinement(
+            diameter=geometry.diameter,
+            cover=geometry.cover,
+            tie=tie_d,
+            bar=bar_d,
+            bar_gap=round_bar_gap(geometry, bar_d, count),
+            clear_height=clear,
+            fc=rc.fc,
+            fyt=fyt,
+            pu=max(axial),
+            mpa=rc.mpa,
+            mm=mm,
+        )
+        out.append(
+            Check("SMF column: hoop spacing so", s_end / conf.spacing_limit, "18.7.5.3", "s / so")
+        )
+        rho_s = conf.rho_s / conf.provided(area, tie_d, s_end)
+        out.append(Check("SMF column: confinement ρs", rho_s, "18.7.5.4", "ρs,req / ρs"))
+        ve = max(
+            column_capacity_shear(largest_moment_over(rc, axis, axial, True), clear)
+            for axis in ("y", "z")
+        )
+        sqrt_fc = math.sqrt(rc.fc / rc.mpa) * rc.mpa
+        bd = 0.8 * geometry.diameter**2  # 22.5.2.2
+        vc = 0.0 if min(axial) < geometry.gross_area * rc.fc / 20.0 else 0.17 * sqrt_fc * bd
+        vs = min(2.0 * area * fyt * 0.8 * geometry.diameter / s_end, 0.66 * sqrt_fc * bd)
+        out.append(
+            Check("SMF column: capacity shear Ve", ve / (0.75 * (vc + vs)), "18.7.6", "Ve / φVn")
+        )
+        return out
+
     # ── joints ───────────────────────────────────────────────────────
     def joints(self) -> list[RcJointResult]:
         out: list[RcJointResult] = []
@@ -268,9 +398,9 @@ class SpecialFrameChecks:
                         axial = [-float(v["N"][k]) for v in values for k in (0, -1)] or [0.0]
                         mn_cols += smallest_moment_over(self._zone(c, 0), curve, axial)
                     scwb = strong_column_ratio(mn_cols, mn_beams)
-                hc = col.depth_along(axis)
+                hc = col.joint_depth(axis)
                 width = min(
-                    col.geometry.b if hc == col.geometry.h else col.geometry.h,
+                    col.joint_width(axis),
                     max(frame.members[b].geometry.b for b in beams) + hc,
                 )
                 heights = [frame.members[c].length for c in columns]
@@ -279,13 +409,12 @@ class SpecialFrameChecks:
                 confined = [b for b in across if frame.members[b].geometry.b >= 0.75 * hc]
                 gamma = joint_gamma(bool(joint.above), len(beams) == 2, len(confined) == 2)
                 rc = self._zone(columns[0], 0)
-                round_column = isinstance(col.geometry, CircGeometry)
                 shear = joint_shear_ratio(
                     tension_forces=t_force,
                     column_shear=v_col,
                     gamma=gamma,
                     fc=rc.fc,
-                    aj=col.geometry.gross_area if round_column else hc * width,
+                    aj=hc * width,
                     mpa=rc.mpa,
                     lam=self.concrete.lam,
                 )

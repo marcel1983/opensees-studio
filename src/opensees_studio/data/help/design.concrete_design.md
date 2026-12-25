@@ -2,7 +2,7 @@
 title: Design → Concrete Reinforcement Design (ACI 318)
 group: Design
 summary: Bars and stirrups of every RC beam and column, from the results.
-see_also: design.bar_schedule, design.live_load_reduction, design.concrete_check, define.concrete_section
+see_also: design.bar_schedule, design.live_load_reduction, design.concrete_check, design.concrete_service, define.concrete_section
 order: 481
 ---
 
@@ -40,7 +40,9 @@ section's own bars.
 - Stirrups (φ10 or φ12, two legs, then four): Vc = 0.17 λ √f'c bw d, Vs =
   Vu/φ − Vc with φ = 0.75, s ≤ d/2 and 600 mm (d/4 and 300 mm when Vs > 0.33
   √f'c bw d, 9.7.6.2.2), Av,min of 9.6.3.4, in steps of 25 mm. The end zones
-  are 2 h long.
+  are 2 h long. With ACI 318-25 the ends of a perimeter beam also follow 9.7.7.1:
+  d/4, 8 db, 24 stirrup diameters and 300 mm (Design → Concrete Frame Check says
+  which beams these are).
 
 # Columns
 - The wizard's layout: bars on each ±y face (corners included) and
@@ -58,6 +60,22 @@ section's own bars.
   resultant shear with bw = D and d = 0.8 D (22.5.2.2). Circular ties follow the
   same limits. With *Transverse reinforcement: spiral* in the frame check the
   pitch follows 25.7.3: ρs ≥ 0.45 (Ag/Ach − 1) f'c/fyt and 25 to 75 mm clear.
+
+- **T or L columns**: two closed hoops, one around the web and one around the flange, with a
+  bar in each of their corners, `n` more on each side of the web and `m` on each face of an
+  overhang. The strength is the interaction surface of the frame check. The web takes the
+  shear along y and the flange the shear along z. The sheet of columns, the bending schedule
+  and the quantities show both hoops and the crossties.
+
+# Circular beams
+A ring of equal bars, an even count of six or more, goes all along the beam: half counts as
+top bars and half as bottom bars in the laps, the sheets and the bending schedule.
+- The ring carries the resultant of M3 and M2 with the axial force at every station, with
+  As,min (9.6.1.2, or 4/3 of the moment, 9.6.1.3), εt ≥ 0.004 (9.3.3.1) and the clear spacing
+  of 25.2.1. Al of torsion is added to it station by station.
+- Circular hoops carry the resultant shear with bw = D and d = 0.8 D (22.5.2.2), at s ≤ d/2,
+  16 db and 48 dtie, closer over 2 D from each end where the shear or 9.7.7.1 asks for it.
+- **Largest beam depth** of Enlarge Sections That Fail does not limit their diameter.
 
 # Torsion
 Torsion under φTth (22.7.4.1) is neglected. Above it:
@@ -90,14 +108,49 @@ Check uses the same choice.
   Mn,max/4 anywhere (18.6.3.2). End hoops over 2 h at s ≤ min(d/4, 6 db,
   150 mm) (18.6.4.4), sized for the capacity shear Ve = (Mpr,i + Mpr,j)/ln + Vg
   with Mpr at 1.25 fy and φ = 1 (18.6.5.1); Vc = 0 when the sway part is at
-  least half of Ve (18.6.5.2).
+  least half of Ve (18.6.5.2). A beam wider than its column allows (18.6.2.1(c)) is
+  NG with its bars designed: make it narrower or the column larger.
 - Columns: least side ≥ 300 mm, 1 % ≤ ρ ≤ 6 %, a tie leg on every bar so that
   hx ≤ 350 mm, or 200 mm when Pu > 0.3 Ag f'c (18.7.5.2), strong column ΣMnc ≥ 1.2 ΣMnb at each joint
   (18.7.3.2, the beams' strengths split over the columns at the joint; not at
   the roof), confined ends lo = max(h, ln/6, 450 mm) with s ≤ min(b/4, 6 db,
   so) and Ash of Table 18.7.5.4, and the capacity shear 2 Mpr/ln (18.7.6).
+- Circular columns: D ≥ 300 mm, at least six bars, and the same strong column and
+  capacity shear rules. Hoops are closer over lo, at s ≤ min(D/4, 6 db, so) and ρs of
+  Table 18.7.5.4; a spiral keeps the pitch of the ends over the whole height. Shear at
+  the ends has Vc = 0 when Pu < Ag f'c/20 (18.7.6.2.1).
+- T or L columns: the web and the flange are confined as two rectangles, each with its share
+  of Pu, and every bar has the leg of a hoop or a crosstie. In the joint the column is bf wide
+  for the beams along the flange and b for those along the web.
 
-A member marked **NG** has no layout that works within these limits: enlarge
-its section. Not designed here: development lengths and splices, crack
-control, circular beams and T or L columns (these two are checked, not
-designed), and the Chapter 18 rules of circular columns.
+# Bars that develop
+The bars must fit their hooks in the end columns and in the roof joints, hold at the points
+of inflection and, in special frames, along the columns: the checks of Design → Concrete
+Frame Check, *Development and splices*. When the lightest layout does not, the design uses
+smaller bars. If no size works the member is **NG**, keeps the bars that come closest and a
+note says so.
+
+# Enlarging the sections
+A member marked **NG** has no layout that works within these limits. After a design,
+**Enlarge Sections That Fail** grows its section in steps of 50 mm (2 in.) and designs
+again with the same forces until every member has bars:
+- A section grows for **all** the members that have it, with its elastic twin and the size
+  in its name (`V-1 25x50` becomes `V-1 25x55`). The cover stays.
+- A beam gains depth up to 2.5 times its width, or to **Largest beam depth**, and then
+  width. The flange of a T keeps its size. A rectangular column gains the same on both
+  sides, a circular one its diameter.
+- In a special moment frame a beam does not get wider than its columns allow
+  (18.6.2.1(c)): it gains more depth instead. With no depth left either it keeps its size,
+  and a line below the table says so.
+- Beams that deflect too much grow too when Design → Concrete Deflection and Cracking has
+  its settings kept in the project.
+- A section that does not work at twice its size keeps the one it had. In a special frame a
+  short column can gain more capacity shear than its ties can carry: use a stronger concrete
+  or a taller clear height.
+
+OK changes the sections and keeps the bars in one step that can be undone. The forces were
+those of the old sections, so leave **Run all cases after applying** ticked and design again:
+the new weight and stiffness may ask for one more round.
+
+# Limits
+Not designed here: the circular beams of a special moment frame, which are checked.

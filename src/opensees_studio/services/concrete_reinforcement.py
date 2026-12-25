@@ -15,13 +15,18 @@ bars instead of the section's.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Container, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 
-from opensees_studio.core.design.aci318_ch18 import moment_strengths
+from opensees_studio.core.design.aci318 import Check
+from opensees_studio.core.design.aci318_ch18 import (
+    moment_strengths,
+    projection_factor,
+    width_past_column,
+)
 from opensees_studio.core.design.rc_design import (
     BeamDemand,
     FaceDesign,
@@ -35,13 +40,15 @@ from opensees_studio.core.design.rc_detail_model import (
     RcBeamDetail,
     RcColumnDetail,
 )
-from opensees_studio.core.design.rc_round import design_round_column
-from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
+from opensees_studio.core.design.rc_flanged import design_flanged_column, overhang_count
+from opensees_studio.core.design.rc_round import design_round_beam, design_round_column
+from opensees_studio.core.design.rc_shapes import CircGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.core.warehouse import portable
 from opensees_studio.services.concrete_design import (
+    LoadSetDemands,
     column_slenderness,
     design_fibre_section,
     load_set_demands,
@@ -49,7 +56,14 @@ from opensees_studio.services.concrete_design import (
     slenderness_notes,
     stirrups_of,
 )
+from opensees_studio.services.concrete_development import DevelopmentChecks
+from opensees_studio.services.concrete_perimeter import (
+    PerimeterBeams,
+    perimeter_notes,
+    perimeter_of,
+)
 from opensees_studio.services.rc_detail_sections import (
+    bar,
     bar_catalog,
     detail_sections,
     positive_y_is_up,
@@ -76,6 +90,8 @@ class RcDesignRow:
     required: dict[str, float] = field(default_factory=dict)
     """Required steel per face and zone (beams) or the ratio of the bars (columns)."""
     notes: list[str] = field(default_factory=list)
+    too_wide: bool = False
+    """A beam past what its column allows (18.6.2.1(c)): more section does not cure it."""
 
 
 @dataclass
@@ -94,9 +110,11 @@ class RcDesignReport:
         if not designed:
             return "No reinforced concrete member was designed."
         beams = sum(r.kind == "beam" for r in designed)
+        wide = sum(r.too_wide for r in failing)
         return (
             f"{len(designed)} RC member(s) designed ({beams} beam(s), "
-            f"{len(designed) - beams} column(s)); {len(failing)} need a larger section."
+            f"{len(designed) - beams} column(s)); {len(failing) - wide} need a larger section."
+            + (f" {wide} beam(s) are wider than their columns allow." if wide else "")
         )
 
 
@@ -147,28 +165,42 @@ class _Context:
     """The joints and clear spans, for a special moment frame only."""
     compatibility: bool = False
     """The torsion may drop to φTcr (22.7.3.2)."""
+    perimeter: PerimeterBeams | None = None
+    """The beams of 9.7.7.1(c), with ACI 318-25."""
+    development: DevelopmentChecks | None = None
+    """Whether the bars of a member develop at its joints."""
     beam_strengths: dict[int, dict[int, tuple[float, float]]] = field(default_factory=dict)
     """Special frames: (Mn sagging, Mn hogging) of each designed beam at each end node."""
 
 
 def design_reinforcement(
-    project: Any, results: Mapping[int, Any], settings: DesignSettings | None = None
+    project: Any,
+    results: Mapping[int, Any],
+    settings: DesignSettings | None = None,
+    *,
+    demands: LoadSetDemands | None = None,
+    only: Container[int] | None = None,
 ) -> RcDesignReport:
     """Design the bars and stirrups of every rectangular RC frame member.
 
     In a special moment frame (``ConcreteDesign.frame_system``) the beams go first,
     so the columns can be designed for the strong-column rule at their joints.
+    ``demands`` are the forces when they are already known, such as those of the sections
+    the cases ran with (``services.concrete_autosize``). ``only`` limits the design to those
+    elements, and the beams that frame into them in a special frame.
     """
     settings = settings or DesignSettings()
     concrete = settings.concrete or ConcreteDesign()
     units: UnitSystem = project.meta.units
     report = RcDesignReport()
-    demands = load_set_demands(project, results, settings)
+    if demands is None:
+        demands = load_set_demands(project, results, settings)
     report.notes += demands.notes
     report.load_sets += demands.labels
     slender = column_slenderness(project, results, concrete, demands)
     beam_bars, column_bars, ties = bar_catalog(units)
     special = concrete.frame_system == "special"
+    frame = rc_frame(project, concrete)
     context = _Context(
         project,
         concrete,
@@ -177,9 +209,16 @@ def design_reinforcement(
         beam_bars,
         column_bars,
         ties,
-        rc_frame(project, concrete) if special else None,
+        frame if special else None,
         concrete.torsion == "compatibility",
+        perimeter_of(project, concrete),
+        DevelopmentChecks(project, concrete, frame),
     )
+    framed: set[int] = set()
+    if only is not None and context.frame is not None:
+        for joint in context.frame.joints.values():
+            if any(c in only for c in (*joint.below, *joint.above)):
+                framed.update(*joint.beams.values())
     sections = {s.id: s for s in project.sections}
     members: list[_Member] = []
     for element in project.elements:
@@ -193,16 +232,16 @@ def design_reinforcement(
             continue
         name = fibre.name or f"#{fibre.id}"
         kind = _orientation(project, element)
+        if only is not None and element.id not in only and element.id not in framed:
+            continue
         geometry = section_geometry(fibre)
         reason = (
             "the member is neither horizontal nor vertical"
             if kind is None
             else "the section is not a rectangle, a T, an L or a circle with bars"
             if geometry is None
-            else "a circular beam is checked but not designed"
-            if kind == "beam" and isinstance(geometry, CircGeometry)
-            else "a T or L column is checked but not designed"
-            if kind == "column" and isinstance(geometry, RectGeometry) and geometry.flanged
+            else "a circular beam is not designed for a special moment frame: 18.6 is for a web"
+            if special and kind == "beam" and isinstance(geometry, CircGeometry)
             else "no load set with results"
             if not demands.alternatives
             else None
@@ -231,12 +270,13 @@ def design_reinforcement(
         members.append(member)
     for member in members:
         if member.kind == "beam":
-            report.rows.append(_beam_row(context, member))
+            report.rows.append(_developed(context, member, _beam_row))
     for member in members:
         if member.kind == "column":
-            report.rows.append(_column_row(context, member))
+            report.rows.append(_developed(context, member, _column_row))
     report.rows.sort(key=lambda r: r.element_id)
     report.notes += slenderness_notes(slender)
+    report.notes += perimeter_notes(project, concrete, context.perimeter)
     fyt_mpa = context.fyt * stress_scale(units, UnitSystem.SI_MM_N)
     report.notes.append(
         f"Stirrup and tie yield fyt = {fyt_mpa:g} MPa; beam zones: the quarters at each end "
@@ -258,7 +298,110 @@ def _length(project: Any, element: Any) -> float:
     return math.dist(coords[i], coords[j])
 
 
+def _developed(
+    context: _Context, member: _Member, design: Callable[[_Context, _Member], RcDesignRow]
+) -> RcDesignRow:
+    """The design of ``member`` with bars that develop at its joints.
+
+    When they do not, the design goes again without the largest size; if no size does it,
+    the bars that come closest stay and the row is NG, with a note.
+    """
+    checks = context.development
+    best: tuple[float, RcDesignRow, dict[int, tuple[float, float]] | None] | None = None
+    worst: Check | None = None
+    eid = member.element.id
+    trial = context
+    while True:
+        row = design(trial, member)
+        if row.detail is None or checks is None:
+            break
+        found, notes = checks.member_checks(row.detail, member.rows)
+        row.notes += notes
+        governing = max(found, key=lambda c: c.ratio, default=None)
+        ratio = governing.ratio if governing is not None else 0.0
+        if best is None or ratio < best[0]:
+            best, worst = (ratio, row, context.beam_strengths.get(eid)), governing
+        if ratio <= 1.0:
+            break
+        used = _largest_bar(row.detail, context.project.meta.units)
+        smaller = [
+            [b for b in group if b.diameter < used - 1e-9]
+            for group in (trial.beam_bars, trial.column_bars)
+        ]
+        if not smaller[0 if member.kind == "beam" else 1]:
+            break
+        trial = replace(trial, beam_bars=smaller[0], column_bars=smaller[1])
+    if best is None:
+        return row
+    ratio, row, strengths = best
+    if strengths is not None:
+        context.beam_strengths[eid] = strengths
+    if ratio > 1.0 and worst is not None:
+        row.status = "NG"
+        row.notes.append(
+            f"no bar size develops at its joints ({worst.clause}): enlarge the column or the "
+            "beam the bars end in, or anchor them with heads"
+        )
+    return row
+
+
+def _largest_bar(detail: RcBeamDetail | RcColumnDetail, units: UnitSystem) -> float:
+    if isinstance(detail, RcColumnDetail):
+        return bar(detail.bar, units).diameter
+    return max(bar(g.bar, units).diameter for g in (*detail.top, *detail.bottom) if g.n)
+
+
+def _round_beam_row(context: _Context, member: _Member) -> RcDesignRow:
+    """A circular beam: one ring of bars for every station, and its hoops."""
+    element, geometry = member.element, member.geometry
+    points = {
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        for v in member.rows
+        for k in range(len(_GRID))
+    }
+    shear, twist = [0.0, 0.0], [0.0, 0.0]
+    for v in member.rows:
+        for k, station in enumerate(_GRID):
+            middle = int(zone_of(float(station)) == 1)
+            shear[middle] = max(shear[middle], math.hypot(float(v["V2"][k]), float(v["V3"][k])))
+            twist[middle] = max(twist[middle], abs(float(v["T"][k])))
+    beam = design_round_beam(
+        member.rc,
+        geometry,
+        np.asarray(sorted(points), dtype=float),
+        (shear[0], shear[1]),
+        fyt=context.fyt,
+        mm=context.mm,
+        bars=context.beam_bars,
+        hoops=context.ties,
+        lam=context.concrete.lam,
+        torsion=(twist[0], twist[1]),
+        compatibility=context.compatibility,
+        perimeter=context.perimeter is not None and context.perimeter.at_support(element.id),
+    )
+    detail: RcBeamDetail | None = None
+    required = {"ratio": portable(beam.ratio)} if math.isfinite(beam.ratio) else {}
+    if beam.ok and beam.bar is not None and beam.hoop is not None:
+        half = BarGroup(n=beam.n // 2, bar=beam.bar.name)
+        detail = RcBeamDetail(
+            element_id=element.id,
+            top=(half, half, half),
+            bottom=(half, half, half),
+            top_is_positive_y=positive_y_is_up(context.project, element),
+            cover=portable(geometry.cover),
+            stirrup=beam.hoop.name,
+            spacing_end=portable(beam.spacing_end or 75.0 * context.mm),
+            spacing_middle=portable(beam.spacing_middle or 75.0 * context.mm),
+            end_length=portable(2.0 * geometry.diameter),
+            n_round=beam.n,
+        )
+    status = "OK" if beam.ok else "NG"
+    return RcDesignRow(element.id, member.name, "beam", detail, status, required, beam.notes)
+
+
 def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
+    if isinstance(member.geometry, CircGeometry):
+        return _round_beam_row(context, member)
     project, mm = context.project, context.mm
     element, geometry, rc = member.element, member.geometry, member.rc
     m_pos, m_neg, shear, twist = [0.0] * 3, [0.0] * 3, [0.0] * 3, [0.0] * 3
@@ -292,6 +435,7 @@ def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
         lam=context.concrete.lam,
         special=special,
         compatibility=context.compatibility,
+        perimeter=context.perimeter is not None and context.perimeter.at_support(element.id),
     )
     top, bottom = (beam.plus_y, beam.minus_y) if up else (beam.minus_y, beam.plus_y)
     detail: RcBeamDetail | None = None
@@ -330,9 +474,16 @@ def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
     notes = beam.notes + top.notes + bottom.notes
     if beam.torsion is not None:
         notes.append("torsion over the threshold: closed stirrups and longitudinal bars for it")
-    status = "OK" if beam.ok else "NG"
+    too_wide = False
+    if special is not None and context.frame is not None:
+        factor = projection_factor(context.concrete.latest_edition)
+        wide = width_past_column(geometry.b, context.frame.beam_width_limit(element.id, factor))
+        if wide is not None and wide.ratio > 1.0 + 1e-9:
+            too_wide = True
+            notes.append("wider than its column allows (18.6.2.1(c)): narrow the beam")
+    status = "OK" if beam.ok and not too_wide else "NG"
     return RcDesignRow(
-        element.id, member.name, "beam", detail, status, required, sorted(set(notes))
+        element.id, member.name, "beam", detail, status, required, sorted(set(notes)), too_wide
     )
 
 
@@ -343,7 +494,7 @@ def _special_bars(context: _Context, element: Any) -> list[Any]:
     assert frame is not None
     beam = frame.members[element.id]
     depths = [
-        frame.members[c].depth_along(beam.axis)
+        frame.members[c].joint_depth(beam.axis)
         for node in element.nodes[:2]
         if (joint := frame.joints.get(node)) is not None
         for c in joint.below + joint.above
@@ -414,6 +565,10 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
         for k in (0, last // 2, last)
     } | {(-n, -m3, m2, 0.0) for n, m3, m2 in member.extra}
     ends = [(v, k) for v in member.rows for k in (0, last)]
+    special: SpecialColumn | None = None
+    placed: list[str] = []
+    if context.frame is not None and member.element.id in context.frame.members:
+        special, placed = _special_column(context, member.element.id)
     column = design_round_column(
         member.rc,
         member.geometry,
@@ -429,6 +584,7 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
         lam=context.concrete.lam,
         torsion=max(abs(float(v["T"][k])) for v, k in ends),
         compatibility=context.compatibility,
+        special=special,
     )
     detail = None
     ok = column.ok and not member.failures
@@ -443,24 +599,91 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
             cover=portable(member.geometry.cover),
             tie=column.ties.bar.name,
             spacing=portable(column.ties.spacing or 75.0 * context.mm),
+            spacing_end=portable(column.end_spacing) if column.end_spacing else None,
+            end_length=portable(column.end_length) if column.end_length else None,
         )
-    notes = list(column.notes) + member.failures
-    if context.concrete.frame_system == "special":
-        notes.append("the Chapter 18 rules are not applied to a circular column")
+    required = {"ratio": portable(column.ratio), "rho": portable(column.rho)}
+    if special is not None:
+        required.update({f"Mn,min {k}": portable(v) for k, v in special.min_moment.items()})
     return RcDesignRow(
         member.element.id,
         member.name,
         "column",
         detail,
         "OK" if ok else "NG",
-        {"ratio": portable(column.ratio), "rho": portable(column.rho)},
-        notes,
+        required,
+        column.notes + member.failures + placed,
+    )
+
+
+def _flanged_row(context: _Context, member: _Member) -> RcDesignRow:
+    """A T or L column, by the interaction surface of its section."""
+    last, geometry, eid = len(_GRID) - 1, member.geometry, member.element.id
+    points = {
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        for v in member.rows
+        for k in (0, last // 2, last)
+    } | {(-n, sign * m3, m2, 0.0) for n, m3, m2 in member.extra for sign in (1.0, -1.0)}
+    ends = [(v, k) for v in member.rows for k in (0, last)]
+    special: SpecialColumn | None = None
+    placed: list[str] = []
+    if context.frame is not None and eid in context.frame.members:
+        special, placed = _special_column(context, eid)
+    column = design_flanged_column(
+        member.rc,
+        geometry,
+        np.asarray(sorted(points), dtype=float),
+        (
+            max(abs(float(v["V2"][k])) for v, k in ends),
+            max(abs(float(v["V3"][k])) for v, k in ends),
+            min(-float(v["N"][k]) for v, k in ends),
+        ),
+        fyt=context.fyt,
+        mm=context.mm,
+        bars=context.column_bars,
+        ties=context.ties,
+        lam=context.concrete.lam,
+        torsion=max(abs(float(v["T"][k])) for v, k in ends),
+        compatibility=context.compatibility,
+        special=special,
+    )
+    ok = column.ok and not member.failures
+    detail = None
+    if ok and column.bar is not None and column.ties is not None:
+        detail = RcColumnDetail(
+            element_id=eid,
+            bar=column.bar.name,
+            n_top=2,
+            n_side=column.n_side,
+            n_flange=column.n_flange,
+            overhangs=2 if overhang_count(geometry) == 2 else 1,
+            cover=portable(geometry.cover),
+            tie=column.ties.bar.name,
+            spacing=portable(column.ties.spacing or 75.0 * context.mm),
+            spacing_end=portable(column.end_spacing) if column.end_spacing else None,
+            end_length=portable(column.end_length) if column.end_length else None,
+        )
+    required = {"rho": portable(column.rho)}
+    if math.isfinite(column.ratio):
+        required["ratio"] = portable(column.ratio)
+    if special is not None:
+        required.update({f"Mn,min {k}": portable(v) for k, v in special.min_moment.items()})
+    return RcDesignRow(
+        eid,
+        member.name,
+        "column",
+        detail,
+        "OK" if ok else "NG",
+        required,
+        column.notes + member.failures + placed,
     )
 
 
 def _column_row(context: _Context, member: _Member) -> RcDesignRow:
     if isinstance(member.geometry, CircGeometry):
         return _round_row(context, member)
+    if member.geometry.flanged:
+        return _flanged_row(context, member)
     mm = context.mm
     rows = member.rows
     last = len(_GRID) - 1

@@ -32,6 +32,12 @@
   "Bottom bars cut": "Barras inferiores cortadas",
   "Top bars cut": "Barras superiores cortadas",
   "Add each side": "Agregar a cada lado",
-  "Half of the interrupted bars go on each side of the opening, bottom + top. Beyond the limit of 8.5.4.2 the opening rests on this analysis (8.5.4.1).": "La mitad de las barras interrumpidas va a cada lado del hueco, inferiores + superiores. Más allá del límite de 8.5.4.2 el hueco se justifica con este análisis (8.5.4.1)."
+  "Half of the interrupted bars go on each side of the opening, bottom + top. Beyond the limit of 8.5.4.2 the opening rests on this analysis (8.5.4.1).": "La mitad de las barras interrumpidas va a cada lado del hueco, inferiores + superiores. Más allá del límite de 8.5.4.2 el hueco se justifica con este análisis (8.5.4.1).",
+  "Slabs — ACI 318-25": "Losas — ACI 318-25",
+  "Strip reinforcement (ACI 318-25 8.5 to 8.7)": "Armadura de franjas (ACI 318-25 8.5 a 8.7)",
+  "Two-way shear (ACI 318-25 22.6, 8.4.4.2)": "Punzonamiento (ACI 318-25 22.6, 8.4.4.2)",
+  "Deflection (ACI 318-25 24.2)": "Flecha (ACI 318-25 24.2)",
+  "Shear of the ribs (ACI 318-25 22.5, 8.8, 9.8)": "Cortante de los nervios (ACI 318-25 22.5, 8.8, 9.8)",
+  "Openings (ACI 318-25 8.5.4)": "Huecos (ACI 318-25 8.5.4)"
  }
 }

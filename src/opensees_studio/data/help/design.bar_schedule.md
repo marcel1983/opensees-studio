@@ -49,7 +49,8 @@ is class B.
   on the bottom mat of the footing with a 90° hook, and the last ends with one
   under the roof. Where the bar size changes, the larger bars cross the joint.
 - The added bars over an inner support are one piece, from L/4 + max(d, 12 db)
-  of one span to the same point of the other.
+  of one span to the same point of the other, and at least ld past the faces of the
+  column (or past midspan for the bars added there).
 - Column ties go on through the beam-column joint, at 200 mm at most.
 
 # What it leaves out

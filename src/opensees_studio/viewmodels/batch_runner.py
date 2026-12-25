@@ -55,6 +55,7 @@ class BatchRunner(QObject):
         self._pending: list[int] = []
         self._running: dict[int, _Running] = {}
         self._max_parallel = 1
+        self._workers = 1
         self._selector: list[str] | None = None
         self._allow_custom_commands = False
         self._cancelled = False
@@ -91,6 +92,9 @@ class BatchRunner(QObject):
         self._selector = selector
         self._allow_custom_commands = allow_custom_commands
         self._max_parallel = max(1, max_parallel)
+        self._workers = batch.workers_per_job(
+            engines.load_settings().workers, min(self._max_parallel, len(self._jobs))
+        )
         self._cancelled = False
         self._env = engines.child_environment()
         self._pending = list(range(len(self._jobs)))
@@ -133,6 +137,7 @@ class BatchRunner(QObject):
             self._selector,
             allow_custom_commands=self._allow_custom_commands,
         )
+        job.workers = self._workers
         self._jobs[index] = job
         if job.error:
             self._record(index, batch.skipped_outcome(job))

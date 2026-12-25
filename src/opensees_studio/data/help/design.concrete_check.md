@@ -17,16 +17,21 @@ combination or every static case).
 # Edition
 **Edition** picks ACI 318-19 or **ACI 318-25**, for all the concrete design of the
 project. What it changes in special walls and coupling beams is in Design → Concrete
-Walls. Here 318-25 changes two things, and both can only lower the strength:
+Walls. Here 318-25 changes three things, all of them stricter:
 
 - **φ of members with axial force** (21.2.2.3) — between `0.1 f'c Ag` and the balanced
   point `Pn,bal`, φ is at most the line from 0.90 to 0.65 (0.75 with spirals). It acts on
   sections with flanges or with more steel in one face, and in some columns.
 - **Width of a beam of a special moment frame** (18.6.2.1) — at least the *larger* of
   `0.3 h` and 250 mm; 318-19 asks for the smaller.
+- **Stirrups of perimeter beams** (9.7.7.1) — closed stirrups at no more than `d/2` along
+  the beam and, over `2 h` from each support, at the least of `d/4`, 8 bar diameters, 24
+  stirrup diameters and 300 mm (rows *Perimeter beam*). The program takes the beams around
+  the outside of each floor of a 3D model, which beams and walls must close; the beams
+  around an opening do not count. A plane model does not say which beams these are, and
+  the report says that they were not checked.
 
-Design → Concrete Reinforcement Design sizes the bars with the same φ. The closed
-stirrups that 318-25 asks of beams along the perimeter (9.7.7.1) are not checked.
+Design → Concrete Reinforcement Design follows the same three.
 318-25 is the edition of new projects. A project saved with concrete, footing or base
 plate designs before it became the default stays on 318-19, and its results do not change.
 
@@ -47,7 +52,9 @@ plate designs before it became the default stays on 318-19, and its results do n
   0.1 % of the closed forms for rectangles, T sections and circles, never above
   them by more. A fibre given on its own (an imported section) stays a point.
 - **Biaxial bending**: Bresler's reciprocal load method above 0.1 f'c Ag, the
-  linear load contour below.
+  linear load contour below. A T or L column takes its interaction surface instead: the
+  neutral axis turns with the moment, so every direction and depth of it is computed and
+  (Pu, Mu3, Mu2) is measured on that surface, as one check, *Flexure (biaxial)*.
 - **Shear**: Vc = (0.17 λ √f'c + Nu/(6 Ag)) bw d when the stirrups reach
   Av,min = max(0.062 √f'c, 0.35) bw s / fyt (9.6.3.4), otherwise
   Vc = (0.66 λ λs ρw^(1/3) √f'c + Nu/(6 Ag)) bw d with the size effect λs
@@ -55,7 +62,8 @@ plate designs before it became the default stays on 318-19, and its results do n
   (fyt ≤ 420 MPa, 22.5.3.3) with the
   stirrups given here (the same for every member), Vs ≤ 0.66 √f'c bw d, φ = 0.75.
   bw is the web of a T or an L (a section without its outline takes the gross
-  area over the depth, and the member's notes say so). A circular member takes
+  area over the depth, and the member's notes say so); the shear along z of a column
+  whose flange has bars and a hoop of its own takes the flange, bw = hf. A circular member takes
   the resultant of V2 and V3 with bw = D and d = 0.8 D (22.5.2.2), and the
   resultant moment.
 - **Torsion** — below φ 0.083 λ √f'c Acp²/pcp, times √(1 + Nu/(0.33 Ag λ √f'c))
@@ -87,14 +95,24 @@ zones or of the middle, a column with its layout and ties. The minimum steel of
 is at least 4/3 of the moment (9.6.1.3).
 
 With **Frame system** set to *Special moment frame (Chapter 18)* every member
-is also checked against Chapter 18 (rows starting *SMF*: dimensions, steel
+is also checked against Chapter 18 (rows starting *SMF*: dimensions, how far a beam
+wider than its column goes past it, steel
 ratios, the moment rules of 18.6.3.2, hoop spacing, confinement Ash, capacity
 shear of beams and columns), and every beam-column joint gets the strong
 column ratio 1.2 ΣMnb/ΣMnc (18.7.3.2), the joint shear Vj/φVn with φ = 0.85
 and γ of Table 18.8.4.3 (18.8.4), and 20 db ≤ hc for beam bars through an
-interior joint (18.8.2.3). The joints are listed in the calculation memory. In a
-circular column the confinement and the capacity shear of Chapter 18 are not
-checked, and the report says so; its joints are, with Aj = π D²/4.
+interior joint (18.8.2.3). The joints are listed in the calculation memory.
+
+A circular column is checked with the volumetric ratio ρs of its hoops or spiral
+(Table 18.7.5.4) instead of Ash, and with at least six bars (18.7.4.2). In its joints
+it counts as a square of the same area, hc = 0.886 D (R15.5.2.2). A T or L column
+is confined as two rectangles, its web and its flange. Circular beams are
+not checked against 18.6, and the report says so.
+
+A beam wider than its column may go past it on each side by the smaller of c2 and 0.75 c1
+(18.6.2.1(c)), c1 being the side of the column along the beam and c2 the one across it.
+The text of 318-25 prints 0.7 c1, and that edition uses it. The beam is taken as centred
+on the column.
 
 # Slender columns
 With **Slenderness** set to *Magnify the column moments*, the default, columns carry
@@ -117,8 +135,26 @@ define the storeys (Define → Storeys) so that their part is counted. A column 
 pieces is one column when nothing else meets it at the joints between them.
 **Sustained load ratio βdns** is 0.6 unless you know a better value.
 
-Not checked: crack
-control, development and splices. **Show ratios on model** paints the members by their governing ratio;
+# Development and splices
+Only members with **designed bars** are checked, because a section does not say where its
+bars end. The checks use the whole fy:
+- **Hook in the end column.** The 90° hook of a beam's bars where the beam ends in a
+  column: ldh of 25.4.3.1, or of 18.8.5.1 in a special moment frame, against the depth of
+  the column less the cover. In an ordinary frame only a face in tension there counts.
+  With 318-19 bars at less than 6 db take ψr = 1.6: larger columns or smaller bars help.
+- **Bottom bars at the inflection point.** ld ≤ Mn/Vu + max(d, 12 db) (9.7.3.8.3).
+- **Column bars in the roof joint.** Their hooks against the depth of the deepest beam.
+- **Bond splitting** (*SMF column*). 1.25 ld ≤ lu/2, or ties with Ktr ≥ 1.2 db
+  (18.7.4.3).
+
+A note tells when a lap (class B, 1.3 ld) does not fit in a column. The bars added over a
+support or in the middle of a beam need no check: the drawings and the bending schedule cut
+them at least ld past the section that needs them. The bars that enter a footing are checked
+in Design → Footings.
+
+# Limits
+Deflection and crack control are in
+Design → Concrete Deflection and Cracking. **Show ratios on model** paints the members by their governing ratio;
 right-click a member there to preview, print or export its design calculation
 (see Display Steel Ratios on Model).
 Verified on a simply supported beam (flexure and shear by hand, Verification

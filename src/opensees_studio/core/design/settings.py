@@ -283,7 +283,7 @@ LEGACY_CONCRETE_CODE = "ACI 318-19"
 """The edition of a saved design that does not name one: it was written before the choice
 existed, or while 318-19 was the default and was left out of the file."""
 
-_CONCRETE_USERS = ("footings", "combined_footings", "pile_caps", "base_plates")
+_CONCRETE_USERS = ("footings", "combined_footings", "pile_caps", "base_plates", "slabs")
 """The designs outside :class:`ConcreteDesign` that follow its edition."""
 
 
@@ -301,6 +301,47 @@ def name_concrete_edition(design: Any, code: str) -> None:
         design["concrete"] = {"code": code}
 
 
+class ConcreteServiceability(BaseModel):
+    """Design → Concrete Deflection and Cracking: ACI 318 24.2 and 24.3 (project units)."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False)
+
+    dead_cases: list[PositiveInt] = Field(
+        default_factory=list,
+        description="Static cases of the dead load; both lists empty = by their names.",
+    )
+    live_cases: list[PositiveInt] = Field(
+        default_factory=list, description="Static cases of the live load."
+    )
+    sustained_live: float = Field(
+        default=0.5, ge=0.0, le=1.0, description="Share of the live load that stays (24.2.4)."
+    )
+    months: float = Field(
+        default=60.0, ge=0.0, description="Age of the long-term deflection, for ξ (24.2.4.1.3)."
+    )
+    live_divisor: PositiveFloat = Field(
+        default=360.0, description="Immediate deflection of the live load: l / divisor."
+    )
+    long_term_divisor: PositiveFloat = Field(
+        default=480.0,
+        description="Long-term deflection plus the immediate one of the live load: l / divisor.",
+    )
+    fs_two_thirds: bool = Field(
+        default=False,
+        description="Take fs = (2/3) fy for the crack control instead of the service moment's "
+        "(24.3.2.1).",
+    )
+    serialize_without_defaults = omit_when_default(
+        "dead_cases",
+        "live_cases",
+        "sustained_live",
+        "months",
+        "live_divisor",
+        "long_term_divisor",
+        "fs_two_thirds",
+    )
+
+
 class ConcreteDesign(BaseModel):
     """ACI 318 settings of Design → Concrete Frame Check (project units)."""
 
@@ -310,7 +351,7 @@ class ConcreteDesign(BaseModel):
         default=NEW_CONCRETE_CODE,
         description=(
             "Edition of ACI 318 for the beams, columns, walls, coupling beams, piles, pile "
-            "caps, footings and anchor rods."
+            "caps, footings, slabs and anchor rods."
         ),
     )
 
@@ -351,6 +392,11 @@ class ConcreteDesign(BaseModel):
         le=1.0,
         description="βdns: sustained over total factored axial force (6.6.4.4.4; 0.6 by R6.6.4.4.4).",
     )
+    serviceability: ConcreteServiceability | None = Field(
+        default=None,
+        description="Deflection and cracking of the beams (ACI 318-19 24.2, 24.3); None = the "
+        "defaults, and no chapter in the report.",
+    )
     walls: list[WallPier] = Field(
         default_factory=list,
         description="Structural walls, special (ACI 318-19 18.10) or ordinary (Chapter 11).",
@@ -369,6 +415,7 @@ class ConcreteDesign(BaseModel):
         "torsion",
         "slenderness",
         "sustained_ratio",
+        "serviceability",
         "walls",
         "coupling_beams",
         "piles",
@@ -651,7 +698,7 @@ class DesignSettings(BaseModel):
     )
     slabs: list[SlabDesign] = Field(
         default_factory=list,
-        description="Design → Slabs: strips, columns and materials of two-way slabs (ACI 318-19).",
+        description="Design → Slabs: strips, columns and materials of two-way slabs (ACI 318).",
     )
     ribbed_slabs: list[RibbedSlab] = Field(
         default_factory=list,

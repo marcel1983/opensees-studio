@@ -191,6 +191,7 @@
  "side_bar_label": "{0} {1} {2} LAT. L={3}",
  "legs": "{0} RAMAS",
  "stirrup_label": "E {bars}: 1@{first}, {count}@{end} C/EXTREMO, RESTO @{rest} (EXTREMO {length})",
+ "hoop_label": "AROS {bars}: 1@{first}, {count}@{end} C/EXTREMO, RESTO @{rest} (EXTREMO {length})",
  "lap_stirrups": "EN TRASLAPES @{0}: {1} EN TOTAL",
  "side_bars_short": "2 x {0} {1} LAT.",
  "ties_label": "AROS {0} ({1} x {2} RAMAS)",

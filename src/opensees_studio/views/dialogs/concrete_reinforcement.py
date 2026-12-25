@@ -29,16 +29,25 @@ from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.labels import element_label
 from opensees_studio.core.number_format import format_number, with_copy_text
+from opensees_studio.core.units import labels_for
+from opensees_studio.services.concrete_autosize import (
+    AutosizeResult,
+    SectionResize,
+    enlarge_sections,
+)
 from opensees_studio.services.concrete_reinforcement import (
     RcDesignReport,
     apply_design,
     design_reinforcement,
 )
+from opensees_studio.services.steel_design import CheckCancelledError
+from opensees_studio.views.design_progress import DesignProgress
 from opensees_studio.views.dialogs.concrete_design import (
     frame_system_combo,
     slenderness_combo,
     torsion_combo,
 )
+from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
 from opensees_studio.views.table_copy import table_item
@@ -52,17 +61,23 @@ def detail_cells(
     """Top, bottom and transverse bars of a member as the table and the memory show them."""
     if detail is None:
         return "—", "—", "—"
-    if isinstance(detail, RcColumnDetail) and detail.n_round is not None:
-        tie = f"{detail.tie} @ {format_number(detail.spacing * length_factor)}"
-        return f"{detail.n_round} {detail.bar}", "", tie
     if isinstance(detail, RcColumnDetail):
+        spacing = format_number(detail.spacing * length_factor)
+        if detail.spacing_end is not None:
+            spacing = f"{format_number(detail.spacing_end * length_factor)} / {spacing}"
+        ties = f"{detail.tie} @ {spacing}"
+        if detail.n_round is not None:
+            return f"{detail.n_round} {detail.bar}", "", ties
+        if detail.n_flange is not None:
+            return f"{detail.bar_count} {detail.bar}", "", ties
         bars = f"{detail.bar_count} {detail.bar} ({detail.n_top} × {detail.n_side + 2})"
-        ties = f"{detail.tie} @ {format_number(detail.spacing * length_factor)}"
         return bars, "", ties
     top = " / ".join(g.label() for g in detail.top)
     bottom = " / ".join(g.label() for g in detail.bottom)
     if detail.side is not None:
         bottom += " + 2 × " + detail.side.label()
+    if detail.n_round is not None:
+        top, bottom = f"{detail.n_round} {detail.bottom[1].bar}", ""
     ties = (
         f"{detail.legs} {detail.stirrup} @ {format_number(detail.spacing_end * length_factor)} / "
         f"{format_number(detail.spacing_middle * length_factor)}"
@@ -82,11 +97,12 @@ class ConcreteReinforcementDialog(FittedDialog):
         self._project = project
         self._results = results
         self._report: RcDesignReport | None = None
+        self._enlarged: AutosizeResult | None = None
         stored = (project.design or DesignSettings()).concrete or ConcreteDesign()
         layout = QVBoxLayout(self)
         intro = QLabel(
-            "Designs the bars and stirrups of every reinforced concrete beam (rectangle, T or "
-            "L) and column (rectangle or circle) over the load sets of Design → Concrete Frame "
+            "Designs the bars and stirrups of every reinforced concrete beam and column "
+            "(rectangle, circle, T or L) over the load sets of Design → Concrete Frame "
             "Check: beams per face at each end and in the middle, columns for axial force with "
             "biaxial bending, and torsion in both. "
             "OK keeps the bars; the frame check then reads them instead of the section's."
@@ -107,6 +123,32 @@ class ConcreteReinforcementDialog(FittedDialog):
         run = QPushButton("Design Reinforcement")
         run.clicked.connect(self.run)
         layout.addWidget(run)
+        grow = QFormLayout()
+        self._depth = FloatField()
+        self._depth.setRange(0.0, 1e18)
+        self._depth.setToolTip(
+            "Largest depth an enlarged beam may have; a deeper one gets wider instead. 0: up to "
+            "2.5 times its width."
+        )
+        length = labels_for(project.meta.units).length
+        grow.addRow(f"Largest beam depth [{length}]:", self._depth)
+        layout.addLayout(grow)
+        self._enlarge = QPushButton("Enlarge Sections That Fail")
+        self._enlarge.setToolTip(
+            "Grows the section of every member no bars can carry, in steps of 50 mm (2 in.), and "
+            "designs the bars again. OK changes the sections of the project."
+        )
+        self._enlarge.setEnabled(False)
+        self._enlarge.clicked.connect(self.enlarge)
+        layout.addWidget(self._enlarge)
+        self._run_after = QCheckBox("Run all cases after applying")
+        self._run_after.setChecked(True)
+        self._run_after.setToolTip(
+            "New sections change the stiffness and the weight: the bars have to be designed again "
+            "with the new forces."
+        )
+        self._run_after.setEnabled(False)
+        layout.addWidget(self._run_after)
         self._table = QTableWidget(0, len(COLUMNS))
         self._table.setHorizontalHeaderLabels(list(COLUMNS))
         self._table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -154,9 +196,71 @@ class ConcreteReinforcementDialog(FittedDialog):
             return base
         return apply_design(base, self._report)
 
+    def enlarged(self) -> AutosizeResult | None:
+        """The sections that grow with OK, None when none does."""
+        if self._clear.isChecked() or self._enlarged is None or not self._enlarged.changes:
+            return None
+        return self._enlarged
+
+    def run_after_apply(self) -> bool:
+        return self.enlarged() is not None and self._run_after.isChecked()
+
     def run(self) -> None:
+        self._enlarged = None
+        self._show(design_reinforcement(self._project, self._results, self._base()), [])
+
+    def enlarge(self) -> None:
+        try:
+            with DesignProgress(
+                self, tr("Concrete Reinforcement Design"), tr("Enlarging sections")
+            ) as bar:
+                found = enlarge_sections(
+                    self._project,
+                    self._results,
+                    self._base(),
+                    max_depth=self._depth.value() or None,
+                    progress=bar,
+                )
+        except CheckCancelledError:
+            return
+        self._enlarged = found
+        lines = [
+            tr("{old} → {new} ({n} members).").format(
+                old=c.name,
+                new=c.new_name if c.new_name != c.name else self._size(c),
+                n=len(c.element_ids),
+            )
+            for c in found.changes
+        ]
+        if found.stuck:
+            lines.append(
+                tr("{names}: not enlarged, a section twice as large does not work either.").format(
+                    names=", ".join(found.stuck)
+                )
+            )
+        if found.wide:
+            lines.append(
+                tr(
+                    "{names}: not enlarged, the columns do not allow a wider beam (18.6.2.1(c))."
+                ).format(names=", ".join(found.wide))
+            )
+        if found.changes:
+            lines.append(
+                tr(
+                    "The bars are designed with the forces of the old sections: run the cases "
+                    "again and repeat the design."
+                )
+            )
+        self._show(found.report, lines)
+
+    @staticmethod
+    def _size(change: SectionResize) -> str:
+        """The new size of a section whose name does not say it."""
+        return f"{format_number(change.new.b)} × {format_number(change.new.h)}"
+
+    def _show(self, report: RcDesignReport, first: list[str]) -> None:
         self._clear.setChecked(False)
-        self._report = report = design_reinforcement(self._project, self._results, self._base())
+        self._report = report
         self._table.setRowCount(len(report.rows))
         for row, item in enumerate(report.rows):
             top, bottom, ties = with_copy_text(partial(detail_cells, item.detail, 1.0))
@@ -174,5 +278,7 @@ class ConcreteReinforcementDialog(FittedDialog):
             for column, text in enumerate(cells):
                 self._table.setItem(row, column, table_item(text))
         failing = any(r.status == "NG" for r in report.rows)
+        self._enlarge.setEnabled(bool(report.rows) and self._enlarged is None)
+        self._run_after.setEnabled(self.enlarged() is not None)
         level = "error" if failing else "info" if report.details else "warning"
-        self._message.show_message(" ".join([report.summary(), *report.notes]), level)
+        self._message.show_message(" ".join([*first, report.summary(), *report.notes]), level)

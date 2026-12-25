@@ -237,6 +237,15 @@ The Qt main thread owns all widgets. OpenSees never runs in it:
   `case_finished`, `error`) and writes results through `services.result_store`
   (HDF5 + `manifest.json`); a hard exit inside OpenSees cannot take the window
   down, and Cancel kills the process.
+- **Cases in parallel.** With `--workers N` that process solves nothing itself:
+  `services.parallel_cases` starts N copies of the CLI (`--worker`, one OpenSees
+  each) and hands them the cases, longest first. Nothing is shared: the snapshot
+  is only read, each case writes in its own `.parallel-<pid>-…/case_<id>` folder,
+  and the coordinator alone moves the finished files, in the order of `--cases`,
+  and writes the manifest and the database. `services.cpu_budget` says how many
+  (physical cores less one, limited by free memory; Options → Solver), and
+  `plan_workers` keeps short runs and projects with custom Python blocks in one
+  process. `services.child_group` makes sure no worker outlives the coordinator.
 - **Analyze → Check Model Stability** uses the same entry point with
   `--project <snapshot> --check-stability`: the child builds the model, captures
   the sparse initial stiffness through `PythonSparse` (`services.stability`),

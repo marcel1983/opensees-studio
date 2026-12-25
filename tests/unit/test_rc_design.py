@@ -155,3 +155,16 @@ def test_a_column_beyond_four_percent_says_so() -> None:
         stirrups=TIES,
     )
     assert not column.ok and column.notes
+
+
+def test_the_ends_of_a_perimeter_beam_get_the_stirrups_of_9771() -> None:
+    geometry = RectGeometry(h=0.5, b=0.3, yc=0.0, zc=0.0, cover=0.05)
+    section = _concrete(0.3, 0.5)
+    demand = BeamDemand(m_pos=(20e3, 90e3, 20e3), m_neg=(110e3, 20e3, 110e3), v=(60e3, 20e3, 60e3))
+    given = {"fyt": 420e6, "mm": MM, "bars": BARS, "stirrups": TIES}
+    beam = design_beam(section, geometry, demand, **given)  # type: ignore[arg-type]
+    around = design_beam(section, geometry, demand, perimeter=True, **given)  # type: ignore[arg-type]
+    assert beam.ok and around.ok
+    assert beam.stirrups_end.spacing == pytest.approx(0.200)  # d/2 = 217 mm
+    assert around.stirrups_end.spacing == pytest.approx(0.075)  # 8 db of φ12 = 96 mm
+    assert around.stirrups_middle.spacing == beam.stirrups_middle.spacing

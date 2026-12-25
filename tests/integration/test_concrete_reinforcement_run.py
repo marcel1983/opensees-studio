@@ -51,14 +51,16 @@ def test_simply_supported_beam_gets_its_bottom_steel_at_midspan() -> None:
 def test_the_rnc07_example_is_designed_and_passes_its_check() -> None:
     project = load_project(EXAMPLES / "rnc07_ejemplo_iii.osmodel")
     results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses if c.type == "Static"}
-    assert project.design is not None
+    assert project.design is not None and project.design.concrete is not None
     settings = project.design.model_copy(
         update={
             "load_sets": [
                 DesignLoadSet(source="combination", ref_id=c.id)
                 for c in project.combinations
                 if c.combination_type != "Envelope"
-            ]
+            ],
+            # With 318-19 the hooks of the 25 cm beams do not fit in the 55 cm columns.
+            "concrete": project.design.concrete.model_copy(update={"code": "ACI 318-25"}),
         }
     )
     report = design_reinforcement(project, results, settings)

@@ -14,13 +14,20 @@ spacing, edge distance and embedment) and the demands. With one support joint
 selected, **Demands from the selected support** reads Pu, Mu and Vu from its
 reaction in a solved static case.
 
+# Edition of ACI 318 for the rods
+**Edition** starts with the edition of the project's concrete design; changing it here
+changes only this calculator. With ACI 318-25 the breakout in tension takes φ ψa in place
+of 0.70: φ is 0.75 with **Redundant connection** ticked and 0.65 without, ψa is 1.0 with
+**Supplementary reinforcement** and 0.95 without. Tension with shear is checked apart for
+the steel and for the concrete, as in Design → Base Plates.
+
 # Checks
 - **Concrete bearing** — fp,max = 0.65·min(0.85 f'c √(A2/A1), 1.7 f'c) (AISC J8).
 - **Plate thickness** — Design Guide 1: concentric with l = max(m, n, λn');
   small eccentricity (e ≤ e,crit) with the bearing length Y = N - 2e; large
   eccentricity with Y from the quadratic of DG1 3.3.2 and the rod tension
   T = q,max·Y - Pu, the plate also bending over the rods.
-- **Anchor rods** (ACI 318-19 Chapter 17, cast-in, cracked concrete) — steel
+- **Anchor rods** (ACI 318 Chapter 17, cast-in, cracked concrete) — steel
   0.75·Ase·futa in tension (Ase = 0.75 Ab), concrete breakout of the tension
   group 0.70·(ANc/ANco)·ψed·Nb with Nb = 10 λ √f'c hef^1.5; shear by friction
   0.75·0.55·Pu or by the rods 0.65·0.6·Ase·futa, the larger.

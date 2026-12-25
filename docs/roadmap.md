@@ -1643,7 +1643,8 @@ a folder prefix of the repository are under `src/opensees_studio/`.
 - ✂️ Code-checking (TBDY-2018, Eurocode 8). ASCE 41-23 is in scope since #436: the
   NSP target displacement (Design → Target Displacement) and the
   IO/LS/CP acceptance of steel (AISC 342-22) and concrete (ACI 369.1-22) beams and
-  columns are in; joints, walls and slab-column connections are not.
+  columns, and of concrete joints, walls, coupling beams and slab-column connections, are in;
+  post-tensioned slabs and generating the hinges of the model are not.
 - ✂️ Soil-structure interaction GUI beyond the solids of #450 (File → New
   Model → Soil Block: stdBrick, bbarBrick, SSPbrick and tri31 elements, the
   multi-yield soils in their elastic stage). Staged plasticity

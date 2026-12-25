@@ -11,6 +11,7 @@ from opensees_studio.services.verification.base import Case, Check, run_case
 from opensees_studio.services.verification.sources import (
     ACI_318_19,
     ACI_318_25,
+    ACI_MNL_17,
     ACI_MNL_17_V1,
     READ,
     SEAOC_V3,
@@ -458,6 +459,131 @@ def _handbook_columns() -> list[Check]:
     ]
 
 
+def _handbook_development() -> list[Check]:
+    """Beam Examples 1 and 4 and Column Example 4 of the handbook, in MPa and mm."""
+    from opensees_studio.core.design import rc_development as rd
+
+    inch, mpa = 25.4, 0.006894757293168361
+    fc, fy = 5000.0 * mpa, 60_000.0 * mpa
+    no6, no7 = 0.75 * inch, 0.875 * inch
+    ktr = rd.transverse_index(0.8, 4.5, 4)  # in.
+    column = rd.straight_length(no7, fc, fy, confinement=(2.4375 + ktr) / 0.875)
+    # (Mn, Vu) = (1451 kip-in, 35.2 kip) at the point of inflection, d = 27.6 in.
+    room = rd.inflection_room(1451.0, 35.2, 27.6, 0.75)
+    hook = rd.hook_length(no6, fc, fy, side_cover=2.0 * inch, spacing=0.0)
+    # 2.1, 1.7 and 23 in MPa are 25.3, 20.5 and 55.1 in psi, not 25, 20 and 55: 1 to 2 %.
+    return [
+        Check("ld, #7 top bar", "in", rd.straight_length(no7, fc, fy, top=True) / inch, 48.3, 0.03),
+        Check("ld, #7 bottom bar", "in", rd.straight_length(no7, fc, fy) / inch, 37.1, 0.03),
+        Check("ld, #6 top bar", "in", rd.straight_length(no6, fc, fy, top=True) / inch, 33.1, 0.02),
+        Check("ld, #6 bottom bar", "in", rd.straight_length(no6, fc, fy) / inch, 25.5, 0.02),
+        Check("ldh, #6 hook in the column", "in", hook / inch, 18.7, 0.01),
+        Check("Mn/Vu + la at the point of inflection", "in", room, 69.0, 0.01),
+        Check("Ktr of the column ties", "in", ktr, 1.78, 5e-3),
+        Check("ld, #7 column bar with Ktr", "in", column / inch, 22.3, 0.01),
+        Check("Class B lap of the column bars", "in", rd.lap_length(column) / inch, 29.0, 0.01),
+        Check(
+            "Bond splitting: 1.25 ld / (lu/2)",
+            "",
+            rd.bond_splitting_ratio(column, 186.0 * inch, no7, 0.0),
+            27.9 / 93.0,
+            0.01,
+        ),
+    ]
+
+
+def _ell_column() -> list[Check]:
+    """An L of 700 x 800 mm, 300 mm thick, with 12 φ20: the surface against cut polygons."""
+    from opensees_studio.core.design.aci318 import RcSection
+    from opensees_studio.core.design.rc_biaxial import BiaxialSurface
+    from opensees_studio.core.design.rc_design import Bar
+    from opensees_studio.core.design.rc_flanged import flanged_bars
+    from opensees_studio.core.design.rc_shapes import RectGeometry
+    from opensees_studio.services.verification.references import (
+        clipped_strength,
+        moment_about_one_axis,
+    )
+
+    fc, fy = 28.0, 420.0
+    column = RectGeometry(
+        h=700.0, b=300.0, yc=0.0, zc=0.0, cover=50.0, hf=300.0, overhangs=(0.0, 500.0)
+    )
+    bars = flanged_bars(column, Bar("φ20", 20.0, 314.16), 1, 1)
+    outline = [(-350, -150), (350, -150), (350, 650), (50, 650), (50, 150), (-350, 150)]
+    side = 10.0
+    grid = [
+        (y, z, side**2)
+        for y in np.arange(-345.0, 350.0, side)
+        for z in np.arange(-145.0, 650.0, side)
+        if z < 150.0 or y > 50.0
+    ]
+    section = RcSection(np.array(grid), bars, fc=fc, fy=fy, es=200_000.0, mpa=1.0)
+    surface = BiaxialSurface(section, nominal=True)
+
+    def exact(angle: float, depth: float) -> tuple[float, float, float]:
+        return clipped_strength(outline, bars, angle, depth, fc=fc, fy=fy, beta1=0.85)
+
+    out = []
+    for degrees, depth in ((20.0, 300.0), (140.0, 350.0), (250.0, 450.0)):
+        use = surface.ratio(*exact(math.radians(degrees), depth))
+        name = f"Use of the surface, neutral axis turned {degrees:.0f}°"
+        out.append(Check(name, "", use, 1.0, 1e-2))
+    axial = 2.0e6
+    for sense, start in ((1.0, (-0.6, 300.0)), (-1.0, (2.6, 400.0))):
+        moment = moment_about_one_axis(exact, axial, start)
+        trial = sense * 1e8
+        ours = trial / surface.ratio(axial, trial, 0.0)
+        name = (
+            "Mn at 2 000 kN, flange compressed" if sense > 0 else "Mn at 2 000 kN, web compressed"
+        )
+        out.append(Check(name, "kN·m", ours / 1e6, moment / 1e6, 1e-2))
+    return out
+
+
+def _circular_beam() -> list[Check]:
+    """A 500 mm circle with 8 φ20: φ = 1 strength and cracked inertia against cut polygons."""
+    from opensees_studio.core.design.aci318 import RcSection, interaction_curve
+    from opensees_studio.core.design.aci318_ch18 import nominal_moment
+    from opensees_studio.core.design.aci318_serviceability import RoundServiceSection, section_bars
+    from opensees_studio.core.design.rc_design import Bar
+    from opensees_studio.core.design.rc_round import round_bars
+    from opensees_studio.core.design.rc_shapes import CircGeometry
+    from opensees_studio.services.verification.references import (
+        clipped_strength,
+        cracked_circle,
+        moment_about_one_axis,
+    )
+
+    fc, fy, size = 28.0, 420.0, 500.0
+    beam = CircGeometry(size, 0.0, 0.0, 50.0)
+    bars = round_bars(beam, Bar("φ20", 20.0, 314.16), 8)
+    turn = np.linspace(0.0, 2.0 * math.pi, 361)[:-1]
+    outline = np.column_stack((size / 2.0 * np.cos(turn), size / 2.0 * np.sin(turn)))
+    axis = np.arange(-247.5, 250.0, 5.0)
+    grid = [(y, z, 25.0) for y in axis for z in axis if math.hypot(y, z) < size / 2.0]
+    section = RcSection(np.array(grid), bars, fc=fc, fy=fy, es=200_000.0, mpa=1.0)
+    curve = interaction_curve(section, "y")
+
+    def exact(angle: float, depth: float) -> tuple[float, float, float]:
+        return clipped_strength(outline, bars, angle, depth, fc=fc, fy=fy, beta1=0.85)
+
+    out = []
+    for axial, name in ((1.0e3, "Mn without axial force"), (0.5e6, "Mn at 500 kN")):
+        moment = moment_about_one_axis(exact, axial, (0.0, 130.0))
+        ours = nominal_moment(curve, axial, 1.0)
+        out.append(Check(name, "kN·m", ours / 1e6, moment / 1e6, 1e-2))
+    ec = 4700.0 * math.sqrt(fc)
+    depths = [(size / 2.0 - y, area) for y, _z, area in bars]
+    service = RoundServiceSection(
+        h=size, b=size, bars=section_bars(depths), ec=ec, es=200_000.0, fr=3.28
+    )
+    depth, inertia = service.cracked()
+    c, icr = cracked_circle(size, depths, 200_000.0 / ec)
+    out.append(Check("Depth of the elastic neutral axis", "mm", depth, c, 1e-3))
+    out.append(Check("Icr of the cracked circle", "10^6 mm4", inertia / 1e6, icr / 1e6, 1e-3))
+    return out
+
+
 def _torsion_beam() -> list[Check]:
     from opensees_studio.core.design import aci318_torsion as torsion
     from opensees_studio.core.design.rc_shapes import RectGeometry
@@ -568,6 +694,8 @@ def _ribs_and_openings() -> list[Check]:
 
 def _edition_25() -> list[Check]:
     from opensees_studio.core.design.aci318 import RcSection, curve_paths, interaction_curve
+    from opensees_studio.core.design.aci318_ch18 import projection_factor, width_past_column
+    from opensees_studio.core.design.aci318_perimeter import end_spacing
     from opensees_studio.core.design.footing import (
         Footing,
         FootingLoad,
@@ -605,6 +733,9 @@ def _edition_25() -> list[Check]:
     result = check_footing(footing, [], [FootingLoad((0.0, 0.0, 2.0e6))])
     depth = 700.0 - 75.0 - 8.0
     shear = 2.0e6 / 3000.0 * (1500.0 - 250.0 - depth)
+    # A 48 in. wide beam on a 24 x 24 in. column.
+    wide = width_past_column(48.0, (24.0, min(24.0, projection_factor(True) * 24.0)))
+    assert wide is not None
     return [
         Check("φ halfway from 0.1 f'c Ag to the balanced point", "-", near.phi, 0.775, 5e-3),
         Check(
@@ -620,6 +751,20 @@ def _edition_25() -> list[Check]:
             result.ratio("One-way shear (X direction)"),
             shear / (0.75 * 0.17 * math.sqrt(fc) * 3000.0 * depth),
             1e-6,
+        ),
+        Check(
+            "Perimeter beam: largest stirrup spacing at the supports",
+            "in",
+            end_spacing(29.5, 0.75, 0.375, 1.0 / 25.4),
+            6.0,
+            1e-9,
+        ),
+        Check(
+            "Beam wider than its column: projection over its limit",
+            "-",
+            wide.ratio,
+            12.0 / 16.8,
+            1e-9,
         ),
     ]
 
@@ -652,6 +797,56 @@ def _slender_column() -> list[Check]:
         Check("Pc, nonsway, βdns = 0.899", "kip", sixth, 3331.0, 5e-3),
         # 15 mm is 0.591 in., not 0.6.
         Check("M2,min", "kip·ft", least / 12.0, 40.5, 1.2e-2),
+    ]
+
+
+def _beam_deflection() -> list[Check]:
+    """Examples 1 to 6 of the deflection chapter; its factors come from charts."""
+    from opensees_studio.core.design.aci318_serviceability import ServiceSection, deflected_shape
+
+    es, ft_kip = 29e6, 12e3
+
+    def beam(h: float, b: float, bars: Any, n: float, fc: float, **flange: Any) -> ServiceSection:
+        return ServiceSection(h, b, bars, es / n, es, 7.5 * math.sqrt(fc), **flange)
+
+    x = np.linspace(0.0, 480.0, 97)
+    t = x / 480.0
+    simple = beam(24.0, 14.0, ((21.4, 6.24),), 8.0, 4000.0)
+
+    def deflection(moment: float) -> float:
+        curve = 4.0 * moment * ft_kip * t * (1.0 - t)
+        inertia = simple.effective_inertia(moment * ft_kip)
+        return float(deflected_shape(x, curve / (simple.ec * inertia)).max())
+
+    tee = beam(38.0, 24.0, ((35.1, 28.08),), 9.0, 4000.0, bf=45.0, hf=6.5)
+    double = beam(40.0, 18.0, ((2.6, 6.54), (35.4, 13.62)), 9.0, 4000.0)
+    middle = beam(34.0, 20.0, ((31.2, 6.35),), 9.0, 3000.0)
+
+    def continuous(sagging: float, left: float, right: float) -> float:
+        """The fifth example with the middle's Ie, as 24.2.3.7 allows."""
+        arrow = sagging + (left + right) / 2.0
+        curve = 4.0 * arrow * t * (1.0 - t) - left * (1.0 - t) - right * t
+        inertia = middle.effective_inertia(sagging * ft_kip)
+        return float(deflected_shape(x, curve * ft_kip / (middle.ec * inertia)).max())
+
+    shallow = ServiceSection(8.0, 12.0, ((7.0, 0.4),), es / 7.2, es, 7.5 * math.sqrt(5000.0))
+    return [
+        Check("Mcr, rectangle", "kip·ft", simple.cracking_moment / ft_kip, 53.1, 5e-3),
+        Check("Icr, rectangle", "in⁴", simple.cracked()[1], 11000.0, 1e-2),
+        Check("Ie, rectangle", "in⁴", simple.effective_inertia(177.0 * ft_kip), 11100.0, 1.5e-2),
+        Check("Icr, T", "in⁴", tee.cracked()[1], 147000.0, 1e-2),
+        Check("Icr, two layers", "in⁴", double.cracked()[1], 79100.0, 1e-2),
+        Check("Ie, 12 x 8 in.", "in⁴", shallow.effective_inertia(7.5 * ft_kip), 125.9, 5e-3),
+        Check("Simple span, dead load", "in", deflection(120.0), 0.84, 1.5e-2),
+        Check("Simple span, dead and live load", "in", deflection(177.0), 1.24, 1.5e-2),
+        Check("Continuous span, dead load", "in", continuous(140.0, 140.0, 280.0), 0.22, 2e-2),
+        Check(
+            "Continuous span, dead and live load",
+            "in",
+            continuous(328.0, 320.0, 545.0),
+            0.66,
+            2e-2,
+        ),
     ]
 
 
@@ -770,6 +965,48 @@ CASES: list[Case] = [
         ),
     ),
     Case(
+        "D-61",
+        "Development and splices of the ACI handbook",
+        "Design, ACI 318-19",
+        "Straight bars (Table 25.4.2.3 and Eq. 25.4.2.4a), a hook with ψr = 1.6 and ψo = 1.25, "
+        "a class B lap, bottom bars at a point of inflection (9.7.3.8.3) and bond splitting of a "
+        "special column (18.7.4.3). The program uses the SI constants of the code, which are 1 to "
+        "2 % away from the inch-pound ones.",
+        "f'c = 5 ksi, fy = 60 ksi; #6 and #7 bars; column 24 x 24 in. with 12 #7 and #4 hoops of "
+        "4 legs every 4.5 in., 15.5 ft clear.",
+        _handbook_development,
+        source=(
+            Citation(
+                ACI_MNL_17_V1,
+                item="Chapter 7, Beam Examples 1 and 4; Chapter 9, Column Example 4",
+                page="163, 219 to 222, 424 and 425",
+                checked=READ,
+            ),
+        ),
+    ),
+    Case(
+        "D-62",
+        "L column: bending with a turned neutral axis",
+        "Design, ACI 318-19",
+        "The exact strength for a given neutral axis: the stress block is the polygon of the "
+        "section cut by a line (shoelace formula), with the strain of every bar. The moment about "
+        "one axis takes the neutral axis whose other moment is zero, found by Newton's method.",
+        "Web 300 x 700 mm and flange 800 x 300 mm, 12 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, "
+        "φ = 1.",
+        _ell_column,
+        source=(Citation(ACI_318_19, item="Section 22.2"),),
+    ),
+    Case(
+        "D-63",
+        "Circular beam: strength and cracked section",
+        "Design, ACI 318-19",
+        "The stress block is a polygon of 360 sides cut by a line, with the strain of every bar; "
+        "the cracked section is summed in 20 000 strips, its neutral axis found by bisection.",
+        "D = 500 mm, 8 φ20 at 60 mm; f'c = 28 MPa, fy = 420 MPa, φ = 1.",
+        _circular_beam,
+        source=(Citation(ACI_318_19, item="Sections 22.2 and 24.2.3"),),
+    ),
+    Case(
         "D-44",
         "Joist slab and column beside an opening",
         "Design, ACI 318-19",
@@ -785,18 +1022,20 @@ CASES: list[Case] = [
     ),
     Case(
         "D-58",
-        "Column, hook and footing to ACI 318-25",
+        "Column, hook, footing and beams to ACI 318-25",
         "Design, ACI 318-25",
-        "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc "
-        "of a footing on soil taken as rigid (13.2.6.2), by hand.",
+        "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1), Vc "
+        "of a footing on soil taken as rigid (13.2.6.2), the stirrups of a perimeter beam "
+        "(9.7.7.1) and the projection of a wide one past its column (18.6.2.1), by hand.",
         "400 x 600 mm column with 4000 and 1000 mm2 of bars; #10 bar, f'c = 4 ksi, fy = 60 ksi; "
-        "3 x 3 x 0.7 m footing under 2000 kN.",
+        "3 x 3 x 0.7 m footing under 2000 kN; perimeter beam with d = 29.5 in, #6 bars and #3 "
+        "stirrups; 48 in. wide beam on a 24 x 24 in. column.",
         _edition_25,
         source=(
             Citation(
                 ACI_318_25,
-                item="Sections 13.2.6.2, 21.2.2.3 and 25.4.3",
-                page="208, 433, 517 and 518",
+                item="Sections 9.7.7.1, 13.2.6.2, 18.6.2.1, 21.2.2.3 and 25.4.3",
+                page="162, 208, 327, 433, 517 and 518",
                 checked=READ,
             ),
         ),
@@ -811,5 +1050,23 @@ CASES: list[Case] = [
         "ΣPu = 2293 kip, Δo = 0.16 in. under Vus = 20 kip.",
         _slender_column,
         source=(Citation(STRUCTUREPOINT_SWAY, checked=READ),),
+    ),
+    Case(
+        "D-56",
+        "Deflection of concrete beams",
+        "Design, ACI 318-19",
+        "Cracked and effective inertia of Table 24.2.3.5 and the deflections they give. The "
+        "handbook reads its coefficients from charts and rounds to three figures.",
+        "Beams of 14 x 24 in. (simple, 40 ft), 18 x 40 in. with bars in both faces, a T of 45 in. "
+        "of flange and 38 in. of depth, a continuous 20 x 34 in. span of 40 ft, and 12 x 8 in.",
+        _beam_deflection,
+        source=(
+            Citation(
+                ACI_MNL_17,
+                item="Chapter 13, Deflection Examples 1 to 6",
+                page="156 to 163",
+                checked=READ,
+            ),
+        ),
     ),
 ]

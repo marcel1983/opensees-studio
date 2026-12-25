@@ -29,7 +29,8 @@ from ezdxf import bbox
 
 from opensees_studio.core.design.bar_shapes import hook_leg
 from opensees_studio.core.design.rc_design import Bar, beam_bars
-from opensees_studio.core.design.rc_shapes import RectGeometry
+from opensees_studio.core.design.rc_round import round_bars
+from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.drawings.general_notes import title_block
 from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.services.bar_schedule import (
@@ -205,7 +206,7 @@ class _Elevation:
         for p in layout.positions:
             self.line((f_l + p, y0), (f_l + p, y1), LAYER_STIRRUP)
         legs = _TEXT["legs"].format(span.legs) if span.legs != 2 else ""
-        text = _TEXT["stirrup_label"].format(
+        text = _TEXT["hoop_label" if run.n_round else "stirrup_label"].format(
             bars=f"{span.stirrup}{' ' + legs if legs else ''} {self.bars.stirrup_marks[index]}",
             first=mm_text(FIRST_STIRRUP),
             count=max(layout.end - 1, 0),
@@ -251,6 +252,31 @@ def _outline(msp: Any, run: BeamRun, ox: float, k: float) -> None:
     msp.add_lwpolyline(points, close=True, dxfattribs={"layer": "S-BEAM"})
 
 
+def _round_section(
+    msp: Any, run: BeamRun, drawing: ConcreteDrawing, zone: int, ox: float, esc: float, title: str
+) -> None:
+    """The circle, its hoop and its ring of bars, scaled up by :data:`SECTION_FACTOR`."""
+    k = SECTION_FACTOR
+    span, d = run.spans[0], run.h
+    ds = tie_diameter(span.stirrup, drawing)
+    _n, name = span.top[zone]
+    db = drawing.developments[name].diameter
+    centre = (ox + d * k / 2.0, d * k / 2.0)
+    for radius, layer in ((d / 2.0, "S-BEAM"), (d / 2.0 - run.cover + ds / 2.0, LAYER_BAR)):
+        msp.add_circle(centre, radius * k, dxfattribs={"layer": layer})
+    ring = round_bars(
+        CircGeometry(d, 0.0, 0.0, run.cover), Bar(name, db, bar_area(db)), run.n_round
+    )
+    for y, z, _area in ring:
+        dot(msp, (centre[0] + z * k, centre[1] + y * k), db * k, LAYER_BAR)
+    for text, at, align in (
+        (title, (centre[0], d * k + 8.0 * esc), t.TA.MIDDLE_CENTER),
+        (f"{run.n_round} {name}", (ox + d * k + 3.0 * esc, centre[1]), t.TA.MIDDLE_LEFT),
+        (f"D = {mm_text(d)}", (centre[0], -5.0 * esc), t.TA.MIDDLE_CENTER),
+    ):
+        t.texto(msp, text, at, h=2.0, esc=esc, capa="S-ANNO-NOTE", alin=align, mayus=False)
+
+
 def _section(
     msp: Any,
     run: BeamRun,
@@ -261,6 +287,9 @@ def _section(
     title: str,
 ) -> None:
     """The section of the first span at ``zone``, scaled up by :data:`SECTION_FACTOR`."""
+    if run.n_round:
+        _round_section(msp, run, drawing, zone, ox, esc, title)
+        return
     k = SECTION_FACTOR
     span = run.spans[0]
     b, h, cover = run.b, run.h, run.cover
@@ -390,6 +419,11 @@ def beam_notes(drawing: ConcreteDrawing) -> list[str]:
         _TEXT["beam_end_hooks"],
         _TEXT["beam_stirrups"],
     ]
+    if any(run.n_round for run in drawing.beams):
+        lines.append(
+            "VIGAS CIRCULARES: BARRAS IGUALES REPARTIDAS EN ANILLO, LA MITAD ARRIBA Y LA MITAD ABAJO, "
+            "CORRIDAS EN TODA LA VIGA; AROS CIRCULARES CERRADOS CON GANCHOS DE 135°."
+        )
     if any(span.side is not None for run in drawing.beams for span in run.spans):
         lines.append(_TEXT["beam_torsion"])
     if drawing.special:

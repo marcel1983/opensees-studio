@@ -1,20 +1,35 @@
 ---
 title: Analyze → Run All Cases
 group: Analyze
-summary: Run every analysis case of the model, one after another, in one child process.
+summary: Run every analysis case of the model, several at a time when that is faster.
 see_also: analyze.run, analyze.run_selected, analyze.results_database
 order: 1530
 ---
 
-The batch door: every case defined in Analyze → Cases runs in a single child
-process, in the order they are listed, and each one lands in the results
-database as its own run. Log lines stream to the Console as they do for a single
-run.
+The batch door: every case defined in Analyze → Cases runs outside the window,
+and each one lands in the results database as its own run, in the order they are
+listed. Log lines stream to the Console as they do for a single run.
+
+# Several cases at a time
+When the run is long enough to gain from it, the cases are solved at the same
+time, each in a process of its own. **Options → Solver → Cases at a time** says
+how many: *Automatic* takes the physical cores of the processor less one, and
+fewer when the free memory would not hold that many copies of the model. The
+longest cases start first.
+
+The results are the same as one after another. Every case builds its own model
+and runs its own preloads, so none depends on another; each writes in a folder
+of its own, and the files are moved to the results, whole, only when it has
+finished. Cases run one after another when the run is short, or when the project
+has custom Python blocks enabled (Define → Custom OpenSees Commands), since those
+may write to files the cases would share.
 
 # While it runs
 The right of the status bar shows which case is running and how many the run
-has (*Running 'Dead' (2 of 5)*), a progress bar for the steps of that case, and
-**Cancel**, which stops the child process. The project is not touched, and the
+has (*Running 'Dead' (2 of 5)*) with a progress bar for the steps of that case,
+or, with several at a time, how many have finished (*Running 12 cases, 3 at a
+time (4 finished)*) with a bar for the whole run. **Cancel** stops every process
+of the run. The project is not touched, and the
 results of a cancelled run are discarded, those of the cases that had finished
 included. The window stays usable meanwhile, so you can look at the model.
 

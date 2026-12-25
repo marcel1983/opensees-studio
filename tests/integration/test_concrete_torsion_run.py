@@ -133,8 +133,70 @@ def test_the_report_and_the_sheets_show_the_new_bars(frame, tmp_path: Path) -> N
     assert "2 x 1 φ12 LAT." in text and "AROS CIRCULARES" in text
 
 
-def test_a_special_frame_leaves_the_circular_columns_out_of_chapter_18(frame) -> None:  # type: ignore[no-untyped-def]
+@pytest.mark.parametrize("transverse", ["tied", "spiral"])
+def test_circular_columns_of_a_special_frame_are_designed_and_pass_the_check(
+    frame, transverse
+) -> None:  # type: ignore[no-untyped-def]
     project, results = frame
-    design = DesignSettings(concrete=ConcreteDesign(code="ACI 318-19", frame_system="special"))
-    check = concrete_frame_check(project, results, design)
-    assert any("circular columns" in note for note in check.notes)
+    design = DesignSettings(
+        concrete=ConcreteDesign(code="ACI 318-19", frame_system="special", transverse=transverse)
+    )
+    before = concrete_frame_check(project, results, design)
+    column = next(m for m in before.members if m.element_id == 1)
+    assert column.ratios["SMF column: confinement ρs"] > 1.0  # the ties of the section
+    rows = design_reinforcement(project, results, design)
+    for row in rows.rows:
+        if row.kind != "column":
+            continue
+        detail = row.detail
+        assert row.status == "OK" and isinstance(detail, RcColumnDetail)
+        assert detail.n_round is not None and detail.n_round >= 6
+        if transverse == "spiral":
+            assert detail.spiral and detail.spacing_end is None and detail.spacing <= 0.09
+        else:
+            assert detail.spacing_end is not None and detail.spacing_end <= detail.spacing
+            assert detail.end_length == pytest.approx(0.5)  # D, over (3.5 - 0.6) / 6
+    designed = apply_design(design, rows)
+    check = concrete_frame_check(project.model_copy(update={"design": designed}), results, designed)
+    for member in check.members:
+        if member.element_id in (1, 2):
+            smf = {k: v for k, v in member.ratios.items() if k.startswith("SMF")}
+            assert len(smf) == 8 and max(smf.values()) <= 1.0
+    assert not any("circular" in note for note in check.notes)
+
+
+def test_bars_that_do_not_develop_at_the_end_columns_fail(frame) -> None:  # type: ignore[no-untyped-def]
+    project, results = frame
+    design = DesignSettings(concrete=ConcreteDesign(code="ACI 318-19"))
+    rows = design_reinforcement(project, results, design)
+    hook, bond = (
+        "Development: hook in the end column",
+        "Development: bottom bars at the inflection point",
+    )
+    designed = apply_design(design, rows)
+
+    def beams(settings: DesignSettings):  # type: ignore[no-untyped-def]
+        check = concrete_frame_check(
+            project.model_copy(update={"design": settings}), results, settings
+        )
+        return [m for m in check.members if m.element_id in (3, 4)]
+
+    for beam in beams(designed):
+        assert beam.status == "OK" and 0.0 < beam.ratios[hook] <= 1.0
+        assert 0.0 < beam.ratios[bond] <= 1.0
+    # The same beams with 32 mm bars: ldh of 25.4.3.1 is longer than the column.
+    assert designed.concrete is not None
+    large = [
+        d.model_copy(
+            update={
+                face: tuple(g.model_copy(update={"n": 2, "bar": "φ32"}) for g in getattr(d, face))
+                for face in ("top", "bottom")
+            }
+        )
+        if isinstance(d, RcBeamDetail)
+        else d
+        for d in designed.concrete.members
+    ]
+    concrete = designed.concrete.model_copy(update={"members": large})
+    for beam in beams(designed.model_copy(update={"concrete": concrete})):
+        assert beam.status == "NG" and beam.check == hook and beam.clause == "25.4.3.1"

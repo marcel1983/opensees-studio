@@ -18,6 +18,7 @@ from opensees_studio.commands import (
     SetDesignSettingsCommand,
     SetGussetsCommand,
     SetSpectrumScaleFactorsCommand,
+    UpdateSectionCommand,
 )
 from opensees_studio.core import LinearTimeSeries
 from opensees_studio.core.analysis import ScaleKey
@@ -691,7 +692,7 @@ class DesignController(QObject):
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
     def slabs(self) -> None:
-        """Design → Slabs: strips, two-way shear and deflection of a shell slab (ACI 318-19)."""
+        """Design → Slabs: strips, two-way shear and deflection of a shell slab (ACI 318)."""
         from opensees_studio.views.dialogs.slabs import SlabsDialog
 
         project = self._vm.project
@@ -705,12 +706,12 @@ class DesignController(QObject):
         report = dialog.report()
         if report is not None:
             self._shell.log(
-                f"Slab (ACI 318-19): {len(report.strips)} strip sections, "
+                f"Slab ({dialog.edition.currentText()}): {len(report.strips)} strip sections, "
                 f"{len(report.punching)} columns, largest ratio {format_number(report.worst)}"
             )
 
     def concrete_piles(self) -> None:
-        """Design → Concrete Piles: define cast-in-place piles and check them (ACI 318-19)."""
+        """Design → Concrete Piles: define cast-in-place piles and check them (ACI 318)."""
         from opensees_studio.views.dialogs.concrete_piles import ConcretePilesDialog
 
         project = self._vm.project
@@ -986,7 +987,7 @@ class DesignController(QObject):
 
     # ── concrete and foundations ──────────────────────────────────────
     def concrete_check(self) -> None:
-        """Design → Concrete Frame Check: ACI 318-19 ratios over this session's results."""
+        """Design → Concrete Frame Check: ACI 318 ratios over this session's results."""
         from opensees_studio.views.dialogs.concrete_design import ConcreteDesignDialog
 
         project = self._vm.project
@@ -1019,13 +1020,33 @@ class DesignController(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         settings = dialog.settings()
-        if settings is not None and settings != project.design:
+        enlarged = dialog.enlarged()
+        changed = settings is not None and settings != project.design
+        if enlarged is not None:
+            stack = self._vm.undo_stack
+            stack.beginMacro("Enlarge concrete sections")
+            try:
+                if changed:
+                    self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+                for section in enlarged.sections():
+                    self._vm.apply_command(UpdateSectionCommand(self._vm, section))
+            finally:
+                stack.endMacro()
+            for change in enlarged.changes:
+                self._shell.log(
+                    f"Section enlarged: {change.name} → {change.new_name} "
+                    f"({len(change.element_ids)} member(s), {change.reason})."
+                )
+        elif changed:
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:
             self._shell.log(f"Concrete reinforcement design (ACI 318): {report.summary()}")
             for note in report.notes:
                 self._shell.log(note)
+        if dialog.run_after_apply() and self._run_all is not None:
+            self._shell.log("Concrete sections: running every case again with the new sections.")
+            self._run_all()
 
     def bar_schedule(self) -> None:
         """Design → Bar Bending Schedule: the bars of the designed concrete to cut and bend."""
@@ -1063,8 +1084,27 @@ class DesignController(QObject):
             return
         self._shell.log(f"Bar bending schedule written: {path}")
 
+    def concrete_service(self) -> None:
+        """Design → Concrete Deflection and Cracking: the beams under the service loads."""
+        from opensees_studio.views.dialogs.concrete_service import ConcreteServiceDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = ConcreteServiceDialog(project, self._results(), self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings != project.design:
+            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(f"Concrete deflection and cracking: {report.summary()}")
+            for note in report.notes:
+                self._shell.log(note)
+
     def footings(self) -> None:
-        """Design → Footings: an isolated footing under every support, ACI 318-19 and the soil."""
+        """Design → Footings: an isolated footing under every support, ACI 318 and the soil."""
         from opensees_studio.views.dialogs.footings import FootingsDialog
 
         project = self._vm.project

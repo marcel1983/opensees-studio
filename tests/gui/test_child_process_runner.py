@@ -17,7 +17,7 @@ from PySide6.QtCore import QProcess
 from PySide6.QtWidgets import QApplication
 
 from opensees_studio.child_cli import IN_PROCESS_ENV
-from opensees_studio.services import load_project
+from opensees_studio.services import cpu_budget, load_project
 from opensees_studio.services.opensees_runner import SKIP_BEARING_ORIENT_ENV
 from opensees_studio.services.results import StaticResults, TransientResults
 from opensees_studio.viewmodels import AnalysisRunner
@@ -26,6 +26,7 @@ from opensees_studio.viewmodels.analysis_runner import (
     _write_case_overrides,
 )
 from opensees_studio.views.main_window import MainWindow
+from opensees_studio.views.run_status import RunStatusWidget
 
 EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 
@@ -433,3 +434,28 @@ def test_the_run_dialog_is_modeless_single_and_offers_the_results(qtbot, tmp_pat
     dlg._show_results_btn.click()
     assert window.analysis.run_dialog is None
     assert isinstance(window.results.latest, StaticResults)
+
+
+@pytest.mark.gui
+def test_cases_solved_in_parallel_arrive_in_their_order(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    monkeypatch.setattr(cpu_budget, "requested_workers", lambda _setting: 2)
+    project = load_project(EXAMPLES / "guyed_mast_30m.osmodel")
+    cases = list(project.analyses)
+    runner = AnalysisRunner()
+    status = RunStatusWidget(runner)
+    qtbot.addWidget(status)
+    finished: list[int] = []
+    counts: list[tuple[int, int, int]] = []
+    bar: list[int] = []
+    texts: list[str] = []
+    runner.caseFinished.connect(lambda results: finished.append(results.case_id))
+    runner.parallelProgress.connect(lambda *args: counts.append(args))
+    runner.parallelProgress.connect(lambda *_args: texts.append(status.text))
+    runner.progress.connect(lambda step, _total: bar.append(step))
+    with qtbot.waitSignal(runner.finished, timeout=120_000) as last:
+        runner.run_cases(project, cases)
+    assert finished == [case.id for case in cases]
+    assert last.args[0].case_id == cases[-1].id
+    assert counts[-1] == (len(cases), len(cases), 2)
+    assert bar == sorted(bar) and bar[-1] == 1000
+    assert texts[0] == f"Running {len(cases)} cases, 2 at a time (0 finished)"

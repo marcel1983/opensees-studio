@@ -37,7 +37,7 @@ from opensees_studio.child_cli import (
 )
 from opensees_studio.core import Project
 from opensees_studio.diagnostics.performance import perf
-from opensees_studio.services import engines, write_run_snapshot
+from opensees_studio.services import cpu_budget, engines, write_run_snapshot
 from opensees_studio.services.qt_workers import AnalysisWorker
 from opensees_studio.services.result_store import load_results
 from opensees_studio.services.stderr_tail import StderrTail
@@ -129,6 +129,7 @@ class AnalysisRunner(QObject):
     runningChanged = Signal(bool)
     progress = Signal(int, int)  # completed steps, total steps of the running case
     caseStarted = Signal(int, int, str)  # 1-based index, number of cases of the run, name
+    parallelProgress = Signal(int, int, int)  # finished cases, cases, solved at a time
     cancelled = Signal()
     processFailed = Signal(int, str, str)  # exit code, last error line, stderr tail
 
@@ -143,6 +144,7 @@ class AnalysisRunner(QObject):
         self._stderr_capture = StderrTail()
         self._last_error: dict[str, str] | None = None
         self._finished_entries: list[dict[str, Any]] = []
+        self._case_order: dict[int, int] = {}  # case id to its place in the run
         self._out_dir: Path | None = None
         self._run_started_at: float | None = None
         #: True when ``_out_dir`` is a throwaway directory this runner created
@@ -158,6 +160,8 @@ class AnalysisRunner(QObject):
         self._progress_timer = QTimer(self)
         self._progress_timer.setSingleShot(True)
         self._progress_timer.timeout.connect(self._flush_progress)
+        self._parallel_workers = 0  # cases solved at a time, 0 for one after another
+        self._case_fractions: dict[int, float] = {}  # done part of each case, in parallel
 
     # ── public API ───────────────────────────────────────────────────
     @property
@@ -192,9 +196,11 @@ class AnalysisRunner(QObject):
         results_dir: Path | None = None,
         project_path: Path | None = None,
     ) -> None:
-        """Run ``cases`` of ``project`` in order, in one child process.
+        """Run ``cases`` of ``project`` in one child process.
 
-        ``caseFinished`` fires for each case once the child has exited
+        The child solves several at a time when that pays, as many as Options →
+        Solver says (:mod:`~opensees_studio.services.parallel_cases`); it does
+        not change the results nor their order here. ``caseFinished`` fires for each case once the child has exited
         successfully, then ``finished`` with the results of the last one. A
         failure in any case fails the run, as for a single case.
         """
@@ -208,6 +214,8 @@ class AnalysisRunner(QObject):
         self._run_started_at = time.perf_counter()
         self._case_count = len(cases)
         self._case_index = 0
+        self._parallel_workers = 0
+        self._case_fractions = {}
         with perf.span("analysis.snapshot"):
             snapshot = write_run_snapshot(project, project_path)
         self.log.emit(f"Snapshot written: {snapshot}")
@@ -261,6 +269,7 @@ class AnalysisRunner(QObject):
         self._stderr_capture = StderrTail()
         self._last_error = None
         self._finished_entries = []
+        self._case_order = {case.id: i for i, case in enumerate(cases)}
         self._cancel_requested = False
         self.last_exit_code = None
 
@@ -285,6 +294,8 @@ class AnalysisRunner(QObject):
                 str(out_dir),
                 "--case-override",
                 str(override),
+                "--workers",
+                str(cpu_budget.requested_workers(engines.load_settings().workers)),
                 # A block is enabled here only once the user trusted the file.
                 ALLOW_CUSTOM_COMMANDS_FLAG,
             ]
@@ -329,6 +340,15 @@ class AnalysisRunner(QObject):
         kind = payload.get("type")
         if kind == "log":
             self._emit_log(str(payload.get("message", "")))
+        elif kind == "parallel":
+            self._parallel_workers = int(payload.get("workers", 0))
+            self._emit_parallel_progress()
+        elif self._parallel_workers and kind in ("case_started", "progress"):
+            # Several cases move at once: one figure for the run, not each one's step.
+            total = int(payload.get("total", 0))
+            done = int(payload.get("step", 0)) / total if total > 0 else 0.0
+            self._case_fractions[int(payload.get("case_id", 0))] = min(done, 1.0)
+            self._emit_parallel_progress()
         elif kind == "progress":
             self._queue_progress(int(payload.get("step", 0)), int(payload.get("total", 0)))
         elif kind == "case_started":
@@ -343,6 +363,9 @@ class AnalysisRunner(QObject):
         elif kind == "case_finished":
             self._flush_progress()
             self._finished_entries.append(payload)
+            if self._parallel_workers:
+                self._case_fractions[int(payload["case_id"])] = 1.0
+                self._emit_parallel_progress()
         elif kind == "error":
             self._last_error = {
                 "message": str(payload.get("message", "")),
@@ -367,6 +390,11 @@ class AnalysisRunner(QObject):
         self._pending_progress = None
         self._progress_shown_at = time.monotonic()
         self.progress.emit(step, total)
+
+    def _emit_parallel_progress(self) -> None:
+        count = max(self._case_count, 1)
+        self.parallelProgress.emit(len(self._finished_entries), count, self._parallel_workers)
+        self.progress.emit(int(1000 * sum(self._case_fractions.values()) / count), 1000)
 
     def _emit_log(self, message: str) -> None:
         if not is_solver_banner(message):
@@ -411,6 +439,8 @@ class AnalysisRunner(QObject):
             try:
                 if not self._finished_entries or self._out_dir is None:
                     raise RuntimeError("The analysis process reported no finished case.")
+                # Cases solved in parallel end in any order; the run keeps its own.
+                self._finished_entries.sort(key=lambda e: self._case_order[int(e["case_id"])])
                 all_results = [
                     load_results(entry, self._out_dir) for entry in self._finished_entries
                 ]

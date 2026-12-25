@@ -729,9 +729,20 @@ def _depth(section: RcSection, geometry: RectGeometry, axis: Literal["y", "z"]) 
     column, centre, size = (
         (0, geometry.yc, geometry.h) if axis == "y" else (1, geometry.zc, geometry.b)
     )
+    if axis == "z" and flange_tied(section, geometry):
+        left, right = geometry.overhangs
+        centre, size = geometry.zc + (right - left) / 2.0, geometry.bf
     if not section.bars.size:
         return size - geometry.cover
     return size / 2.0 + float(np.abs(section.bars[:, column] - centre).max())
+
+
+def flange_tied(section: RcSection, geometry: RectGeometry) -> bool:
+    """Whether the flange has bars beyond the web, as the hoop of a T or L column holds: it
+    resists the shear along z."""
+    if not geometry.flanged or not section.bars.size:
+        return False
+    return float(np.abs(section.bars[:, 1] - geometry.zc).max()) > geometry.b / 2.0
 
 
 def shear_planes(
@@ -762,6 +773,8 @@ def shear_planes(
             else:
                 d = _depth(section, geometry, axis)
                 bw = geometry.b if axis == "y" else geometry.h
+                if axis == "z" and flange_tied(section, geometry):
+                    bw = geometry.hf
             planes.append((name, v, bw, d, axis))
     out = []
     for name, v, bw, d, axis in planes:
@@ -830,6 +843,7 @@ def check_station(
     geometry: RcGeometry | None = None,
     compatibility: bool = False,
     mm: float | None = None,
+    surface: Any = None,
 ) -> RcMemberCheck:
     """ACI 318-19 checks of one station; forces factored, compression ``pu`` positive.
 
@@ -839,7 +853,9 @@ def check_station(
     with it (and ``mm``, one millimetre; the section's own when not given) the web
     of a T, a circle and torsion are designed for; without it ``bw`` is the area
     over the depth and torsion is only compared with its threshold.
-    ``compatibility`` allows the torsion to drop to ``φ Tcr`` (22.7.3.2).
+    ``compatibility`` allows the torsion to drop to ``φ Tcr`` (22.7.3.2). ``surface`` is the
+    :class:`~core.design.rc_biaxial.BiaxialSurface` of a T or L column: its bending is one
+    check, about the axis of the resultant moment.
     """
     out = RcMemberCheck()
     ag = section.gross_area
@@ -853,6 +869,11 @@ def check_station(
         out.checks.append(Check("Axial tension", -pu / tension, "22.4.3", "Tu / φ fy Ast"))
     if isinstance(geometry, CircGeometry):
         _circle_flexure(out, section, curves, pu, math.hypot(m3, m2), fast)
+    elif surface is not None:
+        if m3 != 0.0 or m2 != 0.0:
+            ratio = surface.ratio(pu, m3, m2)
+            name, basis = "Flexure (biaxial) with axial force", "Mu / φMn on the surface at Pu"
+            out.checks.append(Check(name, ratio, "22.4, 21.2", basis))
     else:
         _flexure(out, section, curves, pu, m3, m2, fast)
     flexure = max((c.ratio for c in out.checks), default=0.0)

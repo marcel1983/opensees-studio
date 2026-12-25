@@ -65,6 +65,16 @@ and override file; its protocol lines are relayed and its manifest entry
 merged, so the caller sees one run. Dense (``fullGenLapack``) cases are
 direct solves and run in place.
 
+``--workers N`` solves up to N cases at the same time, each in a process of its
+own (:mod:`~opensees_studio.services.parallel_cases`). A run too short to gain
+from it, too big for the free memory or with custom Python blocks uses fewer.
+A ``{"type": "parallel", "workers": int, "total": int}`` line then comes first,
+the lines of different cases alternate (each carries its ``case_id``; the ``log``
+lines of a case come together when it ends), ``case_finished`` lines come as
+cases end, and the files they name are in ``DIR`` once the process has exited.
+The manifest keeps the order of ``--cases``. ``--worker`` is that process's side
+of the conversation: case ids on stdin, one per line.
+
 Custom Python blocks (Define → Custom OpenSees Commands) run on this computer,
 so a project with enabled blocks is refused (exit 3, with an ``error`` line)
 unless ``--allow-custom-commands`` is given. The GUI gives it: a block is
@@ -80,9 +90,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import queue
 import subprocess
 import sys
+import threading
 import traceback
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -191,6 +204,14 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         action="store_true",
         help="run the project's enabled custom Python blocks; without it such a project is refused",
     )
+    parser.add_argument(
+        "--workers",
+        type=int,
+        default=1,
+        metavar="N",
+        help="solve up to N cases at the same time, each in its own process (default 1)",
+    )
+    parser.add_argument("--worker", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if args.verify is not None:
         return args
@@ -374,12 +395,12 @@ def _routed_to_arpack(project: Any, case: Any) -> bool:
 
 
 def _run_in_fresh_process(
-    protocol: _Protocol, args: argparse.Namespace, case: Any
+    protocol: _Protocol, args: argparse.Namespace, case: Any, out_dir: Path
 ) -> tuple[dict[str, Any] | None, int]:
     """Run one case in a child CLI, relaying its protocol lines.
 
     Returns ``(manifest entry or None, exit code)``. The child writes its
-    result files into the same output directory; its own ``manifest.json``
+    result files into ``out_dir``, the caller's; its own ``manifest.json``
     is replaced by the parent's complete one afterwards.
     """
     cmd = [
@@ -389,7 +410,7 @@ def _run_in_fresh_process(
         "--cases",
         str(case.id),
         "--out",
-        str(args.out),
+        str(out_dir),
     ]
     if args.case_override:
         cmd += ["--case-override", str(args.case_override)]
@@ -472,6 +493,113 @@ def _engine(protocol: _Protocol, *, need_opensees: bool) -> Any:
     return engine
 
 
+class _CaseSolver:
+    """Solves cases in this process, one after another, with the chosen engine."""
+
+    def __init__(
+        self, protocol: _Protocol, args: argparse.Namespace, engine: Any, project: Any
+    ) -> None:
+        from opensees_studio.services.engines import OPENSEES_PY
+
+        self._protocol = protocol
+        self._args = args
+        self._engine = engine
+        self._project = project
+        # The ARPACK re-execution is an OpenSees rule (core.modal): only its eigen
+        # calls share a start vector across a process.
+        self._reexec_arpack = engine.key == OPENSEES_PY
+        self._eigen_called = False
+
+    def solve(self, case: Any, out_dir: Path) -> tuple[dict[str, Any] | None, int]:
+        """Run ``case``, writing to ``out_dir``: ``(manifest entry or None, exit code)``."""
+        from opensees_studio.services.result_store import write_results
+        from opensees_studio.services.results import eigen_solver_note
+
+        protocol = self._protocol
+        if self._reexec_arpack and self._eigen_called and _routed_to_arpack(self._project, case):
+            return _run_in_fresh_process(protocol, self._args, case, out_dir)
+        protocol.emit(
+            type="case_started", case_id=case.id, case_type=type(case).__name__, case_name=case.name
+        )
+        protocol.log(f"Running case '{case.name}' ({type(case).__name__}) ...")
+        try:
+            runner = self._engine.create_runner(
+                self._project, on_progress=_throttled(protocol, case.id)
+            )
+            results = runner.run(case, results_dir=out_dir)
+            entry = write_results(results, out_dir)
+        except Exception as exc:
+            protocol.emit(
+                type="error", message=_naming_the_case(case, exc), traceback=traceback.format_exc()
+            )
+            return None, EXIT_ANALYSIS_ERROR
+        self._eigen_called = self._eigen_called or _uses_eigen(case)
+        note = eigen_solver_note(results)
+        if note:
+            protocol.log(note)
+        for warning in entry["warnings"]:
+            protocol.log(f"Warning: {warning}")
+        protocol.log("Analysis complete.")
+        protocol.emit(type="case_finished", **entry)
+        return entry, EXIT_OK
+
+
+def _worker_command(args: argparse.Namespace) -> list[str]:
+    """argv of a worker of this run, without its ``--out``."""
+    command = [
+        *analysis_cli_command(),
+        "--worker",
+        "--project",
+        str(args.project),
+        "--cases",
+        *(str(cid) for cid in args.cases),
+    ]
+    if args.case_override:
+        command += ["--case-override", str(args.case_override)]
+    if args.allow_custom_commands:
+        command.append(ALLOW_CUSTOM_COMMANDS_FLAG)
+    return command
+
+
+def _commands() -> Iterator[str]:
+    """The lines of stdin until ``quit``; a stdin that just closes ends the process.
+
+    A thread reads it, so a worker whose parent dies stops during a long case too.
+    """
+    from opensees_studio.services.child_group import die_with_group
+    from opensees_studio.services.parallel_cases import QUIT
+
+    lines: queue.SimpleQueue[str] = queue.SimpleQueue()
+
+    def _read() -> None:
+        # By descriptor: a windowed bundle on Windows may have no sys.stdin.
+        with open(0, encoding="utf-8", closefd=False) as stdin:
+            for line in stdin:
+                lines.put(line.strip())
+                if line.strip() == QUIT:
+                    return
+        die_with_group()
+
+    threading.Thread(target=_read, daemon=True).start()
+    while (line := lines.get()) != QUIT:
+        yield line
+
+
+def _serve_cases(solver: _CaseSolver, cases: list[Any], stage: Path) -> int:
+    """``--worker``: solve the cases named on stdin, each in its own folder of ``stage``."""
+    from opensees_studio.services.parallel_cases import case_folder
+
+    by_id = {case.id: case for case in cases}
+    for line in _commands():
+        case = by_id[int(line)]
+        folder = case_folder(stage, case.id)
+        folder.mkdir()
+        entry, code = solver.solve(case, folder)
+        if entry is None:
+            return code
+    return EXIT_OK
+
+
 def main(argv: list[str] | None = None) -> int:
     # Before fd 1 moves: stderr carries OpenSees' and Python's own text, which
     # the parent decodes as UTF-8 whatever the console's code page is.
@@ -502,7 +630,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from opensees_studio.core import Project
     from opensees_studio.services.persistence import load_project
-    from opensees_studio.services.result_store import write_manifest, write_results
+    from opensees_studio.services.result_store import write_manifest
 
     out_dir = Path(args.out)
     try:
@@ -533,8 +661,7 @@ def main(argv: list[str] | None = None) -> int:
         protocol.emit(type="error", message=str(exc), traceback=traceback.format_exc())
         return EXIT_INVALID_PROJECT
 
-    from opensees_studio.services.engines import OPENSEES_PY, unsupported_cases
-    from opensees_studio.services.results import eigen_solver_note
+    from opensees_studio.services.engines import unsupported_cases
 
     refused = unsupported_cases(engine, cases)
     if refused:
@@ -549,44 +676,31 @@ def main(argv: list[str] | None = None) -> int:
             traceback="",
         )
         return EXIT_ANALYSIS_ERROR
-    # The ARPACK re-execution is an OpenSees rule (core.modal): only its eigen
-    # calls share a start vector across a process.
-    reexec_arpack = engine.key == OPENSEES_PY
+    solver = _CaseSolver(protocol, args, engine, project)
+    if args.worker:
+        return _serve_cases(solver, cases, out_dir)
 
-    entries: list[dict[str, Any]] = []
-    eigen_called = False
+    from opensees_studio.services.parallel_cases import plan_workers, run_parallel
+
     protocol.log(f"Building model: {len(project.nodes)} nodes, {len(project.elements)} elements.")
-    for case in cases:
-        if reexec_arpack and eigen_called and _routed_to_arpack(project, case):
-            entry, code = _run_in_fresh_process(protocol, args, case)
-            if entry is None:
-                write_manifest(out_dir, entries, str(args.project))
-                return code
-            entries.append(entry)
-            continue
-        protocol.emit(
-            type="case_started", case_id=case.id, case_type=type(case).__name__, case_name=case.name
+    workers, why = plan_workers(project, cases, args.workers)
+    if why:
+        protocol.log(why)
+    entries: list[dict[str, Any]] = []
+    code = EXIT_OK
+    if workers > 1:
+        entries, code = run_parallel(
+            protocol.emit, _worker_command(args), project, cases, workers, out_dir
         )
-        protocol.log(f"Running case '{case.name}' ({type(case).__name__}) ...")
-        try:
-            runner = engine.create_runner(project, on_progress=_throttled(protocol, case.id))
-            results = runner.run(case, results_dir=out_dir)
-            entry = write_results(results, out_dir)
-        except Exception as exc:
-            protocol.emit(
-                type="error", message=_naming_the_case(case, exc), traceback=traceback.format_exc()
-            )
-            write_manifest(out_dir, entries, str(args.project))
-            return EXIT_ANALYSIS_ERROR
-        eigen_called = eigen_called or _uses_eigen(case)
-        note = eigen_solver_note(results)
-        if note:
-            protocol.log(note)
-        entries.append(entry)
-        for warning in entry["warnings"]:
-            protocol.log(f"Warning: {warning}")
-        protocol.log("Analysis complete.")
-        protocol.emit(type="case_finished", **entry)
+    else:
+        for case in cases:
+            entry, code = solver.solve(case, out_dir)
+            if entry is None:
+                break
+            entries.append(entry)
+    if code != EXIT_OK:
+        write_manifest(out_dir, entries, str(args.project))
+        return code
 
     write_manifest(out_dir, entries, str(args.project))
     if args.record_db:

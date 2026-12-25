@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from opensees_studio.core.design.rc_design import Bar, column_bars
+from opensees_studio.core.design.rc_flanged import flanged_bars
 from opensees_studio.core.design.rc_round import round_bars
 from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.drawings.general_notes import title_block
@@ -63,6 +64,9 @@ def _section(msp: Any, ctype: ColumnType, drawing: ConcreteDrawing, ox: float, o
         for y, z, _area in round_bars(circle, Bar(detail.bar, d, bar_area(d)), detail.n_round):
             dot(msp, (ox + z, oy + y), d, LAYER_BAR)
         return
+    if detail.n_flange is not None:
+        _flanged_section(msp, ctype, drawing, ox, oy)
+        return
     rect(msp, ox - b / 2, oy - h / 2, ox + b / 2, oy + h / 2, "S-COLS")
     inset = cover - tie / 2.0
     rect(
@@ -100,6 +104,60 @@ def _section(msp: Any, ctype: ColumnType, drawing: ConcreteDrawing, ox: float, o
             )
 
 
+def _flanged_section(
+    msp: Any, ctype: ColumnType, drawing: ConcreteDrawing, ox: float, oy: float
+) -> None:
+    """A T or an L: its outline, the hoops of the web and of the flange and the crossties."""
+    detail, geometry = ctype.detail, ctype.geometry
+    d = drawing.developments[detail.bar].diameter
+    inset = ctype.cover - _tie_diameter(detail.tie, drawing) / 2.0
+    b, h, side = ctype.b, ctype.h, ctype.flange_side
+    left, right = ctype.overhangs
+    outer, inner = side * h / 2.0, side * (h / 2.0 - ctype.hf)
+    z0, z1 = -b / 2.0 - left, b / 2.0 + right
+    outline = [
+        (-b / 2.0, -outer),
+        (b / 2.0, -outer),
+        (b / 2.0, inner),
+        (z1, inner),
+        (z1, outer),
+        (z0, outer),
+        (z0, inner),
+        (-b / 2.0, inner),
+    ]
+    points = [p for k, p in enumerate(outline) if p != outline[k - 1]]
+    msp.add_lwpolyline(
+        [(ox + z, oy + y) for z, y in points], close=True, dxfattribs={"layer": "S-COLS"}
+    )
+    low, high = sorted((inner, outer))
+    web = (-b / 2.0 + inset, -h / 2.0 + inset, b / 2.0 - inset, h / 2.0 - inset)
+    flange = (z0 + inset, low + inset, z1 - inset, high - inset)
+    for box in (web, flange):
+        rect(msp, ox + box[0], oy + box[1], ox + box[2], oy + box[3], LAYER_BAR)
+    bars = flanged_bars(
+        geometry, Bar(detail.bar, d, bar_area(d)), detail.n_side, detail.n_flange or 0
+    )
+    for y, z, _area in bars:
+        dot(msp, (ox + z, oy + y), d, LAYER_BAR)
+    of_web, of_flange = ctype.flange_crossties(drawing)
+    c = ctype.cover + d / 2.0
+    far, near = -outer + side * c, inner + side * c
+    for k in of_web:
+        y = far + (near - far) * k / (detail.n_side + 1)
+        msp.add_line((ox + web[0], oy + y), (ox + web[2], oy + y), dxfattribs={"layer": LAYER_BAR})
+    ends = []
+    if left > 0.0:
+        ends.append((z0 + c, -b / 2.0 + c))
+    if right > 0.0:
+        ends.append((b / 2.0 - c, z1 - c))
+    for a, e in ends:
+        for k in of_flange:
+            z = a + (e - a) * k / ((detail.n_flange or 0) + 1)
+            msp.add_line(
+                (ox + z, oy + flange[1]), (ox + z, oy + flange[3]), dxfattribs={"layer": LAYER_BAR}
+            )
+
+
 def _tie_diameter(name: str, drawing: ConcreteDrawing) -> float:
     if name in drawing.developments:
         return drawing.developments[name].diameter
@@ -123,6 +181,14 @@ def describe(ctype: ColumnType, drawing: ConcreteDrawing) -> list[str]:
         lines[0] = f"{ctype.section}: D = {mm_text(ctype.b)}"
         kind = _TEXT["spiral" if detail.spiral else "circular_ties"]
         lines[2] = f"{kind} {detail.tie}"
+    if detail.n_flange is not None:
+        bf = ctype.b + sum(ctype.overhangs)
+        lines[0] += f", PATÍN {mm_text(bf)} x {mm_text(ctype.hf)}"
+        of_web, of_flange = ctype.flange_crossties(drawing)
+        ties = len(of_web) + detail.overhangs * len(of_flange)
+        lines[2] = f"AROS {detail.tie}: ALMA Y PATÍN" + (
+            f" + {ties} GRAPA{'S' if ties > 1 else ''}" if ties else ""
+        )
     if detail.spacing_end is not None and detail.end_length is not None:
         lo = detail.end_length / mm
         lines.append(

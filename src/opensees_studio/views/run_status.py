@@ -36,6 +36,7 @@ class RunStatusWidget(QWidget):
         runner.runningChanged.connect(self._on_running_changed)
         runner.caseStarted.connect(self._on_case_started)
         runner.progress.connect(self._on_progress)
+        runner.parallelProgress.connect(self._on_parallel_progress)
 
     @property
     def text(self) -> str:
@@ -53,6 +54,12 @@ class RunStatusWidget(QWidget):
         template = "Running {name} ({index} of {count})" if count > 1 else "Running {name}"
         self._label.setText(tr(template).format(name=label, index=index, count=count))
         self._bar.setRange(0, 0)
+
+    def _on_parallel_progress(self, finished: int, count: int, workers: int) -> None:
+        if not self._cancel.isEnabled():
+            return  # keep "Cancelling…"
+        template = tr("Running {count} cases, {workers} at a time ({finished} finished)")
+        self._label.setText(template.format(count=count, workers=workers, finished=finished))
 
     def _on_progress(self, step: int, total: int) -> None:
         if total > 0:

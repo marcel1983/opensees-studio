@@ -358,7 +358,7 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   the default 4000 psi concrete, so Draw Shell works at once.
 - **Ribbed Slab Wizard** — Define → Ribbed Slab Wizard: ribbed, waffle and
   joist-and-block slabs as an orthotropic shell section with the stiffness, weight
-  and mass of their topping, ribs and fillers, and the limits of ACI 318-19 8.8 and
+  and mass of their topping, ribs and fillers, and the limits of ACI 318 8.8 and
   9.8. Design → Slabs then designs each rib as a T section.
 - **Section Designer** — Define → Section Designer: draw any cross-section with
   a command line (`rect`, `circle`, `poly`, `ishape`, `channel`, `tee`, `angle`,
@@ -444,8 +444,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   run per case: re-running a case replaces its numbers, and
   **Analyze → Delete All Results** clears the file. It is a plain SQLite file, so a notebook, a
   spreadsheet or `sqlite3` can ask questions without opening the application.
-  **Analyze → Run All Cases** (`Shift+F5`) and **Run Selected Cases…** run a
-  whole batch in one child process.
+  **Analyze → Run All Cases** (`Shift+F5`) and **Run Selected Cases…** solve
+  several cases at a time, as many as the processor's cores and the free memory
+  allow (**Options → Solver → Cases at a time**), with the same results as one
+  after another.
 - **Batch runs of many files** — **File → Run Batch…** solves a list of
   `.osmodel` files (or every one in a folder) unattended: all cases or the ones
   named, several files at a time, a progress row per file and Cancel. Each
@@ -598,12 +600,17 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   torsion (stirrups, bars and section size), slender columns (moment
   magnification), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
-  Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
-  each end and in the middle, in one or two layers, with its stirrups and torsion
-  bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with
-  its ties) from the results; the bars are saved per member, and the check and
+  Deflection and Cracking checks the beams under the service loads with their
+  cracked stiffness: immediate and long-term deflection (24.2) and the bar spacing
+  that controls cracks (24.3). Design → Concrete
+  Reinforcement Design designs the bars of every beam (rectangle, T or L per face at
+  each end and in the middle, in one or two layers, or a circle with a ring of bars; with its
+  stirrups and torsion bars) and rectangular, circular, T or L column (the lightest layout carrying axial force
+  with biaxial bending, with its ties) from the results; the bars are saved per member, a section
+  no bars can carry is enlarged on request, and the check and
   the report's concrete chapter read them. A special moment frame adds ACI 318
-  Chapter 18 to both: capacity shear, confined column ends, strong column and
+  Chapter 18 to both, and the bars must develop at their joints: capacity shear, confined ends
+  of columns, strong column and
   the beam-column joints.
 - **Footings** — Design → Footings (ACI 318, Soil) checks an isolated
   footing under every support: soil pressure with one- or two-way eccentricity

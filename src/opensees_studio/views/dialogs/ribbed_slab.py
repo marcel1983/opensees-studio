@@ -128,7 +128,7 @@ class RibbedSlabDialog(FittedDialog):
         form.addRow(f"{tr('Filler unit weight')} [{labels.force}/{length}³]:", self.filler)
         self.structural = QCheckBox(tr("Blocks of concrete or clay as strong as the joists"))
         self.structural.setToolTip(
-            "ACI 318-19 8.8.2 and 9.8.2: with structural fillers the topping can be thinner."
+            "ACI 318 8.8.2 and 9.8.2: with structural fillers the topping can be thinner."
         )
         self.structural.toggled.connect(self.refresh)
         form.addRow(self.structural)
@@ -286,7 +286,7 @@ class RibbedSlabDialog(FittedDialog):
         length = labels_for(self._units).length
         broken = [limit for limit in joist_limits(slab, self._units) if not limit.ok]
         if not broken:
-            text = tr("Within the limits of joist construction of ACI 318-19 8.8 and 9.8.")
+            text = tr("Within the limits of joist construction of ACI 318 8.8 and 9.8.")
             self.message.show_message(text, "info")
             return
         lines = [
@@ -295,7 +295,7 @@ class RibbedSlabDialog(FittedDialog):
             for limit in broken
         ]
         text = tr(
-            "Not joist construction (ACI 318-19 8.8, 9.8): design it as slabs and beams, "
+            "Not joist construction (ACI 318 8.8, 9.8): design it as slabs and beams, "
             "without the 10 % more of Vc."
         )
         self.message.show_message("\n".join([text, *lines]), "warning")

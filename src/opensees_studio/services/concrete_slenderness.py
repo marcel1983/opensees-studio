@@ -42,6 +42,8 @@ Alternative = Mapping[int, float]
 
 #: A drift over the storey height that counts as appreciable sidesway.
 SWAY_DRIFT = 1.0 / 1500.0
+#: Below this share of the storey's largest force, a storey shear is round-off.
+NO_FORCE = 1e-6
 #: The components each local axis of a member bends with.
 _PLANE = {"y": ("M3", "V2"), "z": ("M2", "V3")}
 
@@ -163,11 +165,16 @@ class FrameSway:
                 else:
                     force = _frame_cut(project, axes, found, limit)
                 storey.force[cid] = force
+            # A gravity case has no storey shear, only the round-off of the solution, and a
+            # flexibility read from it is any number at all.
+            noise = NO_FORCE * max(
+                (float(np.abs(f).max()) for f in storey.force.values()), default=0.0
+            )
             for k in range(2):
                 driven = [
                     cid
                     for cid, force in storey.force.items()
-                    if cid not in self.second_order and abs(force[k]) > 0.0
+                    if cid not in self.second_order and abs(force[k]) > noise
                 ]
                 if driven:
                     cid = max(driven, key=lambda c: abs(storey.force[c][k]))

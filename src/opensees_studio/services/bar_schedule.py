@@ -437,10 +437,13 @@ def _added(
             out.append(Piece(face, use, name, d, n, a, b, hook_a, hook_b))
 
     def cut_off(span: int, name: str, right_end: bool) -> float:
-        """Where a bar over the support at one end of ``span`` stops, in the span."""
-        reach = 0.25 * run.spans[span].length + added_extension(
-            run, drawing.developments[name].diameter
-        )
+        """Where a bar over the support at one end of ``span`` stops, in the span: past the
+        quarter where it is needed, and at least ld past the face of the column."""
+        dev = drawing.developments[name]
+        ld = dev.ld_top if face == "top" else dev.ld_bottom
+        half = w[span + 1 if right_end else span] / 2.0
+        reach = 0.25 * run.spans[span].length + added_extension(run, dev.diameter)
+        reach = max(reach, half + ld)
         return x[span + 1] - reach if right_end else x[span] + reach
 
     def anchored(joint: int, name: str, to_right: bool) -> float:
@@ -488,9 +491,13 @@ def _added(
     for k, span in enumerate(run.spans):
         n, name = extra(k, 1)
         if n > 0:
-            ext = added_extension(run, drawing.developments[name].diameter)
-            a = max(x[k] + 0.25 * span.length - ext, x[k] + w[k] / 2.0)
-            b = min(x[k] + 0.75 * span.length + ext, x[k + 1] - w[k + 1] / 2.0)
+            dev = drawing.developments[name]
+            ld = dev.ld_top if face == "top" else dev.ld_bottom
+            # Each way from midspan: past the half that needs it, and at least ld.
+            reach = max(0.25 * span.length + added_extension(run, dev.diameter), ld)
+            centre = x[k] + span.length / 2.0
+            a = max(centre - reach, x[k] + w[k] / 2.0)
+            b = min(centre + reach, x[k + 1] - w[k + 1] / 2.0)
             add(n, name, middle, a, b)
     return out
 
@@ -615,6 +622,8 @@ def beam_bars_of(run: BeamRun, drawing: ConcreteDrawing, stock: float) -> BeamBa
     for span, layout in zip(run.spans, layouts, strict=True):
         ds = tie_diameter(span.stirrup, drawing)
         shape = _hoop(run.b, run.h, run.cover, ds)
+        if run.n_round:
+            shape = BarShape(CIRCULAR, (_down(run.h - 2.0 * (run.cover - ds)),))
         total = len(layout.positions) * count
         mark = rows.add(span.stirrup, ds, shape, STIRRUPS, total, places)
         if span.legs > 2:
@@ -949,6 +958,19 @@ def _tie_rows(rows: _Rows, ctype: ColumnType, drawing: ConcreteDrawing, mm: floa
         count = column_tie_count(clear, joint, detail, mm, lap)
         hoop = _hoop(ctype.b, ctype.h, ctype.cover, ds)
         rows.add(detail.tie, ds, hoop, TIES, count, [eid])
+        if detail.n_flange is not None:
+            wide = ctype.b + sum(ctype.overhangs)
+            second = _hoop(wide, ctype.hf, ctype.cover, ds)
+            rows.add(detail.tie, ds, second, TIES, count, [eid])
+            of_web, of_flange = ctype.flange_crossties(drawing)
+            for n, across in (
+                (len(of_web), hoop.dims[0]),
+                (len(of_flange) * detail.overhangs, second.dims[1]),
+            ):
+                if n > 0:
+                    tie = BarShape(CROSSTIE, (across,))
+                    rows.add(detail.tie, ds, tie, TIE_LEGS, count * n, [eid])
+            continue
         for legs, length in ((len(along_z) - 2, hoop.dims[1]), (len(along_y) - 2, hoop.dims[0])):
             if legs > 0:
                 rows.add(

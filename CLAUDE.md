@@ -59,6 +59,12 @@ architecture document.
   refuses a project with enabled blocks (exit 3) and the batch skips it. The
   GUI passes the flag to every child, because it asked when the file was opened;
   a new spawn site that builds a model passes it the same way.
+  Cases of one run are solved in parallel (`--workers N`,
+  `services/parallel_cases.py`; how many, `services/cpu_budget.py`): a worker is
+  the same CLI (`--worker`) and writes only in its case's own folder; the
+  coordinator alone publishes files, manifest and database. So a case type must
+  not read what another case wrote, and must not write outside the `results_dir`
+  it is given (or a temporary folder of its own).
   `OPENSEES_STUDIO_CLI_HARD_EXIT_AFTER=N` is a test-only hook that makes the
   CLI hard-exit with 255 after N progress lines.
   `OPENSEES_STUDIO_TEST_SKIP_BEARING_ORIENT=1` is a test-only hook that leaves
@@ -347,7 +353,7 @@ These are non-obvious things that are easy to break if you don't know:
   returns a read-only placeholder, the same contract `section_forms` has.
 - Never hardcode how the analysis child is spawned. Every spawn site
   (`viewmodels/analysis_runner.py`, `stability_checker.py`, `batch_runner.py`,
-  `services/batch.py`, `services/material_tester.py` and the eigen re-exec in
+  `services/batch.py`, `services/material_tester.py` and the eigen re-exec and the parallel workers in
   `run.py`) builds its argv from `child_cli.analysis_cli_command()`: a source install
   re-enters through `python -u -m opensees_studio.run`, a frozen bundle
   through its own executable plus `child_cli.CLI_FLAG`, which `__main__`
