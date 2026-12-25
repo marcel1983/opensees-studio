@@ -606,7 +606,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
   each end and in the middle, in one or two layers, with its stirrups and torsion
   bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with
-  its ties) from the results; the bars are saved per member, and the check and
+  its ties) from the results; the bars are saved per member, a section
+  no bars can carry is enlarged on request, and the check and
   the report's concrete chapter read them. A special moment frame adds ACI 318
   Chapter 18 to both: capacity shear, confined column ends, strong column and
   the beam-column joints.

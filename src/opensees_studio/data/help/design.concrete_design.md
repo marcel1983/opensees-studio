@@ -97,7 +97,26 @@ Check uses the same choice.
   the roof), confined ends lo = max(h, ln/6, 450 mm) with s ≤ min(b/4, 6 db,
   so) and Ash of Table 18.7.5.4, and the capacity shear 2 Mpr/ln (18.7.6).
 
-A member marked **NG** has no layout that works within these limits: enlarge
-its section. Not designed here: development lengths and splices,
+# Enlarging the sections
+A member marked **NG** has no layout that works within these limits. After a design,
+**Enlarge Sections That Fail** grows its section in steps of 50 mm (2 in.) and designs
+again with the same forces until every member has bars:
+- A section grows for **all** the members that have it, with its elastic twin and the size
+  in its name (`V-1 25x50` becomes `V-1 25x55`). The cover stays.
+- A beam gains depth up to 2.5 times its width, or to **Largest beam depth**, and then
+  width. The flange of a T keeps its size. A rectangular column gains the same on both
+  sides, a circular one its diameter.
+- Beams that deflect too much grow too when Design → Concrete Deflection and Cracking has
+  its settings kept in the project.
+- A section that does not work at twice its size keeps the one it had. In a special frame a
+  short column can gain more capacity shear than its ties can carry: use a stronger concrete
+  or a taller clear height.
+
+OK changes the sections and keeps the bars in one step that can be undone. The forces were
+those of the old sections, so leave **Run all cases after applying** ticked and design again:
+the new weight and stiffness may ask for one more round.
+
+# Limits
+Not designed here: development lengths and splices,
 circular beams and T or L columns (these two are checked, not
 designed), and the Chapter 18 rules of circular columns.

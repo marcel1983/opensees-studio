@@ -35,6 +35,13 @@ refused instead of silently downgraded).
   318-25 the concrete breakout takes the new φ and ψa, with ticks for a redundant
   connection and for supplementary reinforcement, and tension with shear is checked
   apart for the steel and for the concrete.
+- **Analysis cases solved in parallel.** Run All Cases, Run Selected Cases, the cases of
+  a combination and File → Run Batch solve several cases at the same time, each in its
+  own process. Options → Solver → Cases at a time sets how many; by default the
+  processor's physical cores less one, and fewer when free memory is short. Each case
+  writes in its own folder and its files are moved to the results only when they are
+  complete, so the results are the same as one after another. The analysis command line
+  takes `--workers N` (default 1).
 - **Mat foundations.** Design → Mat Foundations (ACI 318) checks and reinforces a
   mat of shells on area springs: soil pressure, contact and settlement with the
   service loads; the bottom and top bars of every strip, one-way shear and punching
@@ -96,13 +103,11 @@ refused instead of silently downgraded).
   compares it with Table 24.2.2, and checks the spacing of the bars that controls the
   cracks. The calculation memory has the tables once the settings are kept. Verification
   Manual D-56.
-- **Analysis cases solved in parallel.** Run All Cases, Run Selected Cases, the cases of
-  a combination and File → Run Batch solve several cases at the same time, each in its
-  own process. Options → Solver → Cases at a time sets how many; by default the
-  processor's physical cores less one, and fewer when free memory is short. Each case
-  writes in its own folder and its files are moved to the results only when they are
-  complete, so the results are the same as one after another. The analysis command line
-  takes `--workers N` (default 1).
+- **Concrete sections that grow when no bars can carry the forces.** Design → Concrete
+  Reinforcement Design → Enlarge Sections That Fail makes the beams deeper (up to the depth
+  you allow) and the columns larger, for every member of the section, designs the bars again,
+  and runs the cases with the new sizes. In a special moment frame, a column whose ties are
+  not enough now also tries layouts with more bars, each with its tie leg.
 
 ### Changed
 

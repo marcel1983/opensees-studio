@@ -15,7 +15,7 @@ bars instead of the section's.
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -42,6 +42,7 @@ from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.core.warehouse import portable
 from opensees_studio.services.concrete_design import (
+    LoadSetDemands,
     column_slenderness,
     design_fibre_section,
     load_set_demands,
@@ -152,18 +153,27 @@ class _Context:
 
 
 def design_reinforcement(
-    project: Any, results: Mapping[int, Any], settings: DesignSettings | None = None
+    project: Any,
+    results: Mapping[int, Any],
+    settings: DesignSettings | None = None,
+    *,
+    demands: LoadSetDemands | None = None,
+    only: Container[int] | None = None,
 ) -> RcDesignReport:
     """Design the bars and stirrups of every rectangular RC frame member.
 
     In a special moment frame (``ConcreteDesign.frame_system``) the beams go first,
     so the columns can be designed for the strong-column rule at their joints.
+    ``demands`` are the forces when they are already known, such as those of the sections
+    the cases ran with (``services.concrete_autosize``). ``only`` limits the design to those
+    elements, and the beams that frame into them in a special frame.
     """
     settings = settings or DesignSettings()
     concrete = settings.concrete or ConcreteDesign()
     units: UnitSystem = project.meta.units
     report = RcDesignReport()
-    demands = load_set_demands(project, results, settings)
+    if demands is None:
+        demands = load_set_demands(project, results, settings)
     report.notes += demands.notes
     report.load_sets += demands.labels
     slender = column_slenderness(project, results, concrete, demands)
@@ -180,6 +190,11 @@ def design_reinforcement(
         rc_frame(project, concrete) if special else None,
         concrete.torsion == "compatibility",
     )
+    framed: set[int] = set()
+    if only is not None and context.frame is not None:
+        for joint in context.frame.joints.values():
+            if any(c in only for c in (*joint.below, *joint.above)):
+                framed.update(*joint.beams.values())
     sections = {s.id: s for s in project.sections}
     members: list[_Member] = []
     for element in project.elements:
@@ -193,6 +208,8 @@ def design_reinforcement(
             continue
         name = fibre.name or f"#{fibre.id}"
         kind = _orientation(project, element)
+        if only is not None and element.id not in only and element.id not in framed:
+            continue
         geometry = section_geometry(fibre)
         reason = (
             "the member is neither horizontal nor vertical"

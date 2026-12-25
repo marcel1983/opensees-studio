@@ -18,6 +18,7 @@ from opensees_studio.commands import (
     SetDesignSettingsCommand,
     SetGussetsCommand,
     SetSpectrumScaleFactorsCommand,
+    UpdateSectionCommand,
 )
 from opensees_studio.core import LinearTimeSeries
 from opensees_studio.core.analysis import ScaleKey
@@ -1014,13 +1015,33 @@ class DesignController(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         settings = dialog.settings()
-        if settings is not None and settings != project.design:
+        enlarged = dialog.enlarged()
+        changed = settings is not None and settings != project.design
+        if enlarged is not None:
+            stack = self._vm.undo_stack
+            stack.beginMacro("Enlarge concrete sections")
+            try:
+                if changed:
+                    self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+                for section in enlarged.sections():
+                    self._vm.apply_command(UpdateSectionCommand(self._vm, section))
+            finally:
+                stack.endMacro()
+            for change in enlarged.changes:
+                self._shell.log(
+                    f"Section enlarged: {change.name} → {change.new_name} "
+                    f"({len(change.element_ids)} member(s), {change.reason})."
+                )
+        elif changed:
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:
             self._shell.log(f"Concrete reinforcement design (ACI 318): {report.summary()}")
             for note in report.notes:
                 self._shell.log(note)
+        if dialog.run_after_apply() and self._run_all is not None:
+            self._shell.log("Concrete sections: running every case again with the new sections.")
+            self._run_all()
 
     def bar_schedule(self) -> None:
         """Design → Bar Bending Schedule: the bars of the designed concrete to cut and bend."""

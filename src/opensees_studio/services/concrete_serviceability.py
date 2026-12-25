@@ -517,14 +517,41 @@ class _Checker:
         )
 
 
+@dataclass
+class ServiceFields:
+    """The dead and live cases, and the diagrams of each."""
+
+    dead: list[int]
+    live: list[int]
+    by_case: dict[int, Any]
+
+
+def service_fields(
+    project: Any, results: Mapping[int, Any], settings: ConcreteServiceability
+) -> ServiceFields:
+    dead, live = service_cases(project, results, settings)
+    return ServiceFields(
+        dead, live, {cid: static_field(project, results[cid]) for cid in (*dead, *live)}
+    )
+
+
 def concrete_service_check(
-    project: Any, results: Mapping[int, Any], settings: DesignSettings | None = None
+    project: Any,
+    results: Mapping[int, Any],
+    settings: DesignSettings | None = None,
+    *,
+    fields: ServiceFields | None = None,
 ) -> ServiceReport:
-    """Deflections and crack control of every rectangular, T or L beam bent in its depth."""
+    """Deflections and crack control of every rectangular, T or L beam bent in its depth.
+
+    ``fields`` are the moments when they are already known (:func:`service_fields`).
+    """
     concrete = (settings or DesignSettings()).concrete or ConcreteDesign()
     chosen = concrete.serviceability or ConcreteServiceability()
     report = ServiceReport(code=concrete.code)
-    dead, live = service_cases(project, results, chosen)
+    if fields is None:
+        fields = service_fields(project, results, chosen)
+    dead, live = fields.dead, fields.live
     names = {c.id: c.name for c in project.analyses}
     if not dead and not live:
         report.notes.append(
@@ -534,8 +561,7 @@ def concrete_service_check(
     report.dead = [names[c] or f"#{c}" for c in dead]
     report.live = [names[c] or f"#{c}" for c in live]
     frame = rc_frame(project, concrete)
-    fields = {cid: static_field(project, results[cid]) for cid in (*dead, *live)}
-    checker = _Checker(project, concrete, frame, fields, dead, live)
+    checker = _Checker(project, concrete, frame, fields.by_case, dead, live)
     left_out = False
     for span in beam_spans(project, frame):
         members = [frame.members[eid] for eid in span.elements]
@@ -559,10 +585,12 @@ __all__ = [
     "BeamService",
     "BeamSpan",
     "CrackCheck",
+    "ServiceFields",
     "ServiceReport",
     "beam_spans",
     "concrete_service_check",
     "deflection_scale",
     "service_cases",
+    "service_fields",
     "service_role",
 ]

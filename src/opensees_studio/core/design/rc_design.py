@@ -881,6 +881,7 @@ def design_column(
     special: SpecialColumn | None = None,
     torsion: float = 0.0,
     compatibility: bool = False,
+    least_bars: tuple[int, int] = (0, 0),
 ) -> ColumnDesign:
     """The lightest layout carrying ``demands`` (rows pu, m3, m2 and torsion), and the ties.
 
@@ -889,7 +890,12 @@ def design_column(
     350 mm and the Mn of the strong-column rule, and the ties confine the ends.
     The torsion of a row over the threshold adds its ``Al`` to the bars, and the
     largest one, ``torsion``, adds ``At/s`` to the ties.
+
+    Every bar of a special column has a tie leg, so when the ties of the lightest layout
+    are not enough the next ones with more bars on the faces are tried: ``least_bars`` is
+    the ``(n_top, n_side)`` they start from.
     """
+    given = demands
     # A tension lowers the threshold: the smallest axial force of the column decides.
     least = float(demands[:, 0].min()) if len(demands) else shear[2]
     steel_t = column_torsion(
@@ -901,7 +907,11 @@ def design_column(
     if special is not None:
         most = hx_limit(max(axial), geometry.gross_area, section.fc, mpa=section.mpa, mm=mm)
         candidates = [
-            c for c in candidates if bar_spacing(geometry, c[1], c[2], c[3]) <= most + 1e-9
+            c
+            for c in candidates
+            if bar_spacing(geometry, c[1], c[2], c[3]) <= most + 1e-9
+            and c[2] >= least_bars[0]
+            and c[3] >= least_bars[1]
         ]
     chosen: tuple[float, Bar, int, int] | None = None
     ratio = math.inf
@@ -1020,6 +1030,25 @@ def design_column(
                 continue
             end = (s_end, conf.length)
         ties = StirrupDesign(tie, legs[0], s_mid)
+    if ties is None and special is not None and chosen is not None and not notes:
+        denser = design_column(
+            section,
+            geometry,
+            given,
+            shear,
+            fyt=fyt,
+            mm=mm,
+            bars=bars,
+            stirrups=stirrups,
+            rho_max=rho_max,
+            lam=lam,
+            special=special,
+            torsion=torsion,
+            compatibility=compatibility,
+            least_bars=(n_top + 1, n_side + 1),
+        )
+        if denser.ok:
+            return denser
     if ties is None:
         ties = StirrupDesign(stirrups[-1], legs[0], None)
         notes.append(
