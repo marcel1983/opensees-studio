@@ -69,6 +69,12 @@ SPANISH_SLABS: dict[str, str] = {
     "interrumpidas va a cada lado del hueco, inferiores + superiores. Más allá del límite de "
     "8.5.4.2 el hueco se justifica con este análisis (8.5.4.1).",
 }
+#: The same headings under ACI 318-25, which keeps the clauses and their values.
+SPANISH_SLABS |= {
+    key.replace("ACI 318-19", "ACI 318-25"): value.replace("ACI 318-19", "ACI 318-25")
+    for key, value in SPANISH_SLABS.items()
+    if "ACI 318-19" in key
+}
 
 
 def slabs_section(
@@ -79,28 +85,29 @@ def slabs_section(
     """Every slab's checks, or nothing when the project defines none."""
     design = getattr(project, "design", None)
     slabs = list(getattr(design, "slabs", []) or [])
-    if not slabs or not results:
+    if design is None or not slabs or not results:
         return ""
+    code = design.concrete_code
     units = project.meta.units
     length = labels_for(units).length
-    out = ["<h2>Slabs — ACI 318-19</h2>"]
+    out = [f"<h2>Slabs — {code}</h2>"]
     for slab in slabs:
         report = check_slab(project, results, slab)
         out.append(f"<h3>{slab.name} (z = {format_number(slab.elevation)} {length})</h3>")
-        out.append("<h4>Strip reinforcement (ACI 318-19 8.5 to 8.7)</h4>")
+        out.append(f"<h4>Strip reinforcement ({code} 8.5 to 8.7)</h4>")
         out.append(table(STRIP_HEADERS, strip_rows(report, units)))
         if report.openings:
-            out.append("<h4>Openings (ACI 318-19 8.5.4)</h4>")
+            out.append(f"<h4>Openings ({code} 8.5.4)</h4>")
             out.append(table(OPENING_HEADERS, opening_table(report.openings)))
             out.append(f"<p class='note'>{OPENING_NOTE}</p>")
         if report.rib_shear:
-            out.append("<h4>Shear of the ribs (ACI 318-19 22.5, 8.8, 9.8)</h4>")
+            out.append(f"<h4>Shear of the ribs ({code} 22.5, 8.8, 9.8)</h4>")
             out.append(table(RIB_SHEAR_HEADERS, rib_shear_rows(report, units)))
         if report.punching:
-            out.append("<h4>Two-way shear (ACI 318-19 22.6, 8.4.4.2)</h4>")
+            out.append(f"<h4>Two-way shear ({code} 22.6, 8.4.4.2)</h4>")
             out.append(table(PUNCHING_HEADERS, punching_rows(report, units)))
         if report.deflections:
-            out.append("<h4>Deflection (ACI 318-19 24.2)</h4>")
+            out.append(f"<h4>Deflection ({code} 24.2)</h4>")
             out.append(table(DEFLECTION_HEADERS, deflection_rows(report, units)))
         out += [f"<p class='note'>{note}</p>" for note in report.notes]
     return "".join(out)

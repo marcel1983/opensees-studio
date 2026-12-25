@@ -62,6 +62,7 @@ from opensees_studio.core.design.aci318_ch18 import (
     moment_strengths,
     smallest_moment_over,
 )
+from opensees_studio.core.design.aci318_perimeter import end_spacing
 from opensees_studio.core.design.aci318_torsion import (
     TorsionSteel,
     design_torsion,
@@ -303,6 +304,7 @@ def design_beam(
     lam: float = 1.0,
     special: SpecialFrame | None = None,
     compatibility: bool = False,
+    perimeter: bool = False,
 ) -> BeamDesign:
     """Bars of both faces in three zones, and the stirrups of the ends and the middle.
 
@@ -310,7 +312,8 @@ def design_beam(
     checked with both faces in place (strain compatibility, as the frame check does)
     and the tension face gains a bar until φMn reaches Mu, εt ≥ 0.004 (9.3.3.1) and
     the longitudinal steel of the torsion fits besides the bending's (9.5.4.3).
-    ``compatibility``: the torsion may drop to φTcr (22.7.3.2).
+    ``compatibility``: the torsion may drop to φTcr (22.7.3.2). ``perimeter``: the ends are
+    at the supports of a perimeter beam of 318-25 (9.7.7.1(c)).
     """
     fc, fy, mpa = section.fc, section.fy, section.mpa
     width = geometry.b - 2.0 * geometry.cover
@@ -372,6 +375,11 @@ def design_beam(
         no_vc = sway >= ve / 2.0
         smallest = min(plus_y.bar.diameter, minus_y.bar.diameter)
         end_cap = beam_hoop_spacing(d, smallest, mm)
+    if perimeter and plus_y.bar is not None and minus_y.bar is not None:
+        smallest = min(plus_y.bar.diameter, minus_y.bar.diameter)
+        thinnest = min(s.diameter for s in stirrups)
+        close = end_spacing(d, min(smallest, side[0].diameter) if side else smallest, thinnest, mm)
+        end_cap = close if end_cap is None else min(end_cap, close)
     ends = design_stirrups(
         end_v,
         geometry.b,
@@ -386,8 +394,8 @@ def design_beam(
         no_vc=no_vc,
         torsion=end_t,
     )
-    if ends.spacing is None and special is not None:
-        # The hoops of a special frame's ends may go down to 50 mm before giving up.
+    if ends.spacing is None and (special is not None or perimeter):
+        # The hoops of a special frame's ends, or of a perimeter beam's, may go down to 50 mm before giving up.
         ends = design_stirrups(
             end_v,
             geometry.b,

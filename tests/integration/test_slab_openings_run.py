@@ -204,8 +204,8 @@ def test_the_report_lists_the_opening_in_spanish(plates) -> None:  # type: ignor
     project, results = plates["cut"]
     project.design = DesignSettings(slabs=[_design()])
     html = slabs_section(project, results, lambda h, rows: f"{h}{rows}")
-    assert "Openings (ACI 318-19 8.5.4)" in html
-    for text in ("Openings (ACI 318-19 8.5.4)", "Net width", "b0 lost", OPENING_NOTE):
+    assert "Openings (ACI 318-25 8.5.4)" in html
+    for text in ("Openings (ACI 318-25 8.5.4)", "Net width", "b0 lost", OPENING_NOTE):
         assert _phrase(text) != text, text
     assert all(_phrase(h) != h for h in OPENING_HEADERS)
 

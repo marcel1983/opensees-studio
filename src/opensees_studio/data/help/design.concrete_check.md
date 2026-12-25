@@ -17,16 +17,21 @@ combination or every static case).
 # Edition
 **Edition** picks ACI 318-19 or **ACI 318-25**, for all the concrete design of the
 project. What it changes in special walls and coupling beams is in Design → Concrete
-Walls. Here 318-25 changes two things, and both can only lower the strength:
+Walls. Here 318-25 changes three things, all of them stricter:
 
 - **φ of members with axial force** (21.2.2.3) — between `0.1 f'c Ag` and the balanced
   point `Pn,bal`, φ is at most the line from 0.90 to 0.65 (0.75 with spirals). It acts on
   sections with flanges or with more steel in one face, and in some columns.
 - **Width of a beam of a special moment frame** (18.6.2.1) — at least the *larger* of
   `0.3 h` and 250 mm; 318-19 asks for the smaller.
+- **Stirrups of perimeter beams** (9.7.7.1) — closed stirrups at no more than `d/2` along
+  the beam and, over `2 h` from each support, at the least of `d/4`, 8 bar diameters, 24
+  stirrup diameters and 300 mm (rows *Perimeter beam*). The program takes the beams around
+  the outside of each floor of a 3D model, which beams and walls must close; the beams
+  around an opening do not count. A plane model does not say which beams these are, and
+  the report says that they were not checked.
 
-Design → Concrete Reinforcement Design sizes the bars with the same φ. The closed
-stirrups that 318-25 asks of beams along the perimeter (9.7.7.1) are not checked.
+Design → Concrete Reinforcement Design follows the same three.
 318-25 is the edition of new projects. A project saved with concrete, footing or base
 plate designs before it became the default stays on 318-19, and its results do not change.
 
@@ -65,7 +70,8 @@ zones or of the middle, a column with its layout and ties. The minimum steel of
 is at least 4/3 of the moment (9.6.1.3).
 
 With **Frame system** set to *Special moment frame (Chapter 18)* every member
-is also checked against Chapter 18 (rows starting *SMF*: dimensions, steel
+is also checked against Chapter 18 (rows starting *SMF*: dimensions, how far a beam
+wider than its column goes past it, steel
 ratios, the moment rules of 18.6.3.2, hoop spacing, confinement Ash, capacity
 shear of beams and columns), and every beam-column joint gets the strong
 column ratio 1.2 ΣMnb/ΣMnc (18.7.3.2), the joint shear Vj/φVn with φ = 0.85
@@ -76,6 +82,11 @@ A circular column is checked with the volumetric ratio ρs of its hoops or spira
 (Table 18.7.5.4) instead of Ash, and with at least six bars (18.7.4.2). In its joints
 it counts as a square of the same area, hc = 0.886 D (R15.5.2.2). Circular beams are
 not checked against 18.6, and the report says so.
+
+A beam wider than its column may go past it on each side by the smaller of c2 and 0.75 c1
+(18.6.2.1(c)), c1 being the side of the column along the beam and c2 the one across it.
+The text of 318-25 prints 0.7 c1, and that edition uses it. The beam is taken as centred
+on the column.
 
 # Slender columns
 With **Slenderness** set to *Magnify the column moments*, the default, columns carry

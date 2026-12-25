@@ -27,6 +27,15 @@ refused instead of silently downgraded).
   held to the line of 21.2.2.3 between 0.1 f'c Ag and the balanced point, which lowers the
   strength of sections with flanges or with more steel in one face, and the beams of a
   special moment frame need the larger, not the smaller, of 0.3 h and 250 mm (18.6.2.1).
+- **Perimeter beams after ACI 318-25.** With that edition the frame check and the
+  reinforcement design space the stirrups of the beams around the outside of each floor
+  after 9.7.7.1: d/2 along the beam and, near the supports, d/4, 8 bar diameters, 24
+  stirrup diameters or 300 mm. The program finds those beams in the model.
+- **Beams wider than their column.** In a special moment frame the check and the design
+  compare how far the beam goes past the column with 18.6.2.1(c), in both editions, and
+  Enlarge Sections That Fail no longer widens a beam beyond it.
+- **Edition of ACI 318 in the slabs and in the Base Plate & Anchors calculator.** The slab
+  checks give the same values with both; the calculator took 318-19 always.
 - **Footings and hooks after ACI 318-25.** Footings take the edition of the concrete
   design: Vc = 0.17 λ √f'c b d in one-way shear and no size effect in punching (13.2.6.2).
   The 90° hooks of footings, pile caps and drawings have the length of 25.4.3.1, with the

@@ -21,7 +21,11 @@ from typing import Any
 
 import numpy as np
 
-from opensees_studio.core.design.aci318_ch18 import moment_strengths
+from opensees_studio.core.design.aci318_ch18 import (
+    moment_strengths,
+    projection_factor,
+    width_past_column,
+)
 from opensees_studio.core.design.rc_design import (
     BeamDemand,
     FaceDesign,
@@ -50,6 +54,11 @@ from opensees_studio.services.concrete_design import (
     slenderness_notes,
     stirrups_of,
 )
+from opensees_studio.services.concrete_perimeter import (
+    PerimeterBeams,
+    perimeter_notes,
+    perimeter_of,
+)
 from opensees_studio.services.rc_detail_sections import (
     bar_catalog,
     detail_sections,
@@ -77,6 +86,8 @@ class RcDesignRow:
     required: dict[str, float] = field(default_factory=dict)
     """Required steel per face and zone (beams) or the ratio of the bars (columns)."""
     notes: list[str] = field(default_factory=list)
+    too_wide: bool = False
+    """A beam past what its column allows (18.6.2.1(c)): more section does not cure it."""
 
 
 @dataclass
@@ -95,9 +106,11 @@ class RcDesignReport:
         if not designed:
             return "No reinforced concrete member was designed."
         beams = sum(r.kind == "beam" for r in designed)
+        wide = sum(r.too_wide for r in failing)
         return (
             f"{len(designed)} RC member(s) designed ({beams} beam(s), "
-            f"{len(designed) - beams} column(s)); {len(failing)} need a larger section."
+            f"{len(designed) - beams} column(s)); {len(failing) - wide} need a larger section."
+            + (f" {wide} beam(s) are wider than their columns allow." if wide else "")
         )
 
 
@@ -148,6 +161,8 @@ class _Context:
     """The joints and clear spans, for a special moment frame only."""
     compatibility: bool = False
     """The torsion may drop to φTcr (22.7.3.2)."""
+    perimeter: PerimeterBeams | None = None
+    """The beams of 9.7.7.1(c), with ACI 318-25."""
     beam_strengths: dict[int, dict[int, tuple[float, float]]] = field(default_factory=dict)
     """Special frames: (Mn sagging, Mn hogging) of each designed beam at each end node."""
 
@@ -189,6 +204,7 @@ def design_reinforcement(
         ties,
         rc_frame(project, concrete) if special else None,
         concrete.torsion == "compatibility",
+        perimeter_of(project, concrete),
     )
     framed: set[int] = set()
     if only is not None and context.frame is not None:
@@ -254,6 +270,7 @@ def design_reinforcement(
             report.rows.append(_column_row(context, member))
     report.rows.sort(key=lambda r: r.element_id)
     report.notes += slenderness_notes(slender)
+    report.notes += perimeter_notes(project, concrete, context.perimeter)
     fyt_mpa = context.fyt * stress_scale(units, UnitSystem.SI_MM_N)
     report.notes.append(
         f"Stirrup and tie yield fyt = {fyt_mpa:g} MPa; beam zones: the quarters at each end "
@@ -309,6 +326,7 @@ def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
         lam=context.concrete.lam,
         special=special,
         compatibility=context.compatibility,
+        perimeter=context.perimeter is not None and context.perimeter.at_support(element.id),
     )
     top, bottom = (beam.plus_y, beam.minus_y) if up else (beam.minus_y, beam.plus_y)
     detail: RcBeamDetail | None = None
@@ -347,9 +365,16 @@ def _beam_row(context: _Context, member: _Member) -> RcDesignRow:
     notes = beam.notes + top.notes + bottom.notes
     if beam.torsion is not None:
         notes.append("torsion over the threshold: closed stirrups and longitudinal bars for it")
-    status = "OK" if beam.ok else "NG"
+    too_wide = False
+    if special is not None and context.frame is not None:
+        factor = projection_factor(context.concrete.latest_edition)
+        wide = width_past_column(geometry.b, context.frame.beam_width_limit(element.id, factor))
+        if wide is not None and wide.ratio > 1.0 + 1e-9:
+            too_wide = True
+            notes.append("wider than its column allows (18.6.2.1(c)): narrow the beam")
+    status = "OK" if beam.ok and not too_wide else "NG"
     return RcDesignRow(
-        element.id, member.name, "beam", detail, status, required, sorted(set(notes))
+        element.id, member.name, "beam", detail, status, required, sorted(set(notes)), too_wide
     )
 
 

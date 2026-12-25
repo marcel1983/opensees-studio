@@ -40,7 +40,9 @@ section's own bars.
 - Stirrups (φ10 or φ12, two legs, then four): Vc = 0.17 λ √f'c bw d, Vs =
   Vu/φ − Vc with φ = 0.75, s ≤ d/2 and 600 mm (d/4 and 300 mm when Vs > 0.33
   √f'c bw d, 9.7.6.2.2), Av,min of 9.6.3.4, in steps of 25 mm. The end zones
-  are 2 h long.
+  are 2 h long. With ACI 318-25 the ends of a perimeter beam also follow 9.7.7.1:
+  d/4, 8 db, 24 stirrup diameters and 300 mm (Design → Concrete Frame Check says
+  which beams these are).
 
 # Columns
 - The wizard's layout: bars on each ±y face (corners included) and
@@ -90,7 +92,8 @@ Check uses the same choice.
   Mn,max/4 anywhere (18.6.3.2). End hoops over 2 h at s ≤ min(d/4, 6 db,
   150 mm) (18.6.4.4), sized for the capacity shear Ve = (Mpr,i + Mpr,j)/ln + Vg
   with Mpr at 1.25 fy and φ = 1 (18.6.5.1); Vc = 0 when the sway part is at
-  least half of Ve (18.6.5.2).
+  least half of Ve (18.6.5.2). A beam wider than its column allows (18.6.2.1(c)) is
+  NG with its bars designed: make it narrower or the column larger.
 - Columns: least side ≥ 300 mm, 1 % ≤ ρ ≤ 6 %, a tie leg on every bar so that
   hx ≤ 350 mm, or 200 mm when Pu > 0.3 Ag f'c (18.7.5.2), strong column ΣMnc ≥ 1.2 ΣMnb at each joint
   (18.7.3.2, the beams' strengths split over the columns at the joint; not at
@@ -110,6 +113,9 @@ again with the same forces until every member has bars:
 - A beam gains depth up to 2.5 times its width, or to **Largest beam depth**, and then
   width. The flange of a T keeps its size. A rectangular column gains the same on both
   sides, a circular one its diameter.
+- In a special moment frame a beam does not get wider than its columns allow
+  (18.6.2.1(c)): it gains more depth instead. With no depth left either it keeps its size,
+  and a line below the table says so.
 - Beams that deflect too much grow too when Design → Concrete Deflection and Cracking has
   its settings kept in the project.
 - A section that does not work at twice its size keeps the one it had. In a special frame a

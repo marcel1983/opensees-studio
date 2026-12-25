@@ -1,4 +1,4 @@
-"""Design → Slabs: two-way slabs modelled with shells, ACI 318-19 Chapters 8, 22 and 24.
+"""Design → Slabs: two-way slabs modelled with shells, ACI 318 Chapters 8, 22 and 24.
 
 The numbers are in :mod:`core.design.slab` and :mod:`core.design.two_way_shear`;
 the strip moments, the column forces and the deflections come from the results
@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opensees_studio.core.design.settings import DesignSettings
+from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.design.settings_base import DesignLoadSet
 from opensees_studio.core.design.slab_model import SlabColumnSpec, SlabDesign, SlabStripSpec
 from opensees_studio.core.number_format import format_number
@@ -116,13 +116,13 @@ def default_slab(project: Any) -> SlabDesign:
 
 
 class SlabsDialog(FittedDialog):
-    """A slab's strips and columns, and its ACI 318-19 check."""
+    """A slab's strips and columns, and its ACI 318 check."""
 
     def __init__(
         self, project: Any, case_results: Mapping[int, Any], parent: QWidget | None = None
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(tr("Slabs (ACI 318-19)"))
+        self.setWindowTitle(tr("Slabs (ACI 318)"))
         self.resize(1050, 620)
         self._project = project
         self._results = case_results
@@ -137,7 +137,7 @@ class SlabsDialog(FittedDialog):
                 "The slab is the shells at its elevation. Its strips integrate the shell "
                 "moments across their width; the columns are checked for two-way shear with "
                 "the moment they take from the slab. Generate lays the strips out from the "
-                "column grid (ACI 318-19 8.4.1.5)."
+                "column grid (ACI 318 8.4.1.5)."
             )
         )
         intro.setWordWrap(True)
@@ -164,6 +164,16 @@ class SlabsDialog(FittedDialog):
         page = QWidget()
         form = QFormLayout(page)
         length, stress = self._labels.length, self._labels.stress
+        self.edition = QComboBox()
+        self.edition.addItems(["ACI 318-19", "ACI 318-25"])
+        self.edition.setCurrentText(self._design.concrete_code)
+        self.edition.setToolTip(
+            tr(
+                "Edition of ACI 318 for all the concrete design of the project. The slab checks "
+                "give the same values with both."
+            )
+        )
+        form.addRow(tr("Edition") + ":", self.edition)
         self.elevation = _field(slab.elevation, -1e15)
         self.thickness = _field(slab.thickness, 1e-12)
         self.cover = _field(slab.cover, 1e-12)
@@ -373,7 +383,12 @@ class SlabsDialog(FittedDialog):
 
     def settings(self) -> DesignSettings:
         others = self._design.slabs[1:]
-        return self._design.model_copy(update={"slabs": [self.slab(), *others]})
+        update: dict[str, Any] = {"slabs": [self.slab(), *others]}
+        code = self.edition.currentText()
+        if code != self._design.concrete_code:
+            concrete = self._design.concrete or ConcreteDesign()
+            update["concrete"] = concrete.model_copy(update={"code": code})
+        return self._design.model_copy(update=update)
 
     def report(self) -> SlabReport | None:
         return self._report

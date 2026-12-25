@@ -687,7 +687,7 @@ class DesignController(QObject):
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
     def slabs(self) -> None:
-        """Design → Slabs: strips, two-way shear and deflection of a shell slab (ACI 318-19)."""
+        """Design → Slabs: strips, two-way shear and deflection of a shell slab (ACI 318)."""
         from opensees_studio.views.dialogs.slabs import SlabsDialog
 
         project = self._vm.project
@@ -701,12 +701,12 @@ class DesignController(QObject):
         report = dialog.report()
         if report is not None:
             self._shell.log(
-                f"Slab (ACI 318-19): {len(report.strips)} strip sections, "
+                f"Slab ({dialog.edition.currentText()}): {len(report.strips)} strip sections, "
                 f"{len(report.punching)} columns, largest ratio {format_number(report.worst)}"
             )
 
     def concrete_piles(self) -> None:
-        """Design → Concrete Piles: define cast-in-place piles and check them (ACI 318-19)."""
+        """Design → Concrete Piles: define cast-in-place piles and check them (ACI 318)."""
         from opensees_studio.views.dialogs.concrete_piles import ConcretePilesDialog
 
         project = self._vm.project
@@ -982,7 +982,7 @@ class DesignController(QObject):
 
     # ── concrete and foundations ──────────────────────────────────────
     def concrete_check(self) -> None:
-        """Design → Concrete Frame Check: ACI 318-19 ratios over this session's results."""
+        """Design → Concrete Frame Check: ACI 318 ratios over this session's results."""
         from opensees_studio.views.dialogs.concrete_design import ConcreteDesignDialog
 
         project = self._vm.project
@@ -1099,7 +1099,7 @@ class DesignController(QObject):
                 self._shell.log(note)
 
     def footings(self) -> None:
-        """Design → Footings: an isolated footing under every support, ACI 318-19 and the soil."""
+        """Design → Footings: an isolated footing under every support, ACI 318 and the soil."""
         from opensees_studio.views.dialogs.footings import FootingsDialog
 
         project = self._vm.project

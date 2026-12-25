@@ -26,6 +26,7 @@ from opensees_studio.core.design.aci318 import (
     check_station,
     interaction_curve,
 )
+from opensees_studio.core.design.rc_detail_model import RcBeamDetail
 from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
@@ -293,9 +294,11 @@ def concrete_frame_check(
     """Check every RC frame member against ACI 318 over the chosen load sets.
 
     With 318-25 (``ConcreteDesign.code``) φ is also held to 21.2.2.3 and the beams of a
-    special frame need the width of its 18.6.2.1; the least Vc of its 22.5.5.1.1 is
+    special frame need the width of its 18.6.2.1, the stirrups of perimeter beams 9.7.7.1; the least Vc of its 22.5.5.1.1 is
     below the one used. The joint φ = 0.85 is 21.2.4.3 in 318-19 and 21.2.4.4 in 318-25.
     """
+    from opensees_studio.services.concrete_perimeter import perimeter_notes, perimeter_of
+
     settings = settings or DesignSettings()
     concrete = settings.concrete or ConcreteDesign()
     report = ConcreteReport(code=concrete.code)
@@ -304,6 +307,7 @@ def concrete_frame_check(
     report.load_sets += demands.labels
     alternatives = demands.alternatives
     slender = column_slenderness(project, results, concrete, demands)
+    perimeter = perimeter_of(project, concrete)
 
     sections = {s.id: s for s in project.sections}
     shear = default_shear = stirrups_of(project, concrete)
@@ -410,6 +414,14 @@ def concrete_frame_check(
                 result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
                 if worst is None or check.ratio > worst[0]:
                     worst = (check.ratio, check, "detailing", 0.0)
+        if perimeter is not None:
+            own_bars = detail if isinstance(detail, RcBeamDetail) else None
+            for check in perimeter.checks(
+                element.id, [z for z, _c in zones], own_bars, default_shear
+            ):
+                result.ratios[check.name] = check.ratio
+                if worst is None or check.ratio > worst[0]:
+                    worst = (check.ratio, check, "detailing", 0.0)
         if detail is not None:
             result.section += " (designed bars)"
         if worst is None:
@@ -428,6 +440,7 @@ def concrete_frame_check(
         f"fyt = {default_shear.fyt:g} (project units) for every member without designed bars."
     )
     report.notes += slenderness_notes(slender)
+    report.notes += perimeter_notes(project, concrete, perimeter)
     if any(
         name.startswith(("Torsion:", "Shear and torsion"))
         for m in report.members
