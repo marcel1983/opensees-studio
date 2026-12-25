@@ -1,7 +1,7 @@
 ---
 title: Options → Solver
 group: Options
-summary: Which engine solves the model, and where OpenSeesPy is installed.
+summary: Which engine solves the model, where OpenSeesPy is, and how many cases run at a time.
 see_also: analyze.run
 order: 1930
 ---
@@ -31,6 +31,14 @@ wait for one. The log says at start whether a solver was found.
 The status line says whether that choice is usable and which version it finds.
 When the application's own environment has OpenSeesPy, it is used and another
 folder is not.
+
+# Cases at a time
+How many analysis cases a run solves at the same time, each in its own process
+(**Run All Cases**, **Run Selected Cases**, a combination, File → Run Batch).
+*Automatic* takes the physical cores of the processor less one, so the window
+stays responsive; the number in brackets is what that gives on this computer. A
+run uses fewer when the free memory would not hold that many models. Set 1 to
+solve one after another. The results do not depend on it.
 
 # License
 OpenSeesPy is free for research, education and internal use; commercial

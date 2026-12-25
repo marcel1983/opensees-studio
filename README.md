@@ -445,8 +445,10 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   run per case: re-running a case replaces its numbers, and
   **Analyze → Delete All Results** clears the file. It is a plain SQLite file, so a notebook, a
   spreadsheet or `sqlite3` can ask questions without opening the application.
-  **Analyze → Run All Cases** (`Shift+F5`) and **Run Selected Cases…** run a
-  whole batch in one child process.
+  **Analyze → Run All Cases** (`Shift+F5`) and **Run Selected Cases…** solve
+  several cases at a time, as many as the processor's cores and the free memory
+  allow (**Options → Solver → Cases at a time**), with the same results as one
+  after another.
 - **Batch runs of many files** — **File → Run Batch…** solves a list of
   `.osmodel` files (or every one in a folder) unattended: all cases or the ones
   named, several files at a time, a progress row per file and Cancel. Each

@@ -91,6 +91,7 @@ class SolverSettings:
     engine: str = OPENSEES_PY
     package_dir: str | None = None  # a folder appended to sys.path, None = this environment
     python: str | None = None  # the interpreter package_dir came from (shown to the user)
+    workers: int = 0  # cases solved at the same time, 0 = automatic (services.cpu_budget)
 
 
 @dataclass(frozen=True)
@@ -144,8 +145,9 @@ def load_settings() -> SolverSettings:
             engine=str(data.get("engine") or OPENSEES_PY),
             package_dir=data.get("package_dir") or None,
             python=data.get("python") or None,
+            workers=max(0, int(data.get("workers") or 0)),
         )
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, TypeError, AttributeError):
         return SolverSettings()
 
 

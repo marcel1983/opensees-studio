@@ -17,7 +17,9 @@ changes; each file is read from disk as it was last saved.
   ignoring upper and lower case; a project with none of them is *skipped*.
 - **Parallel jobs**: how many projects solve at the same time. Each one is its
   own analysis process, so use at most one per processor core, fewer for big
-  transient models (each holds its own model in memory).
+  transient models (each holds its own model in memory). The cores left over
+  solve several cases of each project at a time (Options → Solver → Cases at a
+  time).
 - **Run custom Python blocks**: off by default, so a project with enabled
   Define → Custom OpenSees Commands blocks is *skipped*, since their code runs
   on this computer. Tick it only for files you trust.

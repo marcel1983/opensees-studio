@@ -12,6 +12,7 @@ logic is in :mod:`opensees_studio.services.engines` and
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -28,11 +29,13 @@ from PySide6.QtWidgets import (
     QProgressDialog,
     QPushButton,
     QRadioButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from opensees_studio.core.help import TOPIC_PROPERTY
+from opensees_studio.services import cpu_budget
 from opensees_studio.services.engine_install import (
     LICENSE_SUMMARY,
     LICENSE_URL,
@@ -128,6 +131,17 @@ class SolverSettingsDialog(FittedDialog):
         form.addRow("Interpreter:", python_row)
         form.addRow(self._folder_radio)
         form.addRow("Folder:", folder_row)
+        self._workers = QSpinBox()
+        self._workers.setRange(0, cpu_budget.logical_cores())
+        self._workers.setSpecialValueText(
+            tr("Automatic ({n})").format(n=cpu_budget.automatic_workers())
+        )
+        self._workers.setToolTip(
+            "Analysis cases solved at the same time, each in its own process. Automatic "
+            "takes the processor's physical cores less one; 1 solves one after another."
+        )
+        self._workers.setValue(self._settings.workers)
+        form.addRow("Cases at a time:", self._workers)
         layout.addLayout(form)
 
         self._download = QPushButton()
@@ -321,4 +335,4 @@ class SolverSettingsDialog(FittedDialog):
 
     def settings(self) -> SolverSettings:
         """What to save on OK (the last settings the form could describe)."""
-        return self._settings
+        return replace(self._settings, workers=self._workers.value())
