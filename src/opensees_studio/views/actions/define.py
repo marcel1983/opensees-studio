@@ -117,6 +117,18 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         "patterns.pattern_live_load",
         needs=Needs.PROJECT,
     ),
+    ActionSpec(
+        "define.surface_wind",
+        "Wind on Roof and &Cladding…",
+        "building.define_surface_wind",
+        needs=Needs.PROJECT,
+    ),
+    ActionSpec(
+        "define.crane_loads",
+        "C&rane Loads…",
+        "building.define_crane_loads",
+        needs=Needs.PROJECT,
+    ),
     # The wizards: a structure from a few numbers, one undo step (GeneratorsController).
     ActionSpec(
         "define.frame_wizard",
@@ -257,4 +269,19 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "the wind of the AASHTO Guide Specifications for Pedestrian Bridges."
         ),
     ),
+)
+
+#: Masses and loads of the whole model, in the order of the Define menu.
+DEFINE_LOADS_MENU = tuple(
+    f"define.{name}"
+    for name in (
+        "joint_patterns",
+        "section_cuts",
+        "mass_source",
+        "seismic_loads",
+        "wind_loads",
+        "surface_wind",
+        "crane_loads",
+        "pattern_live_load",
+    )
 )

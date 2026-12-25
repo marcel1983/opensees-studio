@@ -466,7 +466,8 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   spectrum, or the Nicaraguan **RNC-07** (Art. 27, zone a0, soil S, group,
   elastic or reduced by ΩQ') and **NSCM Managua 2021** (Ec. 6.7-1, a0 Fas I,
   elastic or reduced by Ro) spectra. A response-spectrum case has a scale factor
-  for the code's base-shear scaling. "Use as case spectrum" tabulates it — corners included, g turned
+  for the code's base-shear scaling, an accidental eccentricity (a static torque
+  per floor) and up to three directions joined by SRSS or 100 % + 30 %. "Use as case spectrum" tabulates it — corners included, g turned
   into the project's acceleration unit — for a response-spectrum analysis case
   to read. The tables are transcribed from the standard and pinned by tests; a
   site class F, or class E beyond the tables, is refused by name because ASCE
@@ -589,11 +590,11 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   Concrete Section Wizard's or any other, also when the analysis uses its
   cracked elastic twin): P-M interaction by strain compatibility with φ by the
   net tensile strain, biaxial bending (Bresler), shear with the given stirrups,
-  the torsion threshold, minimum steel and εt ≥ 0.004 in beams, with the ratios
+  torsion (stirrups, bars and section size), minimum steel and εt ≥ 0.004 in beams, with the ratios
   painted on the model (Verification Manual D-15). Design → Concrete
-  Reinforcement Design designs the bars of every rectangular beam (per face at
-  each end and in the middle, in one or two layers, with its stirrups) and
-  column (the lightest layout carrying axial force with biaxial bending, with
+  Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
+  each end and in the middle, in one or two layers, with its stirrups and torsion
+  bars) and rectangular or circular column (the lightest layout carrying axial force with biaxial bending, with
   its ties) from the results; the bars are saved per member, and the check and
   the report's concrete chapter read them. A special moment frame adds ACI 318
   Chapter 18 to both: capacity shear, confined column ends, strong column and

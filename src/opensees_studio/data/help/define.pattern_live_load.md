@@ -3,7 +3,7 @@ title: Define → Pattern Live Load
 group: Define
 summary: The live load on alternate bays and on pairs of adjacent bays, enveloped in the combinations (ACI 318 6.4).
 see_also: define.load_combinations, design.live_load_reduction, design.concrete_check, design.steel_check, design.slabs
-order: 2176
+order: 2178
 ---
 
 The live load on every bay at once does not give the largest moments of a

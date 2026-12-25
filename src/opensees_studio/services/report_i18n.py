@@ -130,6 +130,13 @@ SPANISH: dict[str, str] = {
         "Amortiguamiento modal: la energía de amortiguamiento es la que cierra el balance."
     ),
     "Modal contributions": "Contribuciones modales",
+    "Accidental torsion": "Torsión accidental",
+    "Torque": "Momento torsor",
+    "Each floor's peak force along the excitation, combined over the modes, times the "
+    "accidental eccentricity, applied as a static torque; the absolute response is added to "
+    "the spectrum's peaks.": "La fuerza máxima de cada piso en la dirección del sismo, combinada "
+    "entre los modos, por la excentricidad accidental, aplicada como momento torsor estático; el "
+    "valor absoluto de la respuesta se suma a los máximos del espectro.",
     "Storey mode shapes": "Formas modales por piso",
     "Storey response (final step)": "Respuesta por piso (último paso)",
     "Storey response (CQC peaks)": "Respuesta por piso (máximos CQC)",
@@ -423,6 +430,7 @@ def _phrase(text: str) -> str:
     from opensees_studio.services.report_pile_caps import SPANISH_PILE_CAPS
     from opensees_studio.services.report_slabs import SPANISH_SLABS
     from opensees_studio.services.report_storey_checks import SPANISH_STOREY, storey_phrase
+    from opensees_studio.services.wall_i18n import wall_phrase
 
     if text in SPANISH:
         return SPANISH[text]
@@ -434,6 +442,9 @@ def _phrase(text: str) -> str:
         return SPANISH_MOMENT_CONNECTIONS[text]
     if text in SPANISH_SLABS:
         return SPANISH_SLABS[text]
+    wall = wall_phrase(text)
+    if wall is not None:
+        return wall
     if text in SPANISH_PILE_CAPS:
         return SPANISH_PILE_CAPS[text]
     if text in SPANISH_FOOTING:

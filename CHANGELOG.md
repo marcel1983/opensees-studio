@@ -11,6 +11,34 @@ refused instead of silently downgraded).
 
 ### Added
 
+- **Pattern live load.** Define → Pattern Live Load places the live load on alternate
+  bays, on every two adjacent bays and as a checkerboard (ACI 318 6.4), each as a
+  load pattern and a static case, and puts their envelope with the full live load in
+  the live case's place in the combinations, so every design check takes the worst.
+  The bays come from the columns, walls and supports of each level. Repeating the
+  command makes them anew, and the checks say when they are out of date.
+- **Live load reduction.** Design → Live Load Reduction: each beam and column is
+  designed with the live load times its own factor, from the floor area it
+  supports, by ASCE 7-22 (4.7, 4.8), NSCM (7.1.6), RNC-07 (Arts. 10 and 12) or EN
+  1991-1-1. The tributary areas are followed from the floor panels or shells down
+  beams, girders and columns, and AT, KLL or the factor can be typed. The steel and
+  concrete frame checks, Auto Select, the reinforcement design and the strength of
+  composite beams use it; slabs, deflections, reactions and foundations keep the full
+  live load. The report and the calculation memory print the table. A project that
+  does not use it gives the same results as before.
+
+## [0.0.95] - 2026-12-24
+
+**Check again the concrete special moment frames designed with 0.0.94 or earlier
+before building from them.** Open the project, run the analysis and then Design →
+Concrete Frame Check. Those versions could ask for too few hoops and allow bars too
+far apart in columns with a high axial load (Pu > 0.3 Ag f'c), and could take too low
+a shear by capacity in T and L beams. In any frame, check again the shear of T and L
+beams, whose strength was too high, and the members with torsion, which was only
+flagged. The details are under Results changed.
+
+### Added
+
 - **Pile caps.** Design → Pile Caps (ACI 318) stands a support on 2 to 12 piles
   in the usual arrangements, or on any group. It checks the compression, tension
   and lateral force of every pile with the service loads; with the strength
@@ -27,21 +55,87 @@ refused instead of silently downgraded).
   and load combinations. View → Color By paints the walls by label, the ETABS
   import keeps the labels of the file, and the new example `coupled_shell_wall`
   shows it.
-- **Pattern live load.** Define → Pattern Live Load places the live load on alternate
-  bays, on every two adjacent bays and as a checkerboard (ACI 318 6.4), each as a
-  load pattern and a static case, and puts their envelope with the full live load in
-  the live case's place in the combinations, so every design check takes the worst.
-  The bays come from the columns, walls and supports of each level. Repeating the
-  command makes them anew, and the checks say when they are out of date.
-- **Live load reduction.** Design → Live Load Reduction: each beam and column is
-  designed with the live load times its own factor, from the floor area it
-  supports, by ASCE 7-22 (4.7, 4.8), NSCM (7.1.6), RNC-07 (Arts. 10 and 12) or EN
-  1991-1-1. The tributary areas are followed from the floor panels or shells down
-  beams, girders and columns, and AT, KLL or the factor can be typed. The steel and
-  concrete frame checks, Auto Select, the reinforcement design and the strength of
-  composite beams use it; slabs, deflections, reactions and foundations keep the full
-  live load. The report and the calculation memory print the table. A project that
-  does not use it gives the same results as before.
+- **Accidental eccentricity and several directions in a response spectrum case.**
+  Analyze → Cases, Response Spectrum: an accidental eccentricity (5 % in ASCE 7
+  and NSCM, 10 % in RNC-07) adds the absolute response to a static torque on
+  every floor, and the case can act in a second and third direction, each with
+  its own spectrum and scale factor, joined by SRSS or by 100 % of one plus a
+  share (30 %) of the others. Displacements, reactions, member forces, storey
+  shears and drifts, reaction totals, the report and the results workbook carry
+  both; the torques have a table of their own. The storey checks scale each
+  direction of such a case on its own, and the combination generator does not
+  pair it again with the 100 % + 30 % rule.
+- The **SAP2000 import and export** keep a spectrum case's accidental
+  eccentricity and its directions, which used to leave the case out.
+- **Design of concrete walls of shells, and ordinary walls.** Design → Concrete Walls
+  adds a wall for each pier label and a coupling beam for each spandrel label, and
+  checks every storey with the forces of the shells. A wall is special (ACI 318-19
+  18.10) or ordinary (Chapter 11: shear, least steel, spacing and out-of-plane axial
+  strength). A coupling beam without diagonals can have longitudinal bars: its
+  flexure is checked and, in a special wall, its shear is not less than 2 Mpr / ln.
+  The report gains a chapter on walls with the bars and boundary elements of each
+  pier. Verification cases D-39 (SEAOC Volume 3, Example 1, with shells) and D-40.
+- **Concrete walls with flanges (T, L, C, I or box).** A pier label may cover shells
+  that turn a corner: Design → Concrete Walls checks it with its effective flanges
+  (18.10.5.2), bending about both axes at once, and the shear of the webs and of the
+  flanges. Verification case D-41.
+- **Wind on the roof and the cladding of any 3D model.** Define → Wind on Roof
+  and Cladding loads the purlins, girts, rafters, columns or shells of a model
+  that no wizard made, with RNC-07 or ASCE 7-16: the wind of the main system
+  **with the uplift of the roof** (`WIND +X` …), or components and cladding by
+  zones and effective area (RNC-07 Arto. 58, ASCE 7-16 chapter 30;
+  `WIND CC SUCTION`, `WIND CC PUSH`). It reads the envelope (flat,
+  single-pitched or gable, ridge along X or Y) from the model.
+- **Crane loads on the runway beams of any 3D model.** Define → Crane Loads
+  puts a bridge crane (two lines of runway beams) or a monorail (one line) on
+  the selection, with RNC-07 Arto. 10 or ASCE 7-16 4.9: wheel loads from the
+  weights or the data sheet, impact, transverse and longitudinal forces, with
+  the crane over each support and in each span. The cases go in a `CRANE`
+  envelope, which Define → Load Combinations takes as one live load.
+- **Torsion, T, L and circular members in the concrete design** (ACI 318-19 and
+  318-25). Design → Concrete Frame Check checks torsion over its threshold: the
+  size of the section, the closed stirrups with the shear, the longitudinal steel
+  with the bending and the stirrup spacing (22.7, 9.5.4.3, 9.7.6.3.3), as
+  equilibrium torsion or reduced to φTcr as compatibility torsion (22.7.3.2).
+  Design → Concrete Reinforcement Design now designs T and L beams, circular columns
+  with ties or a spiral, and the steel of torsion with bars on the side faces. The
+  calculation memory and the drawings show the new bars and shapes. Verification
+  Manual D-42, D-48 and D-49.
+
+### Changed
+
+- **Load combinations take a wind of one direction with one sign.** Define →
+  Load Combinations no longer reverses `WIND +X`, `WIND -X A`,
+  `WIND CC SUCTION`…: the opposite wind is another case, and a reversed
+  suction is not a wind. `WIND X` and `WIND Y` still act both ways.
+- The example `rnc07_ejemplo_iii_fundacion` has thicker corner footings (1.0 m):
+  the torsion of the corner columns asks for larger bars, and their hooks need the
+  depth. Its analysis results are the same.
+
+### Results changed
+
+- **Concrete frame check.** The shear of a T or L beam takes its
+  web as bw; it was the gross area over the depth, which is wider and gave a shear
+  strength that was too high. A circular member is checked for the resultant
+  shear with bw = D and d = 0.8 D, and for the resultant moment. Torsion over the
+  threshold is checked with the stirrups and bars instead of only flagged. The
+  moment strength of a member with more steel in one face, or with a flange, could
+  come out too low (up to a half in a T beam with bars in one face only): the
+  interaction curve joined points of the two senses of bending. In a special moment
+  frame that also lowered the shear by capacity, which was unsafe.
+- **Columns of special moment frames.** With Pu > 0.3 Ag f'c the
+  hoops of the ends take kn = nl / (nl - 2) of Table 18.7.5.4, which was 1 and
+  asked for too little steel, and the bars held by ties stand at most 200 mm apart
+  (18.7.5.2(f)). The joints take the coefficients of ACI 318-19 Table 18.8.4.3
+  (1.7, 1.3, 1.0, 0.7), by the direction of the shear.
+
+### Fixed
+
+- Pressing OK in Design → Concrete Frame Check no longer drops the coupling beams and
+  the piles saved with the project.
+- The SAP2000 export wrote a response spectrum case without its scale factor.
+- Display → Response Spectrum drew the spectrum without the case's scale factor,
+  so the mode markers did not fall on the curve.
 
 ## [0.0.94] - 2026-12-24
 

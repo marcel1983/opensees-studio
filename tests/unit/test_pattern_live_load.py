@@ -223,3 +223,28 @@ def test_the_arrangements_take_the_reduction_of_their_live_case() -> None:
     out = reduced_fields(project, settings, fields)
     assert out[1]["M3"][beam][0] < 1.0
     assert out[arrangement]["M3"][beam] == pytest.approx(out[1]["M3"][beam])
+
+
+def test_a_combination_that_adds_a_gravity_envelope_is_alternated_and_a_wind_one_is_not() -> None:
+    project = three_spans()
+    for cid, name, case in ((10, "CRANE", 2), (11, "WINDS", 3)):
+        project.combinations += [
+            LoadCombination(
+                id=cid,
+                name=name,
+                combination_type="Envelope",
+                terms=[CombinationTerm(ref_id=case)],
+            ),
+            LoadCombination(
+                id=cid + 10,
+                name=f"1.6L + {name}",
+                terms=[
+                    CombinationTerm(ref_id=1, factor=1.6),
+                    CombinationTerm(source="combination", ref_id=cid),
+                ],
+            ),
+        ]
+    plan = plan_pattern_live_load(project, PatternLiveLoad(case_ids=[1]))
+    (envelope,) = (c.id for c in plan.combinations if c.name.startswith("PLL"))
+    using = {c.id for c in plan.combinations if any(t.ref_id == envelope for t in c.terms)}
+    assert using == {1, 20}

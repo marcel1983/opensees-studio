@@ -349,11 +349,17 @@ def without_pattern_live_load(project: Project) -> PatternLivePlan:
     )
 
 
-def _lateral(combo: LoadCombination, cases: dict[int, Any]) -> bool:
-    """Whether wind or earthquake acts in the combination (in one it names, or cannot tell)."""
+def _lateral(
+    combo: LoadCombination, cases: dict[int, Any], combinations: dict[int, LoadCombination]
+) -> bool:
+    """Whether wind or earthquake acts in the combination, or in one it adds."""
     for term in combo.terms:
         if term.source == "combination":
-            return True
+            inner = combinations.get(term.ref_id)
+            others = {k: c for k, c in combinations.items() if k != term.ref_id}
+            if inner is None or _lateral(inner, cases, others):
+                return True
+            continue
         case = cases.get(term.ref_id)
         if isinstance(case, ResponseSpectrumCase):
             return True
@@ -496,14 +502,13 @@ def _read_envelope(
 ) -> int:
     """Put the envelope in the live case's place; how many combinations changed."""
     changed = 0
+    combinations = {c.id: c for c in plan.combinations}
     for index, combo in enumerate(plan.combinations):
         if combo.combination_type != "LinearAdd" or combo.direct_analysis is not None:
             continue
         if not any(t.source == "case" and t.ref_id == case_id for t in combo.terms):
             continue
-        # A combination that reads the envelope of another live case is still a gravity one.
-        own = [t for t in combo.terms if t.source == "case" or t.ref_id not in _made_ids(plan)]
-        if not settings.lateral and _lateral(combo.model_copy(update={"terms": own}), cases):
+        if not settings.lateral and _lateral(combo, cases, combinations):
             continue
         terms = [
             CombinationTerm(source="combination", ref_id=envelope_id, factor=t.factor)
@@ -514,14 +519,6 @@ def _read_envelope(
         plan.combinations[index] = combo.model_copy(update={"terms": terms})
         changed += 1
     return changed
-
-
-def _made_ids(plan: PatternLivePlan) -> set[int]:
-    return {
-        c.id
-        for c in plan.combinations
-        if c.combination_type == "Envelope" and c.name.startswith(PREFIX + " ")
-    }
 
 
 def pattern_envelopes(project: Any) -> set[int]:
