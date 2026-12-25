@@ -1,8 +1,8 @@
 {
   "schema_version": 3,
   "meta": {
-    "name": "D-48 Shear of special walls to ACI 318-25: T wall",
-    "description": "Verification Manual, case D-48 (T wall).\nModel: The wall of D-39, and the T of D-41 as a special wall with φ16 at 0.15 m horizontally and its forces twice, as permanent load and as earthquake.\nReference: Table 18.10.3.3.3 and Eq. (18.10.4.4) by hand: Ωv = 1.5 and ωv = 0.8 + 0.09 hn^(1/3) (hn in feet) for the tall wall; for the T, Ωv between 1.0 and 1.5 on the earthquake's half of the shear, and the limit of Vn times αsh = 1.2.\nSource: ACI CODE-318-25, Building Code for Structural Concrete, Sections 18.10.3.3, 18.10.4 and 21.2.4.1, p. 352, 354 and 435.\nWhere to read it: Design → Concrete Walls, tab Check: walls P1 and T1, member Story1.",
+    "name": "D-50 Shear of special walls to ACI 318-25: T wall",
+    "description": "Verification Manual, case D-50 (T wall).\nModel: The wall of D-39, and the T of D-41 as a special wall with φ16 at 0.15 m horizontally and its forces twice, as permanent load and as earthquake.\nReference: Table 18.10.3.3.3 and Eq. (18.10.4.4) by hand: Ωv = 1.5 and ωv = 0.8 + 0.09 hn^(1/3) (hn in feet) for the tall wall; for the T, Ωv between 1.0 and 1.5 on the earthquake's half of the shear, and the limit of Vn times αsh = 1.2.\nSource: ACI CODE-318-25, Building Code for Structural Concrete, Sections 18.10.3.3, 18.10.4 and 21.2.4.1, p. 352, 354 and 435.\nWhere to read it: Design → Concrete Walls, tab Check: walls P1 and T1, member Story1.",
     "author": "",
     "units": "SI (m, N, kg, s, Pa)"
   },

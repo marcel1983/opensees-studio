@@ -592,7 +592,7 @@ CASES: list[Case] = [
         read="Design → Concrete Walls, tab Check: wall T1, member Story1",
     ),
     Case(
-        "D-48",
+        "D-50",
         "Shear of special walls to ACI 318-25",
         "Design, ACI 318-25",
         "Table 18.10.3.3.3 and Eq. (18.10.4.4) by hand: Ωv = 1.5 and ωv = 0.8 + 0.09 hn^(1/3) "
