@@ -26,6 +26,15 @@ refused instead of silently downgraded).
   composite beams use it; slabs, deflections, reactions and foundations keep the full
   live load. The report and the calculation memory print the table. A project that
   does not use it gives the same results as before.
+- **Flange plates, gussets and HSS joints.** Design → Steel Connections → Flange
+  Plates, Gussets and HSS Joints checks, with AISC 360-22 Chapters J and K, moment
+  connections with bolted or welded plates on the beam flanges, gusset plates of
+  braces and truss diagonals without seismic requirements (uniform force method), and
+  welded K, T, Y and cross joints of HSS trusses. It suggests a first detail from the
+  members and takes the forces from the design load sets; the report and the
+  calculation memory print the checks, in English and Spanish. Connections by Joint
+  now suggests them. Compared with the AISC Design Examples v16 and Design Guides 24
+  and 29 (Verification Manual D-51 to D-55).
 
 ## [0.0.95] - 2026-12-24
 
