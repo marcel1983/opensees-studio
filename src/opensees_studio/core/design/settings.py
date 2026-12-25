@@ -283,8 +283,8 @@ class ConcreteDesign(BaseModel):
     code: Literal["ACI 318-19", "ACI 318-25"] = Field(
         default="ACI 318-19",
         description=(
-            "Edition of ACI 318. Special walls, coupling beams, pile caps and anchor "
-            "rods follow what 318-25 changes; the other checks only cite it, with the values of 318-19."
+            "Edition of ACI 318 for the beams, columns, walls, coupling beams, piles, pile "
+            "caps, footings and anchor rods."
         ),
     )
 
@@ -329,6 +329,11 @@ class ConcreteDesign(BaseModel):
     serialize_without_defaults = omit_when_default(
         "code", "members", "frame_system", "torsion", "walls", "coupling_beams", "piles"
     )
+
+    @property
+    def latest_edition(self) -> bool:
+        """Whether the checks follow ACI 318-25."""
+        return self.code == "ACI 318-25"
 
     def detail_of(self, element_id: int) -> RcBeamDetail | RcColumnDetail | None:
         return next((m for m in self.members if m.element_id == element_id), None)
