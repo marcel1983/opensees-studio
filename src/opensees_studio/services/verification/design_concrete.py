@@ -752,7 +752,7 @@ CASES: list[Case] = [
         ),
     ),
     Case(
-        "D-51",
+        "D-58",
         "Column, hook and footing to ACI 318-25",
         "Design, ACI 318-25",
         "φ of 21.2.2.3 below the balanced point, development of a 90° hook (25.4.3.1) and Vc "
