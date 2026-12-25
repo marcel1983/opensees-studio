@@ -236,3 +236,15 @@ def test_column_ties_along_the_height_and_through_the_joint() -> None:
     count = bs.column_tie_count(2900.0, 600.0, special, 1.0, 1000.0)
     assert count == len(layout.positions) + 6
     assert count > bs.column_tie_count(2900.0, 600.0, special, 1.0, 2000.0)
+
+
+def test_added_bars_reach_the_development_length_in_short_spans() -> None:
+    zones: Zones = ((4, "φ25"), (2, "φ25"), (4, "φ25"))
+    middle: Zones = ((2, "φ25"), (4, "φ25"), (2, "φ25"))
+    drawing = _drawing()
+    dev = drawing.developments["φ25"]
+    pieces = bs.beam_pieces(_run([(zones, middle)], length=2400.0), drawing, 12000.0)
+    left = next(p for p in pieces if p.added and p.face == "top" and p.hook_a)
+    assert left.b - 250.0 == pytest.approx(dev.ld_top)  # from the face of the column
+    (added,) = [p for p in pieces if p.added and p.face == "bottom"]
+    assert (added.a, added.b) == (250.0, 2150.0)  # the whole clear span: ld is longer

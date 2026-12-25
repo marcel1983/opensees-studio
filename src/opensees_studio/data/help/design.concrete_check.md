@@ -109,7 +109,25 @@ define the storeys (Define → Storeys) so that their part is counted. A column 
 pieces is one column when nothing else meets it at the joints between them.
 **Sustained load ratio βdns** is 0.6 unless you know a better value.
 
-Not checked here: development and splices. Deflection and crack control are in
+# Development and splices
+Only members with **designed bars** are checked, because a section does not say where its
+bars end. The checks use the whole fy:
+- **Hook in the end column.** The 90° hook of a beam's bars where the beam ends in a
+  column: ldh of 25.4.3.1, or of 18.8.5.1 in a special moment frame, against the depth of
+  the column less the cover. In an ordinary frame only a face in tension there counts.
+  With 318-19 bars at less than 6 db take ψr = 1.6: larger columns or smaller bars help.
+- **Bottom bars at the inflection point.** ld ≤ Mn/Vu + max(d, 12 db) (9.7.3.8.3).
+- **Column bars in the roof joint.** Their hooks against the depth of the deepest beam.
+- **Bond splitting** (*SMF column*). 1.25 ld ≤ lu/2, or ties with Ktr ≥ 1.2 db
+  (18.7.4.3).
+
+A note tells when a lap (class B, 1.3 ld) does not fit in a column. The bars added over a
+support or in the middle of a beam need no check: the drawings and the bending schedule cut
+them at least ld past the section that needs them. The bars that enter a footing are checked
+in Design → Footings.
+
+# Limits
+Deflection and crack control are in
 Design → Concrete Deflection and Cracking. **Show ratios on model** paints the members by their governing ratio;
 right-click a member there to preview, print or export its design calculation
 (see Display Steel Ratios on Model).

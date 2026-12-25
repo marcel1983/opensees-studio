@@ -121,6 +121,11 @@ refused instead of silently downgraded).
   Design gives them closer hoops at the ends, or a spiral with one pitch, for the
   confinement ρs and the capacity shear, and enough bars for the strong-column rule;
   Concrete Frame Check verifies the same.
+- **Development and splices of beam and column bars** (ACI 318 25.4, 25.5, 9.7.3.8.3,
+  18.7.4.3 and 18.8.5). Concrete Frame Check verifies the hooks of the designed bars in the
+  end columns and roof joints, the bottom bars at the points of inflection and the bond of
+  special columns; Concrete Reinforcement Design picks smaller bars when the lightest ones do
+  not develop. Verification Manual D-61.
 
 ### Changed
 
@@ -129,6 +134,9 @@ refused instead of silently downgraded).
 - **Results changed: circular columns in special moment frames.** They now have the
   Chapter 18 checks, so a column that passed can fail. Their joints take the column as a
   square of the same area (hc = 0.886 D instead of D), which raises 20 db/hc.
+- **Results changed: members with designed bars.** A beam or column whose bars do not
+  develop is now NG in the frame check, and a new design may give smaller bars. Added bars in
+  the drawings and the bending schedule are longer where ld governed.
 - The beam sheets draw each bar as the piece to cut: the added bars over an inner
   support are one bar instead of two halves, long bars show their laps, and in a
   special moment frame the stirrups are closer along them (18.6.3.3).
