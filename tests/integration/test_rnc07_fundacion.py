@@ -32,13 +32,15 @@ EXAMPLES = Path(__file__).resolve().parents[2] / "examples"
 def solved():  # type: ignore[no-untyped-def]
     project = load_project(EXAMPLES / "rnc07_ejemplo_iii_fundacion.osmodel")
     results = {c.id: OpenSeesRunner(project).run(c) for c in project.analyses if c.type == "Static"}
-    assert project.design is not None
+    assert project.design is not None and project.design.concrete is not None
     ultimate = [
         DesignLoadSet(source="combination", ref_id=c.id)
         for c in project.combinations
         if c.combination_type != "Envelope" and not c.name.startswith("ASD")
     ]
-    settings = project.design.model_copy(update={"load_sets": ultimate})
+    # With 318-19 the hooks of the 25 cm beams do not fit in the 55 cm columns.
+    concrete = project.design.concrete.model_copy(update={"code": "ACI 318-25"})
+    settings = project.design.model_copy(update={"load_sets": ultimate, "concrete": concrete})
     designed = apply_design(settings, design_reinforcement(project, results, settings))
     return project.model_copy(update={"design": designed}), results
 

@@ -95,6 +95,17 @@ def test_simple_span_is_five_w_l4_over_384_ec_ie(cut: bool) -> None:
     assert [c.face for c in span.cracks] == ["bottom"]
 
 
+def test_a_pinned_end_with_round_off_is_not_hogging() -> None:
+    project, results = _solve([(0, 0, 0), (6, 0, 0)], {1: PIN, 2: ROLLER}, [(1, 2)])
+    for found in results.values():
+        forces = found.element_forces[1] = np.array(found.element_forces[1])
+        largest = float(np.abs(forces).max())
+        for column in (4, 5, 10, 11):  # the end moments
+            forces[..., column] += 1e-13 * largest * (1.0 if column < 6 else -1.0)
+    (span,) = concrete_service_check(project, results).spans
+    assert [c.face for c in span.cracks] == ["bottom"]
+
+
 def test_continuous_beam_is_two_spans_and_cracks_on_top_of_the_support() -> None:
     project, results = _solve(
         [(0, 0, 0), (6, 0, 0), (12, 0, 0)],

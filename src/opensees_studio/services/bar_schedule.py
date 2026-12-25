@@ -433,10 +433,13 @@ def _added(
             out.append(Piece(face, use, name, d, n, a, b, hook_a, hook_b))
 
     def cut_off(span: int, name: str, right_end: bool) -> float:
-        """Where a bar over the support at one end of ``span`` stops, in the span."""
-        reach = 0.25 * run.spans[span].length + added_extension(
-            run, drawing.developments[name].diameter
-        )
+        """Where a bar over the support at one end of ``span`` stops, in the span: past the
+        quarter where it is needed, and at least ld past the face of the column."""
+        dev = drawing.developments[name]
+        ld = dev.ld_top if face == "top" else dev.ld_bottom
+        half = w[span + 1 if right_end else span] / 2.0
+        reach = 0.25 * run.spans[span].length + added_extension(run, dev.diameter)
+        reach = max(reach, half + ld)
         return x[span + 1] - reach if right_end else x[span] + reach
 
     def anchored(joint: int, name: str, to_right: bool) -> float:
@@ -484,9 +487,13 @@ def _added(
     for k, span in enumerate(run.spans):
         n, name = extra(k, 1)
         if n > 0:
-            ext = added_extension(run, drawing.developments[name].diameter)
-            a = max(x[k] + 0.25 * span.length - ext, x[k] + w[k] / 2.0)
-            b = min(x[k] + 0.75 * span.length + ext, x[k + 1] - w[k + 1] / 2.0)
+            dev = drawing.developments[name]
+            ld = dev.ld_top if face == "top" else dev.ld_bottom
+            # Each way from midspan: past the half that needs it, and at least ld.
+            reach = max(0.25 * span.length + added_extension(run, dev.diameter), ld)
+            centre = x[k] + span.length / 2.0
+            a = max(centre - reach, x[k] + w[k] / 2.0)
+            b = min(centre + reach, x[k + 1] - w[k + 1] / 2.0)
             add(n, name, middle, a, b)
     return out
 

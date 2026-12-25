@@ -51,6 +51,8 @@ from opensees_studio.services.steel_design import static_field
 _STEEP = math.sin(math.radians(10.0))
 #: Sagging below this share of the hogging is no sagging.
 _NO_SAG = 0.02
+# Below this share of the span's largest moment, an end moment is round-off.
+_NO_MOMENT = 1e-6
 _SPANISH = {
     "D": ("CM", "PP", "MUERTA", "CARGA MUERTA", "PESO PROPIO", "SUPERDEAD"),
     "L": ("CV", "CVT", "VIVA", "CARGA VIVA", "ROOF LIVE", "STAIR LIVE"),
@@ -417,8 +419,9 @@ class _Checker:
         if not cantilever and sagging > 0.0:
             places.append((int(middle[0]), int(middle[1]), True))
         ends = ((0, 0), (len(span.elements) - 1, len(_GRID) - 1))
+        noise = _NO_MOMENT * float(np.max(np.abs(total)))  # a pinned end is not hogging
         for (k, s), is_free in zip(ends, free, strict=True):
-            if total[k, s] < 0.0 and not (cantilever and is_free):
+            if total[k, s] < -noise and not (cantilever and is_free):
                 places.append((k, s, False))
         if not places:  # nothing but hogging between the ends
             lowest = np.unravel_index(int(np.argmin(total)), total.shape)

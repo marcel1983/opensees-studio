@@ -171,6 +171,22 @@ SPANISH_RC: dict[str, str] = {
     "SMF column: capacity shear Ve": "Columna PEM: cortante por capacidad Ve",
     "SMF column: confinement Ash": "Columna PEM: confinamiento Ash",
     "SMF column: confinement ρs": "Columna PEM: confinamiento ρs",
+    "SMF column: bond splitting": "Columna PEM: fisuración por adherencia",
+    "Development: hook in the end column": "Desarrollo: gancho en la columna extrema",
+    "Development: bottom bars at the inflection point": (
+        "Desarrollo: barras inferiores en el punto de inflexión"
+    ),
+    "Development: column bars in the roof joint": (
+        "Desarrollo: barras de columna en el nudo de cubierta"
+    ),
+    "A lap does not fit in the middle half of the clear height (18.7.4.4): run the bars through "
+    "or use couplers.": (
+        "Un traslape no cabe en la mitad central de la altura libre (18.7.4.4): pasar las barras "
+        "sin traslape o usar conectores mecánicos."
+    ),
+    "A lap does not fit in the clear height: run the bars through.": (
+        "Un traslape no cabe en la altura libre: pasar las barras sin traslape."
+    ),
     "SMF column: six bars": "Columna PEM: seis barras",
     "SMF column: hoop spacing so": "Columna PEM: separación de aros so",
     "SMF column: hx": "Columna PEM: hx",

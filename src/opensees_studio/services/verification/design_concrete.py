@@ -459,6 +459,39 @@ def _handbook_columns() -> list[Check]:
     ]
 
 
+def _handbook_development() -> list[Check]:
+    """Beam Examples 1 and 4 and Column Example 4 of the handbook, in MPa and mm."""
+    from opensees_studio.core.design import rc_development as rd
+
+    inch, mpa = 25.4, 0.006894757293168361
+    fc, fy = 5000.0 * mpa, 60_000.0 * mpa
+    no6, no7 = 0.75 * inch, 0.875 * inch
+    ktr = rd.transverse_index(0.8, 4.5, 4)  # in.
+    column = rd.straight_length(no7, fc, fy, confinement=(2.4375 + ktr) / 0.875)
+    # (Mn, Vu) = (1451 kip-in, 35.2 kip) at the point of inflection, d = 27.6 in.
+    room = rd.inflection_room(1451.0, 35.2, 27.6, 0.75)
+    hook = rd.hook_length(no6, fc, fy, side_cover=2.0 * inch, spacing=0.0)
+    # 2.1, 1.7 and 23 in MPa are 25.3, 20.5 and 55.1 in psi, not 25, 20 and 55: 1 to 2 %.
+    return [
+        Check("ld, #7 top bar", "in", rd.straight_length(no7, fc, fy, top=True) / inch, 48.3, 0.03),
+        Check("ld, #7 bottom bar", "in", rd.straight_length(no7, fc, fy) / inch, 37.1, 0.03),
+        Check("ld, #6 top bar", "in", rd.straight_length(no6, fc, fy, top=True) / inch, 33.1, 0.02),
+        Check("ld, #6 bottom bar", "in", rd.straight_length(no6, fc, fy) / inch, 25.5, 0.02),
+        Check("ldh, #6 hook in the column", "in", hook / inch, 18.7, 0.01),
+        Check("Mn/Vu + la at the point of inflection", "in", room, 69.0, 0.01),
+        Check("Ktr of the column ties", "in", ktr, 1.78, 5e-3),
+        Check("ld, #7 column bar with Ktr", "in", column / inch, 22.3, 0.01),
+        Check("Class B lap of the column bars", "in", rd.lap_length(column) / inch, 29.0, 0.01),
+        Check(
+            "Bond splitting: 1.25 ld / (lu/2)",
+            "",
+            rd.bond_splitting_ratio(column, 186.0 * inch, no7, 0.0),
+            27.9 / 93.0,
+            0.01,
+        ),
+    ]
+
+
 def _torsion_beam() -> list[Check]:
     from opensees_studio.core.design import aci318_torsion as torsion
     from opensees_studio.core.design.rc_shapes import RectGeometry
@@ -835,6 +868,26 @@ CASES: list[Case] = [
                 ACI_MNL_17_V1,
                 item="Chapter 9, Columns Examples 2, 3 and 4",
                 page="403 to 426",
+                checked=READ,
+            ),
+        ),
+    ),
+    Case(
+        "D-61",
+        "Development and splices of the ACI handbook",
+        "Design, ACI 318-19",
+        "Straight bars (Table 25.4.2.3 and Eq. 25.4.2.4a), a hook with ψr = 1.6 and ψo = 1.25, "
+        "a class B lap, bottom bars at a point of inflection (9.7.3.8.3) and bond splitting of a "
+        "special column (18.7.4.3). The program uses the SI constants of the code, which are 1 to "
+        "2 % away from the inch-pound ones.",
+        "f'c = 5 ksi, fy = 60 ksi; #6 and #7 bars; column 24 x 24 in. with 12 #7 and #4 hoops of "
+        "4 legs every 4.5 in., 15.5 ft clear.",
+        _handbook_development,
+        source=(
+            Citation(
+                ACI_MNL_17_V1,
+                item="Chapter 7, Beam Examples 1 and 4; Chapter 9, Column Example 4",
+                page="163, 219 to 222, 424 and 425",
                 checked=READ,
             ),
         ),

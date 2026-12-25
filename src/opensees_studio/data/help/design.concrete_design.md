@@ -104,6 +104,13 @@ Check uses the same choice.
   Table 18.7.5.4; a spiral keeps the pitch of the ends over the whole height. Shear at
   the ends has Vc = 0 when Pu < Ag f'c/20 (18.7.6.2.1).
 
+# Bars that develop
+The bars must fit their hooks in the end columns and in the roof joints, hold at the points
+of inflection and, in special frames, along the columns: the checks of Design → Concrete
+Frame Check, *Development and splices*. When the lightest layout does not, the design uses
+smaller bars. If no size works the member is **NG**, keeps the bars that come closest and a
+note says so.
+
 # Enlarging the sections
 A member marked **NG** has no layout that works within these limits. After a design,
 **Enlarge Sections That Fail** grows its section in steps of 50 mm (2 in.) and designs
@@ -127,5 +134,5 @@ those of the old sections, so leave **Run all cases after applying** ticked and 
 the new weight and stiffness may ask for one more round.
 
 # Limits
-Not designed here: development lengths and splices, and circular beams and T or L
+Not designed here: circular beams and T or L
 columns (these two are checked, not designed).

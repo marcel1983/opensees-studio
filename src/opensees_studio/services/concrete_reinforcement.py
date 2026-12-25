@@ -15,12 +15,13 @@ bars instead of the section's.
 from __future__ import annotations
 
 import math
-from collections.abc import Container, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Container, Mapping
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
 
+from opensees_studio.core.design.aci318 import Check
 from opensees_studio.core.design.aci318_ch18 import (
     moment_strengths,
     projection_factor,
@@ -54,12 +55,14 @@ from opensees_studio.services.concrete_design import (
     slenderness_notes,
     stirrups_of,
 )
+from opensees_studio.services.concrete_development import DevelopmentChecks
 from opensees_studio.services.concrete_perimeter import (
     PerimeterBeams,
     perimeter_notes,
     perimeter_of,
 )
 from opensees_studio.services.rc_detail_sections import (
+    bar,
     bar_catalog,
     detail_sections,
     positive_y_is_up,
@@ -163,6 +166,8 @@ class _Context:
     """The torsion may drop to φTcr (22.7.3.2)."""
     perimeter: PerimeterBeams | None = None
     """The beams of 9.7.7.1(c), with ACI 318-25."""
+    development: DevelopmentChecks | None = None
+    """Whether the bars of a member develop at its joints."""
     beam_strengths: dict[int, dict[int, tuple[float, float]]] = field(default_factory=dict)
     """Special frames: (Mn sagging, Mn hogging) of each designed beam at each end node."""
 
@@ -194,6 +199,7 @@ def design_reinforcement(
     slender = column_slenderness(project, results, concrete, demands)
     beam_bars, column_bars, ties = bar_catalog(units)
     special = concrete.frame_system == "special"
+    frame = rc_frame(project, concrete)
     context = _Context(
         project,
         concrete,
@@ -202,9 +208,10 @@ def design_reinforcement(
         beam_bars,
         column_bars,
         ties,
-        rc_frame(project, concrete) if special else None,
+        frame if special else None,
         concrete.torsion == "compatibility",
         perimeter_of(project, concrete),
+        DevelopmentChecks(project, concrete, frame),
     )
     framed: set[int] = set()
     if only is not None and context.frame is not None:
@@ -264,10 +271,10 @@ def design_reinforcement(
         members.append(member)
     for member in members:
         if member.kind == "beam":
-            report.rows.append(_beam_row(context, member))
+            report.rows.append(_developed(context, member, _beam_row))
     for member in members:
         if member.kind == "column":
-            report.rows.append(_column_row(context, member))
+            report.rows.append(_developed(context, member, _column_row))
     report.rows.sort(key=lambda r: r.element_id)
     report.notes += slenderness_notes(slender)
     report.notes += perimeter_notes(project, concrete, context.perimeter)
@@ -290,6 +297,59 @@ def _length(project: Any, element: Any) -> float:
     coords = {n.id: n.coords for n in project.nodes}
     i, j = element.nodes[0], element.nodes[1]
     return math.dist(coords[i], coords[j])
+
+
+def _developed(
+    context: _Context, member: _Member, design: Callable[[_Context, _Member], RcDesignRow]
+) -> RcDesignRow:
+    """The design of ``member`` with bars that develop at its joints.
+
+    When they do not, the design goes again without the largest size; if no size does it,
+    the bars that come closest stay and the row is NG, with a note.
+    """
+    checks = context.development
+    best: tuple[float, RcDesignRow, dict[int, tuple[float, float]] | None] | None = None
+    worst: Check | None = None
+    eid = member.element.id
+    trial = context
+    while True:
+        row = design(trial, member)
+        if row.detail is None or checks is None:
+            break
+        found, notes = checks.member_checks(row.detail, member.rows)
+        row.notes += notes
+        governing = max(found, key=lambda c: c.ratio, default=None)
+        ratio = governing.ratio if governing is not None else 0.0
+        if best is None or ratio < best[0]:
+            best, worst = (ratio, row, context.beam_strengths.get(eid)), governing
+        if ratio <= 1.0:
+            break
+        used = _largest_bar(row.detail, context.project.meta.units)
+        smaller = [
+            [b for b in group if b.diameter < used - 1e-9]
+            for group in (trial.beam_bars, trial.column_bars)
+        ]
+        if not smaller[0 if member.kind == "beam" else 1]:
+            break
+        trial = replace(trial, beam_bars=smaller[0], column_bars=smaller[1])
+    if best is None:
+        return row
+    ratio, row, strengths = best
+    if strengths is not None:
+        context.beam_strengths[eid] = strengths
+    if ratio > 1.0 and worst is not None:
+        row.status = "NG"
+        row.notes.append(
+            f"no bar size develops at its joints ({worst.clause}): enlarge the column or the "
+            "beam the bars end in, or anchor them with heads"
+        )
+    return row
+
+
+def _largest_bar(detail: RcBeamDetail | RcColumnDetail, units: UnitSystem) -> float:
+    if isinstance(detail, RcColumnDetail):
+        return bar(detail.bar, units).diameter
+    return max(bar(g.bar, units).diameter for g in (*detail.top, *detail.bottom) if g.n)
 
 
 def _beam_row(context: _Context, member: _Member) -> RcDesignRow:

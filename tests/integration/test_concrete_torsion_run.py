@@ -152,5 +152,42 @@ def test_circular_columns_of_a_special_frame_are_designed_and_pass_the_check(
     for member in check.members:
         if member.element_id in (1, 2):
             smf = {k: v for k, v in member.ratios.items() if k.startswith("SMF")}
-            assert len(smf) == 7 and max(smf.values()) <= 1.0
+            assert len(smf) == 8 and max(smf.values()) <= 1.0
     assert not any("circular" in note for note in check.notes)
+
+
+def test_bars_that_do_not_develop_at_the_end_columns_fail(frame) -> None:  # type: ignore[no-untyped-def]
+    project, results = frame
+    design = DesignSettings(concrete=ConcreteDesign(code="ACI 318-19"))
+    rows = design_reinforcement(project, results, design)
+    hook, bond = (
+        "Development: hook in the end column",
+        "Development: bottom bars at the inflection point",
+    )
+    designed = apply_design(design, rows)
+
+    def beams(settings: DesignSettings):  # type: ignore[no-untyped-def]
+        check = concrete_frame_check(
+            project.model_copy(update={"design": settings}), results, settings
+        )
+        return [m for m in check.members if m.element_id in (3, 4)]
+
+    for beam in beams(designed):
+        assert beam.status == "OK" and 0.0 < beam.ratios[hook] <= 1.0
+        assert 0.0 < beam.ratios[bond] <= 1.0
+    # The same beams with 32 mm bars: ldh of 25.4.3.1 is longer than the column.
+    assert designed.concrete is not None
+    large = [
+        d.model_copy(
+            update={
+                face: tuple(g.model_copy(update={"n": 2, "bar": "φ32"}) for g in getattr(d, face))
+                for face in ("top", "bottom")
+            }
+        )
+        if isinstance(d, RcBeamDetail)
+        else d
+        for d in designed.concrete.members
+    ]
+    concrete = designed.concrete.model_copy(update={"members": large})
+    for beam in beams(designed.model_copy(update={"concrete": concrete})):
+        assert beam.status == "NG" and beam.check == hook and beam.clause == "25.4.3.1"
