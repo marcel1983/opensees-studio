@@ -85,7 +85,7 @@ def slabs_section(
     """Every slab's checks, or nothing when the project defines none."""
     design = getattr(project, "design", None)
     slabs = list(getattr(design, "slabs", []) or [])
-    if not slabs or not results:
+    if design is None or not slabs or not results:
         return ""
     code = design.concrete_code
     units = project.meta.units
