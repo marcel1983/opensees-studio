@@ -29,6 +29,7 @@ from opensees_studio.core.design.footing import FootingDesign
 from opensees_studio.core.design.girder_bridge_model import GirderBridgeDesign
 from opensees_studio.core.design.isolation_model import IsolationDesign
 from opensees_studio.core.design.joist_model import JoistSettings
+from opensees_studio.core.design.live_load_model import LiveLoadReduction, PatternLiveLoad
 from opensees_studio.core.design.mat_model import MatDesign
 from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.design.pile_cap_model import PileCapDesign
@@ -39,7 +40,7 @@ from opensees_studio.core.design.rc_detail_model import (
 )
 from opensees_studio.core.design.settings_base import DesignLoadSet as DesignLoadSet
 from opensees_studio.core.design.shear_tab_model import ShearTabDesign
-from opensees_studio.core.design.slab_model import SlabDesign
+from opensees_studio.core.design.slab_model import RibbedSlab, SlabDesign
 from opensees_studio.core.design.spsw_model import SpswSettings
 from opensees_studio.core.design.storey_checks_model import StoreyCheckSettings
 from opensees_studio.core.design.wall_model import CouplingBeam, PileDesign, WallPier
@@ -308,20 +309,25 @@ class ConcreteDesign(BaseModel):
         description="'special': the special moment frame rules of ACI 318-19 Chapter 18 "
         "are designed and checked too.",
     )
+    torsion: Literal["equilibrium", "compatibility"] = Field(
+        default="equilibrium",
+        description="'compatibility': the members can shed torsion to the rest of the "
+        "structure, so Tu drops to φTcr after cracking (ACI 318-19 22.7.3.2).",
+    )
     walls: list[WallPier] = Field(
         default_factory=list,
-        description="Special structural walls (ACI 318-19 18.10).",
+        description="Structural walls, special (ACI 318-19 18.10) or ordinary (Chapter 11).",
     )
     coupling_beams: list[CouplingBeam] = Field(
         default_factory=list,
-        description="Coupling beams of the special walls (ACI 318-19 18.10.7).",
+        description="Coupling beams of the walls (ACI 318-19 18.10.7, or 9.9 and 22.5).",
     )
     piles: list[PileDesign] = Field(
         default_factory=list,
         description="Cast-in-place concrete piles (ACI 318-19 18.13.5.7).",
     )
     serialize_without_defaults = omit_when_default(
-        "code", "members", "frame_system", "walls", "coupling_beams", "piles"
+        "code", "members", "frame_system", "torsion", "walls", "coupling_beams", "piles"
     )
 
     def detail_of(self, element_id: int) -> RcBeamDetail | RcColumnDetail | None:
@@ -372,9 +378,12 @@ class DesignSettings(BaseModel):
         "nsp",
         "damped",
         "slabs",
+        "ribbed_slabs",
         "spsw",
         "diaphragms",
         "gamma_m",
+        "live_load_reduction",
+        "pattern_live_load",
     )
 
     code: Literal["AISC 360-16", "AISC 360-22", "EN 1993-1-1:2022"] = Field(
@@ -574,6 +583,10 @@ class DesignSettings(BaseModel):
         default_factory=list,
         description="Design → Slabs: strips, columns and materials of two-way slabs (ACI 318-19).",
     )
+    ribbed_slabs: list[RibbedSlab] = Field(
+        default_factory=list,
+        description="The ribs of the shell sections made by Define → Ribbed Slab Wizard.",
+    )
 
     isolation: IsolationDesign | None = Field(
         default=None,
@@ -591,6 +604,15 @@ class DesignSettings(BaseModel):
     diaphragms: DiaphragmSettings | None = Field(
         default=None,
         description="Steel deck floor diaphragms of Design → Deck Diaphragms (ASCE 7 12.10, SDI).",
+    )
+
+    live_load_reduction: LiveLoadReduction | None = Field(
+        default=None,
+        description="Live load reduction of the members' design (Design → Live Load Reduction).",
+    )
+    pattern_live_load: PatternLiveLoad | None = Field(
+        default=None,
+        description="The live load arrangements made by Define → Pattern Live Load.",
     )
 
     girder_bridge: GirderBridgeDesign | None = Field(

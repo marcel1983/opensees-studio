@@ -19,6 +19,7 @@ from opensees_studio.commands import (
     SetSpectrumScaleFactorsCommand,
 )
 from opensees_studio.core import LinearTimeSeries
+from opensees_studio.core.analysis import ScaleKey
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.stability import notional_pattern
 from opensees_studio.core.number_format import format_number
@@ -179,6 +180,34 @@ class DesignController(QObject):
             self._shell.log(
                 f"Member classification: {dialog.member_count()} member(s), "
                 f"{chosen} element(s) with a role set by hand."
+            )
+
+    def live_load_reduction(self) -> None:
+        """Design → Live Load Reduction: the live load factor of every beam and column."""
+        from opensees_studio.views.dialogs.live_load_reduction import LiveLoadReductionDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = LiveLoadReductionDialog(project, self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings == (project.design or DesignSettings()):
+            return
+        self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        reduced = [m for m in dialog.report().members if m.factor < 1.0]
+        if settings.live_load_reduction is None:
+            self._shell.log("Live load reduction: off.")
+        else:
+            self._shell.log(
+                f"Live load reduction ({settings.live_load_reduction.code}): "
+                f"{len(reduced)} span(s) and column(s) reduced"
+                + (
+                    f", smallest factor {format_number(min(m.factor for m in reduced))}."
+                    if reduced
+                    else "."
+                )
             )
 
     def double_angles(self) -> None:
@@ -595,7 +624,7 @@ class DesignController(QObject):
                 f"Target displacement (ASCE 41-23 Eq. 7-29): {format_number(dialog.outcome.delta_t)}"
             )
 
-    def _apply_scales(self, factors: dict[int, float]) -> None:
+    def _apply_scales(self, factors: dict[ScaleKey, float]) -> None:
         if self._vm.project is not None and factors:
             self._vm.apply_command(SetSpectrumScaleFactorsCommand(self._vm, factors))
             self._shell.log("Scale factors set on the response spectrum cases; run them again.")
@@ -630,7 +659,7 @@ class DesignController(QObject):
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
     def concrete_walls(self) -> None:
-        """Design → Concrete Walls: define special walls and check them (ACI 318-19 18.10)."""
+        """Design → Concrete Walls: define structural walls and check them (ACI 318-19)."""
         from opensees_studio.views.dialogs.concrete_walls import ConcreteWallsDialog
 
         project = self._vm.project
@@ -650,7 +679,7 @@ class DesignController(QObject):
         if report is not None and report.walls:
             failing = sum(1 for w in report.walls if w.status == "NG")
             self._shell.log(
-                f"Concrete walls (ACI 318-19 18.10): {len(report.walls)} checked, {failing} fail"
+                f"Concrete walls (ACI 318-19): {len(report.walls)} checked, {failing} fail"
             )
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())

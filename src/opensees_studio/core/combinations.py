@@ -32,6 +32,7 @@ import hashlib
 import itertools
 import json
 import math
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal, get_args
@@ -512,8 +513,24 @@ def guess_load_role(name: str) -> str | None:
     return None
 
 
+_ONE_SIGNED_WIND = re.compile(r"WIND ([+-][XY]( [A-D])?|CC (SUCTION|PUSH))")
+
+
+def is_one_signed_wind(name: str) -> bool:
+    """A wind case of one direction (``WIND +X``, ``WIND -Y A``, ``WIND CC SUCTION``).
+
+    Its suctions belong to that direction: the opposite wind is another case,
+    not this one reversed, so a combination takes it with one sign. ``WIND X``
+    (storey forces) acts both ways.
+    """
+    return _ONE_SIGNED_WIND.fullmatch(name.strip().upper()) is not None
+
+
 ORTHOGONAL_FACTOR = 0.3
 """Share of the orthogonal direction in the 100%/30% earthquake rule."""
+
+ALL_DIRECTIONS = "*"
+"""Direction of an earthquake case that already joins its horizontal directions."""
 
 LateralVariant = tuple[tuple[float, int], ...]
 """One way a lateral load acts: ``(signed coefficient, case id)`` parts."""
@@ -529,8 +546,9 @@ def lateral_variants(
     """The ways the lateral cases of one role act, as :data:`LateralVariant` parts.
 
     A lateral load acts both ways, so a static case gives a ``+1`` and a ``-1``
-    variant. A case of ``peak_cases`` (a response spectrum, already ``±peak``)
-    gives one: the two would be identical. With ``orthogonal`` and several
+    variant. A case of ``peak_cases`` gives one: a response spectrum, already
+    ``±peak``, whose two would be identical, or a wind of one direction
+    (:func:`is_one_signed_wind`). With ``orthogonal`` and several
     cases, each case in turn acts at 100% with every other at 30%
     (``ORTHOGONAL_FACTOR``), each static case in both signs: ``±Ex ± 0.3Ey``
     and ``±0.3Ex ± Ey``.
@@ -539,11 +557,19 @@ def lateral_variants(
     Cases of one direction are alternatives of the same earthquake (the two
     accidental eccentricities, say) and are never added together: each case
     in turn acts at 100% with one case of every *other* direction at 30%, in
-    every choice of those. A case without a direction is one of its own.
+    every choice of those. A case without a direction is one of its own. A case
+    of :data:`ALL_DIRECTIONS` (a response spectrum in X and Y at once) holds the
+    rule already: it acts alone, never as the 30% of another.
     """
     peaks = set(peak_cases)
-    ordered = list(dict.fromkeys(cases))
     named = directions or {}
+    ordered = list(dict.fromkeys(cases))
+    whole = [cid for cid in ordered if named.get(cid) == ALL_DIRECTIONS]
+    if whole and orthogonal:
+        rest = [cid for cid in ordered if cid not in whole]
+        return lateral_variants(rest, peaks, orthogonal=True, directions=named) + lateral_variants(
+            whole, peaks
+        )
     by_direction: dict[object, list[int]] = {}
     for cid in ordered:
         by_direction.setdefault(named.get(cid, ("case", cid)), []).append(cid)
