@@ -183,11 +183,11 @@ def describe(ctype: ColumnType, drawing: ConcreteDrawing) -> list[str]:
         lines[2] = f"{kind} {detail.tie}"
     if detail.n_flange is not None:
         bf = ctype.b + sum(ctype.overhangs)
-        lines[0] += f", PATÍN {mm_text(bf)} x {mm_text(ctype.hf)}"
+        lines[0] += _TEXT["column_flange"].format(mm_text(bf), mm_text(ctype.hf))
         of_web, of_flange = ctype.flange_crossties(drawing)
         ties = len(of_web) + detail.overhangs * len(of_flange)
-        lines[2] = f"AROS {detail.tie}: ALMA Y PATÍN" + (
-            f" + {ties} GRAPA{'S' if ties > 1 else ''}" if ties else ""
+        lines[2] = _TEXT["column_flange_ties"].format(detail.tie) + (
+            _TEXT["crossties" if ties > 1 else "crosstie"].format(ties) if ties else ""
         )
     if detail.spacing_end is not None and detail.end_length is not None:
         lo = detail.end_length / mm

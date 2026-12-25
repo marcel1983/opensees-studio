@@ -248,5 +248,10 @@
  "revisions": "REVISIONES",
  "client": "CLIENTE",
  "view_scale": "ESC. 1:{0:g}",
- "not_verified": "DISEÑO AÚN SIN VERIFICAR CON CÁLCULOS INDEPENDIENTES: REVISAR ANTES DE EMITIR"
+ "not_verified": "DISEÑO AÚN SIN VERIFICAR CON CÁLCULOS INDEPENDIENTES: REVISAR ANTES DE EMITIR",
+ "beam_circular": "VIGAS CIRCULARES: BARRAS IGUALES REPARTIDAS EN ANILLO, LA MITAD ARRIBA Y LA MITAD ABAJO, CORRIDAS EN TODA LA VIGA; AROS CIRCULARES CERRADOS CON GANCHOS DE 135°.",
+ "column_flange": ", PATÍN {0} x {1}",
+ "column_flange_ties": "AROS {0}: ALMA Y PATÍN",
+ "crossties": " + {0} GRAPAS",
+ "crosstie": " + {0} GRAPA"
 }

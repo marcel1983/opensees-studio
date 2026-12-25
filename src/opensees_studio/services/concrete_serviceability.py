@@ -40,6 +40,7 @@ from opensees_studio.core.geometry.elements import (
     CorotTrussElement,
     TrussElement,
 )
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.sections.concrete import concrete_modulus
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.services.rc_detail_sections import detail_fits, detail_sections, zone_of
@@ -48,15 +49,19 @@ from opensees_studio.services.results import StaticResults
 from opensees_studio.services.steel_demands import _GRID
 from opensees_studio.services.steel_design import static_field
 
+_TEXTS = resource("es_case_names")
+
 #: A member steeper than this (sine) holds a beam up, or hangs it.
 _STEEP = math.sin(math.radians(10.0))
 #: Sagging below this share of the hogging is no sagging.
 _NO_SAG = 0.02
 # Below this share of the span's largest moment, an end moment is round-off.
 _NO_MOMENT = 1e-6
-_SPANISH = {
-    "D": ("CM", "PP", "MUERTA", "CARGA MUERTA", "PESO PROPIO", "SUPERDEAD"),
-    "L": ("CV", "CVT", "VIVA", "CARGA VIVA", "ROOF LIVE", "STAIR LIVE"),
+#: Case names that say what a case carries: Spanish ones from the data, and the
+#: English ones a role guess would miss.
+_CASE_NAMES: dict[str, list[str]] = {
+    "D": [*_TEXTS["_SPANISH"]["D"], "SUPERDEAD"],
+    "L": [*_TEXTS["_SPANISH"]["L"], "ROOF LIVE", "STAIR LIVE"],
 }
 
 
@@ -68,7 +73,7 @@ def service_role(name: str) -> str | None:
     text = " ".join((name or "").upper().split())
     if re.search(r"[+:]|\d\s*[.*]\s*\d", text):
         return None
-    for role, names in _SPANISH.items():
+    for role, names in _CASE_NAMES.items():
         if text in names:
             return role
     guessed = guess_load_role(text)

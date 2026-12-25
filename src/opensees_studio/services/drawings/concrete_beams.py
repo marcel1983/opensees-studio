@@ -420,10 +420,7 @@ def beam_notes(drawing: ConcreteDrawing) -> list[str]:
         _TEXT["beam_stirrups"],
     ]
     if any(run.n_round for run in drawing.beams):
-        lines.append(
-            "VIGAS CIRCULARES: BARRAS IGUALES REPARTIDAS EN ANILLO, LA MITAD ARRIBA Y LA MITAD ABAJO, "
-            "CORRIDAS EN TODA LA VIGA; AROS CIRCULARES CERRADOS CON GANCHOS DE 135°."
-        )
+        lines.append(_TEXT["beam_circular"])
     if any(span.side is not None for run in drawing.beams for span in run.spans):
         lines.append(_TEXT["beam_torsion"])
     if drawing.special:

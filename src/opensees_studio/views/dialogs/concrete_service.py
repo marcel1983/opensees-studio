@@ -31,7 +31,7 @@ from opensees_studio.core.design.settings import (
 )
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.labels import element_label
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import format_number, shown_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.concrete_serviceability import (
     BeamService,
@@ -44,6 +44,7 @@ from opensees_studio.services.results import StaticResults
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
+from opensees_studio.views.table_copy import table_item
 
 #: The immediate and the long-term limits of Table 24.2.2.
 DIVISORS = (180.0, 240.0, 360.0, 480.0)
@@ -204,8 +205,8 @@ class ConcreteServiceDialog(FittedDialog):
         return (
             ", ".join(labels[eid] for eid in span.element_ids),
             span.section,
-            format_number(span.length),
-            format_number(span.ie_total / span.ig),
+            shown_number(span.length),
+            shown_number(span.ie_total / span.ig),
             shown(span.live, span.live_limit),
             shown(span.long_term, span.long_term_limit),
             shown(crack.spacing, crack.limit) if crack is not None else "—",
@@ -221,7 +222,7 @@ class ConcreteServiceDialog(FittedDialog):
         self._table.setRowCount(len(spans))
         for row, span in enumerate(spans):
             for column, text in enumerate(self._cells(span)):
-                item = QTableWidgetItem(text)
+                item = table_item(text)
                 item.setToolTip(" ".join(tr(note) for note in span.notes))
                 self._table.setItem(row, column, item)
         level = "error" if report.failing else "info" if spans else "warning"

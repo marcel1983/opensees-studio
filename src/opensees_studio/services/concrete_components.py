@@ -13,6 +13,7 @@ from typing import Any
 
 from opensees_studio.core.design.nsp_model import NspSettings
 from opensees_studio.core.design.settings import DesignSettings
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.number_format import format_number
 from opensees_studio.services.nsp_component import (
     FORCE_CONTROLLED,
@@ -25,6 +26,8 @@ from opensees_studio.services.nsp_slab_columns import slab_column_states
 from opensees_studio.services.nsp_walls import coupling_states, wall_states
 from opensees_studio.services.results import PushoverResults
 from opensees_studio.services.steel_hinges import target_step
+
+_TEXTS = resource("es_concrete_components")
 
 COMPONENT_TITLE = "Concrete joints, walls and slab-column connections at δt — ACI 369.1-22"
 
@@ -99,31 +102,10 @@ def at_target(
 
 #: The report's Spanish (``report_i18n`` reads this table too).
 SPANISH_COMPONENTS: dict[str, str] = {
-    COMPONENT_TITLE: "Nudos, muros y conexiones losa-columna de concreto en δt — ACI 369.1-22",
-    "Component": "Componente",
-    "Where": "Ubicación",
-    "Type": "Tipo",
-    "Measure": "Medida",
-    "Demand": "Demanda",
-    "IO limit": "Límite IO",
-    "LS limit": "Límite LS",
-    "CP limit": "Límite CP",
-    "Interior joint": "Nudo interior",
-    "Exterior joint": "Nudo exterior",
-    "Knee joint": "Nudo de esquina superior",
-    "Wall, flexure": "Muro, flexión",
-    "Wall, shear": "Muro, cortante",
-    "Wall, light web steel": "Muro, poco acero en el alma",
-    "Coupling beam, flexure": "Viga de acople, flexión",
-    "Coupling beam, shear": "Viga de acople, cortante",
-    "Slab-column connection": "Conexión losa-columna",
-    "Joint shear strain": "Distorsión del nudo",
-    "Storey drift ratio": "Deriva de entrepiso",
-    "Total rotation over lp [rad]": "Rotación total en lp [rad]",
-    "Plastic rotation [rad]": "Rotación plástica [rad]",
-    "Chord rotation [rad]": "Rotación de cuerda [rad]",
-    FORCE_CONTROLLED: "Controlado por fuerza, demanda / resistencia",
-    JOINT_YIELDS: "Fluye: hay que modelarlo",
+    **_TEXTS["SPANISH_COMPONENTS"],
+    COMPONENT_TITLE: _TEXTS["SPANISH_COMPONENTS_by_constant"]["COMPONENT_TITLE"],
+    FORCE_CONTROLLED: _TEXTS["SPANISH_COMPONENTS_by_constant"]["FORCE_CONTROLLED"],
+    JOINT_YIELDS: _TEXTS["SPANISH_COMPONENTS_by_constant"]["JOINT_YIELDS"],
 }
 _ENDS = {"bottom": "abajo", "top": "arriba"}
 
