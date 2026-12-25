@@ -2,7 +2,7 @@
 title: Design → Concrete Reinforcement Design (ACI 318)
 group: Design
 summary: Bars and stirrups of every RC beam and column, from the results.
-see_also: design.bar_schedule, design.live_load_reduction, design.concrete_check, define.concrete_section
+see_also: design.bar_schedule, design.live_load_reduction, design.concrete_check, design.concrete_service, define.concrete_section
 order: 481
 ---
 
@@ -98,6 +98,6 @@ Check uses the same choice.
   so) and Ash of Table 18.7.5.4, and the capacity shear 2 Mpr/ln (18.7.6).
 
 A member marked **NG** has no layout that works within these limits: enlarge
-its section. Not designed here: development lengths and splices, crack
-control, circular beams and T or L columns (these two are checked, not
+its section. Not designed here: development lengths and splices,
+circular beams and T or L columns (these two are checked, not
 designed), and the Chapter 18 rules of circular columns.

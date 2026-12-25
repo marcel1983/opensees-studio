@@ -90,23 +90,23 @@ refused instead of silently downgraded).
   1/(1 − Q), which the beams get too, and each slender column along its length. Cases
   with P-Delta are not magnified for sway. The dialogs can neglect it. Verification
   Manual D-43.
+- **Deflection and cracking of concrete beams** (ACI 318 24.2 and 24.3). Design → Concrete
+  Deflection and Cracking finds each span between its supports, deflects it with the
+  cracked stiffness of its designed bars, adds the long-term part of the sustained load and
+  compares it with Table 24.2.2, and checks the spacing of the bars that controls the
+  cracks. The calculation memory has the tables once the settings are kept. Verification
+  Manual D-56.
 
 ### Changed
 
 - **Results changed: concrete frame check.** Columns and the beams that meet them carry
   second-order moments by default. A frame with Q ≤ 0.05 and stocky columns does not change.
-
-### Changed
-
 - The beam sheets draw each bar as the piece to cut: the added bars over an inner
   support are one bar instead of two halves, long bars show their laps, and in a
   special moment frame the stirrups are closer along them (18.6.3.3).
 - Material Quantities counts the reinforcement of designed beams and columns from the
   bending schedule, with stirrups, ties, hooks and laps, instead of the bars of the
   section.
-
-### Changed
-
 - **ACI 318-25 is the edition of new projects** in every concrete, footing, pile cap and
   base plate design; 318-19 is still in the Edition box. A project saved with one of those
   designs stays on 318-19 and gives the same results; its file now names the edition. A

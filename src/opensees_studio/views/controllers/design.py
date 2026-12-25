@@ -1058,6 +1058,25 @@ class DesignController(QObject):
             return
         self._shell.log(f"Bar bending schedule written: {path}")
 
+    def concrete_service(self) -> None:
+        """Design → Concrete Deflection and Cracking: the beams under the service loads."""
+        from opensees_studio.views.dialogs.concrete_service import ConcreteServiceDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = ConcreteServiceDialog(project, self._results(), self._window)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        settings = dialog.settings()
+        if settings != project.design:
+            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        report = dialog.report()
+        if report is not None:
+            self._shell.log(f"Concrete deflection and cracking: {report.summary()}")
+            for note in report.notes:
+                self._shell.log(note)
+
     def footings(self) -> None:
         """Design → Footings: an isolated footing under every support, ACI 318-19 and the soil."""
         from opensees_studio.views.dialogs.footings import FootingsDialog

@@ -15,8 +15,12 @@ from opensees_studio.core.design.ratio_bands import ratio_text
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDetail
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.number_format import format_number
-from opensees_studio.core.units import UnitSystem, length_scale
+from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.services.concrete_design import concrete_frame_check
+from opensees_studio.services.concrete_serviceability import (
+    concrete_service_check,
+    deflection_scale,
+)
 from opensees_studio.services.memory_tables import Ids
 
 Table = Callable[[Sequence[str], Sequence[Sequence[Any]]], str]
@@ -25,6 +29,41 @@ Table = Callable[[Sequence[str], Sequence[Sequence[Any]]], str]
 SPANISH_RC: dict[str, str] = {
     "Concrete frame members — ACI 318-19": "Elementos de pórtico de concreto — ACI 318-19",
     "Reinforcement": "Refuerzo",
+    "Deflection and cracking of beams — ACI 318-19 24.2, 24.3": (
+        "Flecha y fisuración de vigas — ACI 318-19 24.2, 24.3"
+    ),
+    "Deflection and cracking of beams — ACI 318-25 24.2, 24.3": (
+        "Flecha y fisuración de vigas — ACI 318-25 24.2, 24.3"
+    ),
+    "Service load": "Carga de servicio",
+    "Dead load cases": "Casos de carga muerta",
+    "Live load cases": "Casos de carga viva",
+    "Sustained share of the live load": "Parte sostenida de la carga viva",
+    "Months under load": "Meses bajo carga",
+    "Limit of the live load deflection": "Límite de la flecha por carga viva",
+    "Limit of the long-term deflection": "Límite de la flecha a largo plazo",
+    "Live load deflection": "Flecha por carga viva",
+    "Long-term deflection": "Flecha a largo plazo",
+    "Crack control": "Control de fisuración",
+    "Bottom face": "Cara inferior",
+    "Top face": "Cara superior",
+    "Face": "Cara",
+    "Circular beams, and beams whose depth is not vertical, are not checked.": (
+        "Las vigas circulares y las que no tienen el peralte vertical no se verifican."
+    ),
+    "A critical section has no bars in tension.": (
+        "Una sección crítica no tiene barras en tracción."
+    ),
+    "The section changes along the span: its deflection takes the stiffness of the critical "
+    "sections.": (
+        "La sección cambia a lo largo del tramo: la flecha toma la rigidez de las secciones "
+        "críticas."
+    ),
+    "Deeper than 900 mm: skin reinforcement on both side faces over the half next to the "
+    "tension face (9.7.2.3).": (
+        "Más de 900 mm de peralte: refuerzo superficial en ambas caras laterales, en la mitad "
+        "junto a la cara en tracción (9.7.2.3)."
+    ),
     "Design checks": "Verificaciones de diseño",
     "Top (i / mid / j)": "Superior (i / centro / j)",
     "Bottom (i / mid / j)": "Inferior (i / centro / j)",
@@ -156,6 +195,97 @@ def _bars(
     return "", "", "", "", "Bars of the section"
 
 
+def serviceability_section(
+    project: Any, results: Mapping[int, Any], settings: DesignSettings, table: Table
+) -> str:
+    """Deflections and crack control of the beams, once Design → Concrete Deflection kept them."""
+    concrete = settings.concrete or ConcreteDesign()
+    chosen = concrete.serviceability
+    if chosen is None:
+        return ""
+    report = concrete_service_check(project, results, settings)
+    if not report.spans:
+        return ""
+    ids = Ids(project)
+    units = project.meta.units
+    unit, scale = deflection_scale(units)
+    mpa = stress_scale(units, UnitSystem.SI_MM_N)
+
+    def shown(value: float) -> str:
+        return format_number(value * scale)
+
+    out = [f"<h3>Deflection and cracking of beams — {report.code} 24.2, 24.3</h3>"]
+    out.append(
+        table(
+            ["Service load", "Value"],
+            [
+                ["Dead load cases", ", ".join(report.dead) or "—"],
+                ["Live load cases", ", ".join(report.live) or "—"],
+                ["Sustained share of the live load", format_number(chosen.sustained_live)],
+                ["Months under load", format_number(chosen.months)],
+                ["Limit of the live load deflection", f"l / {format_number(chosen.live_divisor)}"],
+                [
+                    "Limit of the long-term deflection",
+                    f"l / {format_number(chosen.long_term_divisor)}",
+                ],
+            ],
+        )
+    )
+    out += [f"<p class='note'>{note}</p>" for note in report.notes]
+    spans = sorted(report.spans, key=lambda s: -s.ratio)
+    out.append(
+        table(
+            [
+                "Elements",
+                "Section",
+                "Span",
+                "Ie / Ig",
+                f"Δ D [{unit}]",
+                f"Δ L [{unit}]",
+                f"λΔ Δ + Δ L [{unit}]",
+                "Ratio",
+                "Status",
+                "Governs",
+                "Notes",
+            ],
+            [
+                [
+                    ", ".join(ids.element(eid) for eid in s.element_ids),
+                    s.section,
+                    format_number(s.length),
+                    format_number(s.ie_total / s.ig),
+                    shown(s.dead),
+                    f"{shown(s.live)} ≤ {shown(s.live_limit)}",
+                    f"{shown(s.long_term)} ≤ {shown(s.long_term_limit)}",
+                    ratio_text(s.ratio),
+                    s.status,
+                    s.governing,
+                    " ".join(s.notes) or "—",
+                ]
+                for s in spans
+            ],
+        )
+    )
+    out.append(
+        table(
+            ["Element", "Face", "fs [MPa]", f"s [{unit}]", f"s max [{unit}]", "Ratio"],
+            [
+                [
+                    ids.element(c.element_id),
+                    "Bottom face" if c.face == "bottom" else "Top face",
+                    format_number(c.stress * mpa),
+                    shown(c.spacing),
+                    shown(c.limit),
+                    ratio_text(c.ratio),
+                ]
+                for s in spans
+                for c in s.cracks
+            ],
+        )
+    )
+    return "".join(out)
+
+
 def concrete_section(
     project: Any, results: Mapping[int, Any], settings: DesignSettings, table: Table
 ) -> str:
@@ -251,4 +381,5 @@ def concrete_section(
                 ],
             )
         )
+    out.append(serviceability_section(project, results, settings, table))
     return "".join(out)
