@@ -54,8 +54,11 @@ class RcBeamDetail(BaseModel):
     """Length of each end zone, from the support (2 h)."""
     side: BarGroup | None = None
     """Torsion bars on **each** side face, evenly between the top and the bottom ones."""
+    n_round: PositiveInt | None = None
+    """Bars of a circular beam, evenly around it and all along it: an even count, half of
+    them in ``top`` and half in ``bottom``. Its stirrups are circular hoops."""
 
-    serialize_without_defaults = omit_when_default("side")
+    serialize_without_defaults = omit_when_default("side", "n_round")
 
 
 class RcColumnDetail(BaseModel):

@@ -66,6 +66,14 @@ class ServiceSection:
         inertia, yt = self.gross
         return self.fr * inertia / yt
 
+    def _compressed(self, c: float) -> tuple[float, float]:
+        """First and second moment of the concrete above the axis at ``c``, about that axis."""
+        overhang = self._overhang if self.flange_compressed else 0.0
+        flange = min(c, self.hf)
+        first = self.b * c * c / 2.0 + overhang * flange * (c - flange / 2.0)
+        second = self.b * c**3 / 3.0
+        return first, second + overhang * (flange**3 / 12.0 + flange * (c - flange / 2.0) ** 2)
+
     def cracked(self) -> tuple[float, float]:
         """``(c, Icr)`` of the cracked transformed section, elastic.
 
@@ -73,12 +81,10 @@ class ServiceSection:
         in tension the section cannot crack and hold: ``(0, 0)``.
         """
         n = self.es / self.ec
-        overhang = self._overhang if self.flange_compressed else 0.0
 
         def moment(c: float) -> float:
             """First moment of the transformed area about the axis at ``c``."""
-            flange = min(c, self.hf)
-            out = self.b * c * c / 2.0 + overhang * flange * (c - flange / 2.0)
+            out = self._compressed(c)[0]
             for d, area in self.bars:
                 out += (n - 1.0 if d < c else n) * area * (c - d)
             return out
@@ -91,9 +97,7 @@ class ServiceSection:
             middle = (low + high) / 2.0
             low, high = (middle, high) if moment(middle) < 0.0 else (low, middle)
         c = (low + high) / 2.0
-        flange = min(c, self.hf)
-        inertia = self.b * c**3 / 3.0
-        inertia += overhang * (flange**3 / 12.0 + flange * (c - flange / 2.0) ** 2)
+        inertia = self._compressed(c)[1]
         for d, area in self.bars:
             inertia += (n - 1.0 if d < c else n) * area * (c - d) ** 2
         return c, inertia
@@ -120,6 +124,25 @@ class ServiceSection:
         if deepest <= 0.0:
             return 0.0
         return sum(area for d, area in self.bars if d < c) / (self.b * deepest)
+
+
+@dataclass(frozen=True)
+class RoundServiceSection(ServiceSection):
+    """A circle: ``h`` and ``b`` are its diameter."""
+
+    @property
+    def gross(self) -> tuple[float, float]:
+        return math.pi * self.h**4 / 64.0, self.h / 2.0
+
+    def _compressed(self, c: float) -> tuple[float, float]:
+        # The segment of height c, by its half angle t: about the centre, then moved to its chord.
+        r = self.h / 2.0
+        t = math.acos(max(-1.0, min(1.0, 1.0 - c / r)))
+        chord, sin, cos = r - c, math.sin(t), math.cos(t)
+        area = r**2 * (t - sin * cos)
+        first = 2.0 / 3.0 * r**3 * sin**3
+        second = r**4 / 4.0 * (t - sin * cos + 2.0 * sin**3 * cos)
+        return first - chord * area, second - 2.0 * chord * first + chord**2 * area
 
 
 def rupture_modulus(fc: float, mpa: float, lam: float = 1.0) -> float:
@@ -187,6 +210,7 @@ __all__ = [
     "DEPTH_DIVISORS",
     "SKIN_DEPTH_MM",
     "TIME_FACTORS",
+    "RoundServiceSection",
     "ServiceSection",
     "crack_spacing_limit",
     "deflected_shape",

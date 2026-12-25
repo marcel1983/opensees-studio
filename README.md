@@ -603,9 +603,9 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   Deflection and Cracking checks the beams under the service loads with their
   cracked stiffness: immediate and long-term deflection (24.2) and the bar spacing
   that controls cracks (24.3). Design → Concrete
-  Reinforcement Design designs the bars of every beam (rectangle, T or L; per face at
-  each end and in the middle, in one or two layers, with its stirrups and torsion
-  bars) and rectangular, circular, T or L column (the lightest layout carrying axial force
+  Reinforcement Design designs the bars of every beam (rectangle, T or L per face at
+  each end and in the middle, in one or two layers, or a circle with a ring of bars; with its
+  stirrups and torsion bars) and rectangular, circular, T or L column (the lightest layout carrying axial force
   with biaxial bending, with its ties) from the results; the bars are saved per member, a section
   no bars can carry is enlarged on request, and the check and
   the report's concrete chapter read them. A special moment frame adds ACI 318

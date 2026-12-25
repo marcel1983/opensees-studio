@@ -158,3 +158,24 @@ def moment_about_one_axis(strength: Any, axial: float, start: tuple[float, float
             slope[:, k] = ((p2 - p) / abs(axial) / step, (mz2 - mz) / size / step)
         at -= 0.7 * np.linalg.solve(slope, miss)
     return float(strength(*at)[1])
+
+
+def cracked_circle(diameter: float, bars: Any, ratio: float) -> tuple[float, float]:
+    """``(c, Icr)`` of a cracked circle, summed in strips; ``bars`` are ``(depth, area)`` and
+    ``ratio`` is ``Es / Ec`` (a bar in compression counts one less)."""
+    step = diameter / 20_000
+    at = (np.arange(20_000) + 0.5) * step
+    wide = 2.0 * np.sqrt(at * (diameter - at)) * step
+
+    def about(c: float, power: int) -> float:
+        above = at < c
+        total = float((wide[above] * (c - at[above]) ** power).sum())
+        for depth, area in bars:
+            total += (ratio - 1.0 if depth < c else ratio) * area * (c - depth) ** power
+        return total
+
+    low, high = 0.0, diameter
+    for _ in range(60):
+        c = (low + high) / 2.0
+        low, high = (c, high) if about(c, 1) < 0.0 else (low, c)
+    return c, about(c, 2)

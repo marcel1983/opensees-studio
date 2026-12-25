@@ -14,16 +14,26 @@ and ``d = 0.8 D`` (22.5.2.2) and the two legs a circular tie crosses it with.
 In a special moment frame (``special``) the strong-column rule sets the least ``Mn``;
 the ends get hoops for the confinement of 18.7.5 and the capacity shear of 18.7.6, with
 ``Vc = 0`` under ``Ag f'c / 20``. A spiral keeps the pitch of the ends all the way.
+
+A circular beam (:func:`design_round_beam`) has an even ring of equal bars all along it, with
+the clear spacing of 25.2.1, the least steel of 9.6.1 and ``εt ≥ 0.004`` (9.3.3.1), and
+circular hoops, closer at its ends when the shear asks for it.
 """
 
 from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 import numpy as np
 
-from opensees_studio.core.design.aci318 import RcSection, check_station, interaction_curve
+from opensees_studio.core.design.aci318 import (
+    RcSection,
+    beam_checks,
+    check_station,
+    interaction_curve,
+)
 from opensees_studio.core.design.aci318_ch18 import (
     RoundConfinement,
     column_capacity_shear,
@@ -31,6 +41,7 @@ from opensees_studio.core.design.aci318_ch18 import (
     round_confinement,
     smallest_moment_over,
 )
+from opensees_studio.core.design.aci318_perimeter import end_spacing
 from opensees_studio.core.design.aci318_torsion import TorsionSteel
 from opensees_studio.core.design.rc_design import (
     Bar,
@@ -61,19 +72,23 @@ def round_bars(geometry: CircGeometry, bar: Bar, n: int) -> np.ndarray:
 
 
 def round_candidates(
-    geometry: CircGeometry, bars: Sequence[Bar], mm: float, rho_max: float
+    geometry: CircGeometry, bars: Sequence[Bar], mm: float, rho_max: float, beam: bool = False
 ) -> list[tuple[float, Bar, int]]:
-    """``(As, bar, n)`` of every layout that fits, the cheapest first."""
+    """``(As, bar, n)`` of every layout that fits, the cheapest first.
+
+    A ``beam`` has the clear spacing of 25.2.1, an even count and no least ratio of its own.
+    """
     out = []
+    least = 0.0 if beam else 0.01
     for bar in bars:
         across = geometry.diameter - 2.0 * geometry.cover - bar.diameter
-        gap = max(40.0 * mm, 1.5 * bar.diameter)
+        gap = max(25.0 * mm, bar.diameter) if beam else max(40.0 * mm, 1.5 * bar.diameter)
         n = LEAST_BARS
         while across > 0.0 and across * math.sin(math.pi / n) - bar.diameter >= gap - 1e-9:
             steel = n * bar.area
-            if 0.01 * geometry.gross_area <= steel <= rho_max * geometry.gross_area:
+            if least * geometry.gross_area <= steel <= rho_max * geometry.gross_area:
                 out.append((steel, bar, n))
-            n += 1
+            n += 2 if beam else 1
     return sorted(out, key=lambda c: c[0] * (1.0 + 0.04 * c[2]))
 
 
@@ -337,7 +352,102 @@ def design_round_column(
     )
 
 
+@dataclass
+class RoundBeamDesign:
+    """The ring of bars and the hoops of a circular beam."""
+
+    bar: Bar | None
+    n: int
+    ratio: float
+    hoop: Bar | None
+    spacing_end: float | None
+    spacing_middle: float | None
+    notes: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return self.ratio <= 1.0 and self.hoop is not None
+
+
+def round_beam_ratio(
+    section: RcSection, geometry: CircGeometry, demands: np.ndarray, stop_above: float = math.inf
+) -> float:
+    """:func:`round_ratio` with the least steel and ``εt`` of a beam, as the frame check does."""
+    senses = {sign: float(np.max(sign * demands[:, 1], initial=0.0)) for sign in (1.0, -1.0)}
+    curve = interaction_curve(section, "y")
+    found = [c.ratio for c in beam_checks(section, "y", curve, senses, geometry)]
+    worst = max(found, default=0.0)
+    if worst > stop_above:
+        return worst
+    return max(worst, round_ratio(section, geometry, demands, stop_above))
+
+
+def design_round_beam(
+    section: RcSection,
+    geometry: CircGeometry,
+    demands: np.ndarray,
+    shear: tuple[float, float],
+    *,
+    fyt: float,
+    mm: float,
+    bars: Sequence[Bar],
+    hoops: Sequence[Bar],
+    rho_max: float = 0.04,
+    lam: float = 1.0,
+    torsion: tuple[float, float] = (0.0, 0.0),
+    compatibility: bool = False,
+    perimeter: bool = False,
+) -> RoundBeamDesign:
+    """The lightest even ring carrying ``demands`` (rows pu, m3, m2 and torsion), and its hoops.
+
+    ``shear`` and ``torsion`` are the largest at the ends and in the middle. ``perimeter``: the
+    ends are at the supports of a perimeter beam of 318-25 (9.7.7.1(c)).
+    """
+    demands = with_torsion_steel(section, geometry, demands, fyt, mm, hoops, lam, compatibility)
+    candidates = round_candidates(geometry, bars, mm, rho_max, beam=True)
+    out = RoundBeamDesign(None, 0, math.inf, None, None, None)
+    for _steel, bar, n in candidates:
+        trial = with_bars(section, round_bars(geometry, bar, n))
+        found = round_beam_ratio(trial, geometry, demands, 1.0)
+        if found <= 1.0:
+            out.bar, out.n, out.ratio = bar, n, found
+            break
+    if out.bar is None:
+        out.notes.append(
+            f"no ring of bars with ρ ≤ {rho_max:.0%} carries the demands: enlarge the section"
+        )
+        if candidates:
+            _steel, out.bar, out.n = max(candidates, key=lambda c: c[0])
+            trial = with_bars(section, round_bars(geometry, out.bar, out.n))
+            out.ratio = round_beam_ratio(trial, geometry, demands)
+        return out
+    twist = [
+        column_torsion(section, geometry, t, 0.0, fyt, mm, hoops, lam, compatibility)
+        for t in torsion
+    ]
+    for hoop in hoops:
+        # 9.7.6.4: half of the ring is in compression.
+        cap = min(16.0 * out.bar.diameter, 48.0 * hoop.diameter, geometry.diameter)
+        at_end, least = cap, 75.0 * mm
+        if perimeter:
+            d = geometry.diameter - geometry.cover - out.bar.diameter / 2.0
+            at_end = min(cap, end_spacing(d, out.bar.diameter, hoop.diameter, mm))
+            least = 50.0 * mm
+        end, middle = (
+            _shear_spacing(section, geometry, v, 0.0, hoop, fyt, mm, lam, t, cap=limit)
+            for v, t, limit in zip(shear, twist, (at_end, cap), strict=True)
+        )
+        if end is None or middle is None or end < least - 1e-9 or middle < 75.0 * mm - 1e-9:
+            continue
+        out.hoop, out.spacing_end, out.spacing_middle = hoop, min(end, middle), middle
+        return out
+    out.notes.append("the hoops cannot carry the shear or the torsion: enlarge the section or f'c")
+    return out
+
+
 __all__ = [
+    "RoundBeamDesign",
+    "design_round_beam",
     "design_round_column",
     "round_bar_gap",
     "round_bars",
