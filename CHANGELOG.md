@@ -33,6 +33,11 @@ refused instead of silently downgraded).
   their joints, supports, levels, load cases, loads and combinations. The add-in compiles
   for the five versions but has not been tried in Revit yet: check the first model you
   bring.
+- **Update from Revit.** File → Import → Update from Revit brings a new export into the
+  project it was imported to. It compares the last file, the new one and the project: what
+  changed only in Revit comes in, what you added or changed here stays, and what changed in
+  both is listed. The changes are shown before they are made and one Undo takes them back.
+  A project imported from Revit saves the last file in a new field, `revit`.
 
 ### Fixed
 

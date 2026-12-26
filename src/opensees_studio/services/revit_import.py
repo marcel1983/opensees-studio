@@ -76,6 +76,7 @@ from opensees_studio.core.revit_exchange import (
     RevitSection,
     RevitShape,
 )
+from opensees_studio.core.revit_link import RevitLink, pack_exchange
 from opensees_studio.core.section_outline import hint_regions
 from opensees_studio.core.sections import (
     AngleShape,
@@ -209,7 +210,7 @@ def build_project(
     exchange: RevitExchange, options: RevitImportOptions | None = None, *, name: str = "Revit model"
 ) -> RevitImport:
     """The project an exchange file describes; see :func:`import_revit`."""
-    return _Builder(exchange, options or RevitImportOptions()).build(name)
+    return ModelBuilder(exchange, options or RevitImportOptions()).build(name)
 
 
 def _vec(p: Sequence[float]) -> Vec:
@@ -223,7 +224,14 @@ def _forces(force: Vec, moment: Vec) -> tuple[float, float, float, float, float,
     )
 
 
-class _Builder:
+class ModelBuilder:
+    """Turns an exchange into the objects of a project.
+
+    :meth:`build` makes a whole project. ``services.revit_update`` runs its parts: the
+    members and panels as Revit has them, then the supports and the loads on the joints
+    and elements a project already has (:meth:`attach`).
+    """
+
     def __init__(self, exchange: RevitExchange, options: RevitImportOptions) -> None:
         if not (math.isfinite(options.mesh_size) and options.mesh_size > 0.0):
             raise RevitImportError("The shell size must be positive.")
@@ -248,6 +256,8 @@ class _Builder:
         self._revit_sections = {s.id: s for s in exchange.sections}
         self._material_ids: dict[str | None, int] = {}
         self._section_ids: dict[tuple[Any, ...], int] = {}
+        self.storey_ids: dict[str, int] = {}
+        self._patterns: dict[str, PlainLoadPattern] = {}
 
     # ── the whole ──
     def build(self, name: str) -> RevitImport:
@@ -261,7 +271,7 @@ class _Builder:
             self._build_panels()
         elif self.x.panels:
             self.dropped["floor or wall panel (left out by choice)"] += len(self.x.panels)
-        self._build_supports()
+        self.build_supports()
         patterns, cases, combinations = (
             self._build_loads() if self.o.include_loads else ([], [], [])
         )
@@ -280,17 +290,75 @@ class _Builder:
                 materials=self.materials,
                 sections=self.sections,
                 elements=self.elements,
-                storeys=self._storeys(used),
+                storeys=self.storeys(used),
                 time_series=[LinearTimeSeries(id=1, name="Linear")] if patterns else [],
                 load_patterns=[*patterns],
                 analyses=[*cases],
                 combinations=combinations,
+                revit=self._link(),
             )
             project.validate_references()
         except (ValidationError, ValueError) as exc:
             detail = exc.errors()[0]["msg"] if isinstance(exc, ValidationError) else str(exc)
             raise RevitImportError(f"The file does not make a valid project: {detail}") from exc
         return RevitImport(project, self.x, self.notes, self.dropped)
+
+    def build_geometry(self) -> None:
+        """Materials, sections, members and panels, on joints of their own."""
+        self._build_members()
+        if self.o.include_panels:
+            self._build_panels()
+
+    def attach(
+        self,
+        nodes: NodePool,
+        members: dict[str, list[Any]],
+        panels: dict[str, list[Any]],
+    ) -> None:
+        """Take the joints and elements a project has for this file's members and panels."""
+        self.nodes = nodes
+        self.members = members
+        self.elements = [e for pieces in members.values() for e in pieces]
+        self.panels = {
+            panel.id: (
+                Panel(
+                    [self._at(p) for p in panel.contour],
+                    [[self._at(p) for p in ring] for ring in panel.openings],
+                ),
+                panels[panel.id],
+            )
+            for panel in self.x.panels
+            if panel.id in panels
+        }
+
+    def material_ids(self) -> dict[str, int]:
+        """Revit's material (empty for "none") to the one built for it."""
+        return {ref or "": number for ref, number in self._material_ids.items()}
+
+    def section_ids(self) -> dict[str, int]:
+        """What a section was built from, as text, to the section."""
+        return {json.dumps(key): number for key, number in self._section_ids.items()}
+
+    def _link(self) -> RevitLink:
+        numbers = {key: pattern.id for key, pattern in self._patterns.items()}
+        return RevitLink(
+            document=self.x.source.document,
+            exported_at=self.x.source.exported_at,
+            include_panels=self.o.include_panels,
+            include_loads=self.o.include_loads,
+            mesh_size=self.o.mesh_size,
+            exchange=pack_exchange(self.x),
+            materials=self.material_ids(),
+            sections=self.section_ids(),
+            members={key: [e.id for e in pieces] for key, pieces in self.members.items()},
+            panels={key: [e.id for e in shells] for key, (_, shells) in self.panels.items()},
+            storeys=self.storey_ids,
+            patterns=numbers,
+            cases=numbers,
+            combinations={c.id: k for k, c in enumerate(self.x.combinations, start=1)}
+            if self.o.include_loads
+            else {},
+        )
 
     def _description(self) -> str:
         source = self.x.source
@@ -306,8 +374,10 @@ class _Builder:
             spring=tuple(self.nodes.spring[nid]),  # type: ignore[arg-type]
         )
 
-    def _storeys(self, used: set[int]) -> list[Storey]:
+    def storeys(self, used: set[int]) -> list[Storey]:
         """The levels above the lowest joint and not above the highest one."""
+        if not used:
+            return []
         heights = [float(self.nodes.coords[n][2]) for n in used]
         low, high = min(heights) + self.tol, max(heights) + self.tol
         storeys: list[Storey] = []
@@ -317,6 +387,7 @@ class _Builder:
                 continue
             number = len(storeys) + 1
             storeys.append(Storey(id=number, name=level.name or f"Storey {number}", elevation=z))
+            self.storey_ids[level.id] = number
         return storeys
 
     def _at(self, p: Sequence[float]) -> Vec:
@@ -631,7 +702,8 @@ class _Builder:
         return shells
 
     # ── supports ──
-    def _build_supports(self) -> None:
+    def build_supports(self) -> None:
+        """Write the file's supports on the joints (``nodes.restraint`` and ``spring``)."""
         for support in self.x.supports:
             fixity: list[Any] = list(support.fixity)
             if support.axes is not None:
@@ -706,7 +778,7 @@ class _Builder:
     ) -> tuple[list[PlainLoadPattern], list[StaticCase], list[LoadCombination]]:
         patterns: list[PlainLoadPattern] = []
         cases: list[StaticCase] = []
-        pattern_of: dict[str, PlainLoadPattern] = {}
+        pattern_of = self._patterns
         for case in self.x.load_cases:
             pid = len(patterns) + 1
             name = case.name or f"Load case {pid}"
@@ -714,16 +786,17 @@ class _Builder:
             patterns.append(pattern)
             pattern_of[case.id] = pattern
             cases.append(StaticCase(id=pid, name=name, pattern_ids=[pid]))
-        for load in (*self.x.point_loads, *self.x.line_loads, *self.x.area_loads):
+        loads: list[RevitPointLoad | RevitLineLoad | RevitAreaLoad] = [
+            *self.x.point_loads,
+            *self.x.line_loads,
+            *self.x.area_loads,
+        ]
+        for load in loads:
             target = pattern_of.get(load.case)
             if target is None:
                 self.dropped["load whose load case is not in the file"] += 1
-            elif isinstance(load, RevitPointLoad):
-                self._point_load(target, load)
-            elif isinstance(load, RevitLineLoad):
-                self._line_load(target, load)
-            elif isinstance(load, RevitAreaLoad):
-                self._area_load(target, load)
+            else:
+                self.put_load(target, load)
         if self.o.self_weight and patterns:
             dead = next((c for c in self.x.load_cases if c.nature == "dead"), None)
             if dead is None:
@@ -734,12 +807,28 @@ class _Builder:
                     f"The self weight of the members and shells was added to '{dead.name}' "
                     "(Revit's cases do not carry it)."
                 )
-        return patterns, cases, self._combinations({k: p.id for k, p in pattern_of.items()})
-
-    def _combinations(self, case_ids: dict[str, int]) -> list[LoadCombination]:
         numbers = {c.id: k for k, c in enumerate(self.x.combinations, start=1)}
+        return patterns, cases, self.combinations({k: p.id for k, p in pattern_of.items()}, numbers)
+
+    def put_load(
+        self, pattern: PlainLoadPattern, load: RevitPointLoad | RevitLineLoad | RevitAreaLoad
+    ) -> None:
+        """Add one Revit load to ``pattern``, on whatever it acts."""
+        if isinstance(load, RevitPointLoad):
+            self._point_load(pattern, load)
+        elif isinstance(load, RevitLineLoad):
+            self._line_load(pattern, load)
+        else:
+            self._area_load(pattern, load)
+
+    def combinations(
+        self, case_ids: dict[str, int], numbers: dict[str, int]
+    ) -> list[LoadCombination]:
+        """The file's combinations that have a number in ``numbers``, over ``case_ids``."""
         out: list[LoadCombination] = []
         for combination in self.x.combinations:
+            if combination.id not in numbers:
+                continue
             terms: list[CombinationTerm] = []
             for term in combination.terms:
                 source: Literal["case", "combination"]
