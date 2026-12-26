@@ -2,7 +2,7 @@
 title: File → Import → Update from Revit
 group: File
 summary: Bring the open project up to a new export of its Revit model, keeping what you added to it.
-see_also: file.import_revit, analyze.check_model, analyze.run, edit.undo
+see_also: file.import_revit, file.export_revit_changes, analyze.check_model, analyze.run, edit.undo
 order: 566
 ---
 
@@ -36,6 +36,8 @@ Revit has it, even if you had moved it too.
   it. A load case stays, empty of Revit's loads, and a combination stays too:
   another one may use them.
 - What you deleted here does not come back.
+- A member you added here and took to Revit (File → Export → Changes for Revit) is
+  recognised by its place, so it is not doubled.
 
 # Good to know
 - The options of the first import (shells, loads and shell size) are used again.

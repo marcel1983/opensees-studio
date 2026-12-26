@@ -33,6 +33,11 @@ refused instead of silently downgraded).
   changed only in Revit comes in, what you added or changed here stays, and what changed in
   both is listed. The changes are shown before they are made and one Undo takes them back.
   A project imported from Revit saves the last file in a new field, `revit`.
+- **Changes back to Revit.** File → Export → Changes for Revit writes the sections you
+  changed and the members you added since the last file from Revit, and the add-in's new
+  button, Bring changes, makes them in the Revit model after asking. Members moved or
+  deleted here are only listed. Update from Revit recognises the added members when they
+  come back. Not tried in Revit yet: use it first on a copy of the model.
 
 ### Fixed
 

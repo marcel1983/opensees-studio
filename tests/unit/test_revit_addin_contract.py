@@ -13,7 +13,8 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from opensees_studio.core import revit_exchange
+from opensees_studio.core import revit_changes, revit_exchange
+from opensees_studio.core.revit_changes import CHANGES_SUFFIX, CHANGES_VERSION, RevitChanges
 from opensees_studio.core.revit_exchange import EXCHANGE_FORMAT, EXCHANGE_SUFFIX, EXCHANGE_VERSION
 
 ADDIN = Path(__file__).resolve().parents[2] / "integrations" / "revit"
@@ -59,3 +60,32 @@ def test_the_addin_writes_this_format_and_version() -> None:
     assert f'["format"] = "{EXCHANGE_FORMAT}"' in source
     assert f'["version"] = {EXCHANGE_VERSION},' in source
     assert f"*{EXCHANGE_SUFFIX}" in (ADDIN / "App.cs").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("record", "model", "not_read"),
+    [
+        ("ChangesFile", RevitChanges, set()),
+        ("SectionRecord", revit_changes.ChangedSection, set()),
+        # A type is found by its name; the depth is only a check of it.
+        ("ShapeRecord", revit_exchange.RevitShape, {"tw", "tf"}),
+        ("SectionChangeRecord", revit_changes.SectionChange, set()),
+        ("MemberRecord", revit_exchange.RevitMember, {"id"}),
+        ("ReleasesRecord", revit_exchange.RevitReleases, set()),
+    ],
+)
+def test_the_addin_reads_the_file_of_changes(
+    record: str, model: type[BaseModel], not_read: set[str]
+) -> None:
+    source = (ADDIN / "Changes.cs").read_text(encoding="utf-8")
+    body = source.split(f"class {record}\n")[1].split("[DataContract]")[0]
+    names = set(re.findall(r'DataMember\(Name = "(\w+)"\)', body))
+    assert set(model.model_fields) - names == not_read
+    assert names <= set(model.model_fields)
+
+
+def test_the_addin_reads_this_format_and_version_of_changes() -> None:
+    source = (ADDIN / "Changes.cs").read_text(encoding="utf-8")
+    assert f'Format = "{RevitChanges().format}"' in source
+    assert f"Version = {CHANGES_VERSION};" in source
+    assert f"*{CHANGES_SUFFIX}" in (ADDIN / "BringCommand.cs").read_text(encoding="utf-8")

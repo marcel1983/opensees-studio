@@ -124,6 +124,57 @@ class ExportsController(QObject):
         if report.notes:
             QMessageBox.information(self._window, "Export IFC", report.summary())
 
+    def revit_changes(self) -> None:
+        """File → Export → Changes for Revit: what the add-in takes back to the Revit model."""
+        from opensees_studio.core.revit_changes import CHANGES_SUFFIX
+        from opensees_studio.services.revit_changes import changes_for_revit
+        from opensees_studio.services.revit_import import RevitImportError
+
+        project = self._vm.project
+        if project is None:
+            return
+        title = "Changes for Revit"
+        try:
+            changes = changes_for_revit(project)
+        except RevitImportError as exc:
+            QMessageBox.information(self._window, title, str(exc))
+            return
+        if changes.is_empty:
+            QMessageBox.information(
+                self._window,
+                title,
+                "No section, member or position is different from the last file from Revit.",
+            )
+            return
+        default = (self._vm.path.stem if self._vm.path is not None else "model") + CHANGES_SUFFIX
+        path, _ = QFileDialog.getSaveFileName(
+            self._window, title, default, f"Changes for Revit (*{CHANGES_SUFFIX})"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(CHANGES_SUFFIX):
+            path += CHANGES_SUFFIX
+        try:
+            text = changes.model_dump_json(indent=1, exclude_none=True)
+            Path(path).write_text(text, encoding="utf-8")
+        except OSError as exc:
+            QMessageBox.critical(self._window, "Changes for Revit failed", str(exc))
+            return
+        self._shell.log(f"Exported changes for Revit: {path}. {changes.summary()}")
+        lines = [
+            tr("Sections to change: {n}").format(n=len(changes.section_changes)),
+            tr("Members to add: {n}").format(n=len(changes.new_members)),
+        ]
+        for text, labels in (
+            (tr("Moved here, to be moved by hand in Revit: {members}"), changes.moved),
+            (tr("Deleted here, to be deleted by hand in Revit: {members}"), changes.deleted),
+            (tr("Changed in a way the file cannot say: {members}"), changes.not_written),
+        ):
+            if labels:
+                more = " …" if len(labels) > 20 else ""
+                lines.append(text.format(members=", ".join(labels[:20]) + more))
+        QMessageBox.information(self._window, title, "\n".join(lines))
+
     def s2k(self) -> None:
         """File → Export → SAP2000 Text: the frame model as SAP2000 text tables."""
         from opensees_studio.services.sap2000_text import Sap2000TextError, export_s2k
