@@ -12,6 +12,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QToolBar, QToolButton
 
+from opensees_studio.views.actions import ALL_ACTIONS
 from opensees_studio.views.main_window import MainWindow
 from opensees_studio.views.ribbon import RIBBON_LAYOUT, RibbonBar, build_ribbon_tabs, keep_on_top
 from opensees_studio.views.ribbon import prefs as ribbon_prefs
@@ -338,3 +339,11 @@ def test_a_right_click_names_the_button_and_its_group(window: MainWindow) -> Non
     menu.close()
     assert "Add to Quick Access Toolbar" not in texts
     assert "Restore Default Ribbon" in texts
+
+
+def test_every_import_and_export_is_in_the_menus(window: MainWindow) -> None:
+    """The window lists them by hand: one left out of the list cannot be reached."""
+    shown = _menu_actions(window)
+    declared = [a.id for a in ALL_ACTIONS if a.id.startswith(("file.import_", "file.export_"))]
+    assert "file.import_revit" in declared
+    assert [name for name in declared if window.action(name) not in shown] == []
