@@ -2,7 +2,7 @@
 title: File → Import → Revit Model
 group: File
 summary: Revit's analytical model, written by the OpenSees Studio add-in for Revit, as a new project.
-see_also: file.update_revit, file.import_ifc, file.export_ifc, define.storeys, analyze.check_model, file.open
+see_also: file.update_revit, file.export_revit_changes, file.import_ifc, file.export_ifc, define.storeys, analyze.check_model, file.open
 order: 565
 ---
 

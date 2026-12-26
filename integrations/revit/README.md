@@ -1,15 +1,21 @@
 # OpenSees Studio add-in for Revit
 
-Adds an **OpenSees Studio** tab to Revit with one command, **Export**, which writes the
-analytical model to a file (`.osrevit`). OpenSees Studio reads it with File → Import →
-Revit Model. The add-in never changes the Revit model.
+Adds an **OpenSees Studio** tab to Revit with two commands:
+
+- **Export** writes the analytical model to a file (`.osrevit`). OpenSees Studio reads it
+  with File → Import → Revit Model, or → Update from Revit when the project is already
+  there. It never changes the Revit model.
+- **Bring changes** reads the file OpenSees Studio writes with File → Export → Changes for
+  Revit (`.oschanges`): it changes the sections and adds the new analytical members. It
+  shows them and asks first, and one Undo takes them back.
 
 It works with Revit 2023 to 2027: 2023 is the first version with the present analytical
 model (members and panels that are elements of their own).
 
 > **Not tried in Revit yet.** It compiles against the API of the five versions and the
 > import is tested with files written by hand. Until somebody exports a real model, check
-> how the sections stand and compare the totals of the loads.
+> how the sections stand and compare the totals of the loads, and bring changes into a
+> copy of the model.
 
 ## Install
 
@@ -52,6 +58,18 @@ global axes, and Revit's `UniqueId` for every element.
 
 Area supports, supports along curves, rigid links and loads that are reactions of another
 analysis are counted in the notes, which the import shows.
+
+## What it brings back
+
+The format is in [`core/revit_changes.py`](../../src/opensees_studio/core/revit_changes.py).
+
+- The type is looked for by name, in the category of the member and first in its family.
+  The drawn element takes it too. Without such a type the member stays as it was; only a
+  rectangle of concrete or timber is made, as a copy of a type with `b` and `h`.
+- A member whose type in Revit is no longer the one the file knew is left alone.
+- A new member that already has one in its place is not added again.
+- Members moved or deleted in OpenSees Studio are listed, never moved nor deleted.
+- Each member is done whole or not at all, and the report says why one was not.
 
 ## How a section stands
 

@@ -28,6 +28,7 @@ COMMANDS = {
     "file.export_script": "exports.script",
     "file.export_ifc": "exports.ifc",
     "file.export_s2k": "exports.s2k",
+    "file.export_revit_changes": "exports.revit_changes",
     "file.export_drawings": "exports.drawings",
     "file.export_report": "exports.report",
     "file.calc_memory": "exports.calc_memory",
@@ -190,3 +191,36 @@ def test_material_quantities_shows_the_tables_and_offers_the_workbook(qtbot, mon
     (model, _by_material) = dialog.models
     assert model.table.rows[0][0] == "Steel"
     assert model.table.rows[0][7] == pytest.approx(0.04)
+
+
+def test_the_changes_for_revit_are_written_and_told(qtbot, monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core.revit_changes import RevitChanges
+    from opensees_studio.core.revit_exchange import RevitExchange
+    from opensees_studio.services.revit_import import RevitImportOptions, build_project
+    from tests.revit_samples import building
+
+    told: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", lambda *a, **_: told.append(a[2]))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_, **__: (str(tmp_path / "x"), ""))
+    plain, log, _ = _controller(qtbot, _project())
+    plain.revit_changes()
+    assert "not imported from Revit" in told.pop() and not log
+
+    project = build_project(RevitExchange.model_validate(building()), RevitImportOptions()).project
+    controller, log, _ = _controller(qtbot, project)
+    controller.revit_changes()
+    assert "is different" in told.pop() and not log
+
+    assert project.revit is not None
+    column, beam, gone = (project.revit.members[key][0] for key in ("C1", "G1", "B3"))
+    section = next(e.section_id for e in project.elements if e.id == column)
+    project.elements[:] = [
+        e.model_copy(update={"section_id": section}) if e.id == beam else e
+        for e in project.elements
+        if e.id != gone
+    ]
+    controller.revit_changes()
+    written = RevitChanges.model_validate_json((tmp_path / "x.oschanges").read_text("utf-8"))
+    assert [c.member for c in written.section_changes] == ["G1"]
+    assert written.deleted == ["B3"]
+    assert "B3" in told.pop() and len(log) == 1

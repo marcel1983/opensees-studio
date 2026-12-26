@@ -32,6 +32,7 @@ import numpy as np
 
 from opensees_studio.core import LinearTimeSeries, Node, PlainLoadPattern, Project, StaticCase
 from opensees_studio.core.diaphragms import constraints_without_nodes
+from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.geometry.frame_options import FrameReleases
 from opensees_studio.core.groups import prune_groups
 from opensees_studio.core.joint_patterns import prune_joint_patterns
@@ -105,11 +106,15 @@ class RevitUpdate:
     kept: list[str]
     """What changed in Revit and was left as the user has it."""
     notes: list[str]
+    adopted: int = 0
+    """Members added here that Revit has now too."""
 
     @property
     def is_empty(self) -> bool:
-        return not self.kept and not any(
-            c.added or c.changed or c.removed for c in self.changes.values()
+        return (
+            not self.kept
+            and not self.adopted
+            and not any(c.added or c.changed or c.removed for c in self.changes.values())
         )
 
     def summary(self) -> str:
@@ -208,6 +213,7 @@ class _Updater:
         self.left: set[int] = set()  # joints an element of Revit no longer uses
         self.gone: set[int] = set()  # element ids removed
         self.new_nodes: set[int] = set()
+        self.adopted = 0
 
     # ── the whole ──
     def run(self) -> RevitUpdate:
@@ -251,11 +257,13 @@ class _Updater:
             self.p.validate_references()
         except ValueError as exc:
             raise RevitImportError(f"The update does not make a valid project: {exc}") from exc
+        if self.adopted:
+            self.notes.append(f"{self.adopted} member(s) added here are in Revit now too.")
         before = set(self.b.notes)
         self.notes += [note for note in self.n.notes if note not in before]
         dropped = self.n.dropped - self.b.dropped
         self.notes += [f"Not imported: {count} × {what}." for what, count in dropped.items()]
-        return RevitUpdate(self.p, self.changes, self.kept, self.notes)
+        return RevitUpdate(self.p, self.changes, self.kept, self.notes, self.adopted)
 
     def _pool(self) -> NodePool:
         pool = NodePool(self.tol)
@@ -404,9 +412,48 @@ class _Updater:
             else:
                 self._update_member(key, mine, old, new)
         for key, new in self.n.members.items():
-            if key not in self.b.members:
+            if key not in self.b.members and not self._adopt(key, new):
                 self.link.members[key] = [e.id for e in self._add_member(new)]
                 self.changes["Members"].added += 1
+
+    def _adopt(self, key: str, new: list[Any]) -> bool:
+        """Take as the new member of Revit the one added here that is in its place.
+
+        A member that went to Revit (``services.revit_changes``) comes back as a new one.
+        """
+        path = self._path(self.n, new)
+        if len(path) != 2:
+            return False
+        a, b = path
+        length = float(np.linalg.norm(b - a))
+        x = (b - a) / length
+        owned = {i for ids in self.link.members.values() for i in ids}
+
+        def inside(p: Vec) -> bool:
+            s = float((p - a) @ x)
+            off = float(np.linalg.norm(p - a - s * x))
+            return off <= self.tol and -self.tol <= s <= length + self.tol
+
+        def size(element: Any) -> float:
+            i, j = (self.pool.coords[n] for n in element.nodes)
+            return float(np.linalg.norm(j - i))
+
+        mine = [
+            e
+            for e in self.elements.values()
+            if e.id not in owned
+            and isinstance(e, FRAME_ELEMENT_CLASSES)
+            and all(inside(self.pool.coords[n]) for n in e.nodes)
+        ]
+        if not mine or abs(sum(size(e) for e in mine) - length) > 2.0 * self.tol:
+            return False
+        self.link.members[key] = [e.id for e in mine]
+        self.adopted += 1
+        names = {s.id: s.name for s in self.p.sections}
+        section = names[self._section_id(self.n, new[0])]
+        if any(names.get(e.section_id or 0) != section for e in mine):
+            self.kept.append(f"Section of member {element_label(mine[0])}, added here and in Revit")
+        return True
 
     def _note_deleted(self, key: str) -> None:
         old = next((m for m in self.old_x.members if m.id == key), None)

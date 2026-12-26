@@ -38,6 +38,12 @@ SAP2000, ETABS and RFEM link to Revit with an add-in that runs inside it.
    Without the last file there would be no telling a change of the user from an old value.
 8. **Panels are divided on this side** (`core.panel_mesh`), after import, so that floors,
    walls and beams share their joints.
+9. **The way back is a second file, `.oschanges`** (`core.revit_changes`), with only what
+   is different from the last file of Revit. The add-in changes sections and adds
+   members; what was moved or deleted here is a list, because the physical model has
+   other owners. A section is found by the name of its type, never made up, except a
+   rectangle of concrete or timber. A member that Revit no longer has as the file says is
+   left alone. New members come back in the next export and are recognised by their place.
 
 ## 3. Consequences
 
@@ -47,4 +53,4 @@ SAP2000, ETABS and RFEM link to Revit with an add-in that runs inside it.
 - A new Revit version is one more entry in `package.py` and in the project file.
 - A project from Revit carries a second, packed copy of what it was built from. It is not
   part of the model's fingerprint.
-- Taking changed sections back to Revit is still to come; the ids are there for it.
+- Loads, supports, panels and materials changed here do not go back to Revit.

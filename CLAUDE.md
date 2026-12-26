@@ -331,6 +331,8 @@ These are non-obvious things that are easy to break if you don't know:
   and everything in the file is SI and in global axes. `services/revit_update.py` compares
   the last file (`project.revit`, `core/revit_link.py`), the new one and the project; what
   replaces elements by pieces tells the link (`RevitLink.follow_pieces`, as `apply_mesh_plan`). `package.py` builds it (.NET SDK 10).
+  The way back is `services/revit_changes.py`, which writes `.oschanges`
+  (`core/revit_changes.py`), read by the add-in's `Changes.cs` and applied by `Applier.cs`.
 - What divides bars before a run is `core.mesh_apply.apply_mesh_plan`; `MeshCommand` and
   the API both call it.
 - An unregistered material type is not a crash: `material_forms.form_for`
