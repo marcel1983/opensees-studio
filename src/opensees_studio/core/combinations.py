@@ -288,6 +288,7 @@ FINGERPRINT_EXCLUDED_FIELDS = frozenset(
         "masonry_check",
         "groups",
         "coord_systems",
+        "revit",
     }
 )
 """Project fields no case result depends on, left out of :func:`model_fingerprint`.
@@ -299,7 +300,7 @@ masonry walls (``core.masonry``) are design objects: what a run sees is the
 elements generated from them, which the fingerprint keeps; the settings of the
 masonry simplified check (``masonry_check``) are a design check's. The
 groups and the grid lines (``coord_systems``) name and place things for the
-user; no runner reads them. Every one of them is omitted from the dump when it
+user; no runner reads them, nor the link with Revit (``revit``). Every one of them is omitted from the dump when it
 holds its default, so a project that does not use them keeps the fingerprint it
 had before they were excluded.
 """

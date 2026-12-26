@@ -9,12 +9,12 @@ from opensees_studio.core import (
     EqualDOFConstraint,
     MassSource,
     Node,
-    Project,
     RigidDiaphragm,
     RigidLink,
     Storey,
 )
 from opensees_studio.core.design.settings import DesignSettings
+from opensees_studio.core.diaphragms import constraints_without_nodes
 
 if TYPE_CHECKING:
     from opensees_studio.viewmodels import ProjectViewModel
@@ -170,29 +170,3 @@ class RemoveConstraintsCommand(ProjectCommand):
         project = self.project
         project.mp_constraints[:], project.rigid_links[:], project.diaphragms[:] = self._before
         self._notify()
-
-
-def constraints_without_nodes(project: Project, node_ids: set[int]) -> _Constraints:
-    """The project's equalDOF, rigid link and diaphragm lists with ``node_ids`` taken out."""
-    equal = [
-        mp
-        for mp in project.mp_constraints
-        if mp.retained_node not in node_ids and mp.constrained_node not in node_ids
-    ]
-    links = [
-        k
-        for k in project.rigid_links
-        if k.retained_node not in node_ids and k.constrained_node not in node_ids
-    ]
-    diaphragms = []
-    for d in project.diaphragms:
-        if d.retained_node in node_ids:
-            continue
-        if d.constrained_nodes:
-            remaining = tuple(n for n in d.constrained_nodes if n not in node_ids)
-            if not remaining:
-                continue
-            if remaining != d.constrained_nodes:
-                d = d.model_copy(update={"constrained_nodes": remaining})
-        diaphragms.append(d)
-    return equal, links, diaphragms

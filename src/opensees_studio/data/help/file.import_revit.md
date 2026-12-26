@@ -2,7 +2,7 @@
 title: File → Import → Revit Model
 group: File
 summary: Revit's analytical model, written by the OpenSees Studio add-in for Revit, as a new project.
-see_also: file.import_ifc, file.export_ifc, define.storeys, analyze.check_model, file.open
+see_also: file.update_revit, file.import_ifc, file.export_ifc, define.storeys, analyze.check_model, file.open
 order: 565
 ---
 
@@ -42,6 +42,10 @@ writes them to a file.
 Revit's load cases hold only the loads that were drawn. With **Add the self
 weight to the first dead load case** ticked, that case also carries the weight
 of the members and shells. Untick it if you already drew it as a load.
+
+# When the model changes in Revit
+Export it again and use File → Import → **Update from Revit** on this project: it
+brings the changes in and keeps what you added.
 
 # What is not imported
 The log counts it after the import: supports inclined to the global axes, area

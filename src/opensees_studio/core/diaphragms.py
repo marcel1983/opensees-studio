@@ -305,3 +305,31 @@ def constraint_chain_problems(project: Project) -> list[str]:
                 "without an error into zero displacements. Remove one of them."
             )
     return problems
+
+
+def constraints_without_nodes(
+    project: Project, node_ids: set[int]
+) -> tuple[list[EqualDOFConstraint], list[RigidLink], list[RigidDiaphragm]]:
+    """The project's equalDOF, rigid link and diaphragm lists with ``node_ids`` taken out."""
+    equal = [
+        mp
+        for mp in project.mp_constraints
+        if mp.retained_node not in node_ids and mp.constrained_node not in node_ids
+    ]
+    links = [
+        k
+        for k in project.rigid_links
+        if k.retained_node not in node_ids and k.constrained_node not in node_ids
+    ]
+    diaphragms = []
+    for d in project.diaphragms:
+        if d.retained_node in node_ids:
+            continue
+        if d.constrained_nodes:
+            remaining = tuple(n for n in d.constrained_nodes if n not in node_ids)
+            if not remaining:
+                continue
+            if remaining != d.constrained_nodes:
+                d = d.model_copy(update={"constrained_nodes": remaining})
+        diaphragms.append(d)
+    return equal, links, diaphragms

@@ -568,7 +568,9 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   releases, floors and walls with openings as shells, supports, load cases,
   loads and combinations. The file is written by the add-in for Revit 2023 to
   2027 in [`integrations/revit`](integrations/revit/README.md) (it compiles for
-  the five versions, but has not been tried in Revit yet).
+  the five versions, but has not been tried in Revit yet). File → Import →
+  Update from Revit brings a later export into the same project: it shows what
+  would change, keeps what was added here and is one undo step.
 - **Dark mode** — Options → Dark Mode gives the whole interface (and the 3D
   viewport) a dark palette, remembered between sessions. Text in both themes
   meets WCAG AA contrast (4.5:1, 3:1 for disabled fields).

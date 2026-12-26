@@ -143,3 +143,60 @@ def test_a_file_that_is_not_from_revit_leaves_the_project_alone(
     controller.revit()
     assert told == ["Import Revit Model failed"]
     assert vm.project is None
+
+
+def test_an_update_from_revit_is_shown_first_and_undone_in_one_step(
+    qtbot, monkeypatch, tmp_path
+) -> None:  # type: ignore[no-untyped-def]
+    import json
+
+    from opensees_studio.core.revit_exchange import RevitExchange
+    from opensees_studio.services.revit_import import build_project
+    from opensees_studio.views.dialogs.revit_update import RevitUpdateDialog
+    from tests.revit_samples import building
+
+    data = building()
+    controller, vm, log, asked = _controller(qtbot, discard=True)
+    vm.adopt(build_project(RevitExchange.model_validate(data)).project)
+    data["members"][4]["section"] = "beam"
+    data["source"]["document"] = "other.rvt"
+    path = tmp_path / "again.osrevit"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(path), ""))
+    )
+    before = vm.project.model_dump_json()
+    answer = RevitUpdateDialog.DialogCode.Rejected
+    shown: list[list[str]] = []
+
+    def show(dialog: RevitUpdateDialog) -> int:
+        table = dialog.table
+        shown.append([table.item(0, column).text() for column in range(4)])
+        return int(answer)
+
+    monkeypatch.setattr(RevitUpdateDialog, "exec", show)
+    controller.update_revit()
+    assert shown == [["Members", "", "1", ""]]
+    assert vm.project.model_dump_json() == before
+    assert vm.undo_stack.count() == 0
+
+    answer = RevitUpdateDialog.DialogCode.Accepted
+    controller.update_revit()
+    assert vm.project.model_dump_json() != before
+    assert log[0] == "Updated from again.osrevit: members: 1 changed."
+    vm.undo_stack.undo()
+    assert vm.project.model_dump_json() == before
+    vm.undo_stack.redo()
+    assert vm.project.revit.document == "other.rvt"
+    assert asked == []
+
+
+def test_a_project_that_is_not_from_revit_says_so(qtbot, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    from opensees_studio.core import Project
+
+    controller, vm, _log, _asked = _controller(qtbot, discard=True)
+    vm.adopt(Project())
+    told: list[str] = []
+    monkeypatch.setattr(QMessageBox, "information", lambda _p, _t, text, *a, **k: told.append(text))
+    controller.update_revit()
+    assert told and told[0].startswith("This project was not imported from Revit")

@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from opensees_studio.commands.base import ProjectCommand
-from opensees_studio.commands.buildings import constraints_without_nodes
 from opensees_studio.core import Group, Node, RigidDiaphragm, RigidLink
+from opensees_studio.core.diaphragms import constraints_without_nodes
 from opensees_studio.core.groups import prune_groups
 from opensees_studio.core.joint_patterns import JointPattern, prune_joint_patterns
 from opensees_studio.core.support_springs import prune_support_springs

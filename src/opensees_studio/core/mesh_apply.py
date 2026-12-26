@@ -100,6 +100,8 @@ def apply_mesh_plan(project: Project, plan: MeshPlan) -> None:
         project.groups[index] = group.model_copy(update={"element_ids": sorted(set(members))})
     project.elements[:] = [element for element in project.elements if element.id not in removed]
     project.nodes.extend(plan.new_nodes)
+    if project.revit is not None:
+        project.revit.follow_pieces({k: v for k, v in plan.replacements.items() if k in removed})
     project.elements.extend(plan.new_elements)
     if project.area_springs or project.line_springs or project.edge_springs:
         springs_follow_pieces(

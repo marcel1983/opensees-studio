@@ -55,6 +55,7 @@ from opensees_studio.core.masonry.walls import MasonryWall
 from opensees_studio.core.mass_source import MassSource
 from opensees_studio.core.materials import Material
 from opensees_studio.core.materials.library import material_reference_problems
+from opensees_studio.core.revit_link import RevitLink
 from opensees_studio.core.section_cuts import SectionCut, cut_problems
 from opensees_studio.core.sections import ElasticSection, NonprismaticSection, Section
 from opensees_studio.core.storeys import Storey
@@ -185,6 +186,7 @@ class Project(BaseModel):
         "view",
         "design",
         "auto_mesh_frames",
+        "revit",
     )
 
     # 1 = pre ground-motion catalog (records embedded in PathTimeSeries),
@@ -220,6 +222,9 @@ class Project(BaseModel):
     """Run first divides frames and trusses where another one ends on them or
     crosses them (``core.mesh.pre_run_auto_mesh``). Off for the whole model here;
     one member at a time through its own ``auto_mesh``."""
+
+    revit: RevitLink | None = None
+    """The Revit model this one was imported from (``services.revit_update``)."""
 
     @model_validator(mode="before")
     @classmethod

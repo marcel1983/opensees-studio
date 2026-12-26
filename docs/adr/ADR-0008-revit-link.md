@@ -32,7 +32,11 @@ SAP2000, ETABS and RFEM link to Revit with an add-in that runs inside it.
    from NuGet; nothing of Autodesk's is in the repository or in the zip.
 6. **No JSON package in the add-in.** Revit loads every add-in into one process, where
    two versions of the same package clash.
-7. **Panels are divided on this side** (`core.panel_mesh`), after import, so that floors,
+7. **An update is a three-way comparison** (`services.revit_update`). The project keeps
+   the last file, packed, and which elements each Revit element became
+   (`core.revit_link`). What changed only in Revit comes in; what changed here stays.
+   Without the last file there would be no telling a change of the user from an old value.
+8. **Panels are divided on this side** (`core.panel_mesh`), after import, so that floors,
    walls and beams share their joints.
 
 ## 3. Consequences
@@ -41,5 +45,6 @@ SAP2000, ETABS and RFEM link to Revit with an add-in that runs inside it.
   `tests/unit/test_revit_addin_contract.py` compares the names it writes with the ones
   the import reads. What Revit really answers has to be tried in Revit, and is not yet.
 - A new Revit version is one more entry in `package.py` and in the project file.
-- Updating an open model from Revit, and taking changed sections back to Revit, are not
-  part of this decision's first step; the ids are there for them.
+- A project from Revit carries a second, packed copy of what it was built from. It is not
+  part of the model's fingerprint.
+- Taking changed sections back to Revit is still to come; the ids are there for it.
