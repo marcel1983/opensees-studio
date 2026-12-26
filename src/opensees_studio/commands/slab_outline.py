@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from opensees_studio.commands.buildings import constraints_without_nodes
 from opensees_studio.commands.mesh import MeshCommand
+from opensees_studio.core.diaphragms import constraints_without_nodes
 from opensees_studio.core.groups import Group, colour_for, prune_groups
 from opensees_studio.core.joint_patterns import prune_joint_patterns
 from opensees_studio.core.slab_outline import SlabPlan

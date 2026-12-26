@@ -345,5 +345,5 @@ def test_every_import_and_export_is_in_the_menus(window: MainWindow) -> None:
     """The window lists them by hand: one left out of the list cannot be reached."""
     shown = _menu_actions(window)
     declared = [a.id for a in ALL_ACTIONS if a.id.startswith(("file.import_", "file.export_"))]
-    assert "file.import_revit" in declared
+    declared.append("file.update_revit")
     assert [name for name in declared if window.action(name) not in shown] == []

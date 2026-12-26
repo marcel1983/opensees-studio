@@ -20,6 +20,7 @@ from opensees_studio.views.dialogs import (
     TclImportDialog,
     member_sections,
 )
+from opensees_studio.views.i18n import tr
 
 
 class ImportsController(QObject):
@@ -296,6 +297,73 @@ class ImportsController(QObject):
         for note in imported.notes:
             self._shell.log(note)
         report = check_model(imported.project)
+        if not report.is_clean:
+            self._shell.log(f"{report.summary()} See Analyze → Check Model.")
+
+    def update_revit(self) -> None:
+        """File → Import → Update from Revit: a new export into the open project.
+
+        What the user added stays (``services.revit_update``). The changes are shown
+        before anything is touched, and they are one undo step.
+        """
+        from opensees_studio.commands.revit_update import UpdateFromRevitCommand
+        from opensees_studio.services.revit_import import RevitImportError, read_exchange
+        from opensees_studio.services.revit_update import update_from_revit
+        from opensees_studio.views.dialogs.revit_update import RevitUpdateDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        title = "Update from Revit"
+        if project.revit is None:
+            QMessageBox.information(
+                self._window,
+                title,
+                "This project was not imported from Revit, so there is nothing to compare a "
+                "file with. Use File → Import → Revit Model.",
+            )
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self._window, title, "", "Revit link (*.osrevit);;All files (*)"
+        )
+        if not path:
+            return
+        name = Path(path).name
+        try:
+            with perf.span("ui.update_revit"):
+                exchange = read_exchange(path)
+                update = update_from_revit(project, exchange)
+        except RevitImportError as exc:
+            QMessageBox.critical(self._window, "Update from Revit failed", str(exc))
+            return
+        if update.is_empty:
+            QMessageBox.information(
+                self._window, title, "The file changes nothing in this project."
+            )
+            return
+        warning = ""
+        source, known = exchange.source, project.revit
+        if source.document != known.document:
+            warning = tr(
+                "The file comes from <b>{new}</b>, and this project from <b>{old}</b>."
+            ).format(new=source.document or "?", old=known.document or "?")
+        elif source.exported_at < known.exported_at:
+            warning = tr(
+                "This file is older ({new}) than the one the project already has ({old})."
+            ).format(new=source.exported_at or "?", old=known.exported_at)
+        dialog = RevitUpdateDialog(update, name, warning, parent=self._window)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+        finally:
+            dialog.deleteLater()
+        self._vm.apply_command(UpdateFromRevitCommand(self._vm, update.project))
+        self._shell.log(f"Updated from {name}: {update.summary()}")
+        for line in update.kept:
+            self._shell.log(f"Kept as it is here: {line}.")
+        for note in update.notes:
+            self._shell.log(note)
+        report = check_model(project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 

@@ -4959,5 +4959,20 @@
  "Shell size": "Tamaño de lámina",
  "Largest side of a shell, in metres whatever the project units.": "Lado mayor de una lámina, en metros sean cuales sean las unidades del proyecto.",
  "Add the self weight to the first dead load case": "Agregar el peso propio al primer caso de carga muerta",
- "Revit's load cases hold only the loads that were drawn, not the weight of the members.": "Los casos de carga de Revit solo tienen las cargas dibujadas, no el peso de las barras."
+ "Revit's load cases hold only the loads that were drawn, not the weight of the members.": "Los casos de carga de Revit solo tienen las cargas dibujadas, no el peso de las barras.",
+ "Update from Revit (.osrevit)": "Actualizar desde Revit (.osrevit)",
+ "Update from Revit": "Actualizar desde Revit",
+ "Update from Revit failed": "Falló la actualización desde Revit",
+ "What <b>{file}</b> changes in this project": "Lo que <b>{file}</b> cambia en este proyecto",
+ "Changed": "Cambiados",
+ "Removed": "Quitados",
+ "Update": "Actualizar",
+ "Floors and walls": "Losas y muros",
+ "Joints with supports": "Nudos con apoyo",
+ "Load cases": "Casos de carga",
+ "Changed in Revit and also here: these stay as you have them.": "Cambiaron en Revit y también acá: quedan como los tenés.",
+ "This project was not imported from Revit, so there is nothing to compare a file with. Use File → Import → Revit Model.": "Este proyecto no se importó de Revit, así que no hay con qué comparar un archivo. Usá Archivo → Importar → Modelo de Revit.",
+ "The file changes nothing in this project.": "El archivo no cambia nada en este proyecto.",
+ "The file comes from <b>{new}</b>, and this project from <b>{old}</b>.": "El archivo viene de <b>{new}</b>, y este proyecto de <b>{old}</b>.",
+ "This file is older ({new}) than the one the project already has ({old}).": "Este archivo es más viejo ({new}) que el que el proyecto ya tiene ({old})."
 }

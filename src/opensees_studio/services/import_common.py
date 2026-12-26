@@ -68,6 +68,13 @@ class NodePool:
                 best, best_d = nid, d
         return best
 
+    def put(self, nid: int, p: Vec) -> None:
+        """A joint that exists already, kept apart even from one at the same place."""
+        self.coords[nid] = np.asarray(p, dtype=float)
+        self.restraint[nid] = [False] * 6
+        self.spring[nid] = [0.0] * 6
+        self._cells[self._key(self.coords[nid])].append(nid)
+
     def add(self, p: Vec, wanted_id: int | None = None) -> int:
         found = self.find(p)
         if found is not None:
@@ -77,10 +84,7 @@ class NodePool:
             while self._next in self.coords:
                 self._next += 1
             nid = self._next
-        self.coords[nid] = np.asarray(p, dtype=float)
-        self.restraint[nid] = [False] * 6
-        self.spring[nid] = [0.0] * 6
-        self._cells[self._key(self.coords[nid])].append(nid)
+        self.put(nid, p)
         return nid
 
 
