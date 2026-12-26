@@ -812,10 +812,9 @@ class MainWindow(QMainWindow):
         m_import = m_file.addMenu("&Import")
         m_import.addActions([act(s.id) for s in ALL_ACTIONS if s.handler.startswith("imports.")])
         m_export = m_file.addMenu("&Export")
-        for name in ("script", "ifc", "s2k", "drawings", "report", "results_workbook"):
-            m_export.addAction(act(f"file.export_{name}"))
-            if name == "report":
-                m_export.addAction(act("file.calc_memory"))
+        exports = "export_script export_ifc export_s2k export_revit_changes export_drawings"
+        exports += " export_report calc_memory export_results_workbook"
+        m_export.addActions([act(f"file.{name}") for name in exports.split()])
         m_file.addSeparator()
         m_file.addAction(act("file.run_batch"))
         m_file.addSeparator()

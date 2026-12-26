@@ -329,6 +329,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_import_revit": "file.import_revit",
     "_act_update_revit": "file.update_revit",
     "_act_export_s2k": "file.export_s2k",
+    "_act_export_revit_changes": "file.export_revit_changes",
     "_act_export_drawings": "file.export_drawings",
     "_act_export_report": "file.export_report",
     "_act_calc_memory": "file.calc_memory",

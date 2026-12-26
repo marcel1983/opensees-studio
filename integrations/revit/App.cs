@@ -32,6 +32,16 @@ namespace OpenSeesStudio.Revit
                     "Escribe el modelo analítico en un archivo que OpenSees Studio importa (Archivo → Importar → Modelo de Revit).")
             };
             panel.AddItem(export);
+            panel.AddItem(new PushButtonData(
+                "OpenSeesStudioBring",
+                Tr("Bring\nchanges", "Traer\ncambios"),
+                Assembly.GetExecutingAssembly().Location,
+                typeof(BringCommand).FullName)
+            {
+                ToolTip = Tr(
+                    "Bring in the sections changed and the members added in OpenSees Studio (File → Export → Changes for Revit).",
+                    "Incorpora las secciones cambiadas y las barras agregadas en OpenSees Studio (Archivo → Exportar → Cambios para Revit).")
+            });
             return Result.Succeeded;
         }
 
