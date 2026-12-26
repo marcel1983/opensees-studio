@@ -4950,5 +4950,15 @@
  "This installation lacks the 'mcp' package: install it with pip install \"mcp>=2.4,<3\".": "A esta instalación le falta el paquete 'mcp': instálelo con pip install \"mcp>=2.4,<3\".",
  "Choose a folder that exists.": "Elija una carpeta que exista.",
  "Copied.": "Copiado.",
- "Cursor and others": "Cursor y otros"
+ "Cursor and others": "Cursor y otros",
+ "Check for Updates": "Buscar actualizaciones",
+ "See whether there is a newer version, what it brings, and download it": "Muestra si hay una versión más nueva, qué trae y cómo descargarla",
+ "What is new": "Novedades",
+ "Do not notify me about new versions when the program starts": "No avisarme de versiones nuevas al abrir el programa",
+ "View on GitHub": "Ver en GitHub",
+ "Download": "Descargar",
+ "Looking for the latest version": "Buscando la última versión",
+ "You have the latest version ({current}).": "Tiene la última versión ({current}).",
+ "Version {new} is available. You have {current}.": "La versión {new} está disponible. Usted tiene la {current}.",
+ "The latest version could not be checked: {reason}": "No se pudo consultar la última versión: {reason}"
 }

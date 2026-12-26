@@ -808,6 +808,9 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   concrete checks, and the report. It works on the files, never on the open window,
   overwrites nothing unless told to, and runs no custom Python. See
   [ADR-0007](docs/adr/ADR-0007-ai-assistants.md).
+- **New versions** — at start-up, at most once a day, the program asks GitHub whether
+  there is a newer release and shows what it brings and the download. A box in the
+  notice turns it off; Help → Check for Updates asks at any time.
 - **Python API** — `opensees_studio.api` is the documented, stable way to do the same
   from a script: [`docs/api.md`](docs/api.md).
 - **Contextual help** — press **F1** and the manual opens on whatever you are

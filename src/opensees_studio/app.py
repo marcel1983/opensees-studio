@@ -99,5 +99,6 @@ def _build_window(app: QApplication, splash: Any, stages: tuple[str, ...]) -> QW
     splash.advance(stages[2], 0.95)
     window.show()
     splash.finish_on(window)
+    window.about.check_at_startup()
     QApplication.processEvents()
     return window

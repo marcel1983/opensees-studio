@@ -20,6 +20,12 @@ HELP_ACTIONS: tuple[ActionSpec, ...] = (
         "assistant.connect_assistant",
         tooltip="Let Claude or another AI assistant create, analyse and check projects",
     ),
+    ActionSpec(
+        "help.check_updates",
+        "Check for &Updates…",
+        "about.check_updates",
+        tooltip="See whether there is a newer version, what it brings, and download it",
+    ),
     ActionSpec("help.performance", "&Performance monitor…", "_on_performance"),
-    ActionSpec("help.about", "&About OpenSees Studio…", "_on_about"),
+    ActionSpec("help.about", "&About OpenSees Studio…", "about.about"),
 )
