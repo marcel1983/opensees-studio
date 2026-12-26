@@ -26,7 +26,7 @@ class ImportsController(QObject):
     """What comes in from another program.
 
     A DXF drawing adds bars to the open project in one undo step. A PORTICO,
-    SAP2000 text, IFC or Tcl file replaces the project: the command asks about
+    SAP2000 text, IFC, Revit or Tcl file replaces the project: the command asks about
     unsaved changes first (confirm_discard, the prompt New and Open share),
     adopts the imported project and has the window take its saved viewport
     (apply_view_settings). What a file has and the import cannot carry goes
@@ -241,6 +241,54 @@ class ImportsController(QObject):
                 imported = import_ifc(path, options)
         except IfcImportError as exc:
             QMessageBox.critical(self._window, "Import IFC failed", str(exc))
+            return
+        self._vm.adopt(imported.project)
+        self._apply_view_settings()
+        self._shell.log(f"Imported {Path(path).name}: {imported.summary()}")
+        for note in imported.notes:
+            self._shell.log(note)
+        report = check_model(imported.project)
+        if not report.is_clean:
+            self._shell.log(f"{report.summary()} See Analyze → Check Model.")
+
+    def revit(self) -> None:
+        """File → Import → Revit: the add-in's file as a new, unsaved project.
+
+        The file is read once to say what it holds, then the dialog asks for the
+        units and what to take. The whole model is replaced, so this asks about
+        unsaved changes like Open does.
+        """
+        from opensees_studio.services.revit_import import (
+            RevitImportError,
+            build_project,
+            read_exchange,
+        )
+        from opensees_studio.views.dialogs.revit_import import RevitImportDialog
+
+        if not self._confirm_discard("Importing a Revit model"):
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self._window, "Import Revit Model", "", "Revit link (*.osrevit);;All files (*)"
+        )
+        if not path:
+            return
+        try:
+            exchange = read_exchange(path)
+        except RevitImportError as exc:
+            QMessageBox.critical(self._window, "Import Revit Model failed", str(exc))
+            return
+        dialog = RevitImportDialog(exchange, Path(path).name, parent=self._window)
+        try:
+            if dialog.exec() != QDialog.DialogCode.Accepted:
+                return
+            options = dialog.options()
+        finally:
+            dialog.deleteLater()
+        try:
+            with perf.span("ui.import_revit"):
+                imported = build_project(exchange, options, name=Path(path).stem)
+        except RevitImportError as exc:
+            QMessageBox.critical(self._window, "Import Revit Model failed", str(exc))
             return
         self._vm.adopt(imported.project)
         self._apply_view_settings()

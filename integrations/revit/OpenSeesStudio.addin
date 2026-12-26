@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>OpenSees Studio</Name>
+    <Assembly>OpenSeesStudio\OpenSeesStudio.Revit.dll</Assembly>
+    <AddInId>7C1B7B0E-52E5-4B0C-9A9E-6B1C0F0B7D35</AddInId>
+    <FullClassName>OpenSeesStudio.Revit.App</FullClassName>
+    <VendorId>OpenSeesStudio</VendorId>
+    <VendorDescription>OpenSees Studio, https://github.com/marcel1983/opensees-studio</VendorDescription>
+  </AddIn>
+</RevitAddIns>
