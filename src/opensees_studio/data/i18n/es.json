@@ -4960,5 +4960,14 @@
  "Looking for the latest version": "Buscando la última versión",
  "You have the latest version ({current}).": "Tiene la última versión ({current}).",
  "Version {new} is available. You have {current}.": "La versión {new} está disponible. Usted tiene la {current}.",
- "The latest version could not be checked: {reason}": "No se pudo consultar la última versión: {reason}"
+ "The latest version could not be checked: {reason}": "No se pudo consultar la última versión: {reason}",
+ "Revit Model (.osrevit)": "Modelo de Revit (.osrevit)",
+ "Import Revit Model": "Importar modelo de Revit",
+ "Import Revit Model failed": "Falló la importación del modelo de Revit",
+ "<b>{file}</b> ({source}): {members} members, {panels} floors and walls, {supports} supports, {loads} loads in {cases} load cases.": "<b>{file}</b> ({source}): {members} barras, {panels} losas y muros, {supports} apoyos, {loads} cargas en {cases} casos de carga.",
+ "Import floors and walls as shells": "Importar losas y muros como láminas",
+ "Shell size": "Tamaño de lámina",
+ "Largest side of a shell, in metres whatever the project units.": "Lado mayor de una lámina, en metros sean cuales sean las unidades del proyecto.",
+ "Add the self weight to the first dead load case": "Agregar el peso propio al primer caso de carga muerta",
+ "Revit's load cases hold only the loads that were drawn, not the weight of the members.": "Los casos de carga de Revit solo tienen las cargas dibujadas, no el peso de las barras."
 }

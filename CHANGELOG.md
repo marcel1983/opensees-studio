@@ -27,6 +27,17 @@ refused instead of silently downgraded).
   the download. A box in that window turns the notice off for good; Help → Check for
   Updates asks at any time and turns it on again. Nothing is installed by itself, and
   without internet the program starts as always.
+- **Link with Revit.** An add-in for Revit 2023 to 2027 (`integrations/revit`) writes the
+  analytical model, and File → Import → Revit Model makes it a project: members with their
+  sections, turn and end releases, floors and walls with openings as shells that share
+  their joints, supports, levels, load cases, loads and combinations. The add-in compiles
+  for the five versions but has not been tried in Revit yet: check the first model you
+  bring.
+
+### Fixed
+
+- The help of File → Import → IFC said that Revit writes its analytical model to IFC. It
+  does not.
 
 ## [0.0.96] - 2026-12-25
 

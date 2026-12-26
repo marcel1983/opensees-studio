@@ -6,8 +6,9 @@ same thing:
 - **Analytical** (``IfcStructuralAnalysisModel``): point connections with their
   supports, curve and surface members on the members' axes and mid-surfaces,
   member end releases, and load cases with point, line and planar actions. It is
-  what Tekla, Revit's analytical model, SAP2000, ETABS and this application's own
-  File → Export → IFC write, and it maps onto a model almost one to one.
+  what Tekla, SAP2000, ETABS and this application's own File → Export → IFC write
+  (Revit does not: its link is ``services.revit_import``), and it maps onto a model
+  almost one to one.
 - **Physical** (``IfcColumn``, ``IfcBeam``, ``IfcMember``, ``IfcSlab``,
   ``IfcWall``, ``IfcPlate``): solids an architect or a detailer drew. Members
   meet at faces, not at axes, so the axes have to be *joined*: an end that stops
@@ -47,8 +48,8 @@ from __future__ import annotations
 import itertools
 import math
 import re
-from collections import Counter, defaultdict
-from collections.abc import Iterable, Sequence
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, cast, get_args
@@ -104,17 +105,18 @@ from opensees_studio.services.ifc_export import (
     STUDIO_MEMBER_PSET,
     STUDIO_PSET,
 )
+from opensees_studio.services.import_common import (
+    CONCRETE_DEFAULTS,
+    G_SI,
+    STEEL_DEFAULTS,
+    NodePool,
+    aisc_shape,
+    thin_wall_torsion,
+)
 
 Source = Literal["auto", "analytical", "physical"]
 Vec = np.ndarray
 
-
-#: Standard gravity, m/s² — turns a mass density into a unit weight.
-G_SI = 9.80665
-
-#: Defaults for a material the file says nothing about, SI (Pa, kg/m³).
-STEEL_DEFAULTS = {"E": 200e9, "nu": 0.3, "density": 7850.0, "fy": 345e6}
-CONCRETE_DEFAULTS = {"E": 24.9e9, "nu": 0.2, "density": 2400.0, "fc": 28e6}
 
 #: A frame within this angle of vertical is a column (column bases, orientation).
 VERTICAL_TOLERANCE_DEG = 10.0
@@ -440,101 +442,7 @@ def _apply(matrix: np.ndarray, point: Vec) -> Vec:
     return np.asarray(matrix[:3, :3] @ point + matrix[:3, 3], dtype=float)
 
 
-class _Nodes:
-    """Nodes by position: points within ``tolerance`` of each other are one node."""
-
-    def __init__(self, tolerance: float) -> None:
-        self.tolerance = max(tolerance, 1e-12)
-        self.coords: dict[int, Vec] = {}
-        self.restraint: dict[int, list[bool]] = {}
-        self.spring: dict[int, list[float]] = {}
-        self._cells: dict[tuple[int, int, int], list[int]] = defaultdict(list)
-        self._next = 1
-
-    def _key(self, p: Vec) -> tuple[int, int, int]:
-        t = self.tolerance
-        return (math.floor(p[0] / t), math.floor(p[1] / t), math.floor(p[2] / t))
-
-    def find(self, p: Vec, radius: float | None = None) -> int | None:
-        r = self.tolerance if radius is None else radius
-        if r <= self.tolerance:
-            cx, cy, cz = self._key(p)
-            best, best_d = None, r
-            for dx in (-1, 0, 1):
-                for dy in (-1, 0, 1):
-                    for dz in (-1, 0, 1):
-                        for nid in self._cells.get((cx + dx, cy + dy, cz + dz), ()):
-                            d = float(np.linalg.norm(self.coords[nid] - p))
-                            if d <= best_d:
-                                best, best_d = nid, d
-            return best
-        best, best_d = None, r
-        for nid, q in self.coords.items():
-            d = float(np.linalg.norm(q - p))
-            if d <= best_d:
-                best, best_d = nid, d
-        return best
-
-    def add(self, p: Vec, wanted_id: int | None = None) -> int:
-        found = self.find(p)
-        if found is not None:
-            return found
-        nid = wanted_id if wanted_id is not None and wanted_id not in self.coords else None
-        if nid is None:
-            while self._next in self.coords:
-                self._next += 1
-            nid = self._next
-        self.coords[nid] = np.asarray(p, dtype=float)
-        self.restraint[nid] = [False] * 6
-        self.spring[nid] = [0.0] * 6
-        self._cells[self._key(self.coords[nid])].append(nid)
-        return nid
-
-
 # ──────────────────────────── sections ────────────────────────────
-def _aisc_candidates(names: Iterable[str | None]) -> list[str]:
-    out: list[str] = []
-    for raw in names:
-        if not raw:
-            continue
-        for piece in (raw, raw.split(":")[-1]):
-            text = piece.strip().upper().replace(" ", "").replace("×", "X")
-            if text and text not in out:
-                out.append(text)
-    return out
-
-
-def _aisc_shape(names: Iterable[str | None]) -> Any:
-    from opensees_studio.core.aisc import get_shape
-
-    for name in _aisc_candidates(names):
-        try:
-            return get_shape(name)
-        except KeyError:
-            continue
-    return None
-
-
-def _thin_wall_torsion(shape: SectionShape) -> float:
-    """Saint-Venant torsion constant of a hint, thin-walled (closed-form)."""
-    if isinstance(shape, PipeShape):
-        ro, ri = shape.od / 2, max(shape.od / 2 - shape.t, 0.0)
-        return math.pi / 2 * (ro**4 - ri**4)
-    if isinstance(shape, RectShape):
-        long, short = max(shape.d, shape.b), min(shape.d, shape.b)
-        return long * short**3 * (1 / 3 - 0.21 * short / long * (1 - short**4 / (12 * long**4)))
-    if isinstance(shape, TubeShape):
-        dm, bm = shape.d - shape.t, shape.b - shape.t
-        return 2 * shape.t * dm**2 * bm**2 / (dm + bm)
-    if isinstance(shape, (WideFlangeShape, ChannelShape)):
-        return (2 * shape.bf * shape.tf**3 + (shape.d - 2 * shape.tf) * shape.tw**3) / 3
-    if isinstance(shape, TeeShape):
-        return (shape.bf * shape.tf**3 + (shape.d - shape.tf) * shape.tw**3) / 3
-    if isinstance(shape, AngleShape):
-        return (shape.d + shape.b - shape.t) * shape.t**3 / 3
-    return 0.0
-
-
 def _profile_shape(profile: Any, scale: float) -> SectionShape | None:
     """A drawing hint (and the geometry to integrate) from a parameterised profile."""
 
@@ -620,7 +528,7 @@ def _props_from_profile(profile: Any, scale: float) -> _Props | None:
             A=props.A,
             I_strong=props.Iz,
             I_weak=props.Iy,
-            J=_thin_wall_torsion(shape),
+            J=thin_wall_torsion(shape),
             hint=shape,
             origin=f"dimensions of {profile.is_a()[3:]}",
             depth=y1 - y0,
@@ -949,7 +857,7 @@ class _Reader:
                 J=studio.get("J", 0.0),
                 origin="OpenSees Studio values",
             )
-        shape = _aisc_shape([*names, getattr(profile, "ProfileName", None)])
+        shape = aisc_shape([*names, getattr(profile, "ProfileName", None)])
         if shape is not None:
             from opensees_studio.core.aisc import SOURCE_UNITS, shape_hint
             from opensees_studio.core.units import length_scale
@@ -992,7 +900,7 @@ class _Reader:
             A=side**2,
             I_strong=side**4 / 12,
             I_weak=side**4 / 12,
-            J=_thin_wall_torsion(shape),
+            J=thin_wall_torsion(shape),
             hint=shape,
             origin="placeholder",
         )
@@ -1262,7 +1170,7 @@ class _Analytical:
             member_ends[m.id()] = ends
             everything += list(ends)
         size = float(np.linalg.norm(np.ptp(np.array(everything), axis=0))) if everything else 1.0
-        nodes = _Nodes(max(RELATIVE_TOLERANCE * size, 1e-9))
+        nodes = NodePool(max(RELATIVE_TOLERANCE * size, 1e-9))
         self.nodes = nodes
         node_tags = _studio_ids([c for c in connections if c.id() in points], "N") or {}
         scales = r._support_scales()
@@ -2303,7 +2211,7 @@ def _build_physical(reader: _Reader, path: Path) -> Project:
     tol = max(RELATIVE_TOLERANCE * size, 1e-9)
 
     snapped, crossings = _join(bars, tol)
-    nodes = _Nodes(tol)
+    nodes = NodePool(tol)
     for bar in bars:
         nodes.add(bar.start)
         nodes.add(bar.end)
@@ -2408,7 +2316,7 @@ def _project(
     path: Path,
     ndm: int,
     ndf: int,
-    nodes: _Nodes,
+    nodes: NodePool,
     elements: list[Any],
     patterns: list[PlainLoadPattern],
     cases: list[StaticCase],

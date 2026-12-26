@@ -23,6 +23,7 @@ FILE_ACTIONS: tuple[ActionSpec, ...] = (
     ActionSpec("file.import_s2k", "SAP2000 &Text (.s2k / .$2k)…", "imports.s2k"),
     ActionSpec("file.import_e2k", "&ETABS Text (.e2k)…", "imports.e2k"),
     ActionSpec("file.import_ifc", "&IFC (.ifc)…", "imports.ifc"),
+    ActionSpec("file.import_revit", "&Revit Model (.osrevit)…", "imports.revit"),
     ActionSpec("file.import_tcl", "OpenSees &Tcl Script (.tcl)…", "imports.tcl"),
     ActionSpec(
         "file.export_script", "OpenSees &script (.py)…", "exports.script", needs=Needs.PROJECT

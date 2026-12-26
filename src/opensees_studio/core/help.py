@@ -326,6 +326,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_export_script": "file.export_script",
     "_act_export_ifc": "file.export_ifc",
     "_act_import_ifc": "file.import_ifc",
+    "_act_import_revit": "file.import_revit",
     "_act_export_s2k": "file.export_s2k",
     "_act_export_drawings": "file.export_drawings",
     "_act_export_report": "file.export_report",
