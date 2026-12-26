@@ -245,6 +245,8 @@ These are non-obvious things that are easy to break if you don't know:
   systems, Grid Wizard, Show Grids) gets `new_project` and `sync_actions`.
   `AssistantController` (Help → Connect AI Assistant) has no state; its window shows the
   text of `services.assistant_config` and edits no other program's file.
+  `AboutController` (Help → About, Check for Updates) asks GitHub for a newer
+  release at start-up; only `app.run` starts that check, so a test's window never does.
   `VerificationController` (Help → Verify Calculations) needs no
   project and imports its dialog, with the whole catalogue of cases, when it opens.
   `DisplayController` (the post-processing views of the Display menu, the

@@ -22,6 +22,11 @@ refused instead of silently downgraded).
 - **Documented Python API.** `opensees_studio.api` builds, edits, solves, checks and exports
   a project from a script, and stays stable between releases. The reference is
   [`docs/api.md`](docs/api.md).
+- **Notice of a new version.** When it starts, at most once a day, the program asks
+  GitHub for the latest version and, if it is newer than yours, shows what is new and
+  the download. A box in that window turns the notice off for good; Help → Check for
+  Updates asks at any time and turns it on again. Nothing is installed by itself, and
+  without internet the program starts as always.
 - **Link with Revit.** An add-in for Revit 2023 to 2027 (`integrations/revit`) writes the
   analytical model, and File → Import → Revit Model makes it a project: members with their
   sections, turn and end releases, floors and walls with openings as shells that share

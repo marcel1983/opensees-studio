@@ -80,6 +80,7 @@ from opensees_studio.views.canvas3d.diagram_renderer import DiagramRenderer
 from opensees_studio.views.canvas3d.model_renderer import RendererMode
 from opensees_studio.views.canvas3d.shell_contour_renderer import ShellContourRenderer
 from opensees_studio.views.controllers import Shell
+from opensees_studio.views.controllers.about import AboutController
 from opensees_studio.views.controllers.analysis import AnalysisController
 from opensees_studio.views.controllers.areas import AreasController
 from opensees_studio.views.controllers.assistant import AssistantController
@@ -352,6 +353,7 @@ class MainWindow(QMainWindow):
         )
         self.verification = VerificationController(shell)
         self.assistant = AssistantController(shell)
+        self.about = AboutController(shell)
         #: The post-processing views of the Display menu and the dock each one opens.
         self.display: DisplayController = DisplayController(
             shell,
@@ -1185,8 +1187,11 @@ class MainWindow(QMainWindow):
         m_help.addAction(self._act_help_contents)
         m_help.addAction(act("help.shortcuts"))
         m_help.addSeparator()
-        for name in ("verify_calculations", "connect_assistant", "performance", "about"):
+        for name in ("verify_calculations", "connect_assistant", "performance"):
             m_help.addAction(act(f"help.{name}"))
+        m_help.addSeparator()
+        m_help.addAction(act("help.check_updates"))
+        m_help.addAction(act("help.about"))
 
         # A greyed-out entry's tooltip says what it waits for (_explain_disabled_actions).
         for menu in mb.findChildren(QMenu):
@@ -2319,15 +2324,6 @@ class MainWindow(QMainWindow):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
-
-    def _on_about(self) -> None:
-        QMessageBox.about(
-            self,
-            "About OpenSees Studio",
-            f"<h3>OpenSees Studio {__version__}</h3>"
-            "<p>A modern desktop GUI for OpenSeesPy.</p>"
-            "<p>GNU Affero General Public License v3.0 — see LICENSE.</p>",
-        )
 
     def _log_solver_status(self) -> None:
         if self._solver.available:
