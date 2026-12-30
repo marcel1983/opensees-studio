@@ -158,7 +158,10 @@
   "Concrete column with a short lap at its base": "Columna de concreto con un empalme corto en la base",
   "Filled rectangular HSS under axial force and bending": "HSS rectangular relleno con fuerza axial y flexión",
   "Filled box columns with noncompact and slender walls": "Columnas cajón rellenas con paredes no compactas y esbeltas",
-  "W-shape encased in reinforced concrete": "Perfil W embebido en concreto reforzado"
+  "W-shape encased in reinforced concrete": "Perfil W embebido en concreto reforzado",
+  "Load transfer in a filled HSS": "Transferencia de carga en un HSS relleno",
+  "Load transfer in an encased W-shape": "Transferencia de carga en un perfil W embebido",
+  "Headed stud in shear and tension": "Conector de cabeza con corte y tracción"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -569,6 +572,16 @@
   "Interaction by H1.1": "Interacción con H1.1",
   "Noncompact wall": "Pared no compacta",
   "Slender wall": "Pared esbelta",
-  "Shear strength Vn": "Resistencia a corte Vn"
+  "Shear strength Vn": "Resistencia a corte Vn",
+  "Transfer force, load on the steel": "Fuerza transferida, carga en el acero",
+  "Transfer force, load on the concrete": "Fuerza transferida, carga en el concreto",
+  "Transfer share, load on both": "Fracción transferida, carga en ambos",
+  "Bearing strength φRn": "Resistencia al aplastamiento φRn",
+  "Bearing plate thickness": "Espesor de la placa de apoyo",
+  "Bond strength φRn": "Resistencia por adherencia φRn",
+  "Studs needed": "Conectores necesarios",
+  "Stud shear strength φQnv": "Resistencia a corte del conector φQnv",
+  "Stud tensile strength φQnt": "Resistencia a tracción del conector φQnt",
+  "Shear and tension interaction": "Interacción de corte y tracción"
  }
 }

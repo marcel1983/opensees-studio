@@ -162,5 +162,7 @@
  "bracing_offset": "Excentricidad de los arriostramientos del eje menor",
  "composite_columns": "Columnas compuestas (AISC 360-22 Capítulo I)",
  "composite_column": "Columna compuesta",
- "composite_section": "Sección compuesta"
+ "composite_section": "Sección compuesta",
+ "load_transfer": "Transferencia de carga en columnas compuestas (AISC 360-22 I6)",
+ "load_transfer_joint": "Transferencia de carga en el nudo"
 }

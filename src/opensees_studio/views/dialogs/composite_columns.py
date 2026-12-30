@@ -63,6 +63,7 @@ from opensees_studio.services.composite_columns import (
     steel_text,
 )
 from opensees_studio.services.design_i18n import translate_design
+from opensees_studio.views.dialogs.composite_transfer import LoadTransferTab
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.screen_fit import FittedDialog
@@ -130,6 +131,9 @@ class CompositeColumnsDialog(FittedDialog):
         root.addWidget(self.tabs, 1)
         self._build_sections(stored)
         self._build_check()
+        self.transfer = LoadTransferTab(project.meta.units)
+        self.transfer.changed.connect(self._store_transfer)
+        self.tabs.addTab(self.transfer, tr("Load Transfer"))
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -140,7 +144,7 @@ class CompositeColumnsDialog(FittedDialog):
         self._buttons.accepted.connect(self.accept)
         self._buttons.rejected.connect(self.reject)
         root.addWidget(self._buttons)
-        self.tabs.currentChanged.connect(lambda k: self.check() if k == 1 else None)
+        self.tabs.currentChanged.connect(lambda k: self.check() if k else None)
         self._fill_list(0)
         if self._columns and self._results:
             self.check()
@@ -249,7 +253,8 @@ class CompositeColumnsDialog(FittedDialog):
         self.anchors.setToolTip(
             tr(
                 "With them the bending strength is that of the whole section (I3.3); without "
-                "them, the steel shape's alone. Their number and strength are not designed here."
+                "them, the steel shape's alone. The studs that bring in the load of the joints are "
+                "in the Load Transfer tab."
             )
         )
         self.anchors.toggled.connect(self._changed)
@@ -437,7 +442,8 @@ class CompositeColumnsDialog(FittedDialog):
         if problem and not self._error:
             self.preview.setHtml(f"<b>{problem}</b>")
         self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not problem)
-        self.tabs.setTabEnabled(1, not problem)
+        for tab in (1, 2):
+            self.tabs.setTabEnabled(tab, not problem)
         self.list.setEnabled(not self._error)
 
     # ── check and proposal ──────────────────────────────────────────
@@ -509,7 +515,10 @@ class CompositeColumnsDialog(FittedDialog):
         return self._report
 
     def failing_elements(self) -> set[int]:
-        return {r.element_id for r in self._report.failing} if self._report is not None else set()
+        if self._report is None:
+            return set()
+        joints = {e for r in self._report.failing_transfers for e in r.element_ids}
+        return {r.element_id for r in self._report.failing} | joints
 
     def _on_select_failing(self) -> None:
         self.select_failing_requested = True
@@ -521,8 +530,10 @@ class CompositeColumnsDialog(FittedDialog):
             self._project, self._results, self.settings()
         )
         language = current_language()
-        self.summary.setText(translate_design(report.summary(), language) if report.rows else "")
-        self.select_failing.setEnabled(bool(report.failing))
+        said = (report.summary(), report.transfer_summary()) if report.rows else ()
+        self.summary.setText(" ".join(translate_design(text, language) for text in said))
+        self.transfer.show_columns(self._columns, report, self.settings())
+        self.select_failing.setEnabled(bool(self.failing_elements()))
         self.propose.setEnabled(any(r.check is not None for r in report.rows))
         self.table.setRowCount(len(report.rows))
         for r, row in enumerate(report.rows):
@@ -546,6 +557,11 @@ class CompositeColumnsDialog(FittedDialog):
                 self.table.setItem(r, c, item)
         self.table.resizeColumnsToContents()
         self.detail.setPlainText("\n".join(translate_design(n, language) for n in report.notes))
+
+    def _store_transfer(self, column: CompositeColumn) -> None:
+        """The Load Transfer tab changed ``column``: keep it and check again."""
+        self._columns = [column if c.name == column.name else c for c in self._columns]
+        self.check()
 
     def _show_detail(self, r: int) -> None:
         if self._report is None or not 0 <= r < len(self._report.rows):

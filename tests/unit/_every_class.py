@@ -128,7 +128,17 @@ EXPLICIT: dict[str, dict[str, Any]] = {
     "ElasticMultiLinear": {"points": [(-0.01, -2.0), (0.0, 0.0), (0.01, 2.0)]},
     "CompositeColumnSettings": {
         "columns": [
-            {"name": "A", "box": {"h": 0.5, "b": 0.5, "t": 0.01}, "fy": 1.0, "fc": 1.0, "wc": 1.0},
+            {
+                "name": "A",
+                "box": {"h": 0.5, "b": 0.5, "t": 0.01},
+                "fy": 1.0,
+                "fc": 1.0,
+                "wc": 1.0,
+                "transfer": {
+                    "mechanism": "bearing",
+                    "plates": {"thickness": 0.01, "fy": 1.0, "projection": 0.03},
+                },
+            },
             {
                 "name": "B",
                 "steel": "W10X45",
@@ -143,6 +153,16 @@ EXPLICIT: dict[str, dict[str, Any]] = {
                     "fyr": 1.0,
                     "tie_diameter": 0.01,
                     "tie_spacing": 0.3,
+                },
+                "transfer": {
+                    "mechanism": "anchors",
+                    "studs": {
+                        "diameter": 0.019,
+                        "length": 0.1,
+                        "fu": 1.0,
+                        "gage": 0.1,
+                        "spacing": 0.2,
+                    },
                 },
             },
         ]

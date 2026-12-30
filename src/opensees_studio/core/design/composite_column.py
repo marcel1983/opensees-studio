@@ -26,8 +26,8 @@ The stress distributions are summed over strips across the depth
 bars of an encased shape are where they are; the closed forms of the Manual's Tables 6-2
 and 6-3 are their special cases.
 
-Not covered: bars inside a filled section, high strength materials (Appendix 2), load
-transfer and anchors (I6, I8.3), the strength of the concrete alone in shear (I4.1(b)),
+Load transfer and studs (I6, I8.3) are in :mod:`core.design.load_transfer`. Not covered:
+bars inside a filled section, high strength materials (Appendix 2), the strength of the concrete alone in shear (I4.1(b)),
 composite plate shear walls. No Qt, no OpenSees.
 """
 

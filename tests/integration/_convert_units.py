@@ -158,6 +158,8 @@ DIMENSIONS: dict[str, Dimension] = {
             "brace_weld_length",
             "buckling_length",
             "clip",
+            "projection",
+            "connection_depth",
             "column_length",
             "column_weld_leg",
             "side_edge",
@@ -362,6 +364,7 @@ DIMENSIONS: dict[str, Dimension] = {
     "StaticCase.tolerance": L,  # a displacement increment
     # a class whose field of that name means something else
     "Steel02.b": ONE,
+    "ColumnStuds.tension": F,
     "FrameModifiers.area": ONE,
     "FrameModifiers.weight": ONE,
     "IsolationDesign.r": ONE,

@@ -58,6 +58,7 @@ from opensees_studio.core.labels import element_label
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.sections import ElasticSection, PipeShape, RectShape, TubeShape
 from opensees_studio.services.composite_beams import _Fields, code_units, unit_weight_pcf
+from opensees_studio.services.load_transfer import TransferRow, transfer_rows
 from opensees_studio.services.steel_demands import STATIONS
 from opensees_studio.services.steel_design import (
     UnsupportedLoadSetError,
@@ -267,10 +268,26 @@ class ColumnRow:
 class ColumnReport:
     rows: list[ColumnRow] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    transfers: list[TransferRow] = field(default_factory=list)
+    """Section I6 at the joints of the columns that say how their load gets in."""
 
     @property
     def failing(self) -> list[ColumnRow]:
         return [r for r in self.rows if r.status == "NG"]
+
+    @property
+    def failing_transfers(self) -> list[TransferRow]:
+        return [r for r in self.transfers if r.status == "NG"]
+
+    def transfer_summary(self) -> str:
+        """One line on the load transfer, empty when no joint was checked."""
+        checked = [r for r in self.transfers if r.check is not None]
+        if not checked:
+            return ""
+        return (
+            f"Load transfer (I6): {len(checked)} joint(s) checked, "
+            f"{len(self.failing_transfers)} not satisfied."
+        )
 
     def summary(self) -> str:
         checked = [r for r in self.rows if r.check is not None]
@@ -433,6 +450,7 @@ def composite_column_check(
             "The composite members' provisions of AISC 341 (Chapters G and H) are not checked."
         )
     sections: dict[str, ColumnSection | str] = {}
+    axial: dict[int, np.ndarray] = {}
     for element in project.elements:
         column = used.get(element.id)
         if column is None:
@@ -470,6 +488,7 @@ def composite_column_check(
         if not demands.labels:
             row.notes.append("No load set with results.")
             continue
+        axial[element.id] = demands.axial
         ratios = _ratios(strengths, demands, reader.p_delta)
         a, k = np.unravel_index(int(np.argmax(ratios)), ratios.shape)
         row.load_set = demands.labels[int(a)]
@@ -487,6 +506,15 @@ def composite_column_check(
         )
         row.notes += [n for c in row.check.checks for n in c.notes]
         row.notes += row.check.notes
+    if axial:
+        good = {name: s for name, s in sections.items() if isinstance(s, ColumnSection)}
+        labels = [label for label, _ in reader.alternatives]
+        report.transfers = transfer_rows(project, settings, used, good, labels, axial)
+        if any(c.transfer is None for c in used.values()):
+            report.notes.append(
+                "Load transfer at the joints (I6) is checked only for the sections that define "
+                "it in the Load Transfer tab."
+            )
     return report
 
 

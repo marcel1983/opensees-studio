@@ -31,8 +31,8 @@ here. The steel frame check leaves those members to this window.
   and the distance from the face to their centre, and the ties.
 - **Steel anchors along the member** (encased only): with them the bending
   strength is that of the whole section; without them AISC takes the steel
-  alone (I3.3), which is what the check does until you tick it. The window
-  does not design the anchors, or how the load gets into the concrete (I6).
+  alone (I3.3), which is what the check does until you tick it. The studs that
+  bring in the load of the joints are in the **Load Transfer** tab.
 
 # The analysis section
 Its axial stiffness is `Es As + Es Asr + Ec Ac` and its bending stiffness is
@@ -72,13 +72,45 @@ plates; an encased section keeps its concrete and bars. **Use Proposed Steel**
 puts them in the sections. The forces are those of the last analysis and the
 stiffness changes with the shape, so run it again after OK.
 
+# Load transfer at the joints
+A beam that lands on the column pushes on its steel, on its concrete or on both,
+and inside the column they share the force by their strengths. The **Load
+Transfer** tab checks that the part that crosses from one to the other can do it
+(I6). It is off until you tick it for a section.
+
+- **The connection loads**: the steel (a shear tab, a bracket), the concrete, or
+  both (a cap plate). `Vr' = Pr (1 - Fy As/Pno)` for the steel (I6-1), and
+  `Pr Fy As/Pno` for the concrete (I6-2). For both, it is the steel's share by
+  stiffness against its share by strength, as in the AISC Design Examples.
+- **Pr** is read from the analysis: what the axial force of the column changes
+  by at the joint, or all of it where the column ends. The base is not checked,
+  because it needs a base plate design.
+- **Direct bond** (I6-5, φ = 0.50): only filled sections with compact or
+  noncompact walls. It gives little, so it suits light loads.
+- **Internal bearing plates** (I6-3, φ = 0.65): a ring inside a filled section,
+  or plates between the flanges of an encased shape, with their thickness by
+  yield lines.
+- **Headed studs** (I8.3, φ = 0.65 in shear and 0.75 in tension): their number,
+  the tension the connection puts on each one if any, both together (I8-5), and
+  the lengths, spacings and covers of I8.1 and I8.3e. In an encased shape it
+  also checks that the side of the concrete does not break out, by ACI 318-19
+  17.7.2 with uncracked concrete and the ties as supplementary reinforcement.
+- Everything has to fit in the **load introduction length**: the depth of the
+  connection plus twice the smallest side of the column beyond it, on both sides
+  where the column goes on (I6.4).
+
+AISC does not let two mechanisms be added, so you choose one. **Propose Plates
+or Studs** finds the fewest rows of studs, or the thinnest plates, that pass at
+every joint of that section. An encased shape also needs studs outside that
+length, no farther apart than 32 diameters: draw them, they are not counted.
+
 # Report
 File → Export → Calculation Memory has a table of the composite columns, the
-properties and requirements of each section, and the calculation of each
-member, in English or Spanish. Material Quantities counts the steel, the
+properties and requirements of each section, the calculation of each member and
+the load transfer at each joint, in English or Spanish. Material Quantities counts the steel, the
 concrete and the longitudinal bars apart.
 
 # Not covered
-Bars inside a filled section, load transfer and anchors (I6, I8), high strength
-materials (Appendix 2), the composite systems of AISC 341, composite walls,
+Bars inside a filled section, channel anchors, the transfer of moments (I6 is
+about axial force), high strength materials (Appendix 2), the composite systems of AISC 341, composite walls,
 connections and base plates of these columns.
