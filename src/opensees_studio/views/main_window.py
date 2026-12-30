@@ -74,7 +74,6 @@ from opensees_studio.views.actions import ALL_ACTIONS, CONCRETE_MENU, REPORT_MEN
 from opensees_studio.views.actions.define import DEFINE_LOADS_MENU
 from opensees_studio.views.actions.design import STEEL_MENU
 from opensees_studio.views.actions.registry import ActionRegistry
-from opensees_studio.views.app_icon import application_icon
 from opensees_studio.views.canvas3d import ModelCanvas, SnapMode
 from opensees_studio.views.canvas3d.corner_overlay import case_label_enabled
 from opensees_studio.views.canvas3d.design_ratio_renderer import DesignRatioRenderer

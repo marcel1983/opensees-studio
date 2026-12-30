@@ -53,7 +53,7 @@ def test_every_example_saves_its_own_bytes(name: str, tmp_path: Path) -> None:
 
 # ───────────────────────── one object of every class ─────────────────────────
 #: The project fields that hold one object, not a list.
-SINGLE = ("meta", "view", "mass_source", "masonry_check", "design")
+SINGLE = ("meta", "view", "mass_source", "masonry_check", "design", "revit")
 
 
 def every_class_project() -> Project:

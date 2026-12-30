@@ -83,6 +83,8 @@ class LineSplitter:
         """What is left after the last line end (the child exited without one)."""
         rest, self._rest = self._rest, b""
         return rest.decode("utf-8", errors="replace").rstrip("\r")
+
+
 def assistant_command() -> list[str]:
     """argv prefix, program included, that an AI assistant starts to talk to this program.
 

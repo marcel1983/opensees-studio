@@ -15,8 +15,14 @@ from pathlib import Path
 
 import pytest
 
+from opensees_studio.services import updates
+
 ROOT = Path(__file__).resolve().parents[2]
-REPOSITORY = "ogunc/opensees-studio"
+#: The repository the releases come from, and so every link: the update check's.
+REPOSITORY = updates.REPOSITORY
+#: The repository this one is a fork of, named in so many words where it is (a fork
+#: keeps its own links and mentions the upstream one), or nothing when it is that one.
+UPSTREAM = "ogunc/opensees-studio"
 #: Notes about the fork itself, which name it on purpose.
 ABOUT_THE_FORK = ("CHANGELOG.md", "docs/roadmap.md", "docs/upstreaming-inventory.md", "skills/")
 
@@ -36,6 +42,17 @@ def _texts() -> list[tuple[str, str]]:
     return out
 
 
+def _names_the_upstream(text: str, match: re.Match[str]) -> bool:
+    """``[ogunc/opensees-studio](https://github.com/ogunc/opensees-studio)`` or ``Upstream =``."""
+    if match.group(1) != UPSTREAM:
+        return False
+    line_start = text.rfind("\n", 0, match.start()) + 1
+    line_end = text.find("\n", match.end())
+    line = text[line_start : line_end if line_end >= 0 else len(text)]
+    named = f"[{UPSTREAM}](https://github.com/{UPSTREAM})"
+    return named in line or line.startswith("Upstream = ")
+
+
 def test_every_link_to_the_repository_is_to_this_one() -> None:
     """Releases, Discussions, issues and the update check included."""
     link = re.compile(r"github(?:usercontent)?\.com/(?:repos/)?([\w.-]+/opensees-studio)\b")
@@ -43,7 +60,7 @@ def test_every_link_to_the_repository_is_to_this_one() -> None:
         f"{name}: {match.group(1)}"
         for name, text in _texts()
         for match in link.finditer(text)
-        if match.group(1) != REPOSITORY
+        if match.group(1) != REPOSITORY and not _names_the_upstream(text, match)
     }
     assert not found
 
@@ -63,7 +80,9 @@ def test_the_owner_owns_every_path() -> None:
     lines = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8").splitlines()
     rules = [line.split() for line in lines if line.strip() and not line.startswith("#")]
     assert rules[0][0] == "*"
-    assert {owner for _path, *owners in rules for owner in owners} == {"@ogunc"}
+    owner, upstream = (f"@{name.split('/')[0]}" for name in (REPOSITORY, UPSTREAM))
+    for _path, *owners in rules:
+        assert owner in owners and set(owners) <= {owner, upstream}, _path
 
 
 #: The two functions of the ACI 318 modules that need a length in feet or inches: the

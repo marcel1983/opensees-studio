@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ogunc/opensees-studio/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/marcel1983/opensees-studio/releases/latest"><strong>Download</strong></a> ·
   <a href="#were-looking-for-collaborators">Get involved</a> ·
-  <a href="https://github.com/ogunc/opensees-studio/issues/new/choose">Report a problem</a>
+  <a href="https://github.com/marcel1983/opensees-studio/issues/new/choose">Report a problem</a>
 </p>
 
 <p align="center">
@@ -938,7 +938,7 @@ of that history:
 ## Install (no Python needed)
 
 Prebuilt desktop bundles are attached to the
-[releases](https://github.com/ogunc/opensees-studio/releases): download the
+[releases](https://github.com/marcel1983/opensees-studio/releases): download the
 archive for your system, unpack it anywhere and run `OpenSeesStudio` (or
 `OpenSeesStudio.exe`; on macOS the zip unpacks to `OpenSeesStudio.app`). The bundle carries its own Python, Qt and VTK. The
 OpenSees solver has its own license and is not inside it: install it once from
@@ -997,7 +997,7 @@ Options → Solver says so when the application runs on another one.
 **Desktop GUI** (includes Qt, PyVista, pyqtgraph, imageio):
 
 ```bash
-git clone https://github.com/ogunc/opensees-studio.git
+git clone https://github.com/marcel1983/opensees-studio.git
 cd opensees-studio
 
 python -m venv .venv
@@ -1479,7 +1479,7 @@ say hi:
 
 Open issues, bug reports, and reproducible test cases are just as
 valuable as code, and none of them needs programming. The
-[issue templates](https://github.com/ogunc/opensees-studio/issues/new/choose)
+[issue templates](https://github.com/marcel1983/opensees-studio/issues/new/choose)
 (in English and Spanish) cover each one:
 
 - **Validation case**: an example with a known answer (a textbook, a paper, a
@@ -1488,7 +1488,7 @@ valuable as code, and none of them needs programming. The
 - **Bug report** and **Feature request**.
 
 Questions go to the
-[Issues](https://github.com/ogunc/opensees-studio/issues) of this repository.
+[Issues](https://github.com/marcel1983/opensees-studio/issues) of this repository.
 
 Pull requests target `main`; `develop` is the
 maintainer's experimental branch, not the integration target. See

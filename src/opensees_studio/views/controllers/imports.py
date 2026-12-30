@@ -295,7 +295,7 @@ class ImportsController(QObject):
         self._shell.log(f"Imported {Path(path).name}: {imported.summary()}")
         for note in imported.notes:
             self._shell.log(note)
-        report = check_model(imported.project)
+        report = review_model(imported.project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 
@@ -362,7 +362,7 @@ class ImportsController(QObject):
             self._shell.log(f"Kept as it is here: {line}.")
         for note in update.notes:
             self._shell.log(note)
-        report = check_model(project)
+        report = review_model(project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 

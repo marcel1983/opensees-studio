@@ -378,6 +378,8 @@ def test_the_tabs_start_at_the_left_where_the_style_centres_tab_bars(
             assert menus.geometry().right() >= ribbon.width() - 12, width  # still at the right
     finally:
         tabbar.setStyle(QApplication.style())
+
+
 def test_every_import_and_export_is_in_the_menus(window: MainWindow) -> None:
     """The window lists them by hand: one left out of the list cannot be reached."""
     shown = _menu_actions(window)

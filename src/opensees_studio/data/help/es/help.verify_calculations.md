@@ -35,7 +35,7 @@ La constancia cubre los casos que enumera. No revisa su modelo, sus cargas ni su
 opciones de diseño, y no reemplaza la revisión del ingeniero responsable.
 
 El modelo, la referencia y las fuentes de cada caso están en el
-[Manual de Verificación](https://github.com/ogunc/opensees-studio/blob/main/docs/verification-manual.md);
+[Manual de Verificación](https://github.com/marcel1983/opensees-studio/blob/main/docs/verification-manual.md);
 los modelos de los casos de análisis, para abrirlos y correrlos a mano, están en la
 carpeta `examples/verification` del código fuente.
 
