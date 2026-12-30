@@ -8,10 +8,9 @@ rules are in :mod:`core.design.load_transfer` and the forces of the joints in
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QComboBox,
@@ -54,11 +53,13 @@ _HEADERS = ("Joint", "Members", "Section", "Pr", "Vr'", "Ratio", "Status")
 class LoadTransferTab(QWidget):
     """How the load of the joints gets into each composite section."""
 
-    def __init__(self, units: Any, store: Callable[[CompositeColumn], None]) -> None:
+    #: The section shown, with its new load transfer (a ``CompositeColumn``).
+    changed = Signal(object)
+
+    def __init__(self, units: Any) -> None:
         super().__init__()
         self._units = units
         self._labels = labels_for(units)
-        self._store = store
         self._columns: list[CompositeColumn] = []
         self._rows: list[TransferRow] = []
         self._settings = DesignSettings()
@@ -318,7 +319,7 @@ class LoadTransferTab(QWidget):
         if changed != column:
             self._typing = True
             try:
-                self._store(changed)
+                self.changed.emit(changed)
             finally:
                 self._typing = False
 
@@ -333,7 +334,7 @@ class LoadTransferTab(QWidget):
                 tr("Nothing of this kind passes: change its sizes or the mechanism.")
             )
             return
-        self._store(column.model_copy(update={"transfer": found}))
+        self.changed.emit(column.model_copy(update={"transfer": found}))
         self.message.setText(tr("Proposal in the form: it passes at every joint."))
 
     # ── results ─────────────────────────────────────────────────────

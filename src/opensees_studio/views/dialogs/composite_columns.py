@@ -131,7 +131,8 @@ class CompositeColumnsDialog(FittedDialog):
         root.addWidget(self.tabs, 1)
         self._build_sections(stored)
         self._build_check()
-        self.transfer = LoadTransferTab(project.meta.units, self._store_transfer)
+        self.transfer = LoadTransferTab(project.meta.units)
+        self.transfer.changed.connect(self._store_transfer)
         self.tabs.addTab(self.transfer, tr("Load Transfer"))
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
