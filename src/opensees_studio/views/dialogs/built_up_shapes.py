@@ -6,6 +6,9 @@ area, the strong-axis inertia and plastic modulus, and the flange and web
 classes of AISC 360 Table B4.1 (with kc for a built-up flange) follow as you
 type. A section or a member override that names a shape is checked with it.
 
+Three more tabs (:mod:`compound_tab`) hold the boxes of plates, the shapes with
+cover plates and the pairs of rolled shapes.
+
 OK stores the shapes in ``Project.design`` and, when asked, adds an elastic
 analysis section for every shape no section is named after yet — one undo step.
 """
@@ -23,6 +26,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -31,6 +35,7 @@ from opensees_studio.core.default_materials import find_default_material
 from opensees_studio.core.design.aisc360 import Steel, slenderness
 from opensees_studio.core.design.built_up import analysis_section, built_up_ishape
 from opensees_studio.core.design.built_up_model import BuiltUpShape
+from opensees_studio.core.design.compound_model import CompoundSection
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.steel_grades import DEFAULT_GRADES, grade_stresses
 from opensees_studio.core.help import TOPIC_PROPERTY
@@ -38,6 +43,8 @@ from opensees_studio.core.number_format import format_number
 from opensees_studio.core.section_materials import linked, shear_areas
 from opensees_studio.core.sections import ElasticSection, WideFlangeShape
 from opensees_studio.core.units import UnitSystem, labels_for, length_scale, stress_scale
+from opensees_studio.services.compound_sections import analysis_section as compound_section
+from opensees_studio.views.dialogs.compound_tab import CompoundTab
 from opensees_studio.views.dialogs.design_basis import _ok_cancel
 from opensees_studio.views.float_field import format_float
 from opensees_studio.views.i18n import tr
@@ -49,7 +56,7 @@ _OUTPUTS = ("A", "Ix", "Zx", "Flange", "Web")
 
 
 class BuiltUpShapesDialog(FittedDialog):
-    """Define, edit and remove the project's welded I-shapes."""
+    """Define, edit and remove the project's welded shapes and compound sections."""
 
     def __init__(self, project: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -62,7 +69,12 @@ class BuiltUpShapesDialog(FittedDialog):
         key = self._settings.steel_grades.get("BU", DEFAULT_GRADES["BU"])
         fy, _fu = grade_stresses(key, "BU", units)
         self._steel = Steel(Fy=fy, E=29000.0 * stress_scale(UnitSystem.US_IN_KIP, units), G=1.0)
-        layout = QVBoxLayout(self)
+        outer = QVBoxLayout(self)
+        self._tabs = QTabWidget()
+        outer.addWidget(self._tabs)
+        page = QWidget()
+        self._tabs.addTab(page, tr("Welded I-shapes"))
+        layout = QVBoxLayout(page)
         intro = QLabel(
             tr(
                 "Doubly symmetric I-shapes welded from three plates. Name a section after one "
@@ -99,16 +111,25 @@ class BuiltUpShapesDialog(FittedDialog):
         row.addWidget(remove)
         row.addStretch(1)
         layout.addLayout(row)
+        self._compound = [
+            CompoundTab(project, self._settings, "box"),
+            CompoundTab(project, self._settings, "cover_plated"),
+            CompoundTab(project, self._settings, "double"),
+        ]
+        for tab in self._compound:
+            self._tabs.addTab(tab, tab.title)
+            tab.changed.connect(self._validate)
         self._create = QCheckBox("Add an analysis section for each shape no section is named after")
         self._create.setChecked(True)
-        layout.addWidget(self._create)
+        outer.addWidget(self._create)
         self._message = QLabel()
         self._message.setWordWrap(True)
-        layout.addWidget(self._message)
+        outer.addWidget(self._message)
         self._buttons = _ok_cancel(self)
-        layout.addWidget(self._buttons)
+        outer.addWidget(self._buttons)
         for shape in self._settings.built_up:
             self.add_shape(shape)
+        self._validate()
 
     # ── rows ─────────────────────────────────────────────────────────
     def add_shape(self, shape: BuiltUpShape | None = None) -> None:
@@ -172,16 +193,22 @@ class BuiltUpShapesDialog(FittedDialog):
 
     def _validate(self) -> None:
         try:
-            shapes = self.shapes()
+            names = [s.name.strip().upper() for s in (*self.shapes(), *self.compound())]
         except ValueError as exc:
             self._message.setText(f"<b>{exc}</b>")
             self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(False)
             return
-        names = [s.name.upper() for s in shapes]
         duplicate = next((n for n in names if names.count(n) > 1), None)
-        ok = duplicate is None
-        self._message.setText("" if ok else f"<b>The name {duplicate} is used twice.</b>")
-        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ok)
+        pairs = {pair.name.strip().upper() for pair in self._settings.double_angles}
+        clash = next((n for n in names if n in pairs), None)
+        if duplicate is not None:
+            text = tr("The name {name} is used twice.").format(name=duplicate)
+        elif clash is not None:
+            text = tr("The name {name} is a double angle.").format(name=clash)
+        else:
+            text = ""
+        self._message.setText(f"<b>{text}</b>" if text else "")
+        self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not text)
 
     # ── results ──────────────────────────────────────────────────────
     def shapes(self) -> list[BuiltUpShape]:
@@ -194,8 +221,14 @@ class BuiltUpShapesDialog(FittedDialog):
                 raise ValueError(f"Row {r + 1}: {exc}") from None
         return out
 
+    def compound(self) -> list[CompoundSection]:
+        """The sections of the other tabs. Raises ValueError as :meth:`shapes` does."""
+        return [section for tab in self._compound for section in tab.sections()]
+
     def settings(self) -> DesignSettings:
-        return self._settings.model_copy(update={"built_up": self.shapes()})
+        return self._settings.model_copy(
+            update={"built_up": self.shapes(), "compound_sections": self.compound()}
+        )
 
     def new_sections(self) -> list[ElasticSection]:
         """An elastic section for every shape no section is named after (when asked)."""
@@ -224,6 +257,14 @@ class BuiltUpShapesDialog(FittedDialog):
                 self._project.ndm,
             ) or (0.0, 0.0)
             section = section.model_copy(update={"As2": as2, "As3": as3})
+            if material is not None:
+                section = linked(section, material, units)
+            out.append(section)
+            next_id += 1
+        for spec in self.compound():
+            if spec.name.strip().upper() in taken:
+                continue
+            section = compound_section(spec, units, section_id=next_id, ndm=self._project.ndm)
             if material is not None:
                 section = linked(section, material, units)
             out.append(section)

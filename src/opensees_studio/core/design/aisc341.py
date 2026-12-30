@@ -34,6 +34,7 @@ from opensees_studio.core.design.aisc360_shapes import (
     RoundHSS,
     Tee,
 )
+from opensees_studio.core.design.compound import BoxShape, CoveredShape, PairShape
 from opensees_studio.core.design.double_angle import DoubleAngleShape
 from opensees_studio.core.design.expected import cpr
 
@@ -282,7 +283,13 @@ def member_limits(
             )
         )
 
-    if isinstance(shape, IShape | Channel):
+    if isinstance(shape, PairShape):  # the walls are those of one of its shapes
+        shape = shape.part
+    if isinstance(shape, CoveredShape):
+        add("Flange", 7, max(width / t for width, t in shape.outstanding()))
+        shape_web = shape.base.web_ratio
+        add("Web", 4 if role == "brace" else 11 if system in ("SMF", "IMF") else 13, shape_web)
+    elif isinstance(shape, IShape | Channel):
         add("Flange", 7, shape.flange_ratio)
         if role == "brace":
             add("Web", 4, shape.web_ratio)
@@ -295,6 +302,10 @@ def member_limits(
         add("Leg", 7, shape.leg_ratio)
     elif isinstance(shape, DoubleAngleShape):
         add("Leg", 7, max(shape.web_ratio, shape.out_ratio))
+    elif isinstance(shape, BoxShape):
+        case = 2 if role == "brace" else (13 if system in ("SCBF", "OCBF") else 12)
+        add("Flange plate", case, shape.b_clear / shape.tf)
+        add("Web plate", case, shape.h_clear / shape.tw)
     elif isinstance(shape, RectHSS):
         case = 2 if role == "brace" else (13 if system in ("SCBF", "OCBF") else 12)
         add("Wall B", case, shape.b_flat / shape.t)

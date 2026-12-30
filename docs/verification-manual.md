@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**120 of 120 cases pass.**
+**122 of 122 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-95 of the 120 cases cite a publication; the others are closed forms,
+97 of the 122 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -37,9 +37,9 @@ so (⚠️): D-62, D-63, D-44.
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
-| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 22 | 118 | 5.2e-03 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 23 | 130 | 5.2e-03 | ✅ pass |
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
-| [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
+| [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 4 | 35 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
 | [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 12 | 78 | 8.4e-03 | ✅ pass |
 | [D6](#section-d6) | Design | Foundations and base plates | AISC Design Guide 1 base plates, ACI 318 footing and pile | 7 | 39 | 5.2e-02 | ✅ pass |
@@ -892,6 +892,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D-53](#d-53) | AISC 360: gusset of a brace at a beam and a column | Design, AISC 360-22 | 3.5e-03 | ✅ pass |
 | [D-54](#d-54) | AISC 360: slotted HSS brace on a gusset | Design, AISC 360-22 | 2.8e-03 | ✅ pass |
 | [D-55](#d-55) | AISC 360 Chapter K: joints of HSS trusses | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
+| [D-73](#d-73) | AISC 360: boxes, cover plates and pairs of shapes | Design, AISC 360-22 | 1.6e-03 | ✅ pass |
 
 <a id="d-01"></a>
 
@@ -1310,6 +1311,31 @@ so (⚠️): D-62, D-63, D-44.
 | 8.5, Branch: chord wall plastification (K) | kip | 414.944 | 415 | 1.3e-04 | 5e-03 | ✅ |
 | 8.5, Branch: chord wall plastification (cross) | kip | 276.363 | 277 | 2.3e-03 | 5e-03 | ✅ |
 | 8.5, Branch: K + X, sum of ratios | - | 0.714947 | 0.714 | 1.3e-03 | 6e-03 | ✅ |
+
+<a id="d-73"></a>
+
+### D-73 — AISC 360: boxes, cover plates and pairs of shapes
+
+**Model.** Box of 24 x 18 in. with 1/2 and 5/8 in. plates; W14X90 with 12 x 3/4 in. plates; two C10X20 toe to toe, 4 in. apart, joined every 36 in. Fy = 50 ksi.
+
+**Reference.** Properties from the plates one by one, compression with E7 and with the modified slenderness of E6-2b, local buckling in flexure and the shear of the panels between battens as a Vierendeel girder, by hand.
+
+**Source.** ANSI/AISC 360-22, *Specification for Structural Steel Buildings*, E3, E6.1, E7, F3, F7, F13.3 and G4. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Box, Ix | in⁴ | 3752.9 | 3752.9 | < 1e-06 | 1e-09 | ✅ |
+| Box, Iy | in⁴ | 2656.77 | 2656.77 | < 1e-06 | 1e-09 | ✅ |
+| Box, Pn over 30 ft | kip | 1978.5 | 1978.5 | < 1e-06 | 1e-06 | ✅ |
+| Box, Mn | kip-in | 16494.1 | 16494.1 | < 1e-06 | 2e-03 | ✅ |
+| Box, Vn | kip | 862.5 | 862.5 | < 1e-06 | 1e-09 | ✅ |
+| Cover plates, Ix | in⁴ | 1978.88 | 1978.88 | < 1e-06 | 1e-09 | ✅ |
+| Cover plates, Pn over 20 ft | kip | 1608.84 | 1608.84 | < 1e-06 | 1e-06 | ✅ |
+| Cover plates, Mn | kip-in | 14093.6 | 14093.6 | < 1e-06 | 2e-03 | ✅ |
+| Cover plates, Q/I | 1/in | 0.0335418 | 0.0335418 | < 1e-06 | 1e-09 | ✅ |
+| Pair, Iy | in⁴ | 206.567 | 206.236 | 1.6e-03 | 5e-03 | ✅ |
+| Pair, Pn with (Lc/r)m | kip | 195.058 | 194.787 | 1.4e-03 | 5e-03 | ✅ |
+| Pair, Vn of the panels | kip | 11.6444 | 11.6444 | < 1e-06 | 5e-03 | ✅ |
 
 <a id="section-d2"></a>
 
@@ -1853,6 +1879,7 @@ so (⚠️): D-62, D-63, D-44.
 |---|---|---|---|---|
 | [D-22](#d-22) | Gross properties of a cee and a zee | Design, AISI S100 | 3.9e-03 | ✅ pass |
 | [D-23](#d-23) | Direct Strength Method: buckling loads and a braced beam | Design, AISI S100-16 | 4.0e-02 | ✅ pass |
+| [D-74](#d-74) | AISI S100-16: two lipped channels as one member | Design, AISI S100-16 | 1.6e-02 | ✅ pass |
 | [D-24](#d-24) | Steel deck diaphragm: strength and stiffness | Design, AISI S310 | 6.6e-04 | ✅ pass |
 
 <a id="d-22"></a>
@@ -1902,6 +1929,23 @@ so (⚠️): D-62, D-63, D-44.
 | Mnd, distortional | kip·in | 92.8044 | 93 | 2.1e-03 | 1e-02 | ✅ |
 | φMn (LRFD) | kip·in | 83.524 | 84 | 5.7e-03 | 1e-02 | ✅ |
 | Mn/Ω (ASD) | kip·in | 55.5715 | 56 | 7.7e-03 | 1e-02 | ✅ |
+
+<a id="d-74"></a>
+
+### D-74 — AISI S100-16: two lipped channels as one member
+
+**Model.** Two 9CS2.5x059, Fy = 55 ksi: back to back over 10 ft with fasteners every 24 in., and toe to toe over 100 ft.
+
+**Reference.** Modified slenderness and Pn of the back-to-back pair, and the closed-box lateral-torsional buckling and Mn of the box, by hand from the printed properties and buckling loads of one channel. The equations for pairs were not compared with the specification.
+
+**Source.** AISI, *Direct Strength Method (DSM) Design Guide*, CF06-1, 2006, Example 8.1.1 (one channel), p. from 78. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Pair back to back, Fcre about y | ksi | 22.9155 | 23.2776 | 1.6e-02 | 2e-02 | ✅ |
+| Pair back to back, Pn | kip | 20.792 | 20.711 | 3.9e-03 | 2e-02 | ✅ |
+| Pair in a box, Fcre of lateral-torsional buckling | ksi | 117.071 | 115.603 | 1.3e-02 | 2e-02 | ✅ |
+| Pair in a box, Mn | kip·in | 184.064 | 185.045 | 5.3e-03 | 2e-02 | ✅ |
 
 <a id="d-24"></a>
 

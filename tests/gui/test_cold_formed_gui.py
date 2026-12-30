@@ -108,3 +108,19 @@ def test_two_channels_are_offered_as_a_box_and_back_to_back(  # type: ignore[no-
     assert section.shape.assembly == assembly  # type: ignore[union-attr]
     assert pytest.approx(2 * properties(single).A, rel=1e-6) == section.A
     assert section.shape.single.designation == "8CS2.5x070"  # type: ignore[union-attr]
+
+
+@pytest.mark.gui
+def test_a_pair_takes_the_spacing_of_its_fasteners(vm: ProjectViewModel, qtbot) -> None:  # type: ignore[no-untyped-def]
+    dlg = ColdFormedDialog(vm.project, 1)
+    qtbot.addWidget(dlg)
+    field = dlg._fields["connector_spacing"]
+    assert field.isHidden()
+    dlg.set_profile("CS", "box")
+    assert not field.isHidden()
+    field.setValue(0.6)
+    dlg._list.setCurrentRow(2)  # another size keeps it
+    assert dlg.shape().connector_spacing == 0.6
+    assert dlg.result_section().name.endswith("box")
+    dlg.set_profile("CS")
+    assert dlg.shape().connector_spacing == 0.0

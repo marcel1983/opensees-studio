@@ -71,3 +71,48 @@ def test_the_menu_stores_shapes_and_sections_in_one_undo_step(qtbot, monkeypatch
     assert "Built-up shapes: 1 defined, 1 analysis section(s) added." in mw._console.toPlainText()
     mw._vm.undo_stack.undo()
     assert project.design is None and project.sections == []
+
+
+@pytest.mark.gui
+def test_the_compound_tabs_give_their_sections(qtbot) -> None:  # type: ignore[no-untyped-def]
+    from PySide6.QtWidgets import QDialogButtonBox
+
+    dialog = BuiltUpShapesDialog(_project())
+    qtbot.addWidget(dialog)
+    ok = dialog._buttons.button(QDialogButtonBox.StandardButton.Ok)
+    for tab in dialog._compound:
+        tab.add_section()
+        assert tab._table.item(0, 1 + len(tab._fields)).text() != "-"
+    settings = dialog.settings()
+    assert [s.kind for s in settings.compound_sections] == ["box", "cover_plated", "double"]
+    assert [s.name for s in dialog.new_sections()] == ["BOX1", "CP1", "2X1"]
+    assert ok.isEnabled()
+    # A box without a hollow, then a name already taken by another tab.
+    box = dialog._compound[0]._table
+    box.item(0, 3).setText("9")
+    assert not ok.isEnabled() and "hollow" in dialog._message.text()
+    box.item(0, 3).setText("0.75")
+    box.item(0, 0).setText("cp1")
+    assert not ok.isEnabled() and "used twice" in dialog._message.text()
+    dialog._compound[1].remove_selected()
+    box.item(0, 0).setText("BOX1")
+    assert ok.isEnabled()
+
+    project = _project()
+    project.design = settings
+    again = BuiltUpShapesDialog(project)
+    qtbot.addWidget(again)
+    assert again.settings() == settings
+
+
+@pytest.mark.gui
+def test_the_shape_of_a_pair_is_picked_from_the_table(qtbot) -> None:  # type: ignore[no-untyped-def]
+    dialog = BuiltUpShapesDialog(_project())
+    qtbot.addWidget(dialog)
+    pair = dialog._compound[2]
+    pair.add_section()
+    combo = pair._table.cellWidget(0, 1)
+    before = pair._table.item(0, 8).text()
+    combo.setCurrentIndex(combo.findData("W12X50"))
+    assert pair._table.item(0, 8).text() != before
+    assert dialog.compound()[0].shape == "W12X50"

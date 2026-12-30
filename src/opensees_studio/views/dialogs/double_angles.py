@@ -270,7 +270,7 @@ class DoubleAnglesDialog(FittedDialog):
             return
         names = [p.name.upper() for p in pairs]
         duplicate = next((n for n in names if names.count(n) > 1), None)
-        built_up = {s.name.strip().upper() for s in self._settings.built_up}
+        built_up = set(self._settings.built_up_by_name())
         clash = next((n for n in names if n in built_up), None)
         if duplicate is not None:
             text = tr("The name {name} is used twice.").format(name=duplicate)

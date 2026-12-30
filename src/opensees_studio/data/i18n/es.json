@@ -5167,5 +5167,19 @@
  "No moment in the load sets: run the analysis first.": "No hay momento en los estados de carga: corra primero el análisis.",
  "Forces of the present analysis: run it again with the new stiffness and weight.": "Fuerzas del análisis actual: vuelva a correrlo con la rigidez y el peso nuevos.",
  "No W passes. Change the slab, the bars, the braces or the depth limit.": "Ninguna W cumple. Cambie la losa, las barras, los arriostres o el peralte máximo.",
- "Studs per half span blank: the check designs the number. Spacing blank: the distance to the next parallel beam in the model. Edge: the distance to the slab edge of a beam at the edge. Over a support of a continuous beam the developed slab bars within the effective width count when the bottom flange is braced closely enough (blank: 60 ksi, half the concrete above the deck, designed studs, braced only at the supports).": "Conectores por media luz en blanco: la verificación diseña la cantidad. Separación en blanco: la distancia a la siguiente viga paralela del modelo. Borde: la distancia al borde de la losa de una viga de borde. Sobre el apoyo de una viga continua, las barras de la losa ancladas dentro del ancho efectivo cuentan cuando el ala inferior está arriostrada lo bastante cerca (en blanco: 60 ksi, la mitad del concreto sobre el steel deck, conectores diseñados, arriostrada solo en los apoyos)."
+ "Studs per half span blank: the check designs the number. Spacing blank: the distance to the next parallel beam in the model. Edge: the distance to the slab edge of a beam at the edge. Over a support of a continuous beam the developed slab bars within the effective width count when the bottom flange is braced closely enough (blank: 60 ksi, half the concrete above the deck, designed studs, braced only at the supports).": "Conectores por media luz en blanco: la verificación diseña la cantidad. Separación en blanco: la distancia a la siguiente viga paralela del modelo. Borde: la distancia al borde de la losa de una viga de borde. Sobre el apoyo de una viga continua, las barras de la losa ancladas dentro del ancho efectivo cuentan cuando el ala inferior está arriostrada lo bastante cerca (en blanco: 60 ksi, la mitad del concreto sobre el steel deck, conectores diseñados, arriostrada solo en los apoyos).",
+ "Welded I-shapes": "Perfiles I soldados",
+ "Plate boxes": "Cajones de placas",
+ "Cover plates": "Platabandas",
+ "Pairs of shapes": "Pares de perfiles",
+ "Boxes welded from four plates: overall depth d and width b, flanges tf as wide as the box and webs tw. Checked to E3 and E7, F7 and G4": "Cajones soldados de cuatro placas: peralte total d y ancho total b, alas tf del ancho del cajón y almas tw. Se verifican con E3 y E7, F7 y G4",
+ "A rolled I-shape with an equal plate bp × tp welded on each flange over the whole member. Q/I times the shear is the force per length the welds of one plate carry (F13.3)": "Un perfil I laminado con una placa igual bp × tp soldada en cada ala en toda la barra. Q/I por el corte es la fuerza por longitud que llevan las soldaduras de una placa (F13.3)",
+ "Two equal channels, I-shapes or HSS with a clear gap s, joined every a. The slenderness about y is modified for the connectors (E6). Battens go on both sides; 0 = none": "Dos canales, perfiles I o HSS iguales con una separación libre s, unidos cada a. La esbeltez respecto a y se modifica por los conectores (E6). Las presillas van en las dos caras; 0 = ninguna",
+ "Channels": "Canales",
+ "Batten length": "Largo de presilla",
+ "Batten t": "t de presilla",
+ "Back to back": "Espalda con espalda",
+ "Toe to toe": "Puntas enfrentadas",
+ "The name {name} is a double angle": "El nombre {name} es de un angular doble",
+ "Fastener spacing a (0 = not given)": "Separación de los conectores a (0 = no dada)"
 }

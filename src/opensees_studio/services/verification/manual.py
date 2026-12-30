@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from opensees_studio.services.verification import (
     design_cold_formed,
     design_composite,
+    design_compound,
     design_concrete,
     design_concrete_hinges,
     design_foundations,
@@ -86,7 +87,12 @@ SECTIONS: tuple[Section, ...] = (
         "Structural steel",
         "AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, "
         "flange plates, gussets and HSS joints",
-        (*design_steel.CASES, *design_steel_seismic.CASES, *design_steel_joints.CASES),
+        (
+            *design_steel.CASES,
+            *design_steel_seismic.CASES,
+            *design_steel_joints.CASES,
+            *design_compound.CASES,
+        ),
     ),
     Section(
         "D2",

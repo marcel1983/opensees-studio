@@ -96,6 +96,19 @@ from opensees_studio.core.design.brace_connections import (
 from opensees_studio.core.design.built_up import built_up_ishape
 from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.calc import CalcStep, LimitStateCheck
+from opensees_studio.core.design.compound import (
+    BoxShape,
+    CoveredShape,
+    PairShape,
+    box_shape,
+    covered_shape,
+    pair_shape,
+)
+from opensees_studio.core.design.compound_model import (
+    CompoundSection,
+    CoverPlatedShape,
+    PlateBox,
+)
 from opensees_studio.core.design.connections import (
     rbs_geometry,
     rbs_mpe,
@@ -430,14 +443,14 @@ CHECKED_FAMILIES = (
 def shape_in_units(
     name: str,
     units: Any,
-    built_up: Mapping[str, BuiltUpShape] | None = None,
+    built_up: Mapping[str, BuiltUpShape | CompoundSection] | None = None,
     double_angles: Mapping[str, DoubleAngle] | None = None,
 ) -> SteelShape:
     """The AISC shape ``name`` as the class of its family, in the project's ``units``.
 
     ``built_up`` maps upper-case names to the project's built-up shapes
     (``DesignSettings.built_up_by_name()``); a name found there is that welded
-    I-shape, already in project units. ``double_angles`` does the same for the
+    I-shape or compound section, already in project units. ``double_angles`` does the same for the
     project's double angles (``DesignSettings.double_angles_by_name()``).
 
     Raises:
@@ -447,7 +460,9 @@ def shape_in_units(
     """
     key = name.strip().upper()
     if built_up and (found := built_up.get(key)) is not None:
-        return built_up_ishape(found)
+        if isinstance(found, BuiltUpShape):
+            return built_up_ishape(found)
+        return compound_shape(found, units)
     if double_angles and (pair := double_angles.get(key)) is not None:
         return double_angle_shape(pair, units)
     shape = get_shape(shape_name(name))
@@ -550,13 +565,31 @@ def shape_in_units(
     )
 
 
+def compound_shape(spec: CompoundSection, units: Any) -> BoxShape | CoveredShape | PairShape:
+    """A box, a cover-plated I-shape or a pair, with its rolled shape from the table.
+
+    Raises:
+        KeyError: its rolled shape is not an AISC v16 one.
+        ValueError: that shape cannot be used in it.
+    """
+    if isinstance(spec, PlateBox):
+        return box_shape(spec)
+    rolled = shape_in_units(spec.shape, units)
+    family = shape_family(rolled)
+    if isinstance(spec, CoverPlatedShape):
+        return covered_shape(spec, rolled, family)
+    return pair_shape(spec, rolled, family)
+
+
 def shape_family(shape: Any) -> str:
     """The steel grade family of a checked shape: ``BU`` for a built-up one, ``L`` for a
-    double angle, else its table family."""
+    double angle, that of its rolled shape for a compound section, else its table family."""
     if isinstance(shape, BuiltUpIShape):
         return "BU"
     if isinstance(shape, DoubleAngleShape):
         return "L"
+    if isinstance(shape, BoxShape | CoveredShape | PairShape):
+        return shape.steel_family
     return get_shape(shape.name).family
 
 
@@ -753,7 +786,10 @@ def _axes(project: Any, section: Any, shape: SteelShape) -> tuple[str, str, str,
         return ("M3", "V2", "", "", True) if major else ("", "", "M3", "V2", False)
     iy = float(getattr(section, "Iy", 0.0) or 0.0)
     iz = float(getattr(section, "Iz", 0.0) or 0.0)
-    if isinstance(shape, DoubleAngleShape):  # its Iy may pass Ix: match them instead
+    if isinstance(shape, DoubleAngleShape | BoxShape | CoveredShape | PairShape) or (
+        isinstance(shape, ColdFormedMember) and shape.paired
+    ):
+        # Its Iy may pass Ix: match them instead.
         straight = abs(iy - shape.Ix) + abs(iz - shape.Iy)
         iy, iz = (1.0, 0.0) if straight <= abs(iz - shape.Ix) + abs(iy - shape.Iy) else (0.0, 1.0)
     if iy >= iz:

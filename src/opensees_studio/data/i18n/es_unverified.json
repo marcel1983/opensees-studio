@@ -52,5 +52,7 @@
  "sag and tension of wires": "flecha y tensión de cables",
  "pedestals, top bars and tied sliding of footings (ACI 318)": "pedestales, barras superiores y deslizamiento amarrado de zapatas (ACI 318)",
  "seismic loads on a floor with several diaphragms": "cargas sísmicas en un piso con varios diafragmas",
- "welds at an angle and at the end of an HSS (AISC 360 J2.4)": "soldaduras en ángulo respecto a la carga y en el extremo de un HSS (AISC 360 J2.4)"
+ "welds at an angle and at the end of an HSS (AISC 360 J2.4)": "soldaduras en ángulo respecto a la carga y en el extremo de un HSS (AISC 360 J2.4)",
+ "boxes of plates, cover-plated shapes and pairs of rolled shapes (AISC 360 E6, F7)": "cajones de placas, perfiles con platabandas y pares de perfiles laminados (AISC 360 E6, F7)",
+ "pairs of cold-formed channels (AISI S100 I1.2)": "pares de canales conformados en frío (AISI S100 I1.2)"
 }

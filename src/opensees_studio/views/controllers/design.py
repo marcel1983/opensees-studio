@@ -420,7 +420,7 @@ class DesignController(QObject):
             self._shell.log(f"Deck diaphragms (ASCE 7 12.10, SDI): {report.summary()}")
 
     def built_up(self) -> None:
-        """Design → Built-Up Shapes: welded I-shapes, and their analysis sections, one undo step."""
+        """Design → Built-Up Shapes: welded and compound shapes, their sections, one undo step."""
         from opensees_studio.views.dialogs.built_up_shapes import BuiltUpShapesDialog
 
         project = self._vm.project
@@ -443,7 +443,7 @@ class DesignController(QObject):
         finally:
             stack.endMacro()
         self._shell.log(
-            f"Built-up shapes: {len(settings.built_up)} defined"
+            f"Built-up shapes: {len(settings.built_up) + len(settings.compound_sections)} defined"
             + (f", {len(sections)} analysis section(s) added." if sections else ".")
         )
 

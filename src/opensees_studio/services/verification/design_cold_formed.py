@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from opensees_studio.services.verification.base import Case, Check
@@ -138,6 +139,61 @@ def _deck_diaphragm() -> list[Check]:
     ]
 
 
+def _pairs() -> list[Check]:
+    """Two 9CS2.5x059: the printed single channel (Example 8.1.1) put together by hand."""
+    from opensees_studio.core.design.aisc360 import Steel
+    from opensees_studio.core.design.aisi_s100 import (
+        cold_formed_member,
+        compression,
+        flexure_major,
+    )
+
+    fy, e, g = 55.0, 29500.0, 11300.0
+    steel = Steel(Fy=fy, E=e, G=g, Fu=70.0)
+    area, ix, iy = 0.881, 10.3, 0.698
+    # Centroid of one channel from the back of its web, with square corners.
+    lengths = {"web": 8.941, "flanges": 2 * 2.441, "lips": 2 * 0.7435}
+    arm = (lengths["flanges"] * 1.2205 + lengths["lips"] * 2.441) / sum(lengths.values()) + 0.0295
+
+    # Back to back, 10 ft long, fastened every 24 in.; Pcrl / Py = 0.12 is printed.
+    pair = _c9().model_copy(update={"assembly": "back_to_back", "connector_spacing": 24.0})
+    comp = compression(cold_formed_member(pair, e), steel, "LRFD", length_x=120.0, length_y=120.0)
+    ry = math.sqrt((iy + area * arm**2) / area)
+    slenderness = math.hypot(120.0 / ry, 24.0 / math.sqrt(iy / area))
+    fcre = math.pi**2 * e / slenderness**2
+    lam = math.sqrt(fy / fcre)
+    pne = 2 * area * (0.658**lam**2 * fy if lam <= 1.5 else 0.877 * fcre)
+    ratio = (0.12 * fy * 2 * area / pne) ** 0.4
+    found = {step.label: step.value or 0.0 for step in comp.steps}
+    stress = found["E2 global buckling stress (flexural about y)"]
+
+    # The box over 100 ft: F2.1.4 with Bredt's J of the cell between the midlines.
+    box = _c9().model_copy(update={"assembly": "box"})
+    beam = flexure_major(cold_formed_member(box, e), steel, "LRFD", unbraced=1200.0)
+    cell = 8.941 * 4.941
+    torsion = 4.0 * cell**2 * 0.059 / (2.0 * (8.941 + 4.941))
+    weak = 2.0 * (iy + area * (2.5 - arm) ** 2)
+    sf = 2.0 * ix / 4.5
+    ltb = math.pi / (1200.0 * sf) * math.sqrt(e * g * torsion * weak)
+    found = {step.label: step.value or 0.0 for step in beam.steps}
+    # Mne is 0.98 My or so; Mcrd / My = 0.85 is printed and governs.
+    root = math.sqrt(0.85)
+    return [
+        Check("Pair back to back, Fcre about y", "ksi", stress, fcre, 2e-2),
+        Check("Pair back to back, Pn", "kip", comp.nominal, (1 - 0.15 * ratio) * ratio * pne, 2e-2),
+        Check(
+            "Pair in a box, Fcre of lateral-torsional buckling",
+            "ksi",
+            found["F2.1 lateral-torsional buckling stress"],
+            ltb,
+            2e-2,
+        ),
+        Check(
+            "Pair in a box, Mn", "kip·in", beam.nominal, (1 - 0.22 * root) * root * fy * sf, 2e-2
+        ),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-22",
@@ -173,6 +229,22 @@ CASES: list[Case] = [
                 item="Section 3.2.1 and Example 8.1.1",
                 page="17 to 18 and from 78",
                 checked=READ,
+            ),
+        ),
+    ),
+    Case(
+        "D-74",
+        "AISI S100-16: two lipped channels as one member",
+        "Design, AISI S100-16",
+        "Modified slenderness and Pn of the back-to-back pair, and the closed-box lateral-torsional "
+        "buckling and Mn of the box, by hand from the printed properties and buckling loads of "
+        "one channel. The equations for pairs were not compared with the specification.",
+        "Two 9CS2.5x059, Fy = 55 ksi: back to back over 10 ft with fasteners every 24 in., and "
+        "toe to toe over 100 ft.",
+        _pairs,
+        source=(
+            Citation(
+                AISI_DSM_GUIDE, item="Example 8.1.1 (one channel)", page="from 78", checked=READ
             ),
         ),
     ),

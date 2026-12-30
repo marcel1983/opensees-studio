@@ -33,6 +33,18 @@ refused instead of silently downgraded).
   is braced and studs hold the bars. The deflection takes the weighted inertia of C-I3-5.
 - **Lightest W for composite beams.** **Propose Lightest W** tries every W from the lightest up,
   within a maximum depth, and OK assigns the ones you keep in one undo step.
+- **Boxes, cover plates and pairs of shapes (AISC 360-22).** Design → Built-Up Shapes has three
+  new tabs: boxes welded from four plates, W-shapes with a plate on each flange, and pairs of
+  channels, I-shapes or HSS joined by battens or connectors. Each one gets its analysis
+  section, and the steel check covers compression with local buckling and the modified
+  slenderness of E6, bending about both axes, shear, and the battens. Case D-73 of the
+  verification manual compares them with a hand calculation. They carry the mark "not yet
+  verified", because no published example has been compared.
+- **Two cold-formed channels as one member (AISI S100-16).** The steel check covers the box and
+  the back-to-back pair of Section Library → Add Cold-Formed (AISI), which it reported as not
+  covered: local, distortional and global buckling, both flexures and shear. The section has a
+  new field, the spacing of its fasteners, for the modified slenderness about y (I1.2). It
+  also carries the mark "not yet verified".
 
 ### Fixed
 
