@@ -258,7 +258,13 @@
   "E6.2(d): a batten is thinner than 1/50 of the distance between its lines of welds.": "E6.2(d): una presilla es más delgada que 1/50 de la distancia entre sus líneas de soldadura.",
   "Flange plate": "Placa de ala",
   "Web plate": "Placa de alma",
-  "The spacing of the fasteners between the two channels is not given: the pair is taken as one section (I1.2 is not applied).": "No se dio la separación de los conectores entre las dos canales: el par se toma como una sola sección (no se aplica I1.2)."
+  "The spacing of the fasteners between the two channels is not given: the pair is taken as one section (I1.2 is not applied).": "No se dio la separación de los conectores entre las dos canales: el par se toma como una sola sección (no se aplica I1.2).",
+  "AISC 341 is checked only for the sections that ask for it in the Seismic tab.": "La AISC 341 se verifica solo en las secciones que la piden en la pestaña Sismo.",
+  "The columns of this joint that are not composite are not added.": "No se suman las columnas de este nudo que no son compuestas.",
+  "D1.4b.1(b) length of the end regions": "D1.4b.1(b) longitud de las zonas extremas",
+  "D1.4b.2(a) least bar area over the gross area": "D1.4b.2(a) área mínima de barras sobre el área bruta",
+  "D1.4b.2(a) largest bar area over the gross area": "D1.4b.2(a) área máxima de barras sobre el área bruta",
+  "F2.5b(a) Lc/r of the steel section": "F2.5b(a) Lc/r de la sección de acero"
  },
  "inside": [
   [
@@ -400,6 +406,42 @@
   [
    "LTB",
    "PLT"
+  ],
+  [
+   "^AISC 341: (\\d+) member\\(s\\) checked, (\\d+) not satisfied; (\\d+) joint\\(s\\) for G3-1, (\\d+) not satisfied\\.$",
+   "AISC 341: \\1 barra(s) verificada(s), \\2 no cumplen; \\3 nudo(s) por G3-1, \\4 no cumplen."
+  ],
+  [
+   "^(D1\\.4b\\.\\S+) tie spacing at the ends$",
+   "\\1 separación de estribos en los extremos"
+  ],
+  [
+   "^(D1\\.4b\\.\\S+) tie spacing between the ends$",
+   "\\1 separación de estribos entre los extremos"
+  ],
+  [
+   "^Table (D1\\.1[ab]) case (\\d+) wall slenderness$",
+   "Tabla \\1 caso \\2, esbeltez de las paredes"
+  ],
+  [
+   "^D1-8 hoop area Ash of the legs along ([hb])$",
+   "D1-8 área de estribos Ash de las ramas según \\1"
+  ],
+  [
+   "^D1\\.4b\\.2\\(b\\)\\(3\\) distance between the legs along ([hb])$",
+   "D1.4b.2(b)(3) distancia entre las ramas según \\1"
+  ],
+  [
+   "^D1\\.4b\\.2\\(e\\)\\(3\\) shear strength with hinges at both ends, major axis$",
+   "D1.4b.2(e)(3) resistencia a corte con rótulas en los dos extremos, eje mayor"
+  ],
+  [
+   "^D1\\.4b\\.2\\(e\\)\\(3\\) shear strength with hinges at both ends, minor axis$",
+   "D1.4b.2(e)(3) resistencia a corte con rótulas en los dos extremos, eje menor"
+  ],
+  [
+   "^Strong column and weak beam \\(G3-1\\): not counted, because they have no I-shape: (.+)$",
+   "Columna fuerte y viga débil (G3-1): no se cuentan, por no tener perfil I: \\1"
   ]
  ],
  "patterns": [

@@ -164,5 +164,7 @@
  "composite_column": "Columna compuesta",
  "composite_section": "Sección compuesta",
  "load_transfer": "Transferencia de carga en columnas compuestas (AISC 360-22 I6)",
- "load_transfer_joint": "Transferencia de carga en el nudo"
+ "load_transfer_joint": "Transferencia de carga en el nudo",
+ "composite_joints": "Columna fuerte y viga débil en columnas compuestas (AISC 341-22 G3-1)",
+ "beams": "Vigas"
 }

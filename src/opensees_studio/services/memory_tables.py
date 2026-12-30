@@ -544,6 +544,7 @@ def _composite_columns(report: Any, ids: Ids) -> list[Table]:
                 ]
             )
             steps += [[p.label, p.formula, p.substitution, fmt(p.value), ""] for p in check.steps]
+        steps += [[q.name, q.text, "", "", "OK" if q.met else "NG"] for q in row.seismic]
         steps.append([row.load_set, "", "", "", ""])
         steps += [[note, "", "", "", ""] for note in row.notes]
         check_columns = ("check", "equation", "demand", "capacity", "ratio")
@@ -563,8 +564,40 @@ def _composite_columns(report: Any, ids: Ids) -> list[Table]:
     return [
         _section("composite_columns", "CompositeColumns", columns, rows),
         *details,
+        *_composite_joints(found),
         *_load_transfer(found),
     ]
+
+
+def _composite_joints(found: Any) -> list[Table]:
+    """Strong column and weak beam at the composite columns (AISC 341-22 G3-1)."""
+    if not found.joints:
+        return []
+    rows = [
+        [
+            f"{r.joint} {r.direction}".strip(),
+            r.columns,
+            r.beams,
+            fmt(r.column_moment),
+            fmt(r.beam_moment),
+            r.load_set,
+            fmt(r.ratio),
+            r.status,
+        ]
+        for r in found.joints
+    ]
+    columns: tuple[Column, ...] = (
+        "node",
+        "columns",
+        "beams",
+        Raw("ΣM*pcc"),
+        Raw("ΣM*pbe"),
+        "load_set",
+        "ratio",
+        "status",
+    )
+    heading: tuple[tuple[PartKind, str], ...] = (("label", "composite_joints"),)
+    return [Table(heading, columns, rows, "CompositeJoints", level=3)]
 
 
 def _load_transfer(found: Any) -> list[Table]:

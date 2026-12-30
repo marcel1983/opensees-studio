@@ -104,6 +104,33 @@ or Studs** finds the fewest rows of studs, or the thinnest plates, that pass at
 every joint of that section. An encased shape also needs studs outside that
 length, no farther apart than 32 diameters: draw them, they are not counted.
 
+# Seismic detailing (AISC 341-22)
+Tick **Check AISC 341 in its members** in the **Seismic (AISC 341)** tab for the sections of a
+composite seismic system. Special frames (C-SMF, C-SCBF, C-EBF) need **highly
+ductile** columns and intermediate ones (C-IMF) **moderately ductile** ones;
+ordinary frames (C-OMF, C-OBF) ask for nothing more than the rest of this window.
+
+- **Filled sections**: the width-to-thickness ratio of the walls, Table D1.1 with
+  Ry of the design settings. A filled brace also needs Lc/r ≤ 200 with the radius
+  of gyration of the steel alone (H2.5b).
+- **Encased sections**: the spacing of the ties at the ends and between them and the
+  length of the ends (D1.4b.1). Highly ductile ones also need bars of 1 to 6 % of
+  the section, the hoop area of D1-8 in both directions, and, over the full height,
+  ties at a quarter of the least side or 4 in. when the axial force passes 0.2 Pn in
+  a braced frame, or 0.1 Pn under a wall that stops above. Those two are waived when
+  you say that the steel shape alone carries 1.0D + 0.5L.
+- **Moment frames, highly ductile**: the shear strength of an encased column has to
+  cover hinges at both ends with the expected strengths. That shear is not reduced
+  to what the beams can bring, so it is on the safe side. And at every joint the
+  columns have to be stronger than the beams (G3-1): `ΣM*pbe / ΣM*pcc < 1`, with the
+  moment of each column under its axial force and `1.1 Mpbe + Muv` of each beam. A
+  beam of Design → Composite Beams counts with its slab. The exceptions of E3.4a are
+  not used.
+
+The axial forces are those of the load sets. If one of them has the overstrength
+factor, the limits on 0.1 Pn and 0.2 Pn are on the safe side. Splices, bases, welds and
+connection tests of Chapters G and H are for the drawings: they are not checked.
+
 # Report
 File → Export → Calculation Memory has a table of the composite columns, the
 properties and requirements of each section, the calculation of each member and
@@ -112,5 +139,5 @@ concrete and the longitudinal bars apart.
 
 # Not covered
 Bars inside a filled section, channel anchors, the transfer of moments (I6 is
-about axial force), high strength materials (Appendix 2), the composite systems of AISC 341, composite walls,
+about axial force), high strength materials (Appendix 2), composite walls,
 connections and base plates of these columns.

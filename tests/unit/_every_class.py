@@ -142,6 +142,7 @@ EXPLICIT: dict[str, dict[str, Any]] = {
                 "fy": 1.0,
                 "fc": 1.0,
                 "wc": 1.0,
+                "seismic": {"role": "brace"},
                 "transfer": {
                     "mechanism": "bearing",
                     "plates": {"thickness": 0.01, "fy": 1.0, "projection": 0.03},

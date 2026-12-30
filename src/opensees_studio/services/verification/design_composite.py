@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import math
 from typing import Any
 
 from opensees_studio.services.verification.base import Case, Check
 from opensees_studio.services.verification.sources import (
+    AISC_341_22,
     AISC_360_22,
     AISC_DG11,
     AISC_EXAMPLES_16,
@@ -422,6 +424,49 @@ def _continuous_beam() -> list[Check]:
     ]
 
 
+def _seismic_encased() -> list[Check]:
+    """The encased W10x45 of D-68 as a highly ductile column, against D1.4b by hand."""
+    from opensees_studio.core.design import composite_column as cc
+    from opensees_studio.core.design.composite_column_model import ColumnSeismic, Encasement
+    from opensees_studio.core.design.composite_seismic import SeismicDemand, seismic_requirements
+
+    concrete = Encasement(
+        h=24.0, b=24.0, bar_diameter=1.0, bar_centre=2.5, fyr=60.0, tie_diameter=0.5,
+        tie_spacing=6.0, anchors=True,
+    )  # fmt: skip
+    section = cc.column_section(
+        "SRC", _shape("W10X45"), _steel_50(), fc=5.0, wc_pcf=145.0, encasement=concrete
+    )
+    lc = 14.0 * _FT
+    s = cc.member_strengths(section, "LRFD", length_x=lc, length_y=lc)
+    spec = ColumnSeismic(clear_height=lc, end_spacing=4.0, end_length=28.0, legs_h=3, legs_b=3)
+    found = {
+        q.name.split(" ")[0] + (" shear" if "shear" in q.name else ""): float(
+            q.text.replace("≤", "≥").split("≥")[1]
+        )
+        for q in seismic_requirements(s, spec, SeismicDemand(1170.0), ry=1.1, method="LRFD")
+        if "minor" not in q.name
+    }
+    # The core is 24 - 2 (2.5 - 0.5 - 0.25) = 20.5 in.; Pn is that of Example I.9, 2360 / 0.75.
+    ash = 0.09 * 20.5 * 6.0 * (1.0 - 50.0 * 13.3 / (2360.0 / 0.75)) * 5.0 / 60.0
+    # Hinges with 55, 6.5 and 75 ksi. The axis is in the concrete above the shape: all the
+    # steel pulls, three bars push. 0.85 (6.5) (24 a - 3 (0.79)) = 731.5 + 2 (59.0).
+    bar = 75.0 * math.pi / 4.0
+    pull = 55.0 * 13.3
+    a = ((pull + 2.0 * bar) / 5.525 + 3.0 * math.pi / 4.0) / 24.0
+    push = 5.525 * (24.0 * a * (12.0 - a / 2.0) - 3.0 * math.pi / 4.0 * 9.5)
+    moment = push + 6.0 * bar * 9.5
+    return [
+        Check("Hoop area Ash (D1-8)", "in²", found["D1-8"], ash, _ROUNDED),
+        Check("Length of the end regions", "in", found["D1.4b.1(b)"], 28.0, _ROUNDED),
+        Check("Largest hoop spacing", "in", found["D1.4b.2(b)(2)"], 6.0, _ROUNDED),
+        Check(
+            "Shear with hinges at both ends", "kip", found["D1.4b.2(e)(3) shear"],
+            2.0 * moment / lc, _ROUNDED,
+        ),
+    ]  # fmt: skip
+
+
 CASES: list[Case] = [
     Case(
         "D-29",
@@ -564,5 +609,16 @@ CASES: list[Case] = [
                 AISC_360_22, item="Commentary C-F1-5 and C-F1.4", page="16.1-375", checked=READ
             ),
         ),
+    ),
+    Case(
+        "D-75",
+        "Encased column of a special moment frame",
+        "Design, AISC 341-22",
+        "The requirements of D1.4b.2 worked by hand: hoop area, end regions, spacing, and the "
+        "shear of two hinges with the expected strengths.",
+        "The column of D-68 with a clear height of 14 ft and No. 4 hoops of three legs, every "
+        "4 in. at the ends and 6 in. between them; Pu = 1170 kip.",
+        _seismic_encased,
+        source=(Citation(AISC_341_22, item="D1.4b", page="9.1-24 to 9.1-27", checked=READ),),
     ),
 ]

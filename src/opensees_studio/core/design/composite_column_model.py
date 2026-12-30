@@ -146,6 +146,34 @@ class LoadTransfer(BaseModel):
         return self
 
 
+class ColumnSeismic(BaseModel):
+    """The ductility AISC 341 asks of a composite member, and its bars for it."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+    serialize_without_defaults = omit_when_default("discontinued", "steel_carries_gravity")
+
+    ductility: Literal["moderate", "high"] = "high"
+    role: Literal["column", "brace"] = "column"
+    frame: Literal["moment", "braced"] = "moment"
+    clear_height: NonNegativeFloat = Field(default=0.0, description="Encased: clear height.")
+    end_spacing: NonNegativeFloat = Field(
+        default=0.0, description="Encased: tie spacing in the end regions."
+    )
+    end_length: NonNegativeFloat = Field(
+        default=0.0, description="Encased: length of the end regions, from the joint faces."
+    )
+    legs_h: int = Field(default=2, ge=2, le=20, description="Tie legs parallel to the size h.")
+    legs_b: int = Field(default=2, ge=2, le=20, description="Tie legs parallel to the size b.")
+    discontinued: bool = Field(
+        default=False, description="Holds a wall or a braced frame that stops above (D1.4b.2(d))."
+    )
+    steel_carries_gravity: bool = Field(
+        default=False,
+        description="The steel shape alone resists 1.0D + 0.5L: D1-8 and the full-length "
+        "confinement are waived.",
+    )
+
+
 class CompositeColumn(BaseModel):
     """A filled HSS, pipe or box, or a W-shape encased in reinforced concrete.
 
@@ -155,7 +183,7 @@ class CompositeColumn(BaseModel):
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
     serialize_without_defaults = omit_when_default(
-        "steel", "box", "lightweight", "encasement", "transfer"
+        "steel", "box", "lightweight", "encasement", "transfer", "seismic"
     )
 
     name: str = Field(..., min_length=1, description="The name sections and members refer to.")
@@ -169,6 +197,24 @@ class CompositeColumn(BaseModel):
     transfer: LoadTransfer | None = Field(
         default=None, description="Load transfer at its joints (I6); None: not checked."
     )
+    seismic: ColumnSeismic | None = Field(
+        default=None, description="Its seismic detailing (AISC 341-22); None: not checked."
+    )
+
+    @model_validator(mode="after")
+    def _seismic_fits(self) -> CompositeColumn:
+        if self.seismic is not None and self.encasement is not None:
+            if self.seismic.role == "brace":
+                raise ValueError(f"{self.name}: a composite brace is filled, not encased (H2).")
+            if (
+                min(self.seismic.clear_height, self.seismic.end_spacing, self.seismic.end_length)
+                <= 0.0
+            ):
+                raise ValueError(
+                    f"{self.name}: give the clear height, and the spacing and length of the ties "
+                    "at the ends."
+                )
+        return self
 
     @model_validator(mode="after")
     def _one_steel(self) -> CompositeColumn:
@@ -213,6 +259,7 @@ class CompositeColumnSettings(BaseModel):
 __all__ = [
     "BearingPlates",
     "ColumnInteraction",
+    "ColumnSeismic",
     "ColumnStuds",
     "CompositeColumn",
     "CompositeColumnSettings",
