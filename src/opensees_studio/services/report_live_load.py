@@ -7,6 +7,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from opensees_studio.core import Project
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.labels import label_maps
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
@@ -15,6 +16,8 @@ from opensees_studio.services.live_load_reduction import (
     ReductionReport,
     live_load_reductions,
 )
+
+_TEXTS = resource("es_report_live_load")
 
 KIND_LABELS = {"beam": "Beam", "cantilever": "Cantilever", "column": "Column"}
 
@@ -25,21 +28,9 @@ INTRO = (
 )
 
 SPANISH_LIVE_LOAD: dict[str, str] = {
-    TITLE: "Reducción de carga viva",
-    INTRO: (
-        "Área tributaria AT de cada tramo de viga y columna de piso, y el factor que su diseño "
-        "toma sobre la carga viva. Losas, deflexiones, reacciones y fundaciones conservan la "
-        "carga viva completa."
-    ),
-    "Members": "Barras",
-    "Live case": "Caso de carga viva",
-    "Cantilever": "Voladizo",
-    "Beam": "Viga",
-    "Column": "Columna",
-    "Floors": "Pisos",
-    "Live load": "Carga viva",
-    "Clause": "Artículo",
-    "typed": "manual",
+    **_TEXTS["SPANISH_LIVE_LOAD"],
+    TITLE: _TEXTS["SPANISH_LIVE_LOAD_by_constant"]["TITLE"],
+    INTRO: _TEXTS["SPANISH_LIVE_LOAD_by_constant"]["INTRO"],
 }
 
 

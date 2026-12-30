@@ -16,16 +16,21 @@ import pytest
 from opensees_studio.core.analysis import ModalCase, ResponseSpectrumCase
 from opensees_studio.core.geometry.elements import ShellMITC4Element
 from opensees_studio.core.loads import PlainLoadPattern
+from opensees_studio.core.units import UnitSystem
 from opensees_studio.core.wall_segments import wall_segments
 from opensees_studio.services.etabs_floors import SLAB_PATTERN
 from opensees_studio.services.etabs_text import import_e2k, inside, parse_e2k
-
-FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "e2k" / "walls_floors.e2k"
+from tests.e2k_text import MAT_ON_SPRINGS, WALLS_FLOORS, write_e2k
 
 
 @pytest.fixture(scope="module")
-def imported():  # type: ignore[no-untyped-def]
-    return import_e2k(FIXTURE)
+def fixture(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return write_e2k(tmp_path_factory.mktemp("e2k"), "walls_floors", WALLS_FLOORS)
+
+
+@pytest.fixture(scope="module")
+def imported(fixture: Path):  # type: ignore[no-untyped-def]
+    return import_e2k(fixture)
 
 
 def _pattern(project, name: str) -> PlainLoadPattern:  # type: ignore[no-untyped-def]
@@ -112,7 +117,7 @@ def test_the_floor_ties_its_storey_into_one_diaphragm(imported) -> None:  # type
 
 def test_a_floor_without_a_diaphragm_is_made_rigid_in_its_plane(tmp_path: Path) -> None:
     # ETABS stiffens a deck or slab in its plane whether or not DIAPH is given.
-    text = FIXTURE.read_text(encoding="utf-8")
+    text = WALLS_FLOORS
     old = 'AREAASSIGN  "F1"  "Story2"  SECTION "Slab6"  DIAPH "D1"'
     assert old in text
     path = tmp_path / "no_diaph.e2k"
@@ -160,18 +165,16 @@ def test_what_cannot_come_across_is_counted(imported) -> None:  # type: ignore[n
     )
 
 
-MAT = FIXTURE.with_name("mat_on_springs.e2k")
-
-
-def test_a_floor_on_an_area_spring_is_a_shell_on_its_spring_bed() -> None:
-    imported = import_e2k(MAT)
+def test_a_floor_on_an_area_spring_is_a_shell_on_its_spring_bed(tmp_path: Path) -> None:
+    imported = import_e2k(write_e2k(tmp_path, "mat_on_springs", MAT_ON_SPRINGS))
     project = imported.project
     (mat,) = [e for e in project.elements if isinstance(e, ShellMITC4Element)]
     assert mat.mesh_size is not None
     (spring,) = project.area_springs
     assert spring.element_id == mat.id
-    # 20000 kN/m³ in N/m³, soil under the mat, which lifts off freely.
-    assert spring.stiffness == pytest.approx(20000e3)
+    # 20000 kN/m³ in the file's kN and m, soil under the mat, which lifts off freely.
+    assert project.meta.units is UnitSystem.SI_M_KN
+    assert spring.stiffness == pytest.approx(20000.0)
     assert (spring.direction, spring.side, spring.behaviour) == (
         "normal",
         "negative",
@@ -189,7 +192,7 @@ def test_a_preset_p_delta_becomes_the_preload_of_the_modal_case(tmp_path: Path) 
     from opensees_studio.core.analysis import StaticCase
     from opensees_studio.services.etabs_pdelta import PRESET_CASE
 
-    text = FIXTURE.read_text(encoding="utf-8").replace(
+    text = WALLS_FLOORS.replace(
         "$ LOAD CASES",
         '$ ANALYSIS OPTIONS\n  PDELTA  METHOD "ITERATIVE"  TOL 0.0002\n'
         '  PDELTA  LOAD "Dead"  FACTOR 1.2\n  PDELTA  LOAD "Live"  FACTOR 1\n\n$ LOAD CASES',

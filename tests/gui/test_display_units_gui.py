@@ -39,7 +39,10 @@ def _window(qtbot):  # type: ignore[no-untyped-def]
     mw._vm.apply_command(
         AddNodesCommand(
             mw._vm,
-            [Node(id=1, coords=(0.0, 0.0, 0.0)), Node(id=2, coords=(3.0, 0.0, 0.0))],
+            [
+                Node(id=1, coords=(0.0, 0.0, 0.0), restraint=(True,) * 6),
+                Node(id=2, coords=(3.0, 0.0, 0.0)),
+            ],
         )
     )
     mw._vm.apply_command(
@@ -174,8 +177,8 @@ def test_the_force_diagram_is_redrawn_in_the_new_units(qtbot) -> None:  # type: 
     # end labels both come back, and the ribbon data moved to display units.
     assert mw._diagram_renderer._actor is not None
     assert mw._diagram_renderer._label_actor is not None
-    cells = mw._diagram_renderer._actor.GetMapper().GetInput().GetCellData()
-    converted = np.asarray(cells.GetArray("value"))
+    points = mw._diagram_renderer._actor.GetMapper().GetInput().GetPointData()
+    converted = np.asarray(points.GetArray("value"))
     assert converted.size > 0
     assert np.all(np.abs(converted) < 10000.0)  # 10 kN·m is ~88.5 kip·in, not 10000
 

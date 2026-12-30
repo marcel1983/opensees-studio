@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from opensees_studio import __version__
 from opensees_studio.services.updates import Release, is_newer
 from opensees_studio.viewmodels.update_checker import UpdateChecker
+from opensees_studio.views.app_icon import application_icon
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs.updates import UpdatesDialog, notices_enabled
 
@@ -33,14 +34,16 @@ class AboutController(QObject):
         self.checker.failed.connect(self._on_failed)
 
     def about(self) -> None:
-        """Help → About OpenSees Studio."""
-        QMessageBox.about(
-            self._shell.window,
-            "About OpenSees Studio",
+        """Help → About OpenSees Studio, with the application's icon."""
+        box = QMessageBox(self._shell.window)
+        box.setWindowTitle("About OpenSees Studio")
+        box.setIconPixmap(application_icon().pixmap(96, 96))
+        box.setText(
             f"<h3>OpenSees Studio {__version__}</h3>"
             "<p>A modern desktop GUI for OpenSeesPy.</p>"
-            "<p>GNU Affero General Public License v3.0 — see LICENSE.</p>",
+            "<p>GNU Affero General Public License v3.0 (see LICENSE).</p>"
         )
+        box.exec()
 
     def check_updates(self) -> None:
         """Help → Check for Updates."""

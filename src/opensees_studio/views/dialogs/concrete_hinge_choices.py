@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -29,11 +28,12 @@ from PySide6.QtWidgets import (
 from opensees_studio.core.design.nsp_model import ConcreteHingeSettings, MemberHinge
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.labels import element_label
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import shown_number
 from opensees_studio.services.rc_frame_geometry import RcMember, rc_frame
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.table_copy import table_item
 
 #: Table 4.2.2.2.2a of ACI 369.1-22, what controls the beams.
 BEAM_CONDITIONS = (
@@ -140,12 +140,12 @@ class MemberHingesDialog(FittedDialog):
             tr(member.kind.capitalize()),
             tr(ends[choice.end_i]),
             tr(ends[choice.end_j]),
-            format_number(choice.length) if choice.length is not None else "—",
+            shown_number(choice.length) if choice.length is not None else "—",
             tr("Yes") if choice.hooked else "—",
             tr(ties[choice.ties_anchored]),
         )
         for column, text in enumerate(texts):
-            item = QTableWidgetItem(text)
+            item = table_item(text)
             if not choice.is_default:
                 font = item.font()
                 font.setBold(True)

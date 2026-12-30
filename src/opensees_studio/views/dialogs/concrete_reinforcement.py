@@ -9,6 +9,7 @@ calculation memory and the drawings read them.
 
 from __future__ import annotations
 
+from functools import partial
 from typing import Any
 
 from PySide6.QtWidgets import (
@@ -19,7 +20,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QPushButton,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -28,7 +28,7 @@ from opensees_studio.core.design.rc_detail_model import RcBeamDetail, RcColumnDe
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.labels import element_label
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import format_number, with_copy_text
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.concrete_autosize import (
     AutosizeResult,
@@ -50,6 +50,7 @@ from opensees_studio.views.dialogs.concrete_design import (
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
+from opensees_studio.views.table_copy import table_item
 
 COLUMNS = ("Member", "Section", "Type", "Status", "Top (i / mid / j)", "Bottom", "Ties", "Notes")
 
@@ -262,7 +263,7 @@ class ConcreteReinforcementDialog(FittedDialog):
         self._report = report
         self._table.setRowCount(len(report.rows))
         for row, item in enumerate(report.rows):
-            top, bottom, ties = detail_cells(item.detail, 1.0)
+            top, bottom, ties = with_copy_text(partial(detail_cells, item.detail, 1.0))
             element = next(e for e in self._project.elements if e.id == item.element_id)
             cells = (
                 element_label(element),
@@ -275,7 +276,7 @@ class ConcreteReinforcementDialog(FittedDialog):
                 "; ".join(item.notes),
             )
             for column, text in enumerate(cells):
-                self._table.setItem(row, column, QTableWidgetItem(text))
+                self._table.setItem(row, column, table_item(text))
         failing = any(r.status == "NG" for r in report.rows)
         self._enlarge.setEnabled(bool(report.rows) and self._enlarged is None)
         self._run_after.setEnabled(self.enlarged() is not None)

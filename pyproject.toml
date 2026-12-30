@@ -85,6 +85,8 @@ dev = [
     "pytest>=7.4",
     "pytest-qt>=4.2",
     "pytest-cov>=4.1",
+    # CI runs each shard of the unit and integration suites on every core.
+    "pytest-xdist>=3.5",
     "ruff>=0.4",
     "mypy>=1.8",
     "pre-commit>=3.6",
@@ -108,7 +110,6 @@ opensees-studio = "opensees_studio.__main__:main"
 [project.urls]
 Homepage = "https://github.com/marcel1983/opensees-studio"
 Issues = "https://github.com/marcel1983/opensees-studio/issues"
-Upstream = "https://github.com/ogunc/opensees-studio"
 
 [tool.hatch.version]
 # Single source of truth: the same string the app reports in About.

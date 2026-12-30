@@ -9,11 +9,11 @@ not designed. Equal designs share a mark. Four details per sheet.
   them: ``nt`` at ``+f``, ``min(nt, n - nt)`` at ``-f``, the rest on the centre
   line, ``rod_spacing`` apart) and section (plate, column, rods with their
   embedment). The plate-to-column weld, the grout, the plate holes and the rods'
-  projection are not designed here and read ``POR DEFINIR``.
+  projection are not designed here and read "to be defined".
 * **Shear tab**: elevation of the plate on the support face with its bolts
   (standard holes, as the check assumes), the dimensions ``Lev``, ``s``, ``a``,
   ``Leh`` and the AWS A2.4 fillet weld symbol on both sides with its electrode
-  in the tail. The joint type (snug-tight or pretensioned) reads ``POR DEFINIR``.
+  in the tail. The joint type (snug-tight or pretensioned) reads "to be defined".
 
 Lengths on the sheets are in millimetres. No Qt.
 """
@@ -32,7 +32,8 @@ from opensees_studio.core.design.aisc360_shapes import RectHSS, RoundHSS
 from opensees_studio.core.design.base_plate import ROD_GRADES
 from opensees_studio.core.design.shear_tab_model import BOLT_GRADES
 from opensees_studio.core.drawings.foundations import bar_name, detail_sheets
-from opensees_studio.core.drawings.general_notes import PENDING, title_block
+from opensees_studio.core.drawings.general_notes import title_block
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.services.drawings import template as t
 from opensees_studio.services.drawings.framing import DrawingError, free_area
@@ -135,26 +136,26 @@ def connection_sheets(project: Any) -> list[ConnectionSheet]:
     plates = plate_types(project)
     for k in range(0, len(plates), PER_SHEET):
         group = plates[k : k + PER_SHEET]
-        title = "Detalles de placas base " + ", ".join(p.mark for p in group)
+        title = _TEXT["base_plate_details_title"] + ", ".join(p.mark for p in group)
         out.append(ConnectionSheet(f"S-{number}", title, plates=group))
         number += 1
     tabs = tab_types(project)
     for k in range(0, len(tabs), PER_SHEET):
         tab_group = tabs[k : k + PER_SHEET]
-        title = "Detalles de conexiones de corte " + ", ".join(p.mark for p in tab_group)
+        title = _TEXT["shear_connection_details_title"] + ", ".join(p.mark for p in tab_group)
         out.append(ConnectionSheet(f"S-{number}", title, tabs=tab_group))
         number += 1
     return out
 
 
 def bolt_grade_text(grade: str) -> str:
-    """``A325-N`` as ``ASTM F3125 A325 (ROSCA INCLUIDA)``; another name as saved."""
+    """``A325-N`` as ``ASTM F3125 A325 (threads included)``; another name as saved."""
     if grade not in BOLT_GRADES:
         return grade
     name, threads = grade.split("-")
-    where = "ROSCA INCLUIDA" if threads == "N" else "ROSCA EXCLUIDA"
+    where = _TEXT["threads_included" if threads == "N" else "threads_excluded"]
     standard = "ASTM F3148" if name == "F3148" else f"ASTM F3125 {name}"
-    return f"{standard} ({where} EN EL PLANO DE CORTE)"
+    return f"{standard} ({where})"
 
 
 def _rect(msp: Any, x0: float, y0: float, x1: float, y1: float, layer: str) -> None:
@@ -227,7 +228,7 @@ def _plate_detail(
         t.cota(msp, doc, (ox + N / 2, row[0]), (ox + N / 2, row[-1]), 8.0, esc, 90)
     t.texto(
         msp,
-        "PLANTA",
+        _TEXT["plan"],
         (ox, B / 2 + 20.0 * esc),
         h=3.5,
         esc=esc,
@@ -256,7 +257,7 @@ def _plate_detail(
     t.cota(msp, doc, (sx + xs[-1], -hef), (sx + xs[-1], 0.0), 8.0, esc, 90)
     t.texto(
         msp,
-        "CORTE",
+        _TEXT["section"],
         (sx, tp + height + 6.0 * esc),
         h=3.5,
         esc=esc,
@@ -266,10 +267,10 @@ def _plate_detail(
     grade = ROD_GRADES.get(p.rod_grade, (p.rod_grade, 0.0))[0]
     return [
         f"PL {tp:.0f}x{B:.0f}x{N:.0f} {p.plate_grade}",
-        f"{p.rods_total} ANCLAS {bar_name(dia, units)} {grade}, EMB. {hef:.0f}",
-        f"COLUMNA {ptype.column or PENDING}",
-        f"PROYECCIÓN DE ANCLAS, AGUJEROS EN PLACA Y MORTERO: {PENDING}",
-        f"SOLDADURA COLUMNA-PLACA: {PENDING}",
+        _TEXT["plate_rods"].format(p.rods_total, bar_name(dia, units), grade, hef),
+        _TEXT["column_heading"].format(ptype.column or _TEXT["pending"]),
+        _TEXT["anchor_projection_line"].format(_TEXT["pending"]),
+        _TEXT["column_plate_weld"].format(_TEXT["pending"]),
     ]
 
 
@@ -317,7 +318,7 @@ def _tab_detail(
     )
     t.texto(
         msp,
-        "ELEVACIÓN",
+        _TEXT["elevation_upper"],
         (ox + width / 2, L / 2 + 20.0 * esc),
         h=3.5,
         esc=esc,
@@ -330,9 +331,9 @@ def _tab_detail(
         bolt = f'Ø{Fraction(dia / 25.4).limit_denominator(16)}"'
     return [
         f"PL {tab.tp * mm:.0f}x{width:.0f}x{L:.0f} {tab.plate_grade}",
-        f"{tab.bolts} PERNOS {bolt} {grade}, AGUJEROS STD",
-        f"VIGA {ttype.beam or PENDING}",
-        f"TIPO DE JUNTA (APRETADA O PRETENSADA): {PENDING}",
+        _TEXT["tab_bolts"].format(tab.bolts, bolt, grade),
+        _TEXT["beam_short_heading"].format(ttype.beam or _TEXT["pending"]),
+        _TEXT["joint_type"].format(_TEXT["pending"]),
     ]
 
 
@@ -370,7 +371,7 @@ def connection_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str
         else:
             raise DrawingError(f"{sheet}: detail {item.mark} does not fit on {size}.")
     scales = sorted({esc for _, esc, _, _ in placed})
-    scale = f"1:{scales[0]:g}" if len(scales) == 1 else "VARIAS"
+    scale = f"1:{scales[0]:g}" if len(scales) == 1 else _TEXT["scales_vary"]
     psp, _area = t.lamina(doc, sheet, size, title_block(project, sheet, content.title, scale))
     for k, (entities, esc, item, notes) in enumerate(placed):
         col, row = k % 2, k // 2
@@ -379,7 +380,7 @@ def connection_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str
         centre = (left + cell_w / 2.0, top - (cell_h - CELL_TITLE) / 2.0)
         _w, h = t.vista(psp, centre, entities, esc)
         title_at = (left + 10.0, centre[1] - h / 2.0 - 10.0)
-        name = "PLACA BASE" if isinstance(item, PlateType) else "CONEXIÓN DE CORTE"
+        name = _TEXT["base_plate"] if isinstance(item, PlateType) else _TEXT["shear_connection"]
         t.titulo_vista(psp, title_at, str(k + 1), f"{name} {item.mark}", esc)
         places = (
             [f"N{n}" for n in item.nodes]
@@ -387,7 +388,7 @@ def connection_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str
             else [f"B{e} ({end})" for e, end in item.ends]
         )
         where = ", ".join(places[:6]) + (", ..." if len(places) > 6 else "")
-        lines = [f"EN: {where}", *notes]
+        lines = [_TEXT["places"].format(where), *notes]
         for j, line in enumerate(lines):
             t.texto(
                 psp,
@@ -398,9 +399,9 @@ def connection_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str
             )
     undefined = []
     for item in content.plates:
-        undefined.append(f"Soldadura, mortero, agujeros y proyección de anclas ({item.mark})")
+        undefined.append(_TEXT["weld_grout_holes_anchors"].format(item.mark))
     for item in content.tabs:
-        undefined.append(f"Tipo de junta de los pernos ({item.mark})")
+        undefined.append(_TEXT["bolt_joint_type"].format(item.mark))
     return doc, undefined
 
 

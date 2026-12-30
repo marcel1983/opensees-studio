@@ -355,7 +355,7 @@ def _round_beam_row(context: _Context, member: _Member) -> RcDesignRow:
     """A circular beam: one ring of bars for every station, and its hoops."""
     element, geometry = member.element, member.geometry
     points = {
-        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
         for v in member.rows
         for k in range(len(_GRID))
     }
@@ -560,10 +560,10 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
     """A circular column: the resultant moment and shear at both ends and the middle."""
     last = len(_GRID) - 1
     points = {
-        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
         for v in member.rows
         for k in (0, last // 2, last)
-    } | {(n, -m3, m2, 0.0) for n, m3, m2 in member.extra}
+    } | {(-n, -m3, m2, 0.0) for n, m3, m2 in member.extra}
     ends = [(v, k) for v in member.rows for k in (0, last)]
     special: SpecialColumn | None = None
     placed: list[str] = []
@@ -575,7 +575,7 @@ def _round_row(context: _Context, member: _Member) -> RcDesignRow:
         np.asarray(sorted(points), dtype=float),
         (
             max(math.hypot(float(v["V2"][k]), float(v["V3"][k])) for v, k in ends),
-            max(0.0, min(float(v["N"][k]) for v, k in ends)),
+            min(-float(v["N"][k]) for v, k in ends),
         ),
         fyt=context.fyt,
         mm=context.mm,
@@ -620,10 +620,10 @@ def _flanged_row(context: _Context, member: _Member) -> RcDesignRow:
     """A T or L column, by the interaction surface of its section."""
     last, geometry, eid = len(_GRID) - 1, member.geometry, member.element.id
     points = {
-        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
         for v in member.rows
         for k in (0, last // 2, last)
-    } | {(n, sign * m3, m2, 0.0) for n, m3, m2 in member.extra for sign in (1.0, -1.0)}
+    } | {(-n, sign * m3, m2, 0.0) for n, m3, m2 in member.extra for sign in (1.0, -1.0)}
     ends = [(v, k) for v in member.rows for k in (0, last)]
     special: SpecialColumn | None = None
     placed: list[str] = []
@@ -636,7 +636,7 @@ def _flanged_row(context: _Context, member: _Member) -> RcDesignRow:
         (
             max(abs(float(v["V2"][k])) for v, k in ends),
             max(abs(float(v["V3"][k])) for v, k in ends),
-            max(0.0, min(float(v["N"][k]) for v, k in ends)),
+            min(-float(v["N"][k]) for v, k in ends),
         ),
         fyt=context.fyt,
         mm=context.mm,
@@ -688,13 +688,13 @@ def _column_row(context: _Context, member: _Member) -> RcDesignRow:
     rows = member.rows
     last = len(_GRID) - 1
     points = [
-        (float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
+        (-float(v["N"][k]), -float(v["M3"][k]), float(v["M2"][k]), abs(float(v["T"][k])))
         for v in rows
         for k in (0, last // 2, last)
-    ] + [(n, -m3, m2, 0.0) for n, m3, m2 in member.extra]
+    ] + [(-n, -m3, m2, 0.0) for n, m3, m2 in member.extra]
     v2 = max(abs(float(v["V2"][k])) for v in rows for k in (0, last))
     v3 = max(abs(float(v["V3"][k])) for v in rows for k in (0, last))
-    nu = max(0.0, min(float(v["N"][k]) for v in rows for k in (0, last)))
+    nu = min(-float(v["N"][k]) for v in rows for k in (0, last))
     special: SpecialColumn | None = None
     notes: list[str] = []
     if context.frame is not None and member.element.id in context.frame.members:

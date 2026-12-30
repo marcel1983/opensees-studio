@@ -30,6 +30,7 @@ from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, QThread, QTim
 
 from opensees_studio.child_cli import (
     ALLOW_CUSTOM_COMMANDS_FLAG,
+    LineSplitter,
     analysis_cli_command,
     in_process_mode,
     is_frozen,
@@ -70,6 +71,12 @@ NO_STDERR_PLACEHOLDER = "(no stderr output was captured)"
 SOLVER_BANNERS = ("eigen solver is VERY SLOW",)
 """Informational OpenSees lines about solver speed. They never reach the run log; they
 stay in the raw stderr capture, which the failure report shows only when a run fails."""
+
+
+PROGRESS_INTERVAL_S = 0.05
+"""At most one ``progress`` signal per this many seconds: every update repaints the
+progress bars, which costs milliseconds in a busy window. The last value of a case
+is always delivered (before the next case starts and when the process ends)."""
 
 
 def is_solver_banner(line: str) -> bool:
@@ -133,7 +140,7 @@ class AnalysisRunner(QObject):
         self._process: QProcess | None = None
         self._is_running = False
         self._cancel_requested = False
-        self._stdout_buffer = ""
+        self._stdout_lines = LineSplitter()
         self._stderr_capture = StderrTail()
         self._last_error: dict[str, str] | None = None
         self._finished_entries: list[dict[str, Any]] = []
@@ -147,6 +154,12 @@ class AnalysisRunner(QObject):
         self.last_exit_code: int | None = None
         self._case_count = 0  # cases of the current run
         self._case_index = 0  # how many of them have started
+        #: The newest progress not shown yet, and when progress was last shown.
+        self._pending_progress: tuple[int, int] | None = None
+        self._progress_shown_at = float("-inf")
+        self._progress_timer = QTimer(self)
+        self._progress_timer.setSingleShot(True)
+        self._progress_timer.timeout.connect(self._flush_progress)
         self._parallel_workers = 0  # cases solved at a time, 0 for one after another
         self._case_fractions: dict[int, float] = {}  # done part of each case, in parallel
 
@@ -250,7 +263,9 @@ class AnalysisRunner(QObject):
         override = _write_case_overrides(out_dir, cases)
 
         self._out_dir = out_dir
-        self._stdout_buffer = ""
+        self._stdout_lines = LineSplitter()
+        self._pending_progress = None
+        self._progress_shown_at = float("-inf")
         self._stderr_capture = StderrTail()
         self._last_error = None
         self._finished_entries = []
@@ -306,16 +321,13 @@ class AnalysisRunner(QObject):
     def _on_stdout(self) -> None:
         if self._process is None:
             return
-        chunk = bytes(self._process.readAllStandardOutput()).decode("utf-8", errors="replace")
-        self._stdout_buffer += chunk
-        while "\n" in self._stdout_buffer:
-            line, self._stdout_buffer = self._stdout_buffer.split("\n", 1)
+        for line in self._stdout_lines.feed(bytes(self._process.readAllStandardOutput().data())):
             self._handle_line(line.strip())
 
     def _on_stderr(self) -> None:
         if self._process is None:
             return
-        self._stderr_capture.feed(bytes(self._process.readAllStandardError()))
+        self._stderr_capture.feed(bytes(self._process.readAllStandardError().data()))
 
     def _handle_line(self, line: str) -> None:
         if not line:
@@ -338,8 +350,9 @@ class AnalysisRunner(QObject):
             self._case_fractions[int(payload.get("case_id", 0))] = min(done, 1.0)
             self._emit_parallel_progress()
         elif kind == "progress":
-            self.progress.emit(int(payload.get("step", 0)), int(payload.get("total", 0)))
+            self._queue_progress(int(payload.get("step", 0)), int(payload.get("total", 0)))
         elif kind == "case_started":
+            self._flush_progress()
             # The log line that follows says the same; this feeds the status bar.
             self._case_index += 1
             self.caseStarted.emit(
@@ -348,6 +361,7 @@ class AnalysisRunner(QObject):
                 str(payload.get("case_name", "")),
             )
         elif kind == "case_finished":
+            self._flush_progress()
             self._finished_entries.append(payload)
             if self._parallel_workers:
                 self._case_fractions[int(payload["case_id"])] = 1.0
@@ -358,6 +372,24 @@ class AnalysisRunner(QObject):
                 "traceback": str(payload.get("traceback", "")),
             }
             self.log.emit(f"Error: {self._last_error['message']}")
+
+    def _queue_progress(self, step: int, total: int) -> None:
+        """Show ``step`` of ``total`` now, or with the next update within the interval."""
+        self._pending_progress = (step, total)
+        if time.monotonic() - self._progress_shown_at >= PROGRESS_INTERVAL_S:
+            self._flush_progress()
+        elif not self._progress_timer.isActive():
+            self._progress_timer.start(round(PROGRESS_INTERVAL_S * 1000))
+
+    def _flush_progress(self) -> None:
+        """Emit the newest progress not shown yet, if any."""
+        self._progress_timer.stop()
+        if self._pending_progress is None:
+            return
+        step, total = self._pending_progress
+        self._pending_progress = None
+        self._progress_shown_at = time.monotonic()
+        self.progress.emit(step, total)
 
     def _emit_parallel_progress(self) -> None:
         count = max(self._case_count, 1)
@@ -391,9 +423,8 @@ class AnalysisRunner(QObject):
             return
         self._on_stdout()
         self._on_stderr()
-        if self._stdout_buffer.strip():
-            self._handle_line(self._stdout_buffer.strip())
-            self._stdout_buffer = ""
+        self._handle_line(self._stdout_lines.flush().strip())
+        self._flush_progress()
         crashed = exit_status == QProcess.ExitStatus.CrashExit
         self.last_exit_code = exit_code if not crashed else (exit_code or -2)
 
@@ -490,6 +521,8 @@ class AnalysisRunner(QObject):
         self._last_results = None
 
     def _teardown(self) -> None:
+        self._progress_timer.stop()
+        self._pending_progress = None
         self._discard_temp_out_dir()
         if self._thread is not None:
             self._thread.quit()

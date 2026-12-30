@@ -52,6 +52,7 @@ from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.plot_style import readable_plot
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
+from opensees_studio.views.stored_values import edited
 
 #: Table 7-4 columns, as (stored value, label).
 SYSTEMS = (
@@ -105,6 +106,7 @@ class TargetDisplacementDialog(FittedDialog):
         self.concrete_states: list[concrete_hinges.ConcreteHingeState] = []
         self.component_states: list[concrete_components.ComponentState] = []
         stored = (project.design.nsp if project.design is not None else None) or NspSettings()
+        self._stored = stored
         self.setWindowTitle("Target Displacement (ASCE 41-23)")
         self.setProperty(TOPIC_PROPERTY, "design.target_displacement")
         layout = QVBoxLayout(self)
@@ -248,7 +250,8 @@ class TargetDisplacementDialog(FittedDialog):
         return row
 
     def settings(self) -> NspSettings:
-        return NspSettings(
+        return edited(
+            self._stored,
             pushover_case_id=self.pushover.currentData(),
             target_spectrum_id=self.spectrum.currentData(),
             ti=None if self.ti_auto.isChecked() else self.ti.value(),
@@ -256,7 +259,7 @@ class TargetDisplacementDialog(FittedDialog):
             stories=self.stories.value() or None,
             system=self.system.currentData(),
             c0_kind=self.c0_kind.currentData(),
-            site_class=self.site_class.currentText(),  # type: ignore[arg-type]
+            site_class=self.site_class.currentText(),
             near_field=self.near_field.isChecked(),
             concrete_hinges=self.rc.settings(
                 joints_hooped=self.rc_joints.isChecked(),

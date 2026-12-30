@@ -75,6 +75,7 @@ class _Rig:
             lock=lambda: self.calls.append("lock"),
             unlock=lambda: self.calls.append("unlock"),
             set_caption=self.captions.append,
+            results_changed=lambda: self.calls.append("results_changed"),
             back_to_model=lambda: self.calls.append("back_to_model"),
             show_reactions_dock=lambda: self.calls.append("reactions_dock"),
             action=lambda action_id: self.actions[action_id],
@@ -85,7 +86,9 @@ class _Rig:
 def _project() -> Project:
     """One member, two static cases and an envelope of the two."""
     project = Project(ndm=3, ndf=6)
-    project.nodes.extend([Node(id=1, coords=(0, 0, 0)), Node(id=2, coords=(4, 0, 0))])
+    project.nodes.extend(
+        [Node(id=1, coords=(0, 0, 0), restraint=(True,) * 6), Node(id=2, coords=(4, 0, 0))]
+    )
     project.elements.append(ElasticBeamColumn(id=10, nodes=(1, 2), section_id=1))
     project.time_series.append(LinearTimeSeries(id=1, name="Ramp"))
     project.load_patterns.extend(

@@ -21,12 +21,19 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from opensees_studio.core.design.aci318 import (
+    SI_FORMULAS_NOTE,
     Check,
     RcSection,
     ShearReinforcement,
     beam_checks,
     check_station,
+    column_checks,
     interaction_curve,
+)
+from opensees_studio.core.design.concrete_outline import (
+    ConcreteOutline,
+    annular_sector,
+    rectangle,
 )
 from opensees_studio.core.design.rc_biaxial import BiaxialSurface
 from opensees_studio.core.design.rc_detail_model import RcBeamDetail
@@ -34,7 +41,13 @@ from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, Rect
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.pattern_live_load import stale_note
-from opensees_studio.core.sections import ElasticSection, FiberSection
+from opensees_studio.core.sections import (
+    CircularPatch,
+    ElasticSection,
+    FiberSection,
+    QuadPatch,
+    RectangularPatch,
+)
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
 from opensees_studio.services.live_load_reduction import reduced_fields, reduction_note
 from opensees_studio.services.rc_detail_sections import (
@@ -63,6 +76,13 @@ if TYPE_CHECKING:
 _CONCRETE_FIELDS = ("fpc", "fc", "fpcc", "fcc")
 #: Steel materials: (yield field, modulus field).
 _STEEL_FIELDS = (("Fy", "E0"), ("fy", "Es"), ("Fy", "E"))
+
+
+#: Shear takes ``bw = Ag / h`` (22.5): wider than the web of a flanged or hollow section.
+_WEB_NOTE = (
+    "Shear takes bw = Ag / h, which is wider than the web of a T, L or hollow "
+    "section: check the web's shear by hand."
+)
 
 
 @dataclass
@@ -142,7 +162,7 @@ def design_fibre_section(project: Any, section: Any) -> FiberSection | None:
 
 def rc_section(project: Any, fibre: FiberSection, settings: ConcreteDesign) -> RcSection | None:
     """The fibres of ``fibre`` split into concrete and bars, or None if it is not RC."""
-    materials = {m.id: m for m in project.materials}
+    materials = {m.id: (_steel(m), _concrete_fc(m)) for m in project.materials}
     rows = expand_fibres_with_materials(fibre)
     concrete, bars = [], []
     fc_values, steel_values = [], []
@@ -150,18 +170,20 @@ def rc_section(project: Any, fibre: FiberSection, settings: ConcreteDesign) -> R
         material = materials.get(int(mid))
         if material is None:
             continue
-        steel = _steel(material)
+        steel, fc = material
         if steel is not None:
             bars.append((y, z, area))
             steel_values.append(steel)
             continue
-        fc = _concrete_fc(material)
         if fc is not None:
             concrete.append((y, z, area))
             fc_values.append(fc)
     if not concrete or not bars:
         return None
     mpa = stress_scale(UnitSystem.SI_MM_N, project.meta.units)
+    concrete_ids = {
+        mid for mid, (steel, fc) in materials.items() if steel is None and fc is not None
+    }
     return RcSection(
         concrete=np.asarray(concrete, dtype=float),
         bars=np.asarray(bars, dtype=float),
@@ -170,7 +192,35 @@ def rc_section(project: Any, fibre: FiberSection, settings: ConcreteDesign) -> R
         es=float(steel_values[0][1]),
         mpa=mpa,
         transverse=settings.transverse,
+        mm=length_scale(UnitSystem.SI_MM_N, project.meta.units),
+        outline=concrete_outline(fibre, concrete_ids),
         limit_phi=settings.latest_edition,
+    )
+
+
+def concrete_outline(fibre: FiberSection, concrete_ids: set[int]) -> ConcreteOutline:
+    """The concrete of ``fibre`` as its patches' shapes (:mod:`core.design.concrete_outline`);
+    a fibre given on its own stays a point."""
+    polygons: list[np.ndarray] = []
+    for patch in fibre.patches:
+        if patch.material_id not in concrete_ids:
+            continue
+        if isinstance(patch, RectangularPatch):
+            polygons.append(rectangle(patch.y_i, patch.z_i, patch.y_j, patch.z_j))
+        elif isinstance(patch, QuadPatch):
+            polygons.append(np.asarray(patch.corners, dtype=float))
+        elif isinstance(patch, CircularPatch):
+            polygons.append(
+                annular_sector(
+                    patch.y_center, patch.z_center, patch.r_inner, patch.r_outer,
+                    patch.start_angle, patch.end_angle,
+                )
+            )  # fmt: skip
+    points = [(f.y, f.z, f.area) for f in fibre.fibres if f.material_id in concrete_ids]
+    return ConcreteOutline(
+        polygons=tuple(polygons),
+        weights=(1.0,) * len(polygons),
+        points=np.asarray(points, dtype=float).reshape(-1, 3),
     )
 
 
@@ -297,6 +347,14 @@ def slenderness_notes(slender: ColumnSlenderness | None) -> list[str]:
     ]
 
 
+#: The checks that read the interaction curves, screened linearly first.
+CURVE_CHECKS = ("Flexure", "Biaxial")
+#: A station is checked again exactly when one of its screened curve checks is
+#: within this fraction of that check's largest screened ratio over the member
+#: (the linear reading is within a few percent of the exact one).
+SCREEN_MARGIN = 0.10
+
+
 def concrete_frame_check(
     project: Any, results: Mapping[int, Any], settings: DesignSettings | None = None
 ) -> ConcreteReport:
@@ -367,31 +425,68 @@ def concrete_frame_check(
                 surface = surfaces[fibre.id]
         report.members.append(result)
         result.section = fibre.name or f"#{fibre.id}"
+        if geometry is None and rc.gross_area < 0.9 * rc.height(0) * rc.height(1):
+            result.notes.append(_WEB_NOTE)
         if not alternatives:
             result.notes.append("No load set with results.")
             continue
         worst: tuple[float, Any, str, float] | None = None
         senses = [{1.0: 0.0, -1.0: 0.0} for _ in zones]  # largest Mu of each sense per zone
+        largest_compression = 0.0
+        stations: list[tuple[str, float, Any]] = []  # (load set, station, outcome)
+        evaluations: list[tuple[dict[str, float], Any, Any, Any]] = []
+
+        def evaluate(
+            at: dict[str, float],
+            rc: Any,
+            curves: Any,
+            shear: Any,
+            fast: bool,
+            geometry: RcGeometry | None = geometry,
+            surface: BiaxialSurface | None = surface,
+        ) -> Any:
+            """The station's checks; M2 with both signs, the smaller capacity counts."""
+            m2 = at["M2"]
+            outcomes = [
+                check_station(
+                    rc,
+                    curves,
+                    pu=-at["N"],  # the diagrams' N is tension positive
+                    m3=-at["M3"],
+                    m2=sign * abs(m2),
+                    v2=at["V2"],
+                    v3=at["V3"],
+                    t=at["T"],
+                    shear=shear,
+                    lam=concrete.lam,
+                    fast=fast,
+                    geometry=geometry,
+                    compatibility=compatibility,
+                    mm=mm,
+                    surface=surface,
+                )
+                for sign in ((1.0, -1.0) if m2 != 0.0 else (1.0,))
+            ]
+            return max(outcomes, key=lambda o: o.governing.ratio if o.governing else 0.0)
+
         for label, alt in alternatives:
             own = None
             if slender is not None and slender.covers(element.id):
                 own = slender.demand(demands, alt, element.id, zones[0][0])
             values = own.values if own is not None else demands.values(alt, element.id)
-            stations = [
+            largest_compression = max(largest_compression, float(-values["N"].min()))
+            rows = [
                 (float(s), {name: float(v[k]) for name, v in values.items()})
                 for k, s in enumerate(_GRID)
             ]
             if own is not None:
                 nothing = {"V2": 0.0, "V3": 0.0, "T": 0.0}
-                stations += [
-                    (0.5, {"N": n, "M3": m3, "M2": m2, **nothing}) for n, m3, m2 in own.extra
-                ]
+                rows += [(0.5, {"N": n, "M3": m3, "M2": m2, **nothing}) for n, m3, m2 in own.extra]
                 for check in own.checks:
                     result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
                     if worst is None or check.ratio > worst[0]:
                         worst = (check.ratio, check, label, 0.0)
-            for station, at in stations:
-                m2 = at["M2"]
+            for station, at in rows:
                 index = zone_of(station) if len(zones) == 3 else 0
                 rc, curves = zones[index]
                 moment = -at["M3"]
@@ -399,37 +494,40 @@ def concrete_frame_check(
                 senses[index][sense] = max(senses[index][sense], abs(moment))
                 if detail is not None:
                     shear = detail_shear(detail, station, length, fyt, project.meta.units)
-                # M2 with both signs: the smaller capacity of the two senses counts.
-                outcomes = [
-                    check_station(
-                        rc,
-                        curves,
-                        pu=at["N"],
-                        m3=moment,
-                        m2=sign * abs(m2),
-                        v2=at["V2"],
-                        v3=at["V3"],
-                        t=at["T"],
-                        shear=shear,
-                        lam=concrete.lam,
-                        geometry=geometry,
-                        compatibility=compatibility,
-                        mm=mm,
-                        surface=surface,
-                    )
-                    for sign in ((1.0, -1.0) if m2 != 0.0 else (1.0,))
-                ]
-                outcome = max(outcomes, key=lambda o: o.governing.ratio if o.governing else 0.0)
-                for check in outcome.checks:
-                    result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
-                governing = outcome.governing
-                if governing is not None and (worst is None or governing.ratio > worst[0]):
-                    worst = (governing.ratio, governing, label, station)
-                for note in outcome.notes:
-                    if note not in result.notes:
-                        result.notes.append(note)
+                # A screen first: the curves read linearly (a few percent off at most).
+                outcome = evaluate(at, rc, curves, shear, True)
+                stations.append((label, station, outcome))
+                evaluations.append((at, rc, curves, shear))
+        # Checked again exactly: every station within SCREEN_MARGIN of the largest
+        # screened ratio of one of its curve checks (flexure, biaxial bending).
+        top: dict[str, float] = {}
+        for _label, _station, outcome in stations:
+            for check in outcome.checks:
+                if check.name.startswith(CURVE_CHECKS):
+                    top[check.name] = max(top.get(check.name, 0.0), check.ratio)
+        for n, (label, place, outcome) in enumerate(stations):
+            if any(
+                check.name.startswith(CURVE_CHECKS)
+                and check.ratio >= (1.0 - SCREEN_MARGIN) * top[check.name]
+                for check in outcome.checks
+            ):
+                stations[n] = (label, place, evaluate(*evaluations[n], False))
+        for label, place, outcome in stations:
+            for check in outcome.checks:
+                result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
+            governing = outcome.governing
+            if governing is not None and (worst is None or governing.ratio > worst[0]):
+                worst = (governing.ratio, governing, label, place)
+            for note in outcome.notes:
+                if note not in result.notes:
+                    result.notes.append(note)
+        # A beam carries Pu < 0.1 f'c Ag (9.3.3.1, 9.6.1.2); otherwise ACI's column rules.
+        beam = largest_compression < 0.1 * rc.fc * rc.gross_area
         for (rc, curves), demand in zip(zones, senses, strict=True):
-            for check in beam_checks(rc, "y", curves["y"], demand, geometry):
+            checks = (
+                beam_checks(rc, "y", curves["y"], demand, geometry) if beam else column_checks(rc)
+            )
+            for check in checks:
                 result.ratios[check.name] = max(result.ratios.get(check.name, 0.0), check.ratio)
                 if worst is None or check.ratio > worst[0]:
                     worst = (check.ratio, check, "detailing", 0.0)
@@ -454,6 +552,7 @@ def concrete_frame_check(
         result.status = "NG" if result.ratio > settings.ratio_limit else "OK"
     if concrete.frame_system == "special" and alternatives:
         _special_frame(project, concrete, demands, report, default_shear, settings.ratio_limit)
+    report.notes.append(SI_FORMULAS_NOTE)
     if concrete.members and alternatives:
         _development(project, concrete, demands, report, settings.ratio_limit)
     report.notes.append(

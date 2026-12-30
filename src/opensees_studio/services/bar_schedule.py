@@ -59,6 +59,7 @@ from opensees_studio.core.design.bar_shapes import (
 )
 from opensees_studio.core.design.rc_detail_model import RcColumnDetail
 from opensees_studio.core.drawings.foundations import FootingType, bar_count, footing_types
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.services.drawings.rc_members import (
     BeamRun,
@@ -68,6 +69,8 @@ from opensees_studio.services.drawings.rc_members import (
     round_up,
 )
 from opensees_studio.services.rc_detail_sections import bar as bar_of
+
+_TEXTS = resource("es_bar_schedule_uses")
 
 FIRST_STIRRUP = 50.0
 """From the face of the column to the first stirrup, mm."""
@@ -189,24 +192,25 @@ TOP_Y = "Top mat, along Y"
 
 #: What a bar is, in the Spanish of the sheets and of the report.
 USES = {
-    TOP: "Superior corrida",
-    BOTTOM: "Inferior corrida",
-    TOP_ADDED: "Superior, bastón en apoyo",
-    BOTTOM_ADDED: "Inferior, bastón en apoyo",
-    TOP_MIDDLE: "Superior, adicional en el centro",
-    BOTTOM_MIDDLE: "Inferior, adicional en el centro",
-    SIDE: "Caras laterales (torsión)",
-    STIRRUPS: "Estribos",
-    LEGS: "Ramas de estribo",
-    VERTICAL: "Longitudinal de columna",
-    STARTER: "Longitudinal desde la zapata",
-    TIES: "Aros de columna",
-    TIE_LEGS: "Grapas",
-    SPIRALS: "Espiral",
-    MAT_X: "Parrilla inferior, en X",
-    MAT_Y: "Parrilla inferior, en Y",
-    TOP_X: "Parrilla superior, en X",
-    TOP_Y: "Parrilla superior, en Y",
+    **_TEXTS["USES"],
+    TOP: _TEXTS["USES_by_constant"]["TOP"],
+    BOTTOM: _TEXTS["USES_by_constant"]["BOTTOM"],
+    TOP_ADDED: _TEXTS["USES_by_constant"]["TOP_ADDED"],
+    BOTTOM_ADDED: _TEXTS["USES_by_constant"]["BOTTOM_ADDED"],
+    TOP_MIDDLE: _TEXTS["USES_by_constant"]["TOP_MIDDLE"],
+    BOTTOM_MIDDLE: _TEXTS["USES_by_constant"]["BOTTOM_MIDDLE"],
+    SIDE: _TEXTS["USES_by_constant"]["SIDE"],
+    STIRRUPS: _TEXTS["USES_by_constant"]["STIRRUPS"],
+    LEGS: _TEXTS["USES_by_constant"]["LEGS"],
+    VERTICAL: _TEXTS["USES_by_constant"]["VERTICAL"],
+    STARTER: _TEXTS["USES_by_constant"]["STARTER"],
+    TIES: _TEXTS["USES_by_constant"]["TIES"],
+    TIE_LEGS: _TEXTS["USES_by_constant"]["TIE_LEGS"],
+    SPIRALS: _TEXTS["USES_by_constant"]["SPIRALS"],
+    MAT_X: _TEXTS["USES_by_constant"]["MAT_X"],
+    MAT_Y: _TEXTS["USES_by_constant"]["MAT_Y"],
+    TOP_X: _TEXTS["USES_by_constant"]["TOP_X"],
+    TOP_Y: _TEXTS["USES_by_constant"]["TOP_Y"],
 }
 
 
@@ -1022,17 +1026,13 @@ TOO_LONG = "Some bars are longer than the commercial length: they need a coil or
 
 #: The notes in the Spanish of the sheets and the report.
 NOTES_ES = {
-    BASIS: "Las dimensiones son exteriores y el largo de corte es por el eje de la barra, con los "
-    "dobleces y ganchos de ACI 318 Tablas 25.3.1 y 25.3.2.",
-    LEFT_OUT: "No se incluyen: muros, losas, losas de fundación, cabezales y tanques, la armadura de los "
-    "pedestales que no son columnas del modelo, los aros dentro de las zapatas ni el desperdicio de obra.",
-    WITHOUT_BASE: "Algunas columnas no tienen zapata diseñada: sus barras empiezan en el nivel de base, "
-    "sin la parte dentro de la cimentación.",
-    UNSPLICED: "Algunas columnas son muy cortas para un traslape en la mitad central de su altura libre "
-    "(18.7.4.4): sus barras pasan sin traslape.",
-    TIGHT_LAPS: "Algunos traslapes de viga no caben entre los 2 h de ambas caras de columna (18.6.3.3): "
-    "usar ahí conectores mecánicos.",
-    TOO_LONG: "Algunas barras son más largas que la varilla comercial: necesitan rollo o conector mecánico.",
+    **_TEXTS["NOTES_ES"],
+    BASIS: _TEXTS["NOTES_ES_by_constant"]["BASIS"],
+    LEFT_OUT: _TEXTS["NOTES_ES_by_constant"]["LEFT_OUT"],
+    WITHOUT_BASE: _TEXTS["NOTES_ES_by_constant"]["WITHOUT_BASE"],
+    UNSPLICED: _TEXTS["NOTES_ES_by_constant"]["UNSPLICED"],
+    TIGHT_LAPS: _TEXTS["NOTES_ES_by_constant"]["TIGHT_LAPS"],
+    TOO_LONG: _TEXTS["NOTES_ES_by_constant"]["TOO_LONG"],
 }
 
 

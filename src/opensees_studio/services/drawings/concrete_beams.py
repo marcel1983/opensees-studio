@@ -32,6 +32,7 @@ from opensees_studio.core.design.rc_design import Bar, beam_bars
 from opensees_studio.core.design.rc_round import round_bars
 from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.drawings.general_notes import title_block
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.services.bar_schedule import (
     FIRST_STIRRUP,
     BeamBars,
@@ -132,7 +133,7 @@ class _Elevation:
         if span.side is not None:
             n, name = span.side
             if span.side != self.run.spans[0].side:  # the sections show the first span's
-                self.text(f"2 x {n} {name} LATERALES", ((f_l + f_r) / 2.0, -16.0 * esc))
+                self.text(_TEXT["side_bars"].format(n, name), ((f_l + f_r) / 2.0, -16.0 * esc))
         self.stirrups(index, span, f_l, f_r)
 
     def pieces(self) -> None:
@@ -163,7 +164,7 @@ class _Elevation:
             label = f"{'+' if piece.added else ''}{piece.n} {piece.bar} {piece.mark}"
             label += f" L={mm_text(shape.cut_length(db))}"
             if not piece.added and piece.b in laps:
-                label += f" TRASL. {mm_text(laps[piece.b])}"
+                label += _TEXT["lap_label"].format(mm_text(laps[piece.b]))
             where = (piece.a + piece.b) / 2.0
             half = 0.5 * TEXT_WIDTH * len(label) * esc
             where = self.clear_of_columns(where, half)
@@ -192,7 +193,8 @@ class _Elevation:
         for k in range(1, n + 1):
             y = run.cover + k * (run.h - 2.0 * run.cover) / (n + 1)
             self.line((piece.a, y), (piece.b, y))
-        text = f"{piece.n} {piece.bar} {piece.mark} LAT. L={mm_text(piece.shape().cut_length(piece.diameter))}"
+        length = mm_text(piece.shape().cut_length(piece.diameter))
+        text = _TEXT["side_bar_label"].format(piece.n, piece.bar, piece.mark, length)
         self.text(text, ((piece.a + piece.b) / 2.0, run.h / 2.0 + 1.5 * esc))
 
     def stirrups(self, index: int, span: Span, f_l: float, f_r: float) -> None:
@@ -203,16 +205,18 @@ class _Elevation:
         layout = self.bars.stirrups[index]
         for p in layout.positions:
             self.line((f_l + p, y0), (f_l + p, y1), LAYER_STIRRUP)
-        legs = f"{span.legs} RAMAS" if span.legs != 2 else ""
-        text = (
-            f"{'AROS' if run.n_round else 'E'} {span.stirrup}{' ' + legs if legs else ''} {self.bars.stirrup_marks[index]}: "
-            f"1@{mm_text(FIRST_STIRRUP)}, "
-            f"{max(layout.end - 1, 0)}@{mm_text(span.spacing_end)} C/EXTREMO, "
-            f"RESTO @{mm_text(span.spacing_middle)} (EXTREMO {mm_text(span.end_length)})"
+        legs = _TEXT["legs"].format(span.legs) if span.legs != 2 else ""
+        text = _TEXT["hoop_label" if run.n_round else "stirrup_label"].format(
+            bars=f"{span.stirrup}{' ' + legs if legs else ''} {self.bars.stirrup_marks[index]}",
+            first=mm_text(FIRST_STIRRUP),
+            count=max(layout.end - 1, 0),
+            end=mm_text(span.spacing_end),
+            rest=mm_text(span.spacing_middle),
+            length=mm_text(span.end_length),
         )
         self.text(text, ((f_l + f_r) / 2.0, -12.0 * esc))
         if layout.lap is not None:
-            lap = f"EN TRASLAPES @{mm_text(layout.lap[1])}: {len(layout.positions)} EN TOTAL"
+            lap = _TEXT["lap_stirrups"].format(mm_text(layout.lap[1]), len(layout.positions))
             self.text(lap, ((f_l + f_r) / 2.0, -22.0 * esc))
 
     def cut_marks(self, span: Span, left_column: float) -> None:
@@ -329,7 +333,7 @@ def _section(
     small(f"{top[0]} {top[1]}", (x_top, h * k - inset), t.TA.MIDDLE_LEFT)
     small(f"{bottom[0]} {bottom[1]}", (x_bottom, inset), t.TA.MIDDLE_LEFT)
     if span.side is not None:
-        small(f"2 x {span.side[0]} {span.side[1]} LAT.", (right, h * k / 2.0), t.TA.MIDDLE_LEFT)
+        small(_TEXT["side_bars_short"].format(*span.side), (right, h * k / 2.0), t.TA.MIDDLE_LEFT)
     small(f"{mm_text(b)} x {mm_text(h)}", (ox + b * k / 2.0, -5.0 * esc), t.TA.MIDDLE_CENTER)
 
 
@@ -374,17 +378,17 @@ def beam_sheet(project: Any, drawing: ConcreteDrawing, sheet: str, size: str) ->
     else:
         raise DrawingError(f"{sheet}: the beams do not fit on {size}: choose a larger size.")
     marks = ", ".join(run.mark for run in runs)
-    title = f"Detalle de vigas {marks}"
+    title = _TEXT["beam_detail_title"].format(marks)
     psp, _area = t.lamina(doc, sheet, size, title_block(project, sheet, title, f"1:{esc}"))
     for k, (run, entities) in enumerate(groups):
         top = y1 - k * cell_h
         centre = (x0 + 6.0 + room_w / 2.0, top - (cell_h - TITLE_BAND) / 2.0)
         w, hgt = t.vista(psp, centre, entities, esc)
         title_at = (centre[0] - w / 2.0 + 6.0, centre[1] - hgt / 2.0 - 7.0)
-        name = f"VIGA {run.mark} ({run.section})"
+        name = _TEXT["beam_heading"].format(run.mark, run.section)
         t.titulo_vista(psp, title_at, str(index * PER_SHEET + k + 1), name, esc)
         where = "; ".join(run.places)
-        note = f"SECCIONES ESC. 1:{esc / SECTION_FACTOR:g}. UBICACIÓN: {where}"
+        note = _TEXT["beam_sections_scale"].format(esc / SECTION_FACTOR, where)
         t.texto(psp, note, (title_at[0] + 9.0, title_at[1] - 9.0), h=2.0, capa="S-ANNO-NOTE")
     notes_column(psp, drawing, beam_notes(drawing), x1 - NOTES_WIDTH - 4.0, y1 - 8.0, y0 + 4.0)
     return doc
@@ -408,33 +412,19 @@ def _draw_type_at(
 
 def beam_notes(drawing: ConcreteDrawing) -> list[str]:
     lines = [
-        "BARRAS ADICIONALES (+) SOBRE APOYOS: UNA PIEZA, HASTA L/4 + máx(d, 12 db) DEL EJE EN CADA LUZ; EN EL "
-        "CENTRO: DE L/4 - máx(d, 12 db) A 3L/4 + máx(d, 12 db) (ACI 318-19 9.7.3.3). L = LUZ ENTRE EJES.",
-        "BARRAS CORRIDAS: TRASLAPES CLASE B; LAS SUPERIORES EN EL CENTRO DE LA LUZ Y LAS INFERIORES "
-        + (
-            "FUERA DE LOS NUDOS, A 2h O MÁS DE LA CARA DE LA COLUMNA."
-            if drawing.special
-            else "SOBRE LOS APOYOS."
-        ),
-        "MARCAS (V1-1) Y LARGOS DE CORTE L: VER PLANILLA DE DOBLADO.",
-        "EN APOYOS EXTREMOS LAS BARRAS TERMINAN CON GANCHO DE 90° DENTRO DEL NÚCLEO DE LA COLUMNA.",
-        "ESTRIBOS: EL PRIMERO A 50 mm DE LA CARA DE LA COLUMNA; ZONA DE EXTREMO LA INDICADA (2h O L/4) DESDE LA CARA.",
+        _TEXT["beam_extra_bars"],
+        _TEXT["beam_continuous_bars"]
+        + _TEXT["beam_continuous_special" if drawing.special else "beam_continuous_supports"],
+        _TEXT["beam_marks"],
+        _TEXT["beam_end_hooks"],
+        _TEXT["beam_stirrups"],
     ]
     if any(run.n_round for run in drawing.beams):
-        lines.append(
-            "VIGAS CIRCULARES: BARRAS IGUALES REPARTIDAS EN ANILLO, LA MITAD ARRIBA Y LA MITAD ABAJO, "
-            "CORRIDAS EN TODA LA VIGA; AROS CIRCULARES CERRADOS CON GANCHOS DE 135°."
-        )
+        lines.append(_TEXT["beam_circular"])
     if any(span.side is not None for run in drawing.beams for span in run.spans):
-        lines.append(
-            "VIGAS CON TORSIÓN: ESTRIBOS CERRADOS CON GANCHOS DE 135° (25.7.1.6) Y BARRAS "
-            "LATERALES CONTINUAS, ANCLADAS EN LOS APOYOS (9.7.5.3, 9.7.5.4)."
-        )
+        lines.append(_TEXT["beam_torsion"])
     if drawing.special:
-        lines.append(
-            "SIN TRASLAPES DENTRO DE LOS NUDOS NI A MENOS DE 2h DE LA CARA DE LA COLUMNA; "
-            "TRASLAPES CONFINADOS CON AROS A ≤ mín(d/4, 100 mm) (18.6.3.3)."
-        )
+        lines.append(_TEXT["beam_no_splices"])
     return lines
 
 

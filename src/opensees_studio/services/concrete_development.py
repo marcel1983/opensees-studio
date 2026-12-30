@@ -282,7 +282,7 @@ class DevelopmentChecks:
         y0, z0 = float(y @ area) / area.sum(), float(z @ area) / area.sum()
         iz, iy = float((y - y0) ** 2 @ area), float((z - z0) ** 2 @ area)
         n, m3, m2 = (abs(float(values[c][end])) for c in ("N", "M3", "M2"))
-        if float(values["N"][end]) < 0.0:
+        if float(values["N"][end]) > 0.0:  # the diagrams' N is tension positive
             return True
         ys, zs = np.abs(rc.bars[:, 0] - y0), np.abs(rc.bars[:, 1] - z0)
         pull = float((m3 * ys / iz + m2 * zs / iy).max()) if iz > 0 and iy > 0 else 0.0

@@ -36,25 +36,40 @@ Design → Concrete Reinforcement Design follows the same three.
 plate designs before it became the default stays on 318-19, and its results do not change.
 
 # What it checks (ACI 318-19, SI expressions in consistent units)
-- **Axial force and bending** — strain compatibility, εcu = 0.003 and the
+- **Axial force and bending**: strain compatibility, εcu = 0.003 and the
   0.85 f'c stress block over a = β1 c (22.2), bars elastic-perfectly plastic,
   for a sweep of neutral-axis depths: the interaction curve about each axis. φ
   goes from 0.65 (tied) or 0.75 (spiral) to 0.90 with the net tensile strain
   (Table 21.2.2), and φPn,max = 0.80 φP0 (tied) or 0.85 φP0 (spiral). Each
   station's Mu is compared with φMn at its Pu, using the bars on the side the
   moment puts in tension.
-- **Biaxial bending** — Bresler's reciprocal load method above 0.1 f'c Ag, the
+- **The section's own shape**: the concrete is the patches the fibres come from
+  (rectangles and quadrilaterals as polygons, a circular patch as an annular
+  sector of 1024 chords per turn), so the depths are measured from the real face
+  and the stress block covers exactly the concrete within a of it, whatever the
+  fibre mesh. φMn and the interaction surface are found at each Pu by solving
+  for the neutral axis between the sampled points, not read off a chord: within
+  0.1 % of the closed forms for rectangles, T sections and circles, never above
+  them by more. A fibre given on its own (an imported section) stays a point.
+- **Biaxial bending**: Bresler's reciprocal load method above 0.1 f'c Ag, the
   linear load contour below. A T or L column takes its interaction surface instead: the
   neutral axis turns with the moment, so every direction and depth of it is computed and
   (Pu, Mu3, Mu2) is measured on that surface, as one check, *Flexure (biaxial)*.
-- **Shear** — Vc = (0.17 λ √f'c + Nu/(6 Ag)) bw d, Vs = Av fyt d / s with the
+- **Shear**: Vc = (0.17 λ √f'c + Nu/(6 Ag)) bw d when the stirrups reach
+  Av,min = max(0.062 √f'c, 0.35) bw s / fyt (9.6.3.4), otherwise
+  Vc = (0.66 λ λs ρw^(1/3) √f'c + Nu/(6 Ag)) bw d with the size effect λs
+  (Table 22.5.5.1, √f'c ≤ 8.3 MPa there), Nu/(6 Ag) ≤ 0.05 f'c; Vs = Av fyt d / s
+  (fyt ≤ 420 MPa, 22.5.3.3) with the
   stirrups given here (the same for every member), Vs ≤ 0.66 √f'c bw d, φ = 0.75.
-  bw is the web of a T or an L; the shear along z of a column whose flange has bars and a
-  hoop of its own takes the flange, bw = hf. A circular member takes the resultant of V2 and
-  V3 with bw = D and d = 0.8 D (22.5.2.2), and the resultant moment.
-- **Torsion** — below φ 0.083 λ √f'c Acp²/pcp (22.7.4.1) it is neglected. Above it
-  the member needs closed stirrups with 135° hooks, taken as given here, and four
-  ratios appear: the size of the section (22.7.7.1), the outer leg of the
+  bw is the web of a T or an L (a section without its outline takes the gross
+  area over the depth, and the member's notes say so); the shear along z of a column
+  whose flange has bars and a hoop of its own takes the flange, bw = hf. A circular member takes
+  the resultant of V2 and V3 with bw = D and d = 0.8 D (22.5.2.2), and the
+  resultant moment.
+- **Torsion** — below φ 0.083 λ √f'c Acp²/pcp, times √(1 + Nu/(0.33 Ag λ √f'c))
+  with an axial force Nu (Table 22.7.4.1(a), √f'c ≤ 8.3 MPa), it is neglected.
+  Above it the member needs closed stirrups with 135° hooks, taken as given here,
+  and four ratios appear: the size of the section (22.7.7.1), the outer leg of the
   stirrups with its share of the shear plus At (22.7.6.1, θ = 45°), the
   longitudinal steel with Al besides what bending uses (9.5.4.3, Al,min of
   9.6.4.3), and the stirrup spacing, ph/8 and 300 mm (9.7.6.3.3). The outline of a
@@ -63,7 +78,14 @@ plate designs before it became the default stays on 318-19, and its results do n
   designs for all of it. *Compatibility* reduces it to φTcr (22.7.3.2): for a
   member that only twists because the floor it holds turns, and can shed that
   torsion to the rest of the structure once cracked.
-- **Beams** — As,min (9.6.1.2) and εt ≥ 0.004 (9.3.3.1).
+- **Beams** (Pu < 0.1 f'c Ag in every load set): As,min (9.6.1.2) and
+  εt ≥ 0.004 (9.3.3.1), for each sense of bending with bars on its tension side.
+- **Columns** (the others): 0.01 Ag ≤ Ast ≤ 0.08 Ag (10.6.1.1).
+
+**One set of formulas.** The limits are evaluated with the code's SI formulas in
+every unit system (√f'c in MPa, 420 MPa, 8.3 MPa), so a ratio never depends on the
+unit system; the inch-pound formulas of ACI 318 give values that differ by a percent
+or two. The check's notes say so.
 
 A member whose bars were designed by Design → Concrete Reinforcement Design is
 checked with those bars (its section shows *(designed bars)*): at each end and

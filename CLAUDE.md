@@ -125,6 +125,13 @@ These are non-obvious things that are easy to break if you don't know:
   slice `coords[:ndm]` for OpenSees, and never assume 2D means "Y up". Result
   arrays keep OpenSees' DOF order with the global sign applied. 2D files below
   schema 3 are rotated on load by `migrate_2d_payload_to_xz`.
+- Console encoding. A process that prints starts with
+  `opensees_studio.console.use_utf8_streams()` (UTF-8, `backslashreplace`): the
+  analysis child, the batch CLI, `__main__`, every example script's `__main__`
+  block and every tool in `tools/` (`release_notes.py` writes it out: the
+  publish job has no package). A cp1254, cp1252 or ASCII console stopped two
+  examples on a Greek beta; `tests/integration/test_console_encoding.py` runs
+  them all under those encodings. Files the application writes are UTF-8.
 - `ForceComponent` is a plain `Enum`, **not** a `str`-Enum — a `str`
   mix-in breaks `.value` lookup inside PyVista renderers.
 - `QObject.receivers()` in PySide6 takes a SIGNAL string, not a
@@ -149,7 +156,10 @@ These are non-obvious things that are easy to break if you don't know:
   memory or a report) goes through `core.number_format.format_number`: at most
   three decimals, or scientific notation. Never `f"{x:.4g}"` or `.6g` for
   display; text that is parsed back (an editable table, an export, a script)
-  keeps the full value (`format_float`, `repr`).
+  keeps the full value (`format_float`, `repr`). A table cell is `table_item` of a
+  `Shown` text (`shown_number`, `rounded`, `with_copy_text`), so Copy writes every digit;
+  `FittedDialog` and `ParametricWizard` attach that Copy, so a dialog derives from one of
+  them (`tests/unit/test_table_cells_keep_every_digit.py`).
 - Unsaved-changes prompt. `MainWindow.closeEvent` confirms only a
   *user-initiated* close: one the window manager sent (`event.spontaneous()`)
   or `File → Quit`, which goes through `_on_quit`. A programmatic `close()`
@@ -195,6 +205,17 @@ These are non-obvious things that are easy to break if you don't know:
   value is `tr("Apply to <b>{n}</b> …").format(n=...)`, never an f-string. A
   combo box item is not translated unless wrapped in `tr()`, and only where the
   code reads the choice by index or data, never by `currentText()`.
+- The interface is English by default on every machine, whatever the system's
+  language; another language shows only after the user picks it. No non-English
+  string literal in `src`: a translation is data (`data/i18n/es.json`, the report
+  texts `data/i18n/es_*.json` read with `core.i18n.resource`, `data/help/es`).
+  The words of the drawing sheets are both data (`en_drawings.json`, `es_drawings.json`,
+  the same keys): read them as `core.drawings.texts.TEXT[key]` when a sheet is made, never
+  in a module constant. `tests/unit/test_english_source.py` and `tests/gui/test_english_interface.py`
+  check it; the stop words and proper names are in `tests/english.py`.
+- Toolbars and saved layouts are `views/window_layout.py`: the ribbon is alone on
+  the first row (`place_ribbon`, also after every restore), and `LAYOUT_VERSION`
+  goes up whenever a panel or toolbar is added or moves.
 - Menu commands are declared, not hand-built. A command is an `ActionSpec`
   in `views/actions/<area>.py` (id `"file.save"`, text, handler, shortcut, and
   the `Needs` that enable it); `ActionRegistry` builds the `QAction`, connects
@@ -221,7 +242,7 @@ These are non-obvious things that are easy to break if you don't know:
   gets `results` (the current case results) and `show_ratios` (the overlay the
   window still owns) and runs in a test with no `MainWindow`; `LoadsController`
   assigns and deletes loads, `MembersController` assigns what a member is
-  made of and its frame options, `JointsController` what holds a joint
+  made of and its frame options, `JointsController` adds a joint (Add Node) and what holds a joint
   and what joins two (`Needs.TWO_NODES` is "exactly two joints selected"), and
   `PatternsController` defines time series and load patterns
   (`Needs.TIME_SERIES`; it gets `new_project` as a hook). `LibraryController`
@@ -254,8 +275,8 @@ These are non-obvious things that are easy to break if you don't know:
   (`display.dock`), what the canvas shows (`display.mode`), the viewports'
   caption, the hover text and the member diagram windows; the window enables
   its commands from the results on screen (`needs=None`). The results in memory are `window.results`, a
-  `viewmodels.results_session.ResultsSession` (`latest` on screen, `cases` for
-  the combinations, `extra` for the report only): ask it, do not add a
+  `viewmodels.results_session.ResultsSession` (`latest` on screen, `solved` for the Case list, `cases` for
+  the combinations, `extra` for the kinds no combination takes): ask it, do not add a
   `_latest_results` to the window. `ModelLockController` (Options → Lock Model)
   owns the padlock of the status bar and gets `drop_results`.
   `UnitsController` (Options → Set Display Units) owns the unit picker of the
@@ -293,6 +314,13 @@ These are non-obvious things that are easy to break if you don't know:
   (`services/material_emitters.py`, `section_emitters.py`,
   `element_emitters.py`, registered by type or class); a new kind is an
   emitter there, never a branch in `OpenSeesRunner`.
+- A calculation without independent verification is an entry of `core/unverified.py`
+  (its files, windows, report chapters, memory tables, and when a project uses it), and
+  its mark "not yet verified" shows everywhere from there; `tests/unit/test_unverified.py`
+  fails on a new design module, Design command or window in no list. Remove the entry, and
+  name its files in `VERIFIED`, only with a published example or a hand calculation of our
+  own: the author's tests do not count. `FittedDialog` and `ParametricWizard` add the mark
+  when they open.
 - A design check's tables in the calculation memory are one function in
   `services/memory_tables.py` (`MEMORY_SECTIONS`), rendered by
   `calc_memory` as HTML, Markdown, LaTeX and ODT; never a table per format.
@@ -315,6 +343,16 @@ These are non-obvious things that are easy to break if you don't know:
   too (`tests/unit/test_station_ratios.py`), or the screen gives up and the
   member falls back to the slow loop. The diagrams of a case for design are
   `element_forces.extract_diagram_set` (every component in one pass).
+- A command that can tell it would change nothing says so in
+  `ProjectCommand.changes_nothing()`; `ProjectViewModel.apply_command` then
+  pushes nothing and returns `False`, so a dialog accepted unedited leaves no
+  undo entry (`tests/gui/test_menu_command_audit.py` drives every menu command).
+- Analyze → Check Model, the review before Run and the import review call
+  `core.model_check.review_model` (the kinematic `check_model` plus missing
+  references, case problems and joints at the same place). What the runner
+  refuses before or right after OpenSees solves (a zero-length member, an
+  unbounded static solution, no mass, too many modes) is
+  `services/run_checks.py`, one call each in `OpenSeesRunner`.
 - The public API is `opensees_studio/api.py` (ADR-0007): somebody's script depends on it,
   so a rename or a change of meaning goes in the CHANGELOG. It calls the same services as
   the menus and adds no engineering of its own. `docs/api.md` is generated: after
@@ -475,11 +513,17 @@ These are non-obvious things that are easy to break if you don't know:
   displacements. They are peak magnitudes; `services.combination.case_bounds`
   turns them into ±peak. The load uses nodal mass only (as the participation
   factors do), not element density.
-- **No SAP2000-generated file enters the repository.** The `.s2k` files in
-  `tests/fixtures/s2k` are hand-written from the table format, and a test builds
-  its own text inline. A real export is used locally only, to check a table's
-  columns and fields, and is never copied in: the clean-room provenance of
-  `services/sap2000_text.py` depends on it.
+- **No SAP2000 or ETABS file is ever committed**: no `.s2k`, `.$2k`, `.sdb`, `.e2k`, `.$et` or `.edb` of any
+  origin, and no file holding the program control table SAP2000 writes
+  (`tests/unit/test_no_sap2000_files.py`).
+  A test builds its SAP2000 or ETABS text at run time under `tmp_path` (`tests/s2k_text.py`,
+  `tests/e2k_text.py`:
+  the units table from the application's exporter, made-up values for the rest). A
+  real export is used locally only, outside the working tree, and is never copied
+  in: the clean-room provenance of `services/sap2000_text.py` depends on it.
+  The release bundles are held to the same rule: `tools/scan_bundles.py` opens each
+  one (packed Python modules and nested zips too) before `desktop.yml` uploads it and
+  again before it publishes; never make that step optional.
 
 ## Dependency split
 
@@ -548,12 +592,29 @@ pytest tests/integration -v    # real openseespy runs (slow)
 
 ## Test structure
 
-CI scope: a pull request runs only the required checks, `lint` and
-`test (ubuntu-latest, 3.12)` (ruff, the mypy ratchet, import-linter, unit,
-integration and tools). The Windows/macOS/Python 3.13–3.14 entries of `test`,
-the `headless` and `gui` jobs and CodeQL run on every push to `main`, weekly,
-and from Actions → Run workflow. So run `pytest tests/gui` locally before a PR
-that touches the GUI: no PR check will.
+CI scope: a pull request runs `lint`, `checks` (the mypy ratchet, import-linter)
+and every suite, the GUI one included, on Linux with Python 3.12, split into shards
+that run side by side; `test (ubuntu-latest, 3.12)` is green only if all of them are,
+and combines their coverage. It answers within 5 minutes (the owner's ruling,
+2026-12-25), and never by skipping a test. It measures line coverage with Python 3.12's
+own monitoring (`.github/coverage-lines.ini`), because counting branches slows the design
+checks several times; the full runs count both. Windows, Python 3.13 and 3.14, `headless` and
+CodeQL run on every push to `main` and weekly; Actions → Run workflow on another branch
+runs what a pull request does, and the rest too with its `full` box. macOS runs only when
+its box there is ticked: nothing requires it (the owner's ruling, 2026-12-22).
+
+A shard takes whole files (`PYTEST_SHARD=2/12`, `tests/sharding.py`), and slow tests one
+by one unless they use a module fixture, balanced by `tests/shard_weights.json`;
+`tools/shard_weights.py` rewrites it from the JUnit files a run keeps. One test cannot be
+shared out, so keep each under about a minute: an audit over the examples takes its
+parameters from `tests/integration/_case_params.py`, which gives a long example a case
+at a time. `tests/unit`, `tests/integration` and `tests/tools` also run on several
+processes (`-n`), so a test there writes only under `tmp_path`. The GUI tests share the
+clipboard and the focus: one process per X display, never `-n`.
+
+While working, run `python tools/affected_tests.py`: the tests within two imports of
+what the branch changed (`--list`, `--depth`). A change to something many views show is
+further from some GUI tests than that, and the pull request catches those.
 
 - `tests/unit/` — pure logic, instant. No Qt, no openseespy.
   It runs without any `QT_QPA_PLATFORM` setting; a test that needs `qtbot`
@@ -564,13 +625,12 @@ that touches the GUI: no PR check will.
   `tests/unit/test_action_specs.py`), and a renderer test skips itself with
   `pytest.importorskip("pyvista")`.
 - `tests/gui/` — `qtbot` fixture, `@pytest.mark.gui`.
-  Run it in one pytest process: `pytest tests/gui` (255 tests in 45 files
-  as of 2026-09-28, about 50 s on Windows). CI does the same in its `gui`
-  job. Check the exit code, not only the pass count: any non-zero code (for
+  Run it in one pytest process: `pytest tests/gui` (2,600 tests, 15 to 20
+  minutes). CI does the same weekly (`gui-one-process`) and in shards otherwise. Check the exit code, not only the pass count: any non-zero code (for
   example `0xC0000374` after all tests pass) is a teardown bug.
   `tests/gui/conftest.py` closes plotters and top-level widgets at session
   end. Fallback for diagnosing a crash: run one process per test file, which
-  names the failing file (about 185 s on Windows):
+  names the failing file:
   `Get-ChildItem tests\gui\test_*.py | ForEach-Object { python -m pytest $_.FullName }`.
   The single process used to segfault around test 73 because VTK render
   windows accumulated (see `reports/STATUS_2026-09-12.md`); since the
@@ -643,6 +703,27 @@ To regenerate every example after changing the data model:
 for f in examples/*.py; do python "$f"; done
 ```
 
+## Sessions on the owner's machine
+
+A session that runs on the owner's Windows computer shares it with the owner's own
+checkout, settings and licensed programs:
+
+- Work in the git worktree made for sessions, never in the owner's checkout and never on
+  `develop`. Print the working directory first, use absolute paths only (a relative path
+  has written into the owner's checkout twice), and compare that checkout's HEAD and
+  `git status` before and after.
+- Start the application with isolated settings (`QSettings.setPath` to a scratch folder,
+  or a test's fixture); export the owner's settings before and after and compare them.
+- Screenshots come from the application's own window (`QWidget.grab`), never the screen.
+- Stop only processes the session started.
+- SAP2000: one instance at a time, driven inside `try`/`finally` with `ApplicationExit`,
+  never force-killed; what it does is taken from its official documentation only, in own
+  words. No SAP2000 file and no licence information is ever committed (see the rule
+  above); the models and what they gave stay outside the repository.
+- Fork intake work happens only on the branch `intake/fork`.
+- Nothing from the fork reaches `main` except through the pull request of slice I8.
+- Read the "Fork intake" section of `docs/roadmap.md` first.
+
 ## Before opening a PR
 
 **Always update from `main` first.** Before opening a PR (and before
@@ -680,13 +761,16 @@ user-visible features:
 
 ## Branch strategy
 
-- `main` is the only integration branch in this fork: a short-lived branch per
-  change (`feat/`, `fix/`, `chore/`, …) merged by pull request.
-- For contributions to the original repository, branch from `upstream/main`;
-  its `develop` branch is the maintainer's experimental branch, not a PR target.
+- `main` is the integration branch: a short-lived branch per change (`feat/`,
+  `fix/`, `chore/`, …) merged by pull request. Work from a fork branches from
+  this repository's `main`.
+- `develop` is the owner's personal, experimental branch, not a PR target.
 - Releases are tags on `main` (`v0.0.x`). **Pushing the tag is what publishes**:
   `desktop.yml` builds the three bundles, writes `SHA256SUMS.txt` and the
   `publish` job creates the release with the notes taken from `CHANGELOG.md`.
   Do not write the release body by hand — the workflow overwrites it.
+  Where a tag cannot be pushed (a cloud session), Actions → Release with the
+  version creates the tag on `main` and calls `desktop.yml` (CONTRIBUTING.md,
+  Releases).
 - Conventional commit style: `feat:`, `fix:`, `refactor:`, `docs:`,
   `test:`, `chore:`, `ci:`.

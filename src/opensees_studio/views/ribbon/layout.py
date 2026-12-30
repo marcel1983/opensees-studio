@@ -2,10 +2,10 @@
 
 The tabs follow the order a model is built, SAP2000 style::
 
-    Home · Define · Draw · Select · Assign · Loads · Analyze · Results · Design · Report · View ·
-    Help
+    Home · Define · Draw · Select · Assign · Loads · Analyze · Results · Design · Report · View
 
-and Masonry last, the walls of a confined or reinforced masonry building.
+then Masonry, the walls of a confined or reinforced masonry building, and Help
+last (``tests/gui/test_menu_order.py``).
 
 An entry names its action by the ``MainWindow`` attribute (``"_act_run"``), so a
 renamed menu label never moves a button. ``"*"`` in front marks the group's
@@ -480,6 +480,18 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
         ),
     ),
     (
+        "masonry",
+        "Masonry",
+        (
+            ("Draw", ("*_act_tool_draw_wall", "*_act_tool_select_walls")),
+            ("Walls", ("*_act_masonry_walls",)),
+            ("Check", ("*_act_simplified_check", "*_act_reinforced_walls")),
+            ("Selection", ("_act_select_all_walls", "_act_clear_wall_selection")),
+            ("Edit", ("_act_move_walls", "_act_replicate_walls", "_act_delete_walls")),
+            ("Display", ("_act_vis_walls", "_act_vis_wall_labels")),
+        ),
+    ),
+    (
         "help",
         "Help",
         (
@@ -495,18 +507,6 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_about",
                 ),
             ),
-        ),
-    ),
-    (
-        "masonry",
-        "Masonry",
-        (
-            ("Draw", ("*_act_tool_draw_wall", "*_act_tool_select_walls")),
-            ("Walls", ("*_act_masonry_walls",)),
-            ("Check", ("*_act_simplified_check", "*_act_reinforced_walls")),
-            ("Selection", ("_act_select_all_walls", "_act_clear_wall_selection")),
-            ("Edit", ("_act_move_walls", "_act_replicate_walls", "_act_delete_walls")),
-            ("Display", ("_act_vis_walls", "_act_vis_wall_labels")),
         ),
     ),
 )

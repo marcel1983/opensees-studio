@@ -39,9 +39,12 @@ from opensees_studio.core import (
     ShellMITC4Element,
     TrapezoidalElementLoad,
     Tri31Element,
+    TripleFrictionPendulumElement,
     TrussElement,
+    TwoNodeLinkElement,
     UniformElementLoad,
     ZeroLengthElement,
+    ZeroLengthSectionElement,
 )
 from opensees_studio.core.area_loads import (
     AreaLoadError,
@@ -76,8 +79,13 @@ from opensees_studio.core.units import UnitConverter
 from opensees_studio.core.view_settings import ViewSettings
 from opensees_studio.diagnostics.performance import perf
 from opensees_studio.services.deformation import DeformationSource
+from opensees_studio.views.canvas3d.load_glyphs import (
+    dashed_line_geometry,
+    distributed_load_glyphs,
+    uniform_load_glyphs,
+)
 from opensees_studio.views.canvas3d.masonry_layer import add_masonry_actors, add_selected_actor
-from opensees_studio.views.canvas3d.style import RenderStyle, legible
+from opensees_studio.views.canvas3d.style import RenderStyle
 from opensees_studio.views.canvas3d.support_glyphs import (
     N_COLOR_SLOTS,
     Glyph,
@@ -101,196 +109,6 @@ class RendererMode(enum.Enum):
     MODEL = "model"
     DEFORMED = "deformed"
     MODAL = "modal"
-
-
-def dashed_line_geometry(
-    start: Sequence[float],
-    end: Sequence[float],
-    *,
-    dashes: int = 32,
-    fill: float = 0.55,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Points and line cells of a dashed segment, with a gap between each dash.
-
-    A line stipple pattern is not dependable on every VTK backend, so the
-    measurement guide is built as real short segments. ``fill`` is the share of
-    each slot the dash occupies (0.55 = slightly more ink than gap).
-    """
-    if dashes < 1:
-        raise ValueError("a dashed line needs at least one dash")
-    if not 0.0 < fill <= 1.0:
-        raise ValueError("fill must be in (0, 1]")
-    a = np.asarray(start, dtype=float)
-    b = np.asarray(end, dtype=float)
-    if a.shape != (3,) or b.shape != (3,):
-        raise ValueError("start and end must be 3D points")
-    direction = b - a
-    if float(np.linalg.norm(direction)) <= 1e-12:
-        return np.empty((0, 3), dtype=float), np.empty(0, dtype=np.int64)
-    points = np.empty((dashes * 2, 3), dtype=float)
-    cells = np.empty(dashes * 3, dtype=np.int64)
-    for index in range(dashes):
-        t0 = index / dashes
-        t1 = min(t0 + fill / dashes, 1.0)
-        points[2 * index] = a + direction * t0
-        points[2 * index + 1] = a + direction * t1
-        cells[3 * index : 3 * index + 3] = (2, 2 * index, 2 * index + 1)
-    return points, cells
-
-
-def distributed_load_glyphs(
-    bases: Sequence[np.ndarray],
-    directions: Sequence[np.ndarray],
-    lengths: Sequence[float],
-    axis: np.ndarray,
-) -> tuple[np.ndarray, list[list[int]]]:
-    """Line geometry for one distributed load: shafts, arrowheads and top line.
-
-    The members' display already has enough solid geometry; a distributed load
-    reads better as a 2D-style diagram: one short line from the member to the
-    load line at every station, a V-shaped head on each, and a polyline joining
-    the tails (the "top line"). Everything is returned as one point array plus
-    polylines of indices, so the caller can draw the whole family in one actor.
-
-    ``bases`` lie on the member, ``directions`` are unit load vectors (the way
-    the load acts) and ``lengths`` scale each arrow. The load line is offset
-    **against** the direction, so the arrows point from the line onto the
-    member, as a load diagram should. A zero length keeps the tail on the
-    member (a triangular load that starts at zero) and contributes to the top
-    line without drawing a shaft or head. ``axis`` is the member's direction,
-    used to put the arrowheads in the member/load plane.
-    """
-    base_array = np.asarray(bases, dtype=float)
-    direction_array = np.asarray(directions, dtype=float)
-    length_array = np.maximum(np.asarray(lengths, dtype=float), 0.0)
-    if base_array.ndim != 2 or base_array.shape[1] != 3:
-        raise ValueError("bases must be an N x 3 array")
-    if direction_array.shape != base_array.shape or length_array.shape != (len(base_array),):
-        raise ValueError("bases, directions and lengths must have one row per station")
-    axis = np.asarray(axis, dtype=float)
-    if axis.shape != (3,):
-        raise ValueError("axis must be a 3-vector")
-
-    count = len(base_array)
-    if count == 0:
-        return np.empty((0, 3), dtype=float), []
-
-    tails = base_array - direction_array * length_array[:, None]
-    dots = direction_array @ axis
-    sides = axis[None, :] - direction_array * dots[:, None]
-    norms = np.linalg.norm(sides, axis=1)
-    bad = norms <= 1e-12
-    if np.any(bad):
-        fallback = np.zeros_like(sides)
-        fallback[:, 2] = 1.0
-        along_z = np.abs(direction_array[:, 2]) > 0.9
-        fallback[along_z] = (1.0, 0.0, 0.0)
-        fallback_dots = np.einsum("ij,ij->i", fallback, direction_array)
-        fallback_sides = fallback - direction_array * fallback_dots[:, None]
-        fallback_norms = np.linalg.norm(fallback_sides, axis=1)
-        sides[bad] = fallback_sides[bad]
-        norms[bad] = fallback_norms[bad]
-    safe = norms > 1e-12
-    sides[safe] /= norms[safe, None]
-    sides[~safe] = 0.0
-
-    head_lengths = 0.45 * length_array
-    head_widths = 0.6 * head_lengths
-    heads = base_array - direction_array * head_lengths[:, None]
-    head_minus = heads - sides * head_widths[:, None]
-    head_plus = heads + sides * head_widths[:, None]
-
-    points = np.empty((count * 4, 3), dtype=float)
-    points[0::4] = base_array
-    points[1::4] = tails
-    points[2::4] = head_minus
-    points[3::4] = head_plus
-
-    polylines: list[list[int]] = []
-    for index, length in enumerate(length_array):
-        if length <= 0.0:
-            continue
-        base = index * 4
-        polylines.append([base, base + 1])
-        polylines.append([base, base + 2])
-        polylines.append([base, base + 3])
-    if count > 1:
-        polylines.append([index * 4 + 1 for index in range(count)])
-    return points, polylines
-
-
-def uniform_load_glyphs(
-    bases: np.ndarray,
-    directions: np.ndarray,
-    lengths: np.ndarray,
-    axes: np.ndarray,
-    stations: int,
-) -> tuple[np.ndarray, list[list[int]]]:
-    """Line geometry for a batch of uniform member loads, one top line per member.
-
-    This is the batched form of :func:`distributed_load_glyphs` for the dense
-    case (one uniform load on every member of a grid): the per-call numpy
-    overhead of a few hundred small arrays is what pushed the loaded benchmark
-    over its render budget. ``bases``/``directions``/``axes`` are ``N x 3``,
-    ``lengths`` is ``N``; each member gets ``stations`` stations along its axis.
-    """
-    if stations < 2:
-        raise ValueError("A load diagram needs at least two stations.")
-    bases = np.asarray(bases, dtype=float)
-    directions = np.asarray(directions, dtype=float)
-    axes = np.asarray(axes, dtype=float)
-    lengths = np.maximum(np.asarray(lengths, dtype=float), 0.0)
-    if bases.ndim != 2 or bases.shape[1] != 3:
-        raise ValueError("bases must be an N x 3 array")
-    if directions.shape != bases.shape or axes.shape != bases.shape:
-        raise ValueError("directions and axes must be N x 3 arrays")
-    if lengths.shape != (len(bases),):
-        raise ValueError("lengths must have one entry per member")
-    if len(bases) == 0:
-        return np.empty((0, 3), dtype=float), []
-
-    count = len(bases)
-    t = np.linspace(0.0, 1.0, stations)
-    base_points = bases[:, None, :] + t[None, :, None] * axes[:, None, :]
-    directions_b = np.broadcast_to(directions[:, None, :], base_points.shape)
-    lengths_b = np.broadcast_to(lengths[:, None], (count, stations))
-    tails = base_points - directions_b * lengths_b[..., None]
-
-    dots = np.einsum("nj,nj->n", directions, axes)
-    sides = axes - directions * dots[:, None]
-    norms = np.linalg.norm(sides, axis=1)
-    bad = norms <= 1e-12
-    if np.any(bad):
-        fallback = np.zeros_like(sides)
-        fallback[:, 2] = 1.0
-        along_z = np.abs(directions[:, 2]) > 0.9
-        fallback[along_z] = (1.0, 0.0, 0.0)
-        fallback_dots = np.einsum("nj,nj->n", fallback, directions)
-        fallback_sides = fallback - directions * fallback_dots[:, None]
-        fallback_norms = np.linalg.norm(fallback_sides, axis=1)
-        sides[bad] = fallback_sides[bad]
-        norms[bad] = fallback_norms[bad]
-    safe = norms > 1e-12
-    sides[safe] /= norms[safe, None]
-    sides[~safe] = 0.0
-
-    head_lengths = 0.45 * lengths_b
-    head_widths = 0.6 * head_lengths
-    heads = base_points - directions_b * head_lengths[..., None]
-    head_minus = heads - sides[:, None, :] * head_widths[..., None]
-    head_plus = heads + sides[:, None, :] * head_widths[..., None]
-    points = np.stack((base_points, tails, head_minus, head_plus), axis=2).reshape(-1, 3)
-
-    polylines: list[list[int]] = []
-    for index in range(count):
-        offset = index * stations * 4
-        for station in range(stations):
-            base = offset + station * 4
-            polylines.append([base, base + 1])
-            polylines.append([base, base + 2])
-            polylines.append([base, base + 3])
-        polylines.append([offset + station * 4 + 1 for station in range(stations)])
-    return points, polylines
 
 
 #: Colours of the origin reference: the usual X red, Y green, Z blue.
@@ -327,6 +145,9 @@ _FRAME_CLASSES = (
     TrussElement,
     CorotTrussElement,
     ZeroLengthElement,
+    ZeroLengthSectionElement,
+    TwoNodeLinkElement,
+    TripleFrictionPendulumElement,
     MVLEMElement,
     *BEARING_CLASSES,
 )
@@ -457,6 +278,15 @@ class ModelRenderer:
         self._screen_actors: list[Any] = []
         #: Legend rows of the loads the last build drew (``_build_loads``).
         self._load_legend_entries: list[list[str]] = []
+        #: ``(pattern id, name, colour or None)`` of every pattern the key offers,
+        #: hidden or not (``_build_loads``); None: the arrows take the kind colours.
+        self._load_key_rows: list[tuple[int, str, str | None]] = []
+        #: Asked on every build: the load patterns not to draw (the pattern key).
+        self.hidden_load_patterns: Callable[[], frozenset[int]] = frozenset
+        #: Color By key rows ``(label, colour)`` of the last build (``_build_color_key``).
+        self._color_key_entries: list[tuple[str, str]] = []
+        #: Told after every build: the viewport draws the rows above as corner text.
+        self.on_keys_changed: Callable[[], None] | None = None
         #: The magnitudes beside the loads, when View settings ask for them.
         self._load_values_actor: Any = None
         self._screen_key: tuple[float, ...] | None = None
@@ -494,6 +324,30 @@ class ModelRenderer:
                 self._render(project)
         else:
             self._render(project)
+        if self.on_keys_changed is not None:
+            self.on_keys_changed()
+
+    @property
+    def load_key(self) -> list[tuple[str, str]]:
+        """``(pattern, colour)`` of the loads drawn; one row when a single pattern was chosen."""
+        shown = self._project is not None and self._settings.show_loads
+        return [(row[0], row[1]) for row in self._load_legend_entries] if shown else []
+
+    @property
+    def load_key_rows(self) -> list[tuple[int, str, str | None]]:
+        """``(id, name, colour)`` of the patterns the key offers, hidden ones included."""
+        shown = self._project is not None and self._settings.show_loads
+        return list(self._load_key_rows) if shown else []
+
+    def refresh_loads(self) -> None:
+        """Draw again after the hidden patterns changed."""
+        if self._source_project is not None:
+            self.render(self._source_project)
+
+    @property
+    def color_key(self) -> list[tuple[str, str]]:
+        """``(category, colour)`` of what the viewport shows under View → Color By."""
+        return list(self._color_key_entries) if self._project is not None else []
 
     def _timed_build(
         self, label: str, builder: Callable[[Project], None], project: Project
@@ -541,6 +395,9 @@ class ModelRenderer:
             self._timed_build("frames", self._build_frame_polydata, project)
         if self._settings.show_surfaces:
             self._timed_build("surfaces", self._build_surface_polydata, project)
+        # What is drawn on the joints and members (supports, loads, axes, masses…)
+        # leaves out what the user hid, as the joints and members themselves do.
+        project = self._without_hidden(project)
         if self._settings.show_local_axes:
             self._timed_build("local_axes", self._build_local_axes, project)
         if self._settings.show_supports:
@@ -560,9 +417,7 @@ class ModelRenderer:
             self._timed_build("masses", self._build_masses, project)
         if self._settings.show_extruded:
             self._timed_build("extrusions", self._build_section_extrusions, project)
-        self._timed_build("color_legend", self._build_color_legend, project)
-        # After the loads: it names the load patterns they drew.
-        self._timed_build("load_legend", self._build_load_legend, project)
+        self._timed_build("color_key", self._build_color_key, project)
         if perf.enabled:
             with perf.span("render.apply_mode"):
                 self._apply_mode_to_points()
@@ -579,6 +434,19 @@ class ModelRenderer:
         if isinstance(mesh_calls, int):
             perf.gauge("render.mesh_calls", mesh_calls)
         self._screen_key = self._screen_size_key()
+
+    def _without_hidden(self, project: Project) -> Project:
+        """``project`` without the joints and elements hidden in this viewport, and
+        without an element on a hidden joint (what the overlays are built from)."""
+        if not self._hidden_nodes and not self._hidden_elements:
+            return project
+        nodes = [n for n in project.nodes if n.id not in self._hidden_nodes]
+        elements = [
+            e
+            for e in project.elements
+            if e.id not in self._hidden_elements and not set(e.nodes) & self._hidden_nodes
+        ]
+        return project.model_copy(update={"nodes": nodes, "elements": elements})
 
     def set_view_filter(self, view_filter: Callable[[Project], Project] | None) -> None:
         """Draw only what ``view_filter(project)`` keeps (None: everything); re-renders."""
@@ -690,6 +558,11 @@ class ModelRenderer:
     def mode(self) -> RendererMode:
         """What the viewport is drawing: the model, a deformation or a mode shape."""
         return self._mode
+
+    @property
+    def deformation(self) -> DeformationSource | None:
+        """The deformation on screen, or None for the model."""
+        return self._deformation
 
     #: Marker colour per snap kind; the grid preview keeps the amber default.
     SNAP_COLORS: ClassVar[dict[str, tuple[float, float, float]]] = {
@@ -989,7 +862,7 @@ class ModelRenderer:
     def _build_node_polydata(self, project: Project) -> None:
         visible = [n for n in project.nodes if n.id not in self._hidden_nodes]
         ids = [n.id for n in visible]
-        coords = np.array([n.coords for n in visible], dtype=float)
+        coords = np.array([n.coords for n in visible], dtype=float).reshape(-1, 3)
         self._node_ids_ordered = ids
         self._node_id_to_row = {nid: i for i, nid in enumerate(ids)}
         self._node_original_points = coords.copy()
@@ -1000,6 +873,8 @@ class ModelRenderer:
         pd["_oss_state"] = np.zeros(len(ids), dtype=np.int8)
         self._node_pd = pd
         self._node_point_size = self._screen_node_point_size()
+        if not ids:  # every joint is hidden, and PyVista refuses an empty mesh
+            return
         # One point per joint, drawn as a screen-space sphere. Unlike a glyph
         # of a sphere template this costs no per-node geometry, and zooming only
         # changes one actor property: the joint stays the same size on screen.
@@ -1150,6 +1025,8 @@ class ModelRenderer:
         for element in project.elements:
             if not isinstance(element, _FRAME_CLASSES) or len(element.nodes) != 2:
                 continue
+            if isinstance(element, TwoNodeLinkElement):
+                continue  # its axes are its own (-orient), not a frame's
             node_i = nodes.get(element.nodes[0])
             node_j = nodes.get(element.nodes[1])
             if node_i is None or node_j is None:
@@ -1845,16 +1722,22 @@ class ModelRenderer:
         against the largest force, loads per length against the largest one.
         """
         self._load_legend_entries = []
+        self._load_key_rows = []
         self._load_values_actor = None
         if not project.load_patterns or self._node_original_points is None:
             return
         settings = self._settings
         plain = [p for p in project.load_patterns if isinstance(p, PlainLoadPattern)]
-        patterns = shown_patterns(plain, settings.load_pattern_id)
-        if not patterns:
-            return
-        by_pattern = len(patterns) > 1
+        offered = shown_patterns(plain, settings.load_pattern_id)
+        # The colours follow what is offered, not what is ticked: hiding one
+        # pattern leaves the others in their colours.
+        by_pattern = len(offered) > 1
         palette = pattern_colors(plain)
+        hidden = self.hidden_load_patterns()
+        patterns = [p for p in offered if p.id not in hidden]
+        if not patterns:
+            self._load_key_rows = self._key_rows(offered, palette, set(), hidden, by_pattern)
+            return
         units = UnitConverter.of(project.meta)
         scale = self._screen_size(settings.load_size_percent, minimum=1e-9)
         gap = 0.25 * scale
@@ -2180,6 +2063,27 @@ class ModelRenderer:
             self._add_screen_actor(actor)
             self._load_values_actor = actor
         self._load_legend_entries = self._load_legend(patterns, palette, drawn, by_pattern)
+        self._load_key_rows = self._key_rows(offered, palette, set(drawn), hidden, by_pattern)
+
+    def _key_rows(
+        self,
+        offered: list[Any],
+        palette: dict[int, str],
+        drawn: set[int],
+        hidden: frozenset[int],
+        by_pattern: bool,
+    ) -> list[tuple[int, str, str | None]]:
+        """The pattern key: the patterns drawn and the ones hidden, in project order.
+
+        A project with a single pattern and no choice made has no key, as before.
+        """
+        if not by_pattern and self._settings.load_pattern_id is None:
+            return []
+        return [
+            (p.id, p.name or f"Pattern {p.id}", palette[p.id] if by_pattern else None)
+            for p in offered
+            if p.id in drawn or p.id in hidden
+        ]
 
     @staticmethod
     def _signed_along(value: np.ndarray, reference: np.ndarray) -> float:
@@ -2200,12 +2104,11 @@ class ModelRenderer:
         it was, without a legend.
         """
         if by_pattern:
-            rows = [[p.name or f"Pattern {p.id}", palette[p.id]] for p in patterns if p.id in drawn]
-            return [["Load patterns", self._style.label_ink], *rows] if rows else []
+            return [[p.name or f"Pattern {p.id}", palette[p.id]] for p in patterns if p.id in drawn]
         if self._settings.load_pattern_id is None or not patterns:
             return []
         pattern = patterns[0]
-        return [[f"Load pattern: {pattern.name or f'Pattern {pattern.id}'}", self._style.label_ink]]
+        return [[pattern.name or f"Pattern {pattern.id}", self._style.label_ink]]
 
     #: Natural coordinates of the arrows drawn on a loaded shell (3 x 3).
     _SURFACE_STATIONS = (-2.0 / 3.0, 0.0, 2.0 / 3.0)
@@ -2501,69 +2404,29 @@ class ModelRenderer:
         """The View → Color By categories of the elements, ``default_color`` for "none"."""
         return element_categories(project, self._settings.color_by, default_color)
 
-    def _build_color_legend(self, project: Project) -> None:
-        """The Color By key, top right: each category the viewport shows, in its colour.
+    def _build_color_key(self, project: Project) -> None:
+        """The Color By key: each category the viewport shows, in its colour.
 
-        Plain text lines, right-aligned on the viewport edge, like the load key
-        (top left): a VTK legend box has a fixed width, and a long section or
-        group name ran past its right edge. Nothing for a single colour.
+        Nothing for a single colour. The viewport draws it (top right).
         """
         if self._settings.color_by == "none":
             return
         shown = set(self._frame_ids_ordered) | set(self._surface_ids_ordered)
         categories = self._categories(project, self._settings.frame_color)
         used = sorted({categories.index[eid] for eid in shown if eid in categories.index})
-        if not used:
-            return
         entries = [(categories.labels[k], categories.colors[k]) for k in used]
         if len(entries) > LEGEND_MAX_ENTRIES:
             hidden = len(entries) - (LEGEND_MAX_ENTRIES - 1)
             entries = [*entries[: LEGEND_MAX_ENTRIES - 1], (f"… {hidden} more", "#808080")]
-        for row, (label, color) in enumerate(entries):
-            actor = self._plotter.add_text(
-                label,
-                position=(0.99, 0.95 - row * self._LOAD_LEGEND_ROW),
-                viewport=True,
-                font_size=max(8, self._settings.label_size_px),
-                color=legible(color, self._style.background),
-                name=f"color_legend_{row}",
-            )
-            text = actor.GetTextProperty()
-            text.SetBold(True)
-            text.SetJustificationToRight()
-            self._aux_actors.append(actor)
-            if row == 0:
-                self._legend_actor = actor
-
-    #: Row height of the load legend, as a fraction of the viewport height.
-    _LOAD_LEGEND_ROW = 0.045
-
-    def _build_load_legend(self, project: Project) -> None:
-        """The load key, top left: a heading, then each pattern name in its colour.
-
-        Plain text lines rather than a VTK legend box, whose text runs past its
-        right edge, and out of the way of the Color By key (top right).
-        """
-        if not self._settings.show_loads:
-            return
-        for row, (label, color) in enumerate(self._load_legend_entries[:LEGEND_MAX_ENTRIES]):
-            actor = self._plotter.add_text(
-                label,
-                position=(0.01, 0.95 - row * self._LOAD_LEGEND_ROW),
-                viewport=True,
-                font_size=max(8, self._settings.label_size_px),
-                color=legible(color, self._style.background),
-                name=f"loads_legend_{row}",
-            )
-            actor.GetTextProperty().SetBold(True)
-            self._aux_actors.append(actor)
+        self._color_key_entries = entries
 
     def _teardown_all(self) -> None:
         self.clear_measure_preview()
         self.clear_draw_preview()
         self._clear_label_actors()
-        # The Color By key's lines are auxiliary actors, removed with them below.
-        self._legend_actor = None
+        self._color_key_entries = []
+        self._load_legend_entries = []
+        self._load_key_rows = []
         for a in (self._node_actor, self._frame_actor, self._surface_actor):
             if a is not None:
                 with contextlib.suppress(Exception):

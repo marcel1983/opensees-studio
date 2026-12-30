@@ -257,7 +257,8 @@ def _thermal() -> list[Check]:
 
     _, free_r = solve({1: (True, True, True)}, uniform=dt, gradient_y=g)
     held, held_r = solve({1: (True, True, True), 3: (True, True, True)}, uniform=dt, gradient_y=g)
-    axial = extract_diagram_data(held, held_r, ForceComponent.N).values_i[0]
+    # The diagram is tension positive: the compression is minus its value.
+    axial = -extract_diagram_data(held, held_r, ForceComponent.N).values_i[0]
     moment = extract_diagram_data(held, held_r, ForceComponent.M3).values_i[0]
     return [
         Check("Free end: elongation α ΔT L", "m", free_r.node_disp[3][-1][0], alpha * dt * L, 1e-9),

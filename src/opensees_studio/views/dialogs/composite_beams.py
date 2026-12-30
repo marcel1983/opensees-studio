@@ -44,15 +44,19 @@ from opensees_studio.core.design.members import design_members
 from opensees_studio.core.design.settings import DesignLoadSet, DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.labels import label_of
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import format_number, shown_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.composite_beams import CompositeReport, composite_beam_check
 from opensees_studio.services.design_i18n import translate_design
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.stored_values import edited, keep_stored, stored_of
+from opensees_studio.views.table_copy import rounded, table_item
 
 _FAIL = QColor("#f8d7da")
+_NEW_DECK = CompositeDeck(name="-", tc=1.0, fc=1.0, wc=1.0)
+"""What a slab added here starts from; its row gives every value."""
 _ORIENTATIONS = (
     ("perpendicular", "Ribs perpendicular to the beam"),
     ("parallel", "Ribs parallel to the beam"),
@@ -186,7 +190,9 @@ class CompositeBeamsDialog(FittedDialog):
     def _add_deck(self, deck: CompositeDeck | None) -> None:
         r = self.decks.rowCount()
         self.decks.insertRow(r)
-        self.decks.setItem(r, 0, QTableWidgetItem(deck.name if deck else f"Slab {r + 1}"))
+        name = QTableWidgetItem(deck.name if deck else f"Slab {r + 1}")
+        keep_stored(name, deck)
+        self.decks.setItem(r, 0, name)
         values = (
             (deck.hr, deck.wr, deck.pitch, deck.tc, deck.fc, deck.wc)
             if deck
@@ -211,7 +217,8 @@ class CompositeBeamsDialog(FittedDialog):
                 continue
             light = self.decks.cellWidget(r, 7)
             out.append(
-                CompositeDeck(
+                edited(
+                    stored_of(item, _NEW_DECK),
                     name=name,
                     hr=values[0],
                     wr=values[1],
@@ -274,6 +281,7 @@ class CompositeBeamsDialog(FittedDialog):
         label = QTableWidgetItem(label_of(self._project, "element", beam.element_id))
         label.setData(Qt.ItemDataRole.UserRole, beam.element_id)
         label.setFlags(label.flags() & ~Qt.ItemFlag.ItemIsEditable)
+        keep_stored(label, beam)
         self.beams.setItem(r, 0, label)
         deck = QComboBox()
         names = self._deck_names()
@@ -316,7 +324,8 @@ class CompositeBeamsDialog(FittedDialog):
             w = [self.beams.cellWidget(r, c) for c in range(len(_BEAM_HEADERS))]
             studs = w[5].value()  # type: ignore[attr-defined]
             out.append(
-                CompositeBeam(
+                edited(
+                    stored_of(self.beams.item(r, 0), CompositeBeam(element_id=1, deck="-")),
                     element_id=self._beam_id(r),
                     deck=w[1].currentText() or "-",  # type: ignore[attr-defined]
                     orientation=w[2].currentData(),  # type: ignore[attr-defined]
@@ -420,7 +429,8 @@ class CompositeBeamsDialog(FittedDialog):
 
     def settings(self) -> DesignSettings:
         """The project's design settings with what the dialog holds."""
-        composite = CompositeSettings(
+        composite = edited(
+            self._design.composite or CompositeSettings(),
             decks=self.deck_list(),
             beams=self.beam_list(),
             construction_cases=(
@@ -459,15 +469,15 @@ class CompositeBeamsDialog(FittedDialog):
             values = (
                 row.label,
                 row.shape,
-                format_number(result.b) if result else "",
+                shown_number(result.b) if result else "",
                 str(result.studs_per_half) if result else "",
-                f"{100.0 * result.composite:.0f} %" if result else "",
-                format_number(result.phi_mn) if result else "",
-                format_number(row.ratio) if result else "",
+                rounded("{:.0f} %", 100.0 * result.composite) if result else "",
+                shown_number(result.phi_mn) if result else "",
+                shown_number(row.ratio) if result else "",
                 tr(row.status),
             )
             for c, text in enumerate(values):
-                item = QTableWidgetItem(text)
+                item = table_item(text)
                 if row.status == "NG":
                     item.setBackground(_FAIL)
                 self.table.setItem(r, c, item)

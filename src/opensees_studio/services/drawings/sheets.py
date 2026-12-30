@@ -39,6 +39,8 @@ from opensees_studio.core.drawings.foundations import (
 )
 from opensees_studio.core.drawings.framing import framing_sheets
 from opensees_studio.core.drawings.general_notes import GeneralNotes, general_notes, title_block
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
+from opensees_studio.core.drawings.texts import current_drawing_language, drawing_language
 from opensees_studio.services.bar_schedule import bar_schedule, has_bar_schedule
 from opensees_studio.services.drawings import template as t
 from opensees_studio.services.drawings.bending import (
@@ -62,11 +64,10 @@ from opensees_studio.services.drawings.foundations import (
 from opensees_studio.services.drawings.framing import DrawingError, framing_sheet, schedule_sheet
 from opensees_studio.services.drawings.rc_members import concrete_drawing, has_concrete_details
 
-#: Sheet sizes offered (ISO 5457, landscape) and the sheets there are.
+#: Sheet sizes offered (ISO 5457, landscape)
 SIZES = ("A1", "A2", "A3")
 #: The size that picks, sheet by sheet, the smallest of :data:`SIZES` the sheet fits on.
 AUTO = "auto"
-SHEETS = {"S-001": "Notas generales y simbología"}
 
 COLUMN_MIN = 150.0
 GUTTER = 10.0
@@ -90,7 +91,7 @@ class Sheet:
 class ExportedDrawings:
     files: list[Path] = field(default_factory=list)
     undefined: list[str] = field(default_factory=list)
-    """``POR DEFINIR`` items of every sheet, once each."""
+    """"To be defined" items of every sheet, once each."""
     pdf_skipped: bool = False
     """PyMuPDF is not installed: only the DXF files were written."""
     notes: list[str] = field(default_factory=list)
@@ -122,13 +123,13 @@ def _columns(area: tuple[float, float, float, float]) -> list[tuple[float, float
 
 
 def _symbols(psp: Any, x: float, width: float, top: float) -> None:
-    t.texto(psp, "SIMBOLOGÍA", (x, top), h=3.5, capa="S-ANNO-TITL")
+    t.texto(psp, _TEXT["symbols"], (x, top), h=3.5, capa="S-ANNO-TITL")
     y = top - 12.0
     rows = [
-        ("S-GRID", "EJE"),
-        ("S-BEAM", "VIGA O MIEMBRO PRINCIPAL"),
-        ("S-BRAC", "ARRIOSTRE"),
-        ("S-DETL-HIDD", "LÍNEA OCULTA"),
+        ("S-GRID", _TEXT["axis_upper"]),
+        ("S-BEAM", _TEXT["main_member"]),
+        ("S-BRAC", _TEXT["brace"]),
+        ("S-DETL-HIDD", _TEXT["hidden_line"]),
     ]
     sample = min(40.0, width / 3.0)
     for layer, label in rows:
@@ -137,20 +138,20 @@ def _symbols(psp: Any, x: float, width: float, top: float) -> None:
         y -= 10.0
     # Grid line with its bubble.
     t.eje(psp, (x, y), (x + sample - 10.0, y), "1", 1)
-    t.texto(psp, "IDENTIFICADOR DE EJE", (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
+    t.texto(psp, _TEXT["axis_tag"], (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
     y -= 16.0
-    t.titulo_vista(psp, (x + 6.0, y), "1", "TÍTULO", 50)
-    t.texto(psp, "TÍTULO DE VISTA Y ESCALA", (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
+    t.titulo_vista(psp, (x + 6.0, y), "1", _TEXT["title_upper"], 50)
+    t.texto(psp, _TEXT["view_title_scale"], (x + sample + 5.0, y), alin=t.TA.MIDDLE_LEFT)
     y -= 24.0
     t.soldadura_filete(psp, (x + 2.0, y - 6.0), (x + 10.0, y), 1, tam="6")
     t.texto(
         psp,
-        "FILETE AWS A2.4: TAMAÑO A LA IZQUIERDA, LADO DE LA FLECHA ABAJO",
+        _TEXT["fillet_weld"],
         (x, y - 12.0),
         alin=t.TA.MIDDLE_LEFT,
     )
     y -= 20.0
-    t.texto(psp, "POR DEFINIR: DATO QUE EL MODELO NO DA", (x, y), alin=t.TA.MIDDLE_LEFT)
+    t.texto(psp, _TEXT["pending_legend"], (x, y), alin=t.TA.MIDDLE_LEFT)
 
 
 def _notes(
@@ -189,12 +190,12 @@ def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
         raise DrawingError(f"Sheet size {size!r} is not one of {', '.join(SIZES)}.")
     notes = general_notes(project)
     doc = t.nuevo_plano()
-    data = title_block(project, "S-001", SHEETS["S-001"], "SIN ESCALA")
+    data = title_block(project, "S-001", _TEXT["general_notes_title"], _TEXT["bending_no_scale"])
     psp, area = t.lamina(doc, "S-001", size, data)
     x0, y0, _x1, y1 = area
     columns = _columns(area)
     top = y1 - 18.0
-    t.texto(psp, "NOTAS GENERALES", (x0 + GUTTER, y1 - 10.0), h=5, capa="S-ANNO-TITL")
+    t.texto(psp, _TEXT["general_notes_upper"], (x0 + GUTTER, y1 - 10.0), h=5, capa="S-ANNO-TITL")
     _notes(psp, notes, columns[:-1], top, y0 + 8.0)
     sx, sw = columns[-1]
     _symbols(psp, sx, sw, top)
@@ -202,7 +203,7 @@ def general_notes_sheet(project: Any, size: str = "A1") -> Sheet:
 
 
 def _marks(marks: list[str]) -> str:
-    return marks[0] if len(marks) == 1 else f"{marks[0]} a {marks[-1]}"
+    return marks[0] if len(marks) == 1 else _TEXT["mark_range"].format(marks[0], marks[-1])
 
 
 def concrete_sheets(project: Any) -> list[tuple[str, str]]:
@@ -213,10 +214,12 @@ def concrete_sheets(project: Any) -> list[tuple[str, str]]:
     out = []
     for k, sheet in enumerate(beam_sheet_ids(drawing)):
         marks = drawing.beams[k * BEAMS_PER_SHEET : (k + 1) * BEAMS_PER_SHEET]
-        out.append((sheet, f"Vigas de concreto {_marks([m.mark for m in marks])}"))
+        out.append((sheet, _TEXT["concrete_beams_title"].format(_marks([m.mark for m in marks]))))
     for k, sheet in enumerate(column_sheet_ids(drawing)):
         marks_c = drawing.columns[k * COLUMNS_PER_SHEET : (k + 1) * COLUMNS_PER_SHEET]
-        out.append((sheet, f"Cuadro de columnas {_marks([m.mark for m in marks_c])}"))
+        out.append(
+            (sheet, _TEXT["column_schedule_marks"].format(_marks([m.mark for m in marks_c])))
+        )
     return out
 
 
@@ -225,8 +228,16 @@ def bending_sheets(project: Any) -> list[tuple[str, str]]:
     return bending_titles(bar_schedule(project)) if has_bar_schedule(project) else []
 
 
-def available_sheets(project: Any) -> list[tuple[str, str]]:
-    """(sheet, title) of every sheet ``project`` gives, S-001 first."""
+def available_sheets(project: Any, language: str | None = None) -> list[tuple[str, str]]:
+    """(sheet, title) of every sheet ``project`` gives, S-001 first.
+
+    The titles are in ``language``, or in the current one (:func:`drawing_language`).
+    """
+    with drawing_language(language or current_drawing_language()):
+        return _available(project)
+
+
+def _available(project: Any) -> list[tuple[str, str]]:
     listed = [
         *foundation_sheets(project),
         *framing_sheets(project),
@@ -234,7 +245,7 @@ def available_sheets(project: Any) -> list[tuple[str, str]]:
         *concrete_sheets(project),
         *bending_sheets(project),
     ]
-    return [("S-001", SHEETS["S-001"]), *sorted(listed, key=lambda item: item[0])]
+    return [("S-001", _TEXT["general_notes_title"]), *sorted(listed, key=lambda item: item[0])]
 
 
 def build_sheet(project: Any, sheet: str, size: str = "A1") -> Sheet:
@@ -310,15 +321,24 @@ def export_drawings(
     sheets: Sequence[str] = ("S-001",),
     size: str = "A1",
     pdf: bool = True,
+    language: str | None = None,
 ) -> ExportedDrawings:
     """Write each sheet as ``<sheet>.dxf`` (and ``<sheet>.pdf``) in ``folder``.
 
     ``size`` is one of :data:`SIZES`, or :data:`AUTO` for the smallest each
-    sheet fits on (A3, then A2, then A1).
+    sheet fits on (A3, then A2, then A1). ``language`` is that of the texts
+    (``en`` or ``es``); without it, the current one (:func:`drawing_language`).
 
     Raises:
         DrawingError: a sheet does not fit, or its DXF has audit errors.
     """
+    with drawing_language(language or current_drawing_language()):
+        return _export(project, folder, sheets, size, pdf)
+
+
+def _export(
+    project: Any, folder: Path, sheets: Sequence[str], size: str, pdf: bool
+) -> ExportedDrawings:
     folder.mkdir(parents=True, exist_ok=True)
     result = ExportedDrawings()
     with_pdf = pdf and pdf_available()
@@ -343,7 +363,6 @@ def export_drawings(
 
 __all__ = [
     "AUTO",
-    "SHEETS",
     "SIZES",
     "DrawingError",
     "ExportedDrawings",

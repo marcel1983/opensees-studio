@@ -55,13 +55,13 @@ command gives the uplift, and the pressure on each member of the envelope.
 - **The load** is the mean pressure over the strip, normal to the surface,
   split along the member where the zone changes. A shell takes the pressure at
   its centre, normal to its face.
-- **Main system**: RNC-07 Tabla 8 and Arto. 55; ASCE 7-16 Figure 27.3-1 with
+- **Main system**: RNC-07 Table 8 and Arto. 55; ASCE 7-16 Figure 27.3-1 with
   G and the (GCpi) of Table 26.13-1. They are the ones of the Warehouse Wizard,
   and give the same loads on the same building.
-- **Components and cladding, RNC-07**: Arto. 58, Tabla 16 (under 20 m), by the
+- **Components and cladding, RNC-07**: Arto. 58, Table 16 (under 20 m), by the
   tributary area: zone 1 the walls, zones 2 and 3 a roof up to 30° (3 is the
   strip b/10 along the edge), zones 4 and 5 a steeper one; internal pressure
-  ±0.025 for a closed building. Tabla 16 prints zone 4 as `1.4 + A/50 < -1.2`,
+  ±0.025 for a closed building. Table 16 prints zone 4 as `1.4 + A/50 < -1.2`,
   which no area meets: it is read as `-1.4 + A/50`.
 - **Components and cladding, ASCE 7-16**: 30.3, Figures 30.3-1, 30.3-2A to 2D
   (flat and gable, up to 45°), 30.3-5A and 5B (single-pitched, up to 30°), for a

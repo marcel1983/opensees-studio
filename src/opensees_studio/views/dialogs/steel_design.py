@@ -28,7 +28,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
     QPushButton,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -42,7 +41,6 @@ from opensees_studio.core.design.settings import (
     SteelMemberDesign,
 )
 from opensees_studio.core.help import TOPIC_PROPERTY
-from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.design_cache import steel_frame_report
 from opensees_studio.services.member_steel import default_fu, default_fy
@@ -51,12 +49,13 @@ from opensees_studio.services.steel_design import (
     DesignReport,
     default_load_sets,
     load_set_label,
-    storey_drift_check,
 )
+from opensees_studio.services.steel_drift import storey_drift_check
 from opensees_studio.views.design_progress import DesignProgress
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
+from opensees_studio.views.table_copy import enable_full_copy, rounded, table_item
 
 _RESULT_COLUMNS = [
     "Element",
@@ -406,11 +405,21 @@ class SteelDesignDialog(FittedDialog):
                 source, ref_id = item.data(Qt.ItemDataRole.UserRole)
                 chosen.append(DesignLoadSet(source=source, ref_id=ref_id))
         default = [(s.source, s.ref_id) for s in default_load_sets(self._project)]
-        same_as_default = [(s.source, s.ref_id) for s in chosen] == default
         fy = self._fy.value()
         fu = self._fu.value()
         units = self._project.meta.units
         base = self._project.design or DesignSettings()
+        ticked = [(s.source, s.ref_id) for s in chosen]
+        # A list stored on purpose stays one, though it is what would be taken by default.
+        given = ticked == [(s.source, s.ref_id) for s in base.load_sets]
+        same_as_default = ticked == default and not given
+
+        def strength(value: float, stored: float | None, default: float) -> float | None:
+            """A value left as it was keeps the way it was stored, given or by default."""
+            if stored is not None and value == stored:
+                return stored
+            return None if abs(value - default) <= 1e-9 * value else value
+
         members = [
             m
             for _, m in sorted(self._members.items())
@@ -421,8 +430,8 @@ class SteelDesignDialog(FittedDialog):
                 "method": self._method.currentText(),
                 "code": self._code.currentText(),
                 "gamma_m": tuple(field.value() for field in self._gamma),
-                "fy": None if abs(fy - default_fy(units)) <= 1e-9 * fy else fy,
-                "fu": None if abs(fu - default_fu(units)) <= 1e-9 * fu else fu,
+                "fy": strength(fy, base.fy, default_fy(units)),
+                "fu": strength(fu, base.fu, default_fu(units)),
                 "ratio_limit": self._limit.value(),
                 "p_delta": self._p_delta.isChecked(),
                 "seismic_system": self._seismic.currentText(),
@@ -457,20 +466,21 @@ class SteelDesignDialog(FittedDialog):
             return self._report or DesignReport()
         self._report = report
         self._table.setRowCount(len(report.members))
+        enable_full_copy(self._table)
         for row, member in enumerate(sorted(report.members, key=lambda m: -m.ratio)):
             cells = [
                 str(member.element_id),
                 member.shape or "—",
-                f"{member.ratio:.3f}" if member.status != "not designed" else "",
+                rounded("{:.3f}", member.ratio) if member.status != "not designed" else "",
                 member.status,
                 member.check,
                 member.equation,
                 member.load_set,
-                f"{member.station:.2f}",
+                rounded("{:.2f}", member.station),
                 " ".join(member.notes),
             ]
             for column, text in enumerate(cells):
-                item = QTableWidgetItem(text)
+                item = table_item(text)
                 if member.status == "NG":
                     item.setBackground(QBrush(_FAIL))
                     item.setForeground(QBrush(_ON_TINT))
@@ -566,17 +576,18 @@ class DriftCheckDialog(FittedDialog):
                 reports.append(found)
         rows = [(report, row) for report in reports for row in report.rows]
         self._table.setRowCount(len(rows))
+        enable_full_copy(self._table)
         for k, (report, row) in enumerate(rows):
             drift = [*row.drift, 0.0][:2]
             cells = [
                 report.load_set,
                 row.storey,
-                f"{format_number(drift[0])}",
-                f"{format_number(drift[1])}" if len(row.drift) > 1 else "—",
-                f"{row.ratio:.3f}",
+                rounded("{}", drift[0]),
+                rounded("{}", drift[1]) if len(row.drift) > 1 else "—",
+                rounded("{:.3f}", row.ratio),
             ]
             for column, text in enumerate(cells):
-                item = QTableWidgetItem(text)
+                item = table_item(text)
                 if row.ratio > 1.0:
                     item.setBackground(QBrush(_FAIL))
                     item.setForeground(QBrush(_ON_TINT))

@@ -17,7 +17,6 @@ from ezdxf import bbox
 
 from opensees_studio.core.drawings.foundations import (
     FOOTING_SCHEDULE,
-    SCHEDULE_HEADERS,
     FootingType,
     bar_count,
     detail_sheets,
@@ -25,7 +24,8 @@ from opensees_studio.core.drawings.foundations import (
     schedule_rows,
 )
 from opensees_studio.core.drawings.framing import FramingView
-from opensees_studio.core.drawings.general_notes import PENDING, title_block
+from opensees_studio.core.drawings.general_notes import title_block
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.services.bar_schedule import footing_bars
 from opensees_studio.services.drawings import template as t
 from opensees_studio.services.drawings.framing import (
@@ -140,7 +140,7 @@ def foundation_plan_sheet(project: Any, size: str) -> tuple[Any, list[str]]:
         return doc, msp, labels.omitted
 
     doc, omitted = place_view(project, "S-100", size, plan.title, draw)
-    notes = [f"S-100: {omitted} marcas omitidas por falta de espacio"] if omitted else []
+    notes = [f"S-100: {_TEXT['marks_left_out'].format(omitted)}"] if omitted else []
     return doc, notes
 
 
@@ -183,7 +183,7 @@ def _detail(msp: Any, doc: Any, ftype: FootingType, units: Any, esc: float, ox: 
         )
     t.texto(
         msp,
-        "PLANTA",
+        _TEXT["plan"],
         (ox, B / 2 + 6.0 * esc),
         h=3.5,
         esc=esc,
@@ -229,7 +229,7 @@ def _detail(msp: Any, doc: Any, ftype: FootingType, units: Any, esc: float, ox: 
         )
         t.texto(
             msp,
-            "NIVEL DE TERRENO",
+            _TEXT["ground_level"],
             (sx0 - L / 2 - 40.0 * esc, ground + 1.5 * esc),
             esc=esc,
             capa="S-ANNO-SYMB",
@@ -241,7 +241,7 @@ def _detail(msp: Any, doc: Any, ftype: FootingType, units: Any, esc: float, ox: 
         t.cota(msp, doc, (sx0 + L / 2, 0.0), (sx0 + L / 2, top), 10.0, esc, 90)
     t.texto(
         msp,
-        "CORTE A-A",
+        _TEXT["section_a"],
         (sx0, max(top, ftype.soil_cover) + 6.0 * esc),
         h=3.5,
         esc=esc,
@@ -254,11 +254,11 @@ def _detail(msp: Any, doc: Any, ftype: FootingType, units: Any, esc: float, ox: 
         f"{text} ({', '.join(group)})" if group else text
         for text, group in zip(ftype.callouts(units), groups, strict=False)
     ]
-    lines.append(f"REC. {c:.0f}")
+    lines.append(_TEXT["cover_label"].format(c))
     if ftype.anchors is not None:
         lines.append(ftype.anchors.callout(units))
-        lines.append(f"PROYECCIÓN DE ANCLAS: {PENDING}")
-    lines.append(f"N.S.Z. {ftype.top_level:+.3f}   N.F.Z. {ftype.bottom_level:+.3f}")
+        lines.append(_TEXT["anchor_projection_line_short"].format(_TEXT["pending"]))
+    lines.append(_TEXT["footing_levels"].format(ftype.top_level, ftype.bottom_level))
     y = -h - 20.0 * esc
     for line in lines:
         t.texto(msp, line, (sx0 - L / 2, y), esc=esc, capa="S-ANNO-NOTE", mayus=False)
@@ -295,8 +295,8 @@ def detail_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str]]:
         else:
             raise DrawingError(f"{sheet}: footing {ftype.mark} does not fit on {size}.")
     scales = sorted({esc for _, _, esc, _ in placed})
-    scale = f"1:{scales[0]:g}" if len(scales) == 1 else "VARIAS"
-    title = "DETALLES DE ZAPATAS " + ", ".join(ft.mark for ft in types)
+    scale = f"1:{scales[0]:g}" if len(scales) == 1 else _TEXT["scales_vary"]
+    title = _TEXT["footing_details_upper"] + ", ".join(ft.mark for ft in types)
     psp, _area = t.lamina(doc, sheet, size, title_block(project, sheet, title, scale))
     for k, (_start, entities, esc, ftype) in enumerate(placed):
         top = y1 - k * cell_h
@@ -304,27 +304,30 @@ def detail_sheet(project: Any, sheet: str, size: str) -> tuple[Any, list[str]]:
         w, hgt = t.vista(psp, centre, entities, esc)
         title_at = (centre[0] - w / 2.0 + 6.0, centre[1] - hgt / 2.0 - 10.0)
         name = f" ({ftype.name})" if ftype.name else ""
-        t.titulo_vista(psp, title_at, str(k + 1), f"ZAPATA {ftype.mark}{name}", esc)
+        t.titulo_vista(
+            psp, title_at, str(k + 1), _TEXT["footing_heading"].format(ftype.mark, name), esc
+        )
         nodes = ", ".join(f"N{n}" for n in ftype.nodes[:12])
         if len(ftype.nodes) > 12:
             nodes += ", ..."
-        info = (
-            f"APOYOS: {nodes}   CONCRETO f'c = {ftype.fc}   REFUERZO fy = {ftype.fy}   "
-            f"qa = {ftype.bearing}"
-        )
+        info = _TEXT["footing_supports_line"].format(nodes, ftype.fc, ftype.fy, ftype.bearing)
         t.texto(psp, info, (title_at[0] + 3.0, title_at[1] - 10.0), capa="S-ANNO-NOTE", mayus=False)
-    undefined = [f"Proyección de anclas ({ft.mark})" for ft in types if ft.anchors is not None]
+    undefined = [
+        _TEXT["anchor_projection"].format(ft.mark) for ft in types if ft.anchors is not None
+    ]
     return doc, undefined
 
 
 def footing_schedule_sheet(project: Any, size: str) -> tuple[Any, list[str]]:
     """Sheet S-602: the footing schedule."""
-    cells = [list(SCHEDULE_HEADERS), *schedule_rows(project)]
+    cells = [list(_TEXT["footing_schedule_columns"]), *schedule_rows(project)]
     notes = [
-        "L EN X, B EN Y, h ESPESOR. REFUERZO: DIÁMETRO @ SEPARACIÓN EN mm.",
-        "N.F.Z.: NIVEL DE FONDO DE ZAPATA. qa: CAPACIDAD ADMISIBLE DEL SUELO DEL DISEÑO.",
+        _TEXT["footing_schedule_legend"],
+        _TEXT["footing_bottom_level"],
     ]
-    doc = table_sheet(project, FOOTING_SCHEDULE, size, "Cuadro de zapatas", cells, notes, 1)
+    doc = table_sheet(
+        project, FOOTING_SCHEDULE, size, _TEXT["footing_schedule_title"], cells, notes, 1
+    )
     return doc, []
 
 
