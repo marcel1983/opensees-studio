@@ -232,6 +232,100 @@ def _joist_inertia() -> list[Check]:
     return [Check("Joist inertia IJ", "in4", joist_inertia(148.0, 40.0), 247.0, 5e-3)]
 
 
+def _steel_50() -> Any:
+    from opensees_studio.core.design.aisc360 import Steel
+
+    return Steel(Fy=50.0, E=29000.0, G=11200.0)
+
+
+def _filled_hss() -> list[Check]:
+    from opensees_studio.core.design import composite_column as cc
+
+    section = cc.column_section("CC1", _shape("HSS10X6X3/8"), _steel_50(), fc=5.0, wc_pcf=145.0)
+    lc = 14.0 * _FT
+    plastic = cc.member_strengths(section, "LRFD", length_x=lc, length_y=lc)
+    h1 = cc.member_strengths(section, "LRFD", length_x=lc, length_y=lc, interaction="h1")
+    demand = cc.ColumnDemand(-129.0, 120.0 * _FT, 0.0)
+    return [
+        Check("Area of concrete Ac", "in2", section.Ac, 49.2, _ROUNDED),
+        Check("Zero-length strength Pno", "kip", cc.squash_strength(section)[0], 729.0, _ROUNDED),
+        Check("Effective stiffness (EI)eff", "kip-in2", section.rigidity(False), 2.2e6, _ROUNDED),
+        Check("φPn", "kip", plastic.compression.available, 368.0, _ROUNDED),
+        Check("φMn", "kip-ft", plastic.major.available / _FT, 140.0, _ROUNDED),
+        Check("Shear strength Vn", "kip", plastic.shear_major.nominal, 195.0, _ROUNDED),
+        Check(
+            "Interaction by the plastic curve",
+            "-",
+            cc.check_column(plastic, demand).ratios["Interaction"],
+            0.948,
+            _ROUNDED,
+        ),
+        Check(
+            "Interaction by H1.1",
+            "-",
+            cc.check_column(h1, demand).ratios["Interaction"],
+            1.11,
+            _ROUNDED,
+        ),
+    ]
+
+
+def _filled_box() -> list[Check]:
+    from opensees_studio.core.design import composite_column as cc
+
+    out: list[Check] = []
+    lc = 30.0 * _FT
+    for name, t, pno, pn, mn, ratio in (
+        ("Noncompact wall", 0.5, 7910.0, 7140.0, 3230.0, 0.413),
+        ("Slender wall", 0.25, 4820.0, 4400.0, 1350.0, 0.799),
+    ):
+        box = cc.plate_box("BOX", 30.0, 30.0, t)
+        section = cc.column_section("BOX", box, _steel_50(), fc=7.0, wc_pcf=145.0)
+        s = cc.member_strengths(section, "LRFD", length_x=lc, length_y=lc, interaction="h1")
+        check = cc.check_column(s, cc.ColumnDemand(-1310.0, 552.0 * _FT, 0.0))
+        out += [
+            Check(f"{name}: Pno", "kip", cc.squash_strength(section)[0], pno, _ROUNDED),
+            Check(f"{name}: Pn", "kip", s.compression.nominal, pn, _ROUNDED),
+            Check(f"{name}: Mn", "kip-ft", s.major.nominal / _FT, mn, _ROUNDED),
+            Check(
+                f"{name}: Interaction by H1.1", "-", check.ratios["Interaction"], ratio, _ROUNDED
+            ),
+        ]
+    return out
+
+
+def _encased_shape() -> list[Check]:
+    from opensees_studio.core.design import composite_column as cc
+    from opensees_studio.core.design.composite_column_model import Encasement
+
+    concrete = Encasement(
+        h=24.0,
+        b=24.0,
+        bar_diameter=1.0,
+        bar_centre=2.5,
+        fyr=60.0,
+        tie_diameter=0.375,
+        tie_spacing=12.0,
+        anchors=True,
+    )
+    section = cc.column_section(
+        "SRC", _shape("W10X45"), _steel_50(), fc=5.0, wc_pcf=145.0, encasement=concrete
+    )
+    lc = 14.0 * _FT
+    s = cc.member_strengths(section, "LRFD", length_x=lc, length_y=lc)
+    check = cc.check_column(s, cc.ColumnDemand(-1170.0, 670.0 * _FT, 0.0))
+    return [
+        Check("Zero-length strength Pno", "kip", cc.squash_strength(section)[0], 3410.0, _ROUNDED),
+        Check("Effective stiffness (EI)eff", "kip-in2", section.rigidity(False), 5.13e7, _ROUNDED),
+        Check("φPn", "kip", s.compression.available, 2360.0, _ROUNDED),
+        Check("φMn", "kip-ft", s.major.available / _FT, 673.0, _ROUNDED),
+        Check("Shear strength Vn", "kip", s.shear_major.nominal, 106.0, _ROUNDED),
+        Check(
+            "Interaction by the plastic curve", "-", check.ratios["Interaction"], 0.996, _ROUNDED
+        ),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-29",
@@ -286,6 +380,44 @@ CASES: list[Case] = [
             Citation(
                 VULCRAFT, item="Joist moment of inertia and deflection", page="21", checked=READ
             ),
+        ),
+    ),
+    Case(
+        "D-66",
+        "Filled rectangular HSS under axial force and bending",
+        "Design, AISC 360-22",
+        "Strengths and interaction of the examples: the simplified plastic curve (Method 2) and "
+        "the equations of H1.1 (Method 1).",
+        "HSS10x6x3/8, Fy = 50 ksi, filled with 5 ksi concrete, Lc = 14 ft; Pu = 129 kip and "
+        "Mu = 120 kip-ft about the major axis.",
+        _filled_hss,
+        source=(
+            Citation(AISC_EXAMPLES_16, item="Example I.4", page="I-47 to I-51", checked=READ),
+            Citation(AISC_EXAMPLES_16, item="Example I.6", page="I-54 to I-66", checked=READ),
+        ),
+    ),
+    Case(
+        "D-67",
+        "Filled box columns with noncompact and slender walls",
+        "Design, AISC 360-22",
+        "The two boxes of the example, one with noncompact and one with slender walls, with "
+        "the interaction of H1.1.",
+        "30 x 30 in. boxes of 1/2 in. and 1/4 in. plates, Fy = 50 ksi, filled with 7 ksi "
+        "concrete, Lc = 30 ft; Pu = 1310 kip and Mu = 552 kip-ft.",
+        _filled_box,
+        source=(Citation(AISC_EXAMPLES_16, item="Example I.7", page="I-67 to I-82", checked=READ),),
+    ),
+    Case(
+        "D-68",
+        "W-shape encased in reinforced concrete",
+        "Design, AISC 360-22",
+        "Strengths and interaction of the examples by the simplified plastic curve (Method 2).",
+        "W10x45, Fy = 50 ksi, in 24 x 24 in. of 5 ksi concrete with 8 No. 8 bars of 60 ksi and "
+        "No. 3 ties at 12 in., Lc = 14 ft; Pu = 1170 kip and Mu = 670 kip-ft.",
+        _encased_shape,
+        source=(
+            Citation(AISC_EXAMPLES_16, item="Example I.9", page="I-97 to I-103", checked=READ),
+            Citation(AISC_EXAMPLES_16, item="Example I.11", page="I-107 to I-122", checked=READ),
         ),
     ),
 ]

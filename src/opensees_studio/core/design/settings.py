@@ -20,6 +20,7 @@ from opensees_studio.core.design.base_plate import BasePlateDesign
 from opensees_studio.core.design.brbf_model import BrbfSettings
 from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.combined_footing import CombinedFootingDesign
+from opensees_studio.core.design.composite_column_model import CompositeColumnSettings
 from opensees_studio.core.design.composite_model import CompositeSettings
 from opensees_studio.core.design.damper_model import DampedStructure
 from opensees_studio.core.design.diaphragm_model import DiaphragmSettings
@@ -467,6 +468,7 @@ class DesignSettings(BaseModel):
         "girder_bridge",
         "storey_checks",
         "composite",
+        "composite_columns",
         "joists",
         "brbf",
         "ebf",
@@ -678,6 +680,10 @@ class DesignSettings(BaseModel):
     composite: CompositeSettings | None = Field(
         default=None,
         description="Slabs and composite beams of Design → Composite Beams (AISC 360-22 I).",
+    )
+    composite_columns: CompositeColumnSettings | None = Field(
+        default=None,
+        description="Filled and encased column sections of Design → Composite Columns.",
     )
     joists: JoistSettings | None = Field(
         default=None,

@@ -170,6 +170,12 @@ def _composite(p: Project, r: dict[int, Any]) -> Any:
     return composite_beam_check(p, r, p.design)
 
 
+def _composite_columns(p: Project, r: dict[int, Any]) -> Any:
+    from opensees_studio.services.composite_columns import composite_column_check
+
+    return composite_column_check(p, r, p.design)
+
+
 def _joists(p: Project, r: dict[int, Any]) -> Any:
     from opensees_studio.services.joist_check import joist_check
 
@@ -231,6 +237,12 @@ def _composite_model() -> Project:
     project, _results = _floor()
     project.design = _settings()
     return project
+
+
+def _composite_column_model() -> Project:
+    from tests.integration.test_composite_columns_run import _model
+
+    return _model()[0]
 
 
 def _joist_model() -> Project:
@@ -336,6 +348,7 @@ CASES: dict[str, tuple[Callable[[], Project], Check]] = {
     "SPSW panels": (_spsw_model, _spsw),
     "special moment frame": (lambda: _example("seaoc_v4_e1_smf_line1"), _steel),
     "composite beams": (_composite_model, _composite),
+    "composite columns": (_composite_column_model, _composite_columns),
     "steel joists": (_joist_model, _joists),
     "deck diaphragms": (_diaphragm_model, _diaphragms),
     "concrete piles": (_pile_model, _piles),

@@ -713,7 +713,10 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   (α = 1.0 LRFD, 1.6 ASD); Design → Storey Drift Check compares amplified
   storey drifts with ASCE 7, NCh433, Eurocode 8, RNC-07 or NSCM Managua;
   Design → Storey Seismic Checks scales the response spectrum and checks
-  irregularities, θ, Ax and ρ per storey; Design → Composite Beams checks steel
+  irregularities, θ, Ax and ρ per storey; Design → Composite Columns defines filled
+  HSS, pipes and boxes and encased W-shapes, gives them their analysis section
+  with (EI)eff, checks them to AISC 360-22 Chapter I (I2 to I5) and proposes
+  their steel; Design → Composite Beams checks steel
   beams acting with a concrete slab
   (AISC 360-22 Chapter I: effective width, headed studs, plastic or elastic
   positive moment, construction stage, shear, live load deflection with ILB or
@@ -738,7 +741,7 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   Manual (AISI S310: edge, interior and corner connection strength, plate
   buckling, stiffness G'). The report and the
   calculation memory print the member, joint, connection, gusset, splice,
-  composite beam, BRB, EBF link, SPSW panel, deck diaphragm and Chapter J checks. The settings are saved with the project.
+  composite beam, composite column, BRB, EBF link, SPSW panel, deck diaphragm and Chapter J checks. The settings are saved with the project.
 - **Export** — the model, with or without one analysis case, as a plain
   OpenSeesPy script generated from the same command sequence the solver
   receives, so it reproduces the application's numbers; or as **IFC4** (File →

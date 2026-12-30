@@ -114,7 +114,7 @@ SECTIONS: tuple[Section, ...] = (
         "D5",
         "Design",
         "Composite steel and concrete",
-        "AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists",
+        "AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists",
         tuple(design_composite.CASES),
     ),
     Section(

@@ -150,7 +150,54 @@
   "No combination adds these live cases, so nothing is designed with the arrangements yet: generate the combinations and open this again.": "Ninguna combinación suma estos casos de carga viva, así que todavía nada se diseña con la carga alternada: genere las combinaciones y vuelva a abrir esta ventana.",
   "The model, the live load or the combinations changed after the live load was alternated: open Define → Pattern Live Load and press OK.": "El modelo, la carga viva o las combinaciones cambiaron después de alternar la carga viva: abra Definir → Carga viva alternada y pulse Aceptar.",
   "A 2D model has no floor area: type the tributary area of its members.": "Un modelo 2D no tiene área de piso: ingrese el área tributaria de sus barras.",
-  "Loads typed on members and joints carry no area: only floor panels and shells do.": "Las cargas puestas en barras y nudos no tienen área: solo los paneles de piso y las láminas la tienen."
+  "Loads typed on members and joints carry no area: only floor panels and shells do.": "Las cargas puestas en barras y nudos no tienen área: solo los paneles de piso y las láminas la tienen.",
+  "compact": "compacta",
+  "noncompact": "no compacta",
+  "slender": "esbelta",
+  "not permitted": "no permitida",
+  "Composite column: checked by Design → Composite Columns (AISC 360-22 Chapter I).": "Columna compuesta: verificada en Diseño → Columnas compuestas (AISC 360-22 Capítulo I).",
+  "No results: run the analysis to get the demands.": "Sin resultados: ejecute el análisis para obtener las solicitaciones.",
+  "No composite column was checked.": "No se verificó ninguna columna compuesta.",
+  "No member has a composite section: name a frame section after one, or assign its analysis section.": "Ninguna barra tiene una sección compuesta: asigne su sección de análisis, o dé su nombre a una sección de barra.",
+  "The composite members' provisions of AISC 341 (Chapters G and H) are not checked.": "No se verifican los requisitos de AISC 341 para miembros compuestos (Capítulos G y H).",
+  "Not checked: its section is not elastic, so its major axis is not known. Assign the analysis section of the composite column.": "No verificada: su sección no es elástica y no se conoce su eje mayor. Asigne la sección de análisis de la columna compuesta.",
+  "The analysis section's stiffness is not (EI)eff of this column: update its analysis section in Design → Composite Columns and run again.": "La rigidez de la sección de análisis no es la (EI)eff de esta columna: actualice su sección de análisis en Diseño → Columnas compuestas y vuelva a ejecutar.",
+  "The bare steel member is stronger (I2.1b, I2.2b): its Chapter E strength is used.": "El acero solo resiste más (I2.1b, I2.2b): se usa su resistencia del Capítulo E.",
+  "No member with this section has results: assign it and run the analysis.": "Ninguna barra con esta sección tiene resultados: asígnela y ejecute el análisis.",
+  "Its members do not have an elastic section.": "Sus barras no tienen una sección elástica.",
+  "Forces of the present analysis: run it again with the new stiffness.": "Con las fuerzas del análisis actual: vuelva a ejecutarlo con la rigidez nueva.",
+  "No shape of this kind passes: allow a larger size or change the concrete.": "Ningún perfil de este tipo cumple: permita un tamaño mayor o cambie el concreto.",
+  "I1.3(a) least f'c": "I1.3(a) f'c mínimo",
+  "I1.3(a) largest f'c": "I1.3(a) f'c máximo",
+  "I1.3(b) Fy of the shape": "I1.3(b) Fy del perfil",
+  "I1.3(c) Fy of the bars": "I1.3(c) Fy de las varillas",
+  "I2.1a(a) steel area over the gross area": "I2.1a(a) área de acero sobre el área bruta",
+  "I2.2a(a) steel area over the gross area": "I2.2a(a) área de acero sobre el área bruta",
+  "I2.1a(c) bar area over the gross area": "I2.1a(c) área de varillas sobre el área bruta",
+  "I2.1a(d) bar area over the gross area": "I2.1a(d) área de varillas sobre el área bruta",
+  "I2.1a(b) tie diameter": "I2.1a(b) diámetro de estribos",
+  "I2.1a(b) tie spacing": "I2.1a(b) separación de estribos",
+  "I2.1e(a) clear distance from the shape to the bars": "I2.1e(a) distancia libre del perfil a las varillas",
+  "ACI 318 25.2.3 clear distance between bars": "ACI 318 25.2.3 distancia libre entre varillas",
+  "ACI 318 20.5.1.3 cover of the ties": "ACI 318 20.5.1.3 recubrimiento de los estribos",
+  "Wall slenderness": "Esbeltez de la pared",
+  "Table I1.1a: lambda_p, lambda_r": "Tabla I1.1a: lambda_p, lambda_r",
+  "Table I1.1b: lambda_p, lambda_r": "Tabla I1.1b: lambda_p, lambda_r",
+  "Slenderness b/t": "Esbeltez b/t",
+  "Slenderness h/t": "Esbeltez h/t",
+  "Slenderness D/t": "Esbeltez D/t",
+  "(EI)eff, axis x": "(EI)eff, eje x",
+  "(EI)eff, axis y": "(EI)eff, eje y",
+  "Fy Z of the steel shape alone (no steel anchors)": "Fy Z del perfil de acero solo (sin conectores)",
+  "Plastic stress distribution, 0.85 f'c (I1.2a)": "Distribución plástica de tensiones, 0.85 f'c (I1.2a)",
+  "Plastic stress distribution, 0.95 f'c (I1.2a)": "Distribución plástica de tensiones, 0.95 f'c (I1.2a)",
+  "First yield, concrete up to 0.7 f'c": "Primera fluencia, concreto hasta 0.7 f'c",
+  "First yield, compression flange at Fn": "Primera fluencia, ala comprimida en Fn",
+  "Vn of the steel shape": "Vn del perfil de acero",
+  "Vs of two tie legs": "Vs de dos ramas de estribo",
+  "phi Rn (LRFD) / Rn / Omega (ASD)": "phi Rn (LRFD) / Rn / Omega (ASD)",
+  "Point C of the plastic curve": "Punto C de la curva plástica",
+  "Table I5.1": "Tabla I5.1"
  },
  "inside": [
   [
@@ -458,6 +505,18 @@
   [
    "^Case (.+)$",
    "Caso \\1"
+  ],
+  [
+   "^(\\d+) composite column\\(s\\) checked, (\\d+) not satisfied; largest ratio (.+) \\((.+)\\)\\.$",
+   "\\1 columna(s) compuesta(s) verificada(s), \\2 no cumplen; mayor relación \\3 (\\4)."
+  ],
+  [
+   "^P-delta \\(C2\\.1b\\): B1 = (.+) major, (.+) minor, Pe1 on 0\\.64 \\(EI\\)eff\\.$",
+   "P-delta (C2.1b): B1 = \\1 eje mayor, \\2 eje menor, Pe1 con 0.64 (EI)eff."
+  ],
+  [
+   "^(Table I1\\.1[ab]) largest (.+)$",
+   "\\1: máximo de \\2"
   ]
  ],
  "about": "respecto a \\1",

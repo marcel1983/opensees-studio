@@ -264,6 +264,36 @@ class DesignController(QObject):
         if dialog.select_failing_requested:
             self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
 
+    def composite_columns(self) -> None:
+        """Design → Composite Columns: filled and encased sections, their check and steel."""
+        from opensees_studio.views.dialogs.composite_columns import CompositeColumnsDialog
+
+        project = self._vm.project
+        if project is None:
+            return
+        dialog = CompositeColumnsDialog(project, self._results(), self._window)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            settings = dialog.settings()
+            new, changed = dialog.sections()
+            edited = settings != (project.design or DesignSettings())
+            if edited or new or changed:
+                stack = self._vm.undo_stack
+                stack.beginMacro("Composite columns")
+                try:
+                    if edited:
+                        self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+                    if new:
+                        self._vm.apply_command(AddSectionsCommand(self._vm, new))
+                    for section in changed:
+                        self._vm.apply_command(UpdateSectionCommand(self._vm, section))
+                finally:
+                    stack.endMacro()
+        report = dialog.report()
+        if report is not None and report.rows:
+            self._shell.log(f"Composite columns (AISC 360-22 Chapter I): {report.summary()}")
+        if dialog.select_failing_requested:
+            self._shell.canvas().selection.set_selection(set(), dialog.failing_elements())
+
     def steel_joists(self) -> None:
         """Design → Steel Joists: SJI catalog, joists and joist girders, and their check."""
         from opensees_studio.views.dialogs.steel_joists import SteelJoistsDialog

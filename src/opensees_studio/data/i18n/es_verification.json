@@ -155,7 +155,10 @@
   "Icr of the cracked circle": "Icr del círculo fisurado",
   "Deflection of concrete beams": "Flecha de vigas de concreto",
   "Generated hinge of a concrete column": "Rótula generada de una columna de concreto",
-  "Concrete column with a short lap at its base": "Columna de concreto con un empalme corto en la base"
+  "Concrete column with a short lap at its base": "Columna de concreto con un empalme corto en la base",
+  "Filled rectangular HSS under axial force and bending": "HSS rectangular relleno con fuerza axial y flexión",
+  "Filled box columns with noncompact and slender walls": "Columnas cajón rellenas con paredes no compactas y esbeltas",
+  "W-shape encased in reinforced concrete": "Perfil W embebido en concreto reforzado"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -558,6 +561,14 @@
   "Load past b, c My / L": "Carga después de b, c My / L",
   "My with the stress of the lap": "My con el esfuerzo del empalme",
   "a, spliced": "a, con empalme",
-  "b, spliced": "b, con empalme"
+  "b, spliced": "b, con empalme",
+  "Area of concrete Ac": "Área de concreto Ac",
+  "Effective stiffness (EI)eff": "Rigidez efectiva (EI)eff",
+  "Zero-length strength Pno": "Resistencia sin esbeltez Pno",
+  "Interaction by the plastic curve": "Interacción con la curva plástica",
+  "Interaction by H1.1": "Interacción con H1.1",
+  "Noncompact wall": "Pared no compacta",
+  "Slender wall": "Pared esbelta",
+  "Shear strength Vn": "Resistencia a corte Vn"
  }
 }

@@ -1,9 +1,10 @@
 """Members the steel frame check leaves to a check of their own.
 
-A composite beam (Design → Composite Beams) and an SJI joist or joist girder
-(Design → Steel Joists) are not checked as bare AISC members: the steel frame
+A composite beam (Design → Composite Beams), a composite column (Design → Composite
+Columns) and an SJI joist or joist girder (Design → Steel Joists) are not checked as bare AISC members: the steel frame
 check writes the note of the check that owns them and, at the end, attaches
-that check's report to its own (``DesignReport.composite``, ``.joists``).
+that check's report to its own (``DesignReport.composite``,
+``.composite_columns``, ``.joists``).
 The reports of the AISC 341 elements checked on their own (buckling-restrained
 braces, SPSW web plates), of the deck diaphragms and of the flange plates, gussets and
 HSS joints are attached the same way (``.brbf``, ``.spsw``, ``.diaphragms``,
@@ -24,6 +25,10 @@ def special_member_notes(project: Any, settings: DesignSettings) -> dict[int, st
     """Element id → the note of the check that owns it."""
     notes = dict.fromkeys(joist_element_ids(project, settings), JOIST_NOTE)
     notes.update(dict.fromkeys(composite_element_ids(project, settings), COMPOSITE_NOTE))
+    if settings.composite_columns is not None and settings.composite_columns.columns:
+        from opensees_studio.services.composite_columns import COLUMN_NOTE, used_by
+
+        notes.update(dict.fromkeys(used_by(project, settings), COLUMN_NOTE))
     return notes
 
 
@@ -35,6 +40,11 @@ def attach_special_reports(
         from opensees_studio.services.composite_beams import composite_beam_check
 
         report.composite = composite_beam_check(project, results, settings)
+    if settings.composite_columns is not None and settings.composite_columns.columns:
+        from opensees_studio.services.composite_columns import composite_column_check, used_by
+
+        if used_by(project, settings):
+            report.composite_columns = composite_column_check(project, results, settings)
     if joist_element_ids(project, settings):
         from opensees_studio.services.joist_check import joist_check
 
