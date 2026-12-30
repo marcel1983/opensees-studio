@@ -493,6 +493,97 @@ def _composite_beams(report: Any, ids: Ids) -> list[Table]:
     return [_section("composite_beams", "CompositeBeams", columns, rows), *details]
 
 
+def _wall_states(check: Any) -> list[list[str]]:
+    """The limit states of one composite wall, as rows of a table of checks."""
+    d = check.demand
+    shear = max(abs(d.shear), abs(d.shear_across))
+    rows = [
+        ["Axial force", check.axial.equation, fmt(d.axial), fmt(check.axial.available),
+         fmt(check.axial_ratio)],
+        ["Moment in plane", "I1.2a, I5(c)", fmt(d.moment), fmt(check.moment), ""],
+        ["Moment across", "I1.2a, I5(c)", fmt(d.moment_across), fmt(check.moment_across), ""],
+        ["Flexure with axial force", "", "", "", fmt(check.flexure_ratio)],
+        ["Shear", check.shear.equation, fmt(shear), fmt(check.shear.available),
+         fmt(check.shear_ratio)],
+    ]  # fmt: skip
+    if not d.moment_across:
+        del rows[2]
+    for strength in (check.axial, check.shear):
+        rows += [[p.label, p.formula, p.substitution, fmt(p.value), ""] for p in strength.steps]
+    return rows
+
+
+def _composite_walls(report: Any, ids: Ids) -> list[Table]:
+    """Design → Composite Plate Walls: a summary, the walls, the coupling beams and the pairs."""
+    found = getattr(report, "composite_walls", None)
+    if found is None or not found.rows:
+        return []
+    columns: tuple[Column, ...] = ("member", "section", "shape", "load_set", "ratio", "status")
+    check_columns: tuple[Column, ...] = ("check", "equation", "demand", "capacity", "ratio")
+    rows: list[list[str]] = []
+    details: list[Table] = []
+
+    def detail(label: str, name: str, lines: list[list[str]], cls: str) -> None:
+        heading: tuple[tuple[PartKind, str], ...] = (
+            ("label", label),
+            ("plain", " "),
+            ("text", name),
+        )
+        details.append(Table(heading, check_columns, lines, cls, level=3))
+
+    def met(items: Any) -> list[list[str]]:
+        return [[q.name, "", q.text, "", "OK" if q.met else "NG"] for q in items]
+
+    for row in found.walls:
+        ratio = fmt(row.ratio) if row.check is not None else "-"
+        rows.append([row.label, row.wall, row.kind, row.load_set, ratio, row.status])
+        lines = _wall_states(row.check) if row.check is not None else []
+        lines += met((*row.requirements, *row.seismic))
+        if row.foundation > 0.0:
+            lines.append(
+                [
+                    "Moment for the connection to the foundation",
+                    "H7.7c",
+                    fmt(row.foundation),
+                    "",
+                    "",
+                ]
+            )
+        lines += [[note, "", "", "", ""] for note in row.notes]
+        detail("composite_wall", row.label, lines, "CompositeWall")
+    for row in found.beams:
+        ratio = fmt(row.ratio) if row.check is not None else "-"
+        rows.append([row.label, row.beam, row.kind, row.load_set, ratio, row.status])
+        lines = []
+        if row.check is not None:
+            c = row.check
+            lines = [
+                ["Flexure", c.moment.equation, fmt(row.moment), fmt(c.moment.available),
+                 fmt(c.moment_ratio)],
+                ["Shear", c.shear.equation, fmt(row.shear), fmt(c.shear.available),
+                 fmt(c.shear_ratio)],
+                ["Moment for the connection to the wall", "H8.8a", fmt(c.connection_moment), "", ""],
+                ["Shear for the connection to the wall", "H8-7", fmt(c.connection_shear), "", ""],
+            ]  # fmt: skip
+        lines += met(row.requirements) + [[note, "", "", "", ""] for note in row.notes]
+        detail("filled_coupling_beam", row.label, lines, "CouplingBeam")
+    for row in found.systems:
+        lines = [[p.label, p.formula, p.substitution, fmt(p.value), ""] for p in row.steps]
+        for title, check, base in (
+            ("Wall in tension", row.tension, row.foundation[0]),
+            ("Wall in compression", row.compression, row.foundation[1]),
+        ):
+            if check is not None:
+                lines += [[title, "", "", "", fmt(check.ratio)], *_wall_states(check)]
+                lines.append(
+                    ["Moment for the connection to the foundation", "H8.9a", fmt(base), "", ""]
+                )
+        lines += met(row.requirements)
+        lines += [[note, "", "", "", ""] for note in (row.load_set, *row.notes) if note]
+        detail("coupled_walls", row.label, lines, "CoupledWalls")
+    return [_section("composite_walls", "CompositeWalls", columns, rows), *details]
+
+
 def _composite_columns(report: Any, ids: Ids) -> list[Table]:
     """Design → Composite Columns (AISC 360-22 Chapter I): a summary, then one table per
     section and, for each member, its limit states and calculation steps."""
@@ -1035,6 +1126,7 @@ MEMORY_SECTIONS: list[tuple[str, Callable[[Any, Ids], list[Table]]]] = [
     ("scbf_capacity_design", _capacity_design),
     ("aisc360_composite_beams", _composite_beams),
     ("aisc360_composite_columns", _composite_columns),
+    ("aisc341_composite_walls", _composite_walls),
     ("aisc341_brbf_braces", _brbf_braces),
     ("aisc341_ebf_links", _ebf_links),
     ("aisc341_spsw_panels", _spsw_panels),

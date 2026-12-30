@@ -39,6 +39,12 @@ model runs with the Transformation handler (:attr:`FramePlan.needs_transformatio
 ``Corotational`` in 3D ignores ``-jntOffset`` in OpenSees 3.8 (it prints "rigid
 joint zones not implemented yet" and uses zero), so that combination is refused.
 
+**Shear areas and offsets.** OpenSees' ``ElasticTimoshenkoBeam`` takes the clear length
+of ``-jntOffset`` but not its lever arms, so the joint's moment would miss the shear times
+the offset. Such a member goes between the faces instead, and a stiff ``elasticBeamColumn``
+(:data:`ARM_FACTOR` times its own stiffness) joins each face to its joint, whatever
+constrains the joint.
+
 **Releases at a constrained joint.** A joint that a rigid diaphragm, a user
 ``equalDOF`` or a user ``rigidLink`` constrains is already the constrained node
 of an MP constraint, and OpenSees 3.8's Transformation handler cannot chain
@@ -104,6 +110,7 @@ from opensees_studio.core.diaphragms import (
 )
 from opensees_studio.core.frame_members import MemberLayout, member_layout, split_member_loads
 from opensees_studio.core.geometry.frame_options import RELEASE_AXIS, RELEASE_DOFS
+from opensees_studio.core.geometry.local_axes import frame_vecxz
 from opensees_studio.core.plane import dof_indices, to_solver_coords, to_solver_vector3
 from opensees_studio.core.section_materials import frames_with_non_uniform_loads
 from opensees_studio.core.support_springs import nodal_springs
@@ -166,6 +173,20 @@ class SpringLink:
     orient: tuple[float, ...]
     negative: tuple[float | None, ...] = ()
     one_sided: bool = False
+
+
+@dataclass(frozen=True)
+class StiffArm:
+    """The rigid end zone of a member that deforms in shear (see "Shear areas and offsets")."""
+
+    tag: int
+    joint: int
+    face: int
+    transf: str
+    vecxz: tuple[float, float, float] | None
+    """None in 2D."""
+    args: tuple[float, ...]
+    """``A E Iz`` (2D) or ``A E G J Iy Iz`` (3D) of its ``elasticBeamColumn``."""
 
 
 @dataclass(frozen=True)
@@ -240,6 +261,7 @@ class FramePlan:
     rigid_links: list[tuple[int, int]] = field(default_factory=list)
     equal_dofs: list[tuple[int, int, tuple[int, ...]]] = field(default_factory=list)
     springs: list[SpringLink] = field(default_factory=list)
+    arms: list[StiffArm] = field(default_factory=list)
     sections: list[DerivedSection] = field(default_factory=list)
     #: joint → hidden nodes whose reactions belong to it.
     attached: dict[int, list[ExtraNode]] = field(default_factory=dict)
@@ -479,6 +501,11 @@ def plan_frame_members(project: Project, pattern_ids: set[int] | None = None) ->
         for k, end in enumerate(("i", "j")):
             offset = layout.offset_i if end == "i" else layout.offset_j
             release = el.releases.end(end)
+            if member.timoshenko is not None and not release.released and layout.has_offset(end):
+                nodes[k] = _plan_stiff_arm(
+                    project, el, layout, end, nodes[k], plan, node_tags, element_tags
+                )
+                continue
             if not release.released or end in condensed:
                 member_offset = to_solver_coords(offset, ndm)
                 if end == "i":
@@ -731,6 +758,39 @@ def _plan_penalty_end(
         _spring_link(layout, joint, inner.tag, dirs, values, element_tags, material_tags)
     )
     return inner.tag
+
+
+#: Stiffness of a :class:`StiffArm` over that of its member: rigid to six digits, and not so
+#: stiff that round-off shows in a dense eigen solution (see CONSTRAINED_PENALTY_FACTOR).
+ARM_FACTOR = 1.0e6
+
+
+def _plan_stiff_arm(
+    project: Project,
+    el: Any,
+    layout: MemberLayout,
+    end: str,
+    joint: int,
+    plan: FramePlan,
+    node_tags: _Tags,
+    element_tags: _Tags,
+) -> int:
+    """Add the face node of ``end`` and the arm that joins it to ``joint``; the face's tag."""
+    ndm = project.ndm
+    offset, xyz = (
+        (layout.offset_i, layout.joint_i) if end == "i" else (layout.offset_j, layout.joint_j)
+    )
+    face = ExtraNode(node_tags.take(), to_solver_coords(xyz + offset, ndm), joint)
+    plan.nodes.append(face)
+    stiffness = _elastic_stiffness(project, el, layout.clear_length)
+    assert stiffness is not None  # a Timoshenko member has an elastic section
+    along, turning = (ARM_FACTOR * k for k in stiffness)
+    arm = float(np.linalg.norm(offset))
+    area, inertia = along * arm, max(turning * arm / 4.0, along * arm**3 / 12.0)
+    vecxz = None if ndm == 2 else frame_vecxz(xyz.tolist(), (xyz + offset).tolist(), 0.0)
+    args = (area, 1.0, inertia) if ndm == 2 else (area, 1.0, 1.0, turning * arm, inertia, inertia)
+    plan.arms.append(StiffArm(element_tags.take(), joint, face.tag, el.geom_transf, vecxz, args))
+    return face.tag
 
 
 #: A shear area of 0 (rigid in shear) is sent as this many times the area.

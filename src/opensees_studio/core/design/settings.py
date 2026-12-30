@@ -22,6 +22,7 @@ from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.combined_footing import CombinedFootingDesign
 from opensees_studio.core.design.composite_column_model import CompositeColumnSettings
 from opensees_studio.core.design.composite_model import CompositeSettings
+from opensees_studio.core.design.composite_wall_model import CompositeWallSettings
 from opensees_studio.core.design.compound_model import CompoundSection
 from opensees_studio.core.design.damper_model import DampedStructure
 from opensees_studio.core.design.diaphragm_model import DiaphragmSettings
@@ -471,6 +472,7 @@ class DesignSettings(BaseModel):
         "storey_checks",
         "composite",
         "composite_columns",
+        "composite_walls",
         "joists",
         "brbf",
         "ebf",
@@ -693,6 +695,11 @@ class DesignSettings(BaseModel):
     composite_columns: CompositeColumnSettings | None = Field(
         default=None,
         description="Filled and encased column sections of Design → Composite Columns.",
+    )
+    composite_walls: CompositeWallSettings | None = Field(
+        default=None,
+        description="Composite plate shear walls and coupling beams of Design → Composite "
+        "Plate Walls.",
     )
     joists: JoistSettings | None = Field(
         default=None,

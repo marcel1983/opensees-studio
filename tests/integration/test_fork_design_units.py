@@ -176,6 +176,12 @@ def _composite_columns(p: Project, r: dict[int, Any]) -> Any:
     return composite_column_check(p, r, p.design)
 
 
+def _composite_walls(p: Project, r: dict[int, Any]) -> Any:
+    from opensees_studio.services.composite_walls import composite_wall_check
+
+    return composite_wall_check(p, r, p.design)
+
+
 def _joists(p: Project, r: dict[int, Any]) -> Any:
     from opensees_studio.services.joist_check import joist_check
 
@@ -258,6 +264,12 @@ def _composite_column_model() -> Project:
     from tests.integration.test_composite_columns_run import _model
 
     return _model()[0]
+
+
+def _composite_wall_model() -> Project:
+    from tests.integration.test_composite_walls_run import _project
+
+    return _project()
 
 
 def _joist_model() -> Project:
@@ -364,6 +376,7 @@ CASES: dict[str, tuple[Callable[[], Project], Check]] = {
     "special moment frame": (lambda: _example("seaoc_v4_e1_smf_line1"), _steel),
     "composite beams": (_composite_model, _composite),
     "composite columns": (_composite_column_model, _composite_columns),
+    "composite walls": (_composite_wall_model, _composite_walls),
     "load transfer by bond": (lambda: _load_transfer_model("bond"), _composite_columns),
     "load transfer by plates": (lambda: _load_transfer_model("bearing"), _composite_columns),
     "load transfer by studs": (lambda: _load_transfer_model("anchors"), _composite_columns),

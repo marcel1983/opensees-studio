@@ -92,7 +92,7 @@ NO_CALCULATION = {
 #: Commands of the Design and Masonry menus that open a check of this repository's own.
 VERIFIED_COMMANDS = {
     "design.base_plate", "design.bolted", "design.built_up", "design.column_splices",
-    "design.composite_columns",
+    "design.composite_columns", "design.composite_walls",
     "design.concrete_check", "design.connections", "design.design_basis",
     "design.direct_analysis", "design.drift_check", "design.footing_pressures",
     "design.footings", "design.gussets", "design.joint_connections",
@@ -209,7 +209,8 @@ def test_every_memory_table_is_verified_or_marked() -> None:
     from opensees_studio.services.memory_tables import MEMORY_SECTIONS
 
     ours = {
-        "aisc358_rbs", "aisc360_chapter_j", "aisc360_composite_columns", "aisc341_joints", "material_quantities",
+        "aisc358_rbs", "aisc360_chapter_j", "aisc360_composite_columns", "aisc341_composite_walls",
+        "aisc341_joints", "material_quantities",
         "scbf_capacity_design", "scbf_column_splices", "scbf_gussets", "scbf_joints",
         "scbf_protected_zones",
     }  # fmt: skip

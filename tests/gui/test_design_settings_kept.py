@@ -370,6 +370,32 @@ def _storeys() -> Project:
     return project
 
 
+def _composite_walls() -> Project:
+    """A wall and a beam with every optional number of theirs, and their analysis sections."""
+    from opensees_studio.core import ProjectMeta, UnitSystem
+    from opensees_studio.core.design.composite_wall_model import CompositeWallSettings
+    from opensees_studio.services.composite_walls import analysis_section, default_item
+
+    units = UnitSystem.US_IN_KIP
+    wall = default_item("CPW1", "C", units)
+    ties = wall.ties.model_copy(update={"base_vertical": 9.5, "base_horizontal": 10.5})
+    wall = wall.model_copy(
+        update={"flange_thickness": 20.0, "height": 3000.0, "system": "coupled", "ties": ties}
+    )
+    tubes = default_item("CPW2", "planar", units).model_copy(
+        update={"ends": "round", "end_diameter": 30.0, "system": "uncoupled"}
+    )
+    beam = default_item("CB1", "beam", units).model_copy(update={"clear_span": 96.0})
+    settings = CompositeWallSettings(walls=[wall, tubes], beams=[beam])
+    project = Project(meta=ProjectMeta(units=units), ndm=3, ndf=6)
+    project.sections = [
+        analysis_section(item, section_id=k, units=units, ndm=3)
+        for k, item in enumerate((wall, tubes, beam), 1)
+    ]
+    project.design = DesignSettings(composite_walls=settings)
+    return project
+
+
 #: The model -> the commands of the Design menu that read or write what it stores.
 CASES: dict[str, tuple[Callable[[], Project], tuple[str, ...]]] = {
     "EBF links": (_ebf, ("ebf_links",)),
@@ -379,6 +405,7 @@ CASES: dict[str, tuple[Callable[[], Project], tuple[str, ...]]] = {
     "concrete walls": (_walls, ("concrete_walls", "concrete_check")),
     "composite beams": (_composite, ("composite_beams", "floor_vibration")),
     "composite columns": (_composite_columns, ("composite_columns",)),
+    "composite walls": (_composite_walls, ("composite_walls",)),
     "steel joists": (_joists, ("steel_joists",)),
     "damped structure": (_damped, ("damped_structure",)),
     "isolation system": (_isolation, ("isolation_system",)),

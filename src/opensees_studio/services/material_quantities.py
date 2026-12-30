@@ -270,12 +270,23 @@ class _Part:
 
 
 def composite_parts(project: Any, section: ElasticSection) -> list[tuple[str, float, float]] | None:
-    """``(kind, area, unit weight)`` of a composite column's steel, concrete and bars.
+    """``(kind, area, unit weight)`` of a composite member's steel, concrete and bars.
 
-    None when the section is not named after a column of Design → Composite Columns.
+    None when the section is not named after a column of Design → Composite Columns, or a
+    wall or coupling beam of Design → Composite Plate Walls. The ties are not counted.
     """
+    name = (section.name or "").strip().upper()
+    if (walls := getattr(project.design, "composite_walls", None)) and name in walls.by_name():
+        from opensees_studio.services import composite_walls
+
+        item = walls.by_name()[name]
+        try:
+            wall = composite_walls.section_of(item, project.meta.units)
+        except ValueError:
+            return None
+        return [(STEEL, wall.As, 0.0), (CONCRETE, wall.Ac, item.wc)]
     found = getattr(project.design, "composite_columns", None)
-    column = found.by_name().get((section.name or "").strip().upper()) if found else None
+    column = found.by_name().get(name) if found else None
     if column is None:
         return None
     from opensees_studio.services.composite_columns import section_of
