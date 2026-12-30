@@ -9,6 +9,18 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+## [0.0.98] - 2026-12-30
+
+**Check these again, if they were done with 0.0.97 or earlier:**
+
+- **Models whose members have both shear areas (As2 or As3) and rigid end zones, end offsets
+  or an insertion point**: run the analysis again, and then the design. The end moments of
+  those members were out of balance.
+- **Continuous or framed composite beams**: open Design → Composite Beams again. The negative
+  moment over their supports was not checked anywhere.
+
+The details are under Fixed.
+
 ### Added
 
 - **Composite columns (AISC 360-22 Chapter I).** Design → Composite Columns defines HSS,
