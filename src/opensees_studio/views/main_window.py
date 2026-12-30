@@ -82,8 +82,10 @@ from opensees_studio.views.canvas3d.diagram_renderer import DiagramRenderer
 from opensees_studio.views.canvas3d.model_renderer import RendererMode
 from opensees_studio.views.canvas3d.shell_contour_renderer import ShellContourRenderer
 from opensees_studio.views.controllers import Shell
+from opensees_studio.views.controllers.about import AboutController
 from opensees_studio.views.controllers.analysis import AnalysisController
 from opensees_studio.views.controllers.areas import AreasController
+from opensees_studio.views.controllers.assistant import AssistantController
 from opensees_studio.views.controllers.building import BuildingController
 from opensees_studio.views.controllers.design import DesignController
 from opensees_studio.views.controllers.display import FORCE_DIAGRAM_NEEDS, DisplayController
@@ -358,6 +360,8 @@ class MainWindow(QMainWindow):
             shell, refresh=lambda converter: self._refresh_displayed_units(converter)
         )
         self.verification = VerificationController(shell)
+        self.assistant = AssistantController(shell)
+        self.about = AboutController(shell)
         #: The post-processing views of the Display menu and the dock each one opens.
         self.display: DisplayController = DisplayController(
             shell,
@@ -817,13 +821,11 @@ class MainWindow(QMainWindow):
         m_file.addAction(act("file.project_info"))
         m_file.addSeparator()
         m_import = m_file.addMenu("&Import")
-        for name in ("dxf", "s3d", "s2k", "e2k", "ifc", "tcl"):
-            m_import.addAction(act(f"file.import_{name}"))
+        m_import.addActions([act(s.id) for s in ALL_ACTIONS if s.handler.startswith("imports.")])
         m_export = m_file.addMenu("&Export")
-        for name in ("script", "ifc", "s2k", "drawings", "report", "results_workbook"):
-            m_export.addAction(act(f"file.export_{name}"))
-            if name == "report":
-                m_export.addAction(act("file.calc_memory"))
+        exports = "export_script export_ifc export_s2k export_revit_changes export_drawings"
+        exports += " export_report calc_memory export_results_workbook"
+        m_export.addActions([act(f"file.{name}") for name in exports.split()])
         m_file.addSeparator()
         m_file.addAction(act("file.run_batch"))
         m_file.addSeparator()
@@ -1199,8 +1201,11 @@ class MainWindow(QMainWindow):
         m_help.addAction(self._act_help_contents)
         m_help.addAction(act("help.shortcuts"))
         m_help.addSeparator()
-        for name in ("verify_calculations", "performance", "about"):
+        for name in ("verify_calculations", "connect_assistant", "performance"):
             m_help.addAction(act(f"help.{name}"))
+        m_help.addSeparator()
+        m_help.addAction(act("help.check_updates"))
+        m_help.addAction(act("help.about"))
 
         # A greyed-out entry's tooltip says what it waits for (_explain_disabled_actions).
         for menu in mb.findChildren(QMenu):
@@ -2309,17 +2314,6 @@ class MainWindow(QMainWindow):
         dialog.show()
         dialog.raise_()
         dialog.activateWindow()
-
-    def _on_about(self) -> None:
-        box = QMessageBox(self)
-        box.setWindowTitle("About OpenSees Studio")
-        box.setIconPixmap(application_icon().pixmap(96, 96))
-        box.setText(
-            f"<h3>OpenSees Studio {__version__}</h3>"
-            "<p>A modern desktop GUI for OpenSeesPy.</p>"
-            "<p>GNU Affero General Public License v3.0 (see LICENSE).</p>"
-        )
-        box.exec()
 
     def _log_solver_status(self) -> None:
         if self._solver.available:

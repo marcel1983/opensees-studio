@@ -75,8 +75,9 @@ OpenSees Studio adds a visual front-end so you can:
 - Save the model as a single `.osmodel` JSON file that round-trips
   cleanly (diff-able in Git, scriptable from Python).
 
-Behind the GUI, the same `core` Pydantic model is fully usable from a
-script or Jupyter notebook — the GUI is one frontend, not the only one.
+Behind the GUI, the same model is fully usable from a script or Jupyter
+notebook through the [Python API](docs/api.md) — the GUI is one frontend, not
+the only one — and from an AI assistant (Help → Connect AI Assistant).
 
 ## What works today
 
@@ -561,6 +562,16 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
   density and yield stress come from the material property sets, and every
   value is converted from the file's declared units. A file written by File →
   Export → IFC imports back to the same model.
+  File → Import → Revit Model (.osrevit) builds the project from Revit's
+  **analytical model**, which Revit does not export to IFC: members with their
+  releases, floors and walls with openings as shells, supports, load cases,
+  loads and combinations. The file is written by the add-in for Revit 2023 to
+  2027 in [`integrations/revit`](integrations/revit/README.md) (it compiles for
+  the five versions, but has not been tried in Revit yet). File → Import →
+  Update from Revit brings a later export into the same project: it shows what
+  would change, keeps what was added here and is one undo step. File → Export →
+  Changes for Revit (.oschanges) is the way back: the add-in changes the sections
+  and adds the members, and what was moved or deleted here is listed.
 - **Dark mode** — Options → Dark Mode gives the whole interface (and the 3D
   viewport) a dark palette, remembered between sessions. Text in both themes
   meets WCAG AA contrast (4.5:1, 3:1 for disabled fields).
@@ -800,6 +811,18 @@ script or Jupyter notebook — the GUI is one frontend, not the only one.
 - **Persistence** — projects save as a single JSON `.osmodel` file
   (Pydantic-validated, round-trip-clean) with a schema version, and a
   pre-run snapshot offers to recover unsaved work after a crash.
+- **AI assistants** — Help → Connect AI Assistant writes the text that lets Claude
+  Desktop, Claude Code, VS Code or any other assistant that speaks the Model Context
+  Protocol create, analyse and check projects in a folder you choose: buildings,
+  warehouses, members, loads, code combinations, analysis, result tables, steel and
+  concrete checks, and the report. It works on the files, never on the open window,
+  overwrites nothing unless told to, and runs no custom Python. See
+  [ADR-0007](docs/adr/ADR-0007-ai-assistants.md).
+- **New versions** — at start-up, at most once a day, the program asks GitHub whether
+  there is a newer release and shows what it brings and the download. A box in the
+  notice turns it off; Help → Check for Updates asks at any time.
+- **Python API** — `opensees_studio.api` is the documented, stable way to do the same
+  from a script: [`docs/api.md`](docs/api.md).
 - **Contextual help** — press **F1** and the manual opens on whatever you are
   looking at: the item under the cursor in a menu that is open, the dialog on
   top, or the contents page otherwise. It is written for the questions that come
@@ -993,8 +1016,29 @@ pip install -e .
 This installs only the headless base set (pydantic, numpy, h5py, ezdxf), with
 **no solver**: it models, exports and reports. Add the solver with
 `pip install -e ".[opensees]"` (the `dev` extra already includes it). It is the
-correct install for web backends, scripts, and Jupyter notebooks that reuse
-`opensees_studio.core` or `opensees_studio.services` without the GUI.
+correct install for web backends, scripts, and Jupyter notebooks, which use
+[`opensees_studio.api`](docs/api.md) without the GUI:
+
+```python
+from opensees_studio import api
+
+model = api.new_model("Beam", units="SI_M_KN", dimensions=2)
+section = model.add_steel_section("W14X48")
+model.add("nodes", [
+    {"coords": [0, 0, 0], "restraint": [True, False, True, False, False, False]},
+    {"coords": [6, 0, 0], "restraint": [False, False, True, False, False, False]},
+])
+beam = model.add("elements", [
+    {"type": "ElasticBeamColumn", "nodes": [1, 2], "section_id": section},
+])
+dead = model.add_load_case("DEAD")
+model.add_line_load(dead["pattern"], beam, (0, 0, -10))
+print(model.analyze().table("DEAD", "reaction").rows)
+```
+
+An AI assistant on a machine without the desktop program needs the `assistant` extra
+(`pip install -e ".[opensees,assistant]"`) and the command
+`python -m opensees_studio.assistant --folder DIR`.
 
 **The solver is a separate program.** OpenSeesPy has its own license (free for
 research, education and internal use; commercial redistribution needs a

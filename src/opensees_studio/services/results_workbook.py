@@ -119,7 +119,7 @@ def _name(project: Any, results: Any) -> str:
     )
 
 
-def _tables_of(project: Any, results: Any, supports: set[int]) -> dict[str, ResultTable]:
+def tables_of(project: Any, results: Any, supports: set[int]) -> dict[str, ResultTable]:
     """The tables of one result, by the sheet they go to."""
     out: dict[str, ResultTable] = {}
     if isinstance(results, StaticResults):
@@ -253,7 +253,7 @@ def workbook_sheets(
     supports = support_joints(project)
     parts: dict[str, list[tuple[str, ResultTable]]] = {key: [] for key in SHEET_TITLES}
     for r in everything:
-        for key, table in _tables_of(project, r, supports).items():
+        for key, table in tables_of(project, r, supports).items():
             parts[key].append((_name(project, r), table))
     for key, (sheet, title) in SHEET_TITLES.items():
         if parts[key]:

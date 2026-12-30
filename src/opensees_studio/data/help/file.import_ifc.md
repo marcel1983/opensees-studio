@@ -2,7 +2,7 @@
 title: File → Import → IFC
 group: File
 summary: An IFC file's analytical model, or its physical model with the axes joined, as a new project.
-see_also: file.export_ifc, analyze.check_model, edit.mesh
+see_also: file.import_revit, file.export_ifc, analyze.check_model, edit.mesh
 order: 560
 ---
 
@@ -14,9 +14,9 @@ what the file holds before anything is imported.
 # Analytical or physical
 An IFC file can describe the structure twice:
 
-- The **analytical model** (IfcStructuralAnalysisModel) is what Tekla, Revit's
-  analytical model, SAP2000, ETABS and File → Export → IFC write. It is taken as
-  it is: point connections become nodes with their supports (fixed, free or a
+- The **analytical model** (IfcStructuralAnalysisModel) is what Tekla,
+  SAP2000, ETABS and File → Export → IFC write. Revit does not write its own to
+  IFC: use File → Import → Revit Model for that. It is taken as it is: point connections become nodes with their supports (fixed, free or a
   spring stiffness), curve members become elastic beam-columns (or trusses for
   pin-jointed members) with their end releases, surface members with four
   corners become shells, and load cases come with their loads.

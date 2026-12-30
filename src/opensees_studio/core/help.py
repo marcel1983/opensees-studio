@@ -326,7 +326,10 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_export_script": "file.export_script",
     "_act_export_ifc": "file.export_ifc",
     "_act_import_ifc": "file.import_ifc",
+    "_act_import_revit": "file.import_revit",
+    "_act_update_revit": "file.update_revit",
     "_act_export_s2k": "file.export_s2k",
+    "_act_export_revit_changes": "file.export_revit_changes",
     "_act_export_drawings": "file.export_drawings",
     "_act_export_report": "file.export_report",
     "_act_calc_memory": "file.calc_memory",
@@ -574,4 +577,6 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_about": "help.about",
     "_act_performance": "help.performance",
     "_act_verify_calculations": "help.verify_calculations",
+    "_act_connect_assistant": "help.connect_assistant",
+    "_act_check_updates": "help.check_updates",
 }
