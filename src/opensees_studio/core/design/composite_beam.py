@@ -14,6 +14,12 @@ and its Commentary:
 * **I3.2a** positive flexure, ``φb = 0.90`` / ``Ωb = 1.67``: the plastic stress
   distribution when ``h/tw ≤ 3.76 √(E/Fy)``, else the superposition of
   elastic stresses with the effect of shoring (first yield).
+* **I3.2b** negative flexure over a support: the steel section alone (Chapter F),
+  or the plastic stress distribution with the developed slab bars (C-I3-11 to
+  C-I3-13) when the section is compact, the bottom flange is braced within
+  ``Lp`` and studs carry the bars' force (I3-2a/b). ``Lp`` is F4-7 with the
+  bars as a cover plate on the top flange (Commentary I3.2b). ``Cb`` is C-F1-5,
+  for gravity loads with the top flange held by the slab.
 * **I3.2c** formed steel deck: rib height ``hr ≤ 3 in.``, average rib width
   ``wr ≥ 2 in.``, studs at least 1½ in. above the deck with ½ in. of cover,
   at least 2 in. of concrete above the deck. With the ribs perpendicular to
@@ -33,7 +39,8 @@ and its Commentary:
 * **Commentary I3.2** (C-I3-1 to C-I3-4): the lower-bound moment of inertia
   ``ILB`` and the equivalent ``Iequiv = Is + √(ΣQn/Cf) (Itr - Is)`` with
   ``0.25 ≤ ΣQn/Cf ≤ 1`` (the 0.75 factor of earlier editions is gone in
-  2022); the plastic stress distribution C-I3-6 to C-I3-10.
+  2022); the plastic stress distribution C-I3-6 to C-I3-10; for a continuous
+  beam ``It = 0.6 Ipos + 0.4 Ineg`` (C-I3-5, gravity loads).
 
 The plastic neutral axis and the elastic transformed section are found for
 any slab (topping, plus the rib concrete when the ribs run along the beam);
@@ -48,6 +55,7 @@ No Qt, no OpenSees.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -59,6 +67,7 @@ from opensees_studio.core.design.aisc360 import (
     _available,
     flexure_major,
     shear_major,
+    slenderness,
 )
 from opensees_studio.core.design.calc import CalcStep, LimitStateCheck
 from opensees_studio.core.number_format import format_number
@@ -376,6 +385,98 @@ def equivalent_inertia(is_: float, itr: float, ratio: float) -> float:
     return is_ + math.sqrt(min(max(ratio, 0.0), 1.0)) * (itr - is_)
 
 
+# ──────────────────────────── negative flexure ────────────────────────────
+#: C-I3-5, gravity loads: the shares of the positive and negative moments of inertia.
+_SHARE_POSITIVE, _SHARE_NEGATIVE = 0.6, 0.4
+
+
+@dataclass(frozen=True)
+class SlabBars:
+    """The developed longitudinal bars over a support, within the effective width."""
+
+    area: float
+    Fy: float
+    depth: float
+    """From the top of the slab to the centroid of the bars."""
+
+
+@dataclass(frozen=True)
+class SupportDemand:
+    """The hogging moment at one end of the beam, for one load set."""
+
+    end: Literal["start", "end"]
+    mu: float
+    cb: float = 1.0
+    unbraced: float = 0.0
+    """Between the points where the bottom flange is braced."""
+    distance: float = 0.0
+    """From the support to the point of zero moment."""
+    load_set: str = ""
+
+
+def gravity_cb(m_start: float, m_middle: float, m_end: float) -> float:
+    """C-F1-5: ``Cb`` of a bottom flange in compression at the ends, top flange held.
+
+    Sagging is positive. ``Mo`` is the larger hogging end moment; ``M1`` counts as zero in
+    ``(Mo + M1)*`` when it is sagging. 1.0 when the middle is hogging too (the expression is
+    for gravity loads) or no end is.
+    """
+    mo, m1 = min(m_start, m_end), max(m_start, m_end)
+    if mo >= 0.0 or m_middle < 0.0:
+        return 1.0
+    return max(3.0 - 2.0 / 3.0 * m1 / mo - 8.0 / 3.0 * m_middle / (mo + min(m1, 0.0)), 1.0)
+
+
+def negative_plastic_moment(
+    shape: IShape, fy: float, slab: Slab, bars: SlabBars, force: float
+) -> PlasticResult:
+    """C-I3-13: ``Mn = T (d1 + d2) + Pyc (d3 - d2)`` with the bars pulling ``force``."""
+    parts = steel_parts(shape)
+    pyc = shape.A * fy
+    t = min(force, pyc)
+    d1 = slab.depth - bars.depth
+    tension = (pyc - t) / 2.0
+    x = _depth_for_area(parts, tension / fy) if tension > 0.0 else 0.0
+    area, moment = _area_above(parts, x)
+    d2 = moment / area if area > 0.0 else 0.0
+    d3 = shape.d / 2.0
+    mn = t * (d1 + d2) + pyc * (d3 - d2)
+    location = "top flange" if x <= shape.tf else "web"
+    return PlasticResult(
+        mn,
+        t,
+        0.0,
+        d1,
+        pyc - tension,
+        x,
+        location,
+        (
+            CalcStep("d1", "centroid of the bars to the top of steel", "", d1),
+            CalcStep("Steel in tension", "(As Fy - T) / 2", f"PNA in the {location}", tension),
+            CalcStep("d2", "steel in tension to the top of steel", "", d2),
+            CalcStep("d3", "Pyc to the top of steel", "", d3),
+            CalcStep("Mn", "T (d1 + d2) + Pyc (d3 - d2) (C-I3-13)", "", mn),
+        ),
+    )
+
+
+def cracked_inertia(shape: IShape, slab: Slab, bars: SlabBars) -> float:
+    """``Ineg``: the steel and the slab bars, the slab cracked."""
+    arm = shape.d / 2.0 + slab.depth - bars.depth
+    return shape.Ix + shape.A * bars.area / (shape.A + bars.area) * arm**2
+
+
+def negative_lp(shape: IShape, steel: Steel, bars: SlabBars) -> float:
+    """F4-7 ``Lp = 1.1 rt √(E/Fy)``, the bars taken as a cover plate on the top flange."""
+    # The elastic neutral axis moves towards the bars: more web in compression.
+    ybar = shape.A * shape.d / 2.0 / (shape.A + bars.area)
+    fillet = max((shape.d - 2.0 * shape.tf - shape.h) / 2.0, 0.0)
+    hc = 2.0 * max(shape.d - ybar - shape.tf - fillet, 0.0)
+    aw = hc * shape.tw / (shape.bf * shape.tf)
+    rt = shape.bf / math.sqrt(12.0 * (1.0 + aw / 6.0))
+    return 1.1 * rt * math.sqrt(steel.E / steel.Fy)
+
+
 # ──────────────────────────── the check ────────────────────────────
 @dataclass(frozen=True)
 class CompositeBeamInput:
@@ -389,6 +490,11 @@ class CompositeBeamInput:
     ``construction_deflection`` the one under the wet concrete and self weight.
     ``studs_per_half`` is the number of studs between the point of maximum
     moment and each support; None designs it.
+
+    ``supports`` holds the hogging moments of a continuous beam (none: simply
+    supported) and ``construction_supports`` those before the concrete hardens;
+    ``positive_length`` is then the shorter distance between the point of maximum
+    sagging moment and the points of zero moment (None: half the span).
     """
 
     name: str
@@ -415,6 +521,18 @@ class CompositeBeamInput:
     width_steps: tuple[CalcStep, ...] = ()
     over_web: bool = True
     """The studs stand over the web (one per row): the 2.5 tf limit does not apply."""
+    supports: tuple[SupportDemand, ...] = ()
+    construction_supports: tuple[SupportDemand, ...] = ()
+    bars: SlabBars | None = None
+    """Slab bars counted over the supports; None: the steel alone resists there."""
+    support_studs: int | None = None
+    """Studs between a support and the point of zero moment; None designs them."""
+    positive_length: float | None = None
+
+    @property
+    def shear_span(self) -> float:
+        """Length over which the studs of the sagging region are placed, on one side."""
+        return self.positive_length or self.span / 2.0
 
 
 @dataclass
@@ -435,6 +553,11 @@ class CompositeBeamResult:
     """The composite moment of inertia of the deflections (ILB or Iequiv)."""
     camber: float = 0.0
     b: float = 0.0
+    support_studs: int = 0
+    """Studs between a support with slab bars and the point of zero moment."""
+    phi_mn_negative: float = 0.0
+    load_sets: dict[str, str] = field(default_factory=dict)
+    """The load set of the hogging moment, by check name."""
 
     @property
     def ratio(self) -> float:
@@ -479,10 +602,10 @@ def _required_force(inp: CompositeBeamInput, cf: float) -> float:
 
 
 def _ribs_per_half(inp: CompositeBeamInput) -> int | None:
-    """Ribs between a support and mid-span for a perpendicular deck (None otherwise)."""
+    """Ribs over the shear span for a perpendicular deck (None otherwise)."""
     if inp.slab.orientation != "perpendicular" or inp.slab.pitch <= 0.0:
         return None
-    return max(math.floor(inp.span / 2.0 / inp.slab.pitch), 0)
+    return max(math.floor(inp.shear_span / inp.slab.pitch + 1e-9), 0)
 
 
 def _details(inp: CompositeBeamInput, studs_half: int) -> list[tuple[str, bool, str]]:
@@ -566,7 +689,7 @@ def _details(inp: CompositeBeamInput, studs_half: int) -> list[tuple[str, bool, 
     )
     if studs_half > 0:
         rows = math.ceil(studs_half / max(studs.per_rib, 1))
-        spacing = inp.span / 2.0 / rows
+        spacing = inp.shear_span / rows
         s_max = min(8.0 * slab.depth, 36.0 * inch)
         out.append(
             (
@@ -587,8 +710,161 @@ def _details(inp: CompositeBeamInput, studs_half: int) -> list[tuple[str, bool, 
     return out
 
 
+def _worst_support(
+    supports: tuple[SupportDemand, ...], capacity: Callable[[SupportDemand], Strength]
+) -> tuple[SupportDemand, Strength, float]:
+    """The hogging demand with the largest ratio to its own strength (Cb differs)."""
+    found = [(d, strength := capacity(d), _ratio(d.mu, strength.available)) for d in supports]
+    return max(found, key=lambda item: item[2])
+
+
+def _support_studs(inp: CompositeBeamInput, qn: float) -> int:
+    """Studs between a support and the point of zero moment: given, or to yield the bars."""
+    if inp.bars is None or qn <= 0.0:
+        return 0
+    if inp.support_studs is not None:
+        return inp.support_studs
+    n = max(math.ceil(inp.bars.area * inp.bars.Fy / qn - 1e-9), 1)
+    if inp.slab.orientation == "perpendicular":
+        n = math.ceil(n / inp.studs.per_rib) * inp.studs.per_rib
+    return n
+
+
+def _negative_strength(
+    inp: CompositeBeamInput, demand: SupportDemand, studs: int, qn: float
+) -> Strength:
+    """I3.2b: the steel alone, or with the slab bars where the three limitations hold."""
+    shape, steel = inp.shape, inp.steel
+    alone = flexure_major(shape, steel, inp.method, unbraced=demand.unbraced, cb=demand.cb)
+    given = (
+        CalcStep("Lb", "between braces of the bottom flange", "", demand.unbraced),
+        CalcStep("Cb", "C-F1-5, F1-1 or 1.0", "", demand.cb),
+    )
+    steel_only = Strength(
+        alone.nominal,
+        alone.available,
+        f"I3.2b steel alone, {alone.equation}",
+        (),
+        (*given, *alone.steps),
+    )
+    if inp.bars is None:
+        return steel_only
+    classes = slenderness(shape, steel)
+    compact = classes.flange <= classes.flange_compact and classes.web <= classes.web_compact
+    lp = negative_lp(shape, steel, inp.bars)
+    if not compact or demand.unbraced > lp * (1.0 + 1e-9) or studs <= 0:
+        why = (
+            f"Lb over Lp = {_fmt(lp)}: the slab bars are not counted"
+            if compact
+            else "not compact: the slab bars are not counted"
+        )
+        step = CalcStep("I3.2b limitations", "compact, Lb ≤ Lp (F4-7), studs", why, None)
+        return Strength(
+            steel_only.nominal,
+            steel_only.available,
+            steel_only.equation,
+            (),
+            (step, *steel_only.steps),
+        )
+    yielding = inp.bars.area * inp.bars.Fy
+    tension = min(yielding, studs * qn)
+    plastic = negative_plastic_moment(shape, steel.Fy, inp.slab, inp.bars, tension)
+    available = _available(plastic.Mn, "flexure", inp.method)
+    if available <= steel_only.available:
+        return steel_only
+    return Strength(
+        plastic.Mn,
+        available,
+        f"I3.2b with the slab bars, PNA in the {plastic.location}",
+        (),
+        (
+            CalcStep("Lp", "1.1 rt √(E/Fy) (F4-7)", f"Lb = {_fmt(demand.unbraced)}", lp),
+            CalcStep(
+                "T",
+                "min(Fysr Asr, ΣQn) (I3-2)",
+                f"Fysr Asr = {_fmt(yielding)}, ΣQn = {_fmt(studs * qn)}",
+                tension,
+            ),
+            *plastic.steps,
+        ),
+    )
+
+
+def _check_supports(inp: CompositeBeamInput, qn: float, result: CompositeBeamResult) -> None:
+    """The hogging regions: strength in service and before hardening, studs and detailing."""
+    if not inp.shored and inp.construction_supports:
+        demand, strength, ratio = _worst_support(
+            inp.construction_supports,
+            lambda d: flexure_major(inp.shape, inp.steel, inp.method, unbraced=d.unbraced, cb=d.cb),
+        )
+        name = "Construction flexure at the supports (steel alone)"
+        result.checks.append(
+            LimitStateCheck(
+                name,
+                f"I3.1b, {strength.equation}",
+                demand.mu,
+                strength.available,
+                ratio,
+                (
+                    CalcStep("Lb", "between braces of the bottom flange", "", demand.unbraced),
+                    CalcStep("Cb", "C-F1-5, F1-1 or 1.0", "", demand.cb),
+                    *strength.steps,
+                ),
+            )
+        )
+    if not inp.supports:
+        return
+    n = _support_studs(inp, qn)
+    result.support_studs = n
+    demand, strength, ratio = _worst_support(
+        inp.supports, lambda d: _negative_strength(inp, d, n, qn)
+    )
+    name = "Negative flexure at the supports"
+    result.phi_mn_negative = strength.available
+    result.load_sets[name] = demand.load_set
+    result.checks.append(
+        LimitStateCheck(
+            name, strength.equation, demand.mu, strength.available, ratio, strength.steps
+        )
+    )
+    if inp.bars is None:
+        return
+    result.details.append(
+        (
+            "I1.3(c) reinforcing bars",
+            inp.bars.Fy <= 80.0 * inp.ksi * 1.001,
+            f"Fysr = {_fmt(inp.bars.Fy / inp.ksi)} ksi ≤ 80 ksi",
+        )
+    )
+    distance = min(d.distance for d in inp.supports)
+    if n <= 0 or distance <= 0.0:
+        return
+    if inp.slab.orientation == "perpendicular" and inp.slab.pitch > 0.0:
+        room = math.floor(distance / inp.slab.pitch + 1e-9) * inp.studs.per_rib
+        result.details.append(
+            (
+                "I3.2d(2) studs fit in the ribs over the support",
+                n <= room,
+                f"{n} ≤ {room}",
+            )
+        )
+    else:
+        spacing = distance / math.ceil(n / max(inp.studs.per_rib, 1))
+        least = 6.0 * inp.studs.diameter
+        result.details.append(
+            (
+                "I8.2d(d) minimum spacing over the support",
+                spacing >= least * 0.999,
+                f"{_fmt(spacing / inp.inch)} in. ≥ 6 dsa = {_fmt(least / inp.inch)} in.",
+            )
+        )
+    result.notes.append(
+        "The slab bars must be developed beyond the region of negative moment (I3.2b(c))."
+    )
+
+
 def check_composite_beam(inp: CompositeBeamInput) -> CompositeBeamResult:
-    """Every Chapter I check of one simply supported composite beam."""
+    """Every Chapter I check of one composite beam, simply supported or continuous."""
     shape, steel, slab, studs = inp.shape, inp.steel, inp.slab, inp.studs
     fy, es = steel.Fy, steel.E
     result = CompositeBeamResult(inp.name, b=inp.b)
@@ -609,7 +885,7 @@ def check_composite_beam(inp: CompositeBeamInput) -> CompositeBeamResult:
             kip_per_ft = inp.ksi * inp.inch**2 / feet
             half = min(
                 math.ceil(DUCTILE_COMPOSITE * cf / qn - 1e-9),
-                math.ceil(16.0 * kip_per_ft * inp.span / 2.0 / qn - 1e-9),
+                math.ceil(16.0 * kip_per_ft * inp.shear_span / qn - 1e-9),
             )
             n = max(n, half)
         if ribs is not None and studs.per_rib > 0:
@@ -686,6 +962,9 @@ def check_composite_beam(inp: CompositeBeamInput) -> CompositeBeamResult:
         )
     )
 
+    # Negative flexure (I3.2b) of a continuous beam.
+    _check_supports(inp, qn, result)
+
     # Shear (I4.3): the steel alone.
     shear: Strength = shear_major(shape, steel, inp.method)
     if inp.vu > 0.0:
@@ -717,7 +996,7 @@ def check_composite_beam(inp: CompositeBeamInput) -> CompositeBeamResult:
     # Ductility of the shear connection (Commentary I3.2d.1).
     feet = 12.0 * inp.inch
     kip_per_ft = 1.0 * inp.ksi * inp.inch**2 / feet
-    per_length = 2.0 * sum_qn / inp.span if inp.span > 0.0 else 0.0
+    per_length = sum_qn / inp.shear_span if inp.span > 0.0 else 0.0
     if not (
         inp.span <= 30.0 * feet * 1.0001
         or result.composite >= DUCTILE_COMPOSITE - 1e-9
@@ -739,6 +1018,20 @@ def check_composite_beam(inp: CompositeBeamInput) -> CompositeBeamResult:
         )
     else:
         inertia, inertia_steps = lower_bound_inertia(shape, fy, slab, inp.b, sum_qn)
+    if inp.supports:
+        # The bars count as in the strength: only with studs that hold them.
+        negative = (
+            cracked_inertia(shape, slab, inp.bars)
+            if inp.bars is not None and result.support_studs > 0
+            else shape.Ix
+        )
+        positive = inertia
+        inertia = _SHARE_POSITIVE * positive + _SHARE_NEGATIVE * negative
+        inertia_steps = (
+            *inertia_steps,
+            CalcStep("Ineg", "steel and slab bars, slab cracked", "", negative),
+            CalcStep("It", "0.6 Ipos + 0.4 Ineg (C-I3-5)", f"Ipos = {_fmt(positive)}", inertia),
+        )
     result.inertia = inertia
     if inp.live_deflection is not None and inertia > 0.0:
         delta = abs(inp.live_deflection) * shape.Ix / inertia
@@ -775,14 +1068,20 @@ __all__ = [
     "DeckOrientation",
     "PlasticResult",
     "Slab",
+    "SlabBars",
     "Studs",
+    "SupportDemand",
     "Transformed",
     "check_composite_beam",
     "concrete_area",
     "concrete_modulus",
+    "cracked_inertia",
     "effective_width",
     "equivalent_inertia",
+    "gravity_cb",
     "lower_bound_inertia",
+    "negative_lp",
+    "negative_plastic_moment",
     "plastic_moment",
     "steel_parts",
     "stud_factors",

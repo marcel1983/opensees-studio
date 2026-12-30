@@ -471,6 +471,8 @@ def _composite_beams(report: Any, ids: Ids) -> list[Table]:
             [check.name, check.equation, fmt(check.demand), fmt(check.capacity), fmt(check.ratio)]
             for check in result.checks
         ]
+        if result.support_studs:
+            lines.append(["Studs over the support", "I3.2d", "", str(result.support_studs), ""])
         lines += [[name, text, "", "", "OK" if met else "NG"] for name, met, text in result.details]
         lines += [[note, "", "", "", ""] for note in row.notes]
         check_columns = ("check", "equation", "demand", "capacity", "ratio")

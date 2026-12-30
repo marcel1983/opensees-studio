@@ -57,6 +57,11 @@ class CompositeBeam(BaseModel):
         "edge_left",
         "edge_right",
         "construction_unbraced",
+        "bars_area",
+        "bars_fy",
+        "bars_depth",
+        "support_studs",
+        "bottom_unbraced",
     )
 
     element_id: PositiveInt
@@ -90,6 +95,26 @@ class CompositeBeam(BaseModel):
         ge=0.0,
         description="Unbraced length before the concrete hardens; None = 0 with a "
         "perpendicular deck (it braces the flange), the span otherwise.",
+    )
+    bars_area: PositiveFloat | None = Field(
+        default=None,
+        description="Developed slab bars along the beam over its supports, within the "
+        "effective width; None = the steel alone resists the negative moment.",
+    )
+    bars_fy: PositiveFloat | None = Field(default=None, description="None = 60 ksi.")
+    bars_depth: PositiveFloat | None = Field(
+        default=None,
+        description="From the top of the slab to the centroid of those bars; None = half "
+        "the concrete above the deck.",
+    )
+    support_studs: PositiveInt | None = Field(
+        default=None,
+        description="Studs between a support and the point of zero moment; None = designed.",
+    )
+    bottom_unbraced: PositiveFloat | None = Field(
+        default=None,
+        description="Distance between the braces of the bottom flange near the supports; "
+        "None = the span.",
     )
 
 

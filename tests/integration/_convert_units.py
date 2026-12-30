@@ -102,6 +102,8 @@ DIMENSIONS: dict[str, Dimension] = {
             "rod_spacing",
             "tp",
             "construction_unbraced",
+            "bars_depth",
+            "bottom_unbraced",
             "edge_left",
             "edge_right",
             "spacing_left",
@@ -202,7 +204,19 @@ DIMENSIONS: dict[str, Dimension] = {
         L,
     ),
     **dict.fromkeys(
-        ["A", "As2", "As3", "area", "bar_area", "stirrup_area", "asc", "net_area", "joist_area"], L2
+        [
+            "A",
+            "As2",
+            "As3",
+            "area",
+            "bar_area",
+            "stirrup_area",
+            "asc",
+            "net_area",
+            "joist_area",
+            "bars_area",
+        ],
+        L2,
     ),
     **dict.fromkeys(["Iy", "Iz", "J", "joist_i_chords"], L4),
     # stresses
@@ -230,6 +244,7 @@ DIMENSIONS: dict[str, Dimension] = {
             "fysc",
             "fysc_max",
             "stud_fu",
+            "bars_fy",
             "fexx",
             "fup",
             "fyp",

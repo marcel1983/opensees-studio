@@ -27,6 +27,20 @@ refused instead of silently downgraded).
   and the breakout of the side of the concrete. **Propose Plates or Studs** finds the least
   that passes. It is in the calculation memory in English and Spanish, and cases D-69 to D-71
   of the verification manual compare it with the AISC Design Examples.
+- **Continuous composite beams (AISC 360-22 I3.2b).** Design → Composite Beams checks the
+  negative moment over the supports, in service and before the concrete hardens: with the
+  steel alone, or with the slab bars you give when the section is compact, the bottom flange
+  is braced and studs hold the bars. The deflection takes the weighted inertia of C-I3-5.
+- **Lightest W for composite beams.** **Propose Lightest W** tries every W from the lightest up,
+  within a maximum depth, and OK assigns the ones you keep in one undo step.
+
+### Fixed
+
+- **Composite beams with moment at their ends** were checked only for their positive moment,
+  and the steel check left them to that check, so the negative moment of the supports was
+  checked nowhere. Open Design → Composite Beams again in models with continuous or framed
+  composite beams. A beam that goes over several supports was also taken as one span as long
+  as the whole member; now each span is checked with its own length and effective width.
 
 ## [0.0.97] - 2026-12-30
 

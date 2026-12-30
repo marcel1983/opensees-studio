@@ -161,7 +161,8 @@
   "W-shape encased in reinforced concrete": "Perfil W embebido en concreto reforzado",
   "Load transfer in a filled HSS": "Transferencia de carga en un HSS relleno",
   "Load transfer in an encased W-shape": "Transferencia de carga en un perfil W embebido",
-  "Headed stud in shear and tension": "Conector de cabeza con corte y tracción"
+  "Headed stud in shear and tension": "Conector de cabeza con corte y tracción",
+  "Composite beam over an interior support": "Viga compuesta sobre un apoyo interior"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -582,6 +583,10 @@
   "Studs needed": "Conectores necesarios",
   "Stud shear strength φQnv": "Resistencia a corte del conector φQnv",
   "Stud tensile strength φQnt": "Resistencia a tracción del conector φQnt",
-  "Shear and tension interaction": "Interacción de corte y tracción"
+  "Shear and tension interaction": "Interacción de corte y tracción",
+  "Steel in tension": "Acero en tracción",
+  "Plastic neutral axis below the top of steel": "Eje neutro plástico bajo la cara superior del acero",
+  "Mn over the support": "Mn sobre el apoyo",
+  "Cb of the bottom flange": "Cb del ala inferior"
  }
 }

@@ -38,7 +38,7 @@ from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.labels import element_label
 from opensees_studio.services.composite_beams import (
     _case_ids,
-    _case_sagging,
+    _case_line,
     _deflection,
     _Fields,
     _strength_demands,
@@ -156,10 +156,12 @@ def joist_check(
         if axes is None:
             row.notes.append("Not a horizontal beam bending in the vertical plane.")
             continue
-        moment, row.load_set = _strength_demands(
-            project, fields, load_sets, member, axes, row.notes
-        )[0::2]
-        moment_live = _case_sagging(fields, live, member, axes) if live else None
+        demands = _strength_demands(
+            project, fields, load_sets, member, elements, axes, None, row.notes
+        )
+        moment, row.load_set = demands.mu, demands.load_set
+        line = _case_line(fields, live, member, elements, axes)
+        moment_live = (line.sagging if line is not None else 0.0) if live else None
         length = member.length
         try:
             girder = parse_girder(item.designation)

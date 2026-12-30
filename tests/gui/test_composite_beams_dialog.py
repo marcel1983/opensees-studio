@@ -70,3 +70,39 @@ def test_an_empty_dialog_leaves_no_composite_settings(qtbot) -> None:  # type: i
     dialog = CompositeBeamsDialog(project, {})
     qtbot.addWidget(dialog)
     assert dialog.settings().composite is None
+
+
+@pytest.mark.gui
+def test_the_lightest_shape_is_assigned_only_when_ticked(qtbot) -> None:  # type: ignore[no-untyped-def]
+    pytest.importorskip("openseespy")
+    from opensees_studio.core.auto_select import apply_changes
+    from tests.integration.test_composite_beams_run import _floor, _settings
+
+    project, results = _floor()
+    project.design = _settings()
+    dialog = CompositeBeamsDialog(project, results)
+    qtbot.addWidget(dialog)
+    assert dialog.chosen_changes() == []
+    dialog.run_proposal()
+    changes = dialog.chosen_changes()
+    assert changes and changes[0].element_ids == [5, 6, 7, 8]
+    assert changes[0].proposed in dialog.detail.toPlainText()
+    changed = apply_changes(project, changes)
+    names = {s.id: s.name for s in changed.sections}
+    assert {names[e.section_id] for e in changed.elements if 5 <= e.id <= 8} == {
+        changes[0].proposed
+    }
+    dialog.use_proposal.setChecked(False)
+    assert dialog.chosen_changes() == []
+
+
+@pytest.mark.gui
+def test_the_bars_over_the_support_are_kept(qtbot) -> None:  # type: ignore[no-untyped-def]
+    dialog = CompositeBeamsDialog(_project(), {}, {1})
+    qtbot.addWidget(dialog)
+    dialog._on_add_selected()
+    for column, value in ((11, 3.0), (12, 50.0), (13, 2.0), (14, 6), (15, 48.0)):
+        dialog.beams.cellWidget(0, column).setValue(value)
+    beam = dialog.beam_list()[0]
+    assert (beam.bars_area, beam.bars_fy, beam.bars_depth) == (3.0, 50.0, 2.0)
+    assert (beam.support_studs, beam.bottom_unbraced) == (6, 48.0)

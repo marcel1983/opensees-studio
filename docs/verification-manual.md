@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**119 of 119 cases pass.**
+**120 of 120 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-94 of the 119 cases cite a publication; the others are closed forms,
+95 of the 120 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -41,7 +41,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
-| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 11 | 74 | 8.4e-03 | ✅ pass |
+| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 12 | 78 | 8.4e-03 | ✅ pass |
 | [D6](#section-d6) | Design | Foundations and base plates | AISC Design Guide 1 base plates, ACI 318 footing and pile | 7 | 39 | 5.2e-02 | ✅ pass |
 | [R1](#section-r1) | Reports | Model and results report | Static, modal, spectrum, storey and design results, units, Word and Spanish | 6 | 61 | 1.3e-03 | ✅ pass |
 | [R2](#section-r2) | Reports | Calculation memory | Limit states and steps, four formats, two languages | 3 | 19 | 2.1e-03 | ✅ pass |
@@ -2023,6 +2023,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D-69](#d-69) | Load transfer in a filled HSS | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
 | [D-70](#d-70) | Load transfer in an encased W-shape | Design, AISC 360-22 | 3.6e-03 | ✅ pass |
 | [D-71](#d-71) | Headed stud in shear and tension | Design, AISC 360-22 | 1.8e-03 | ✅ pass |
+| [D-72](#d-72) | Composite beam over an interior support | Design, AISC 360-22 | 5.9e-04 | ✅ pass |
 
 <a id="d-29"></a>
 
@@ -2246,6 +2247,26 @@ so (⚠️): D-62, D-63, D-44.
 | Stud shear strength φQnv | kip | 18.6655 | 18.7 | 1.8e-03 | 1e-02 | ✅ |
 | Stud tensile strength φQnt | kip | 21.5371 | 21.5 | 1.7e-03 | 1e-02 | ✅ |
 | Shear and tension interaction | - | 0.961476 | 0.962 | 5.5e-04 | 1e-02 | ✅ |
+
+<a id="d-72"></a>
+
+### D-72 — Composite beam over an interior support
+
+**Model.** W21x50, Fy = 50 ksi, with the slab of D-29 and 3 in.² of 60 ksi bars 2 in. below its top; Cb for end moments of -100 and +200 kip-ft with +50 kip-ft at the middle.
+
+**Reference.** The plastic stress distribution of C-I3-13 worked by hand (the steps are in the source of the case), and the Cb the Commentary prints for its moment diagram.
+
+**Source.**
+
+- ANSI/AISC 360-22, *Specification for Structural Steel Buildings*, Commentary C-I3-13, p. 16.1-439. *Read in the publication.*
+- ANSI/AISC 360-22, *Specification for Structural Steel Buildings*, Commentary C-F1-5 and C-F1.4, p. 16.1-375. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Steel in tension | kip | 277.5 | 277.5 | < 1e-06 | 2e-03 | ✅ |
+| Plastic neutral axis below the top of steel | in | 5.79551 | 5.795 | 8.7e-05 | 2e-03 | ✅ |
+| Mn over the support | kip·ft | 657.469 | 657.5 | 4.7e-05 | 2e-03 | ✅ |
+| Cb of the bottom flange | - | 5.66667 | 5.67 | 5.9e-04 | 2e-03 | ✅ |
 
 <a id="section-d6"></a>
 
