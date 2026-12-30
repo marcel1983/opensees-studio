@@ -20,6 +20,13 @@ refused instead of silently downgraded).
   that passes. The calculation memory prints them in English or Spanish, Material Quantities
   counts steel, concrete and bars apart, and three cases of the verification manual (D-66 to
   D-68) compare them with the AISC Design Examples.
+- **Load transfer in composite columns (AISC 360-22 I6 and I8.3).** A new tab of Design →
+  Composite Columns checks, at each joint, that the force crosses between the steel and the
+  concrete by bond, by internal bearing plates or by headed studs, with the force read from
+  the analysis. It covers studs in shear, in tension and in both, their spacings and covers,
+  and the breakout of the side of the concrete. **Propose Plates or Studs** finds the least
+  that passes. It is in the calculation memory in English and Spanish, and cases D-69 to D-71
+  of the verification manual compare it with the AISC Design Examples.
 
 ## [0.0.97] - 2026-12-30
 

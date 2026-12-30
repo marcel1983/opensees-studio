@@ -239,6 +239,21 @@ def _composite_model() -> Project:
     return project
 
 
+def _load_transfer_model(mechanism: str) -> Project:
+    from opensees_studio.core.design.composite_column_model import BearingPlates, ColumnStuds
+    from tests.integration.test_composite_columns_run import _two_storeys
+
+    if mechanism == "bearing":
+        ring = BearingPlates(thickness=0.5, fy=50.0, projection=1.0, sets=2)
+        return _two_storeys(mechanism=mechanism, plates=ring)[0]
+    if mechanism == "anchors":
+        studs = ColumnStuds(
+            diameter=0.5, length=2.6, fu=65.0, per_face=1, gage=3.0, spacing=2.5, tension=1.0
+        )
+        return _two_storeys(mechanism=mechanism, studs=studs, connection_depth=9.0)[0]
+    return _two_storeys(applied_to="both", connection_depth=9.0)[0]
+
+
 def _composite_column_model() -> Project:
     from tests.integration.test_composite_columns_run import _model
 
@@ -349,6 +364,9 @@ CASES: dict[str, tuple[Callable[[], Project], Check]] = {
     "special moment frame": (lambda: _example("seaoc_v4_e1_smf_line1"), _steel),
     "composite beams": (_composite_model, _composite),
     "composite columns": (_composite_column_model, _composite_columns),
+    "load transfer by bond": (lambda: _load_transfer_model("bond"), _composite_columns),
+    "load transfer by plates": (lambda: _load_transfer_model("bearing"), _composite_columns),
+    "load transfer by studs": (lambda: _load_transfer_model("anchors"), _composite_columns),
     "steel joists": (_joist_model, _joists),
     "deck diaphragms": (_diaphragm_model, _diaphragms),
     "concrete piles": (_pile_model, _piles),

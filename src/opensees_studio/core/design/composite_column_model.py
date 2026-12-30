@@ -15,11 +15,20 @@ from __future__ import annotations
 import math
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, PositiveFloat, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    NonNegativeFloat,
+    PositiveFloat,
+    model_validator,
+)
 
 from opensees_studio.core._base import omit_when_default
 
 ColumnInteraction = Literal["plastic", "h1"]
+LoadedPart = Literal["steel", "concrete", "both"]
+TransferMechanism = Literal["bond", "bearing", "anchors"]
 
 
 class SteelBox(BaseModel):
@@ -74,6 +83,69 @@ class Encasement(BaseModel):
         return self
 
 
+class BearingPlates(BaseModel):
+    """Internal plates that bear on the concrete: a ring inside a filled section, or a
+    plate each side of the web, between the flanges, of an encased shape."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+
+    thickness: PositiveFloat
+    fy: PositiveFloat = Field(..., description="Yield stress of the plates.")
+    projection: NonNegativeFloat = Field(
+        default=0.0, description="Filled section: how far the ring reaches in from the wall."
+    )
+    clip: NonNegativeFloat = Field(
+        default=0.0, description="Encased shape: leg of the two clipped corners at the web."
+    )
+    sets: int = Field(default=1, ge=1, le=20, description="Levels with plates.")
+
+
+class ColumnStuds(BaseModel):
+    """Headed studs inside the load introduction length, in rows across the steel."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+    serialize_without_defaults = omit_when_default("tension")
+
+    diameter: PositiveFloat
+    length: PositiveFloat = Field(..., description="Base to top of the head, once installed.")
+    fu: PositiveFloat = Field(..., description="Tensile strength of the studs.")
+    faces: int = Field(default=2, ge=1, le=4, description="Faces with studs (two flanges: 2).")
+    per_face: int = Field(default=2, ge=1, le=10, description="Studs in a row on each face.")
+    gage: PositiveFloat = Field(..., description="Distance between the studs of a row.")
+    rows: int = Field(default=4, ge=1, le=100, description="Rows in the introduction length.")
+    spacing: PositiveFloat = Field(..., description="Distance between rows, along the column.")
+    tension: NonNegativeFloat = Field(
+        default=0.0, description="Required tension of each stud, from the connection."
+    )
+
+    @property
+    def count(self) -> int:
+        return self.faces * self.per_face * self.rows
+
+
+class LoadTransfer(BaseModel):
+    """How the force of a joint gets into the composite section (I6)."""
+
+    model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
+    serialize_without_defaults = omit_when_default("connection_depth", "plates", "studs")
+
+    applied_to: LoadedPart = Field(default="steel", description="What the connection loads.")
+    mechanism: TransferMechanism = "bond"
+    connection_depth: NonNegativeFloat = Field(
+        default=0.0, description="Depth of the connection: the load transfer region (I6.4)."
+    )
+    plates: BearingPlates | None = None
+    studs: ColumnStuds | None = None
+
+    @model_validator(mode="after")
+    def _has_its_parts(self) -> LoadTransfer:
+        if self.mechanism == "bearing" and self.plates is None:
+            raise ValueError("Direct bearing needs the internal plates.")
+        if self.mechanism == "anchors" and self.studs is None:
+            raise ValueError("The shear connection needs the studs.")
+        return self
+
+
 class CompositeColumn(BaseModel):
     """A filled HSS, pipe or box, or a W-shape encased in reinforced concrete.
 
@@ -82,7 +154,9 @@ class CompositeColumn(BaseModel):
     """
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
-    serialize_without_defaults = omit_when_default("steel", "box", "lightweight", "encasement")
+    serialize_without_defaults = omit_when_default(
+        "steel", "box", "lightweight", "encasement", "transfer"
+    )
 
     name: str = Field(..., min_length=1, description="The name sections and members refer to.")
     steel: str = Field(default="", description="AISC shape; empty for a box of plates.")
@@ -92,6 +166,9 @@ class CompositeColumn(BaseModel):
     wc: PositiveFloat = Field(..., description="Unit weight of the concrete (force per volume).")
     lightweight: bool = False
     encasement: Encasement | None = None
+    transfer: LoadTransfer | None = Field(
+        default=None, description="Load transfer at its joints (I6); None: not checked."
+    )
 
     @model_validator(mode="after")
     def _one_steel(self) -> CompositeColumn:
@@ -99,6 +176,11 @@ class CompositeColumn(BaseModel):
             raise ValueError(f"{self.name}: give an AISC shape or a box of plates, one of them.")
         if self.box is not None and self.encasement is not None:
             raise ValueError(f"{self.name}: a box is filled, not encased.")
+        if self.encasement is not None and self.transfer is not None:
+            if self.transfer.mechanism == "bond":
+                raise ValueError(f"{self.name}: bond does not count in an encased shape (I6.3).")
+            if self.transfer.studs is not None and self.transfer.studs.faces != 2:
+                raise ValueError(f"{self.name}: the studs of an encased shape go on its 2 flanges.")
         return self
 
 
@@ -129,9 +211,14 @@ class CompositeColumnSettings(BaseModel):
 
 
 __all__ = [
+    "BearingPlates",
     "ColumnInteraction",
+    "ColumnStuds",
     "CompositeColumn",
     "CompositeColumnSettings",
     "Encasement",
+    "LoadTransfer",
+    "LoadedPart",
     "SteelBox",
+    "TransferMechanism",
 ]

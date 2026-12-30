@@ -169,3 +169,85 @@ def test_the_calculation_memory(language: str, words: tuple[str, ...]) -> None:
     if language == "es":
         for english in ("Strength", "section's", "slenderness", "flexure", "largest", " area "):
             assert english not in text, english
+
+
+def _two_storeys(**transfer: object) -> tuple[Project, dict]:
+    """A column of two storeys: 50 kip on top and 129 kip from a beam at the middle."""
+    from opensees_studio.core.design.composite_column_model import LoadTransfer
+
+    project, _ = _model()
+    column = COLUMN.model_copy(update={"transfer": LoadTransfer(**transfer)})  # type: ignore[arg-type]
+    base = (True, True, True, True, True, True)
+    project.nodes = [
+        Node(id=1, coords=(0.0, 0.0, 0.0), restraint=base),
+        Node(id=2, coords=(0.0, 0.0, LENGTH)),
+        Node(id=3, coords=(0.0, 0.0, 2.0 * LENGTH)),
+        Node(id=4, coords=(0.0, 0.0, 0.5 * LENGTH)),
+    ]
+    project.elements = [
+        ElasticBeamColumn(id=1, nodes=(1, 4), section_id=1),
+        ElasticBeamColumn(id=2, nodes=(3, 2), section_id=1),  # drawn downwards
+        ElasticBeamColumn(id=3, nodes=(4, 2), section_id=1),
+    ]
+    project.load_patterns = [
+        PlainLoadPattern(
+            id=1,
+            time_series_id=1,
+            nodal_loads=[
+                NodalLoad(node_id=2, forces=(0.0, 0.0, -129.0, 0.0, 0.0, 0.0)),
+                NodalLoad(node_id=3, forces=(0.0, 0.0, -50.0, 0.0, 0.0, 0.0)),
+            ],
+        )
+    ]
+    project.design = project.design.model_copy(
+        update={"composite_columns": CompositeColumnSettings(columns=[column])}
+    )
+    return project, {1: OpenSeesRunner(project).run(project.analyses[0])}
+
+
+def test_load_transfer_at_the_joints() -> None:
+    """The top takes 50 kip, the middle joint only what its beam brings; the base and the
+    joint of the mesh have no row."""
+    project, results = _two_storeys(connection_depth=9.0)
+    report = composite_column_check(project, results)
+    rows = {r.node_id: r for r in report.transfers}
+    assert set(rows) == {2, 3}
+    assert rows[2].external == pytest.approx(129.0)
+    assert rows[3].external == pytest.approx(50.0)
+    assert rows[2].check.length == pytest.approx(33.0)
+    assert rows[3].check.length == pytest.approx(21.0)
+    assert rows[2].check.force == pytest.approx(0.287 * 129.0, rel=0.005)
+    assert rows[2].status == "NG"
+    assert report.failing_transfers
+    assert "2 joint(s) checked" in report.transfer_summary()
+
+
+def test_load_transfer_by_internal_plates_and_its_memory() -> None:
+    from opensees_studio.core.design.composite_column_model import BearingPlates
+    from opensees_studio.services.calc_memory import build_member_memory
+
+    ring = BearingPlates(thickness=0.625, fy=50.0, projection=1.0)
+    project, results = _two_storeys(mechanism="bearing", plates=ring)
+    report = steel_frame_check(project, results, project.design)
+    assert [r.status for r in report.composite_columns.transfers] == ["OK", "OK"]
+    english = build_member_memory(project, report, fmt="markdown", language="en")
+    spanish = build_member_memory(project, report, fmt="markdown", language="es")
+    assert "Load transfer" in english and "I6-3" in english
+    assert "Transferencia de carga" in spanish and "Aplastamiento del concreto" in spanish
+    for word in ("Bearing", "bearing plates", "Load transfer", "Yield lines"):
+        assert word not in spanish, word
+
+
+def test_proposal_of_studs_is_the_fewest_rows() -> None:
+    from opensees_studio.core.design.composite_column_model import ColumnStuds
+    from opensees_studio.services.load_transfer import propose_transfer
+
+    studs = ColumnStuds(diameter=0.5, length=2.6, fu=65.0, per_face=1, gage=3.0, spacing=9.0)
+    project, results = _two_storeys(mechanism="anchors", studs=studs)
+    report = composite_column_check(project, results)
+    column = project.design.composite_columns.columns[0]
+    found = propose_transfer(column, report.transfers, project.design, UNITS)
+    assert found is not None and found.studs is not None
+    # 0.287 x 129 = 37 kip at 8.30 kip a stud: 5 studs, 3 rows of two.
+    assert found.studs.rows == 3
+    assert found.studs.spacing == pytest.approx(6.0)  # 12 in. of length, not 9 in. apart

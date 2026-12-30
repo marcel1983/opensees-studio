@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**116 of 116 cases pass.**
+**119 of 119 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-91 of the 116 cases cite a publication; the others are closed forms,
+94 of the 119 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -41,7 +41,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
-| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 8 | 60 | 8.4e-03 | ✅ pass |
+| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 11 | 74 | 8.4e-03 | ✅ pass |
 | [D6](#section-d6) | Design | Foundations and base plates | AISC Design Guide 1 base plates, ACI 318 footing and pile | 7 | 39 | 5.2e-02 | ✅ pass |
 | [R1](#section-r1) | Reports | Model and results report | Static, modal, spectrum, storey and design results, units, Word and Spanish | 6 | 61 | 1.3e-03 | ✅ pass |
 | [R2](#section-r2) | Reports | Calculation memory | Limit states and steps, four formats, two languages | 3 | 19 | 2.1e-03 | ✅ pass |
@@ -2020,6 +2020,9 @@ so (⚠️): D-62, D-63, D-44.
 | [D-66](#d-66) | Filled rectangular HSS under axial force and bending | Design, AISC 360-22 | 6.0e-03 | ✅ pass |
 | [D-67](#d-67) | Filled box columns with noncompact and slender walls | Design, AISC 360-22 | 4.4e-03 | ✅ pass |
 | [D-68](#d-68) | W-shape encased in reinforced concrete | Design, AISC 360-22 | 4.0e-03 | ✅ pass |
+| [D-69](#d-69) | Load transfer in a filled HSS | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
+| [D-70](#d-70) | Load transfer in an encased W-shape | Design, AISC 360-22 | 3.6e-03 | ✅ pass |
+| [D-71](#d-71) | Headed stud in shear and tension | Design, AISC 360-22 | 1.8e-03 | ✅ pass |
 
 <a id="d-29"></a>
 
@@ -2190,6 +2193,59 @@ so (⚠️): D-62, D-63, D-44.
 | φMn | kip-ft | 670.28 | 673 | 4.0e-03 | 1e-02 | ✅ |
 | Shear strength Vn | kip | 106.05 | 106 | 4.7e-04 | 1e-02 | ✅ |
 | Interaction by the plastic curve | - | 0.999582 | 0.996 | 3.6e-03 | 1e-02 | ✅ |
+
+<a id="d-69"></a>
+
+### D-69 — Load transfer in a filled HSS
+
+**Model.** HSS10x6x3/8, Fy = 50 ksi, filled with 5 ksi concrete, Pu = 173 kip; a ring plate of 50 ksi that projects 1 in. from the walls.
+
+**Reference.** The force across the interface for a load on the steel, on the concrete or on both, and the bearing and bond mechanisms of the example.
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.3, p. I-36 to I-46. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Transfer force, load on the steel | kip | 49.6309 | 49.7 | 1.4e-03 | 1e-02 | ✅ |
+| Transfer force, load on the concrete | kip | 123.369 | 123 | 3.0e-03 | 1e-02 | ✅ |
+| Transfer share, load on both | - | 0.102312 | 0.102 | 3.1e-03 | 1e-02 | ✅ |
+| Bearing strength φRn | kip | 138.709 | 138 | 5.1e-03 | 1e-02 | ✅ |
+| Bearing plate thickness | in | 0.512084 | 0.512 | 1.6e-04 | 1e-02 | ✅ |
+| Bond strength φRn | kip | 7.18429 | 7.19 | 7.9e-04 | 1e-02 | ✅ |
+
+<a id="d-70"></a>
+
+### D-70 — Load transfer in an encased W-shape
+
+**Model.** W10x45, Fy = 50 ksi, in 24 x 24 in. of 5 ksi concrete with 8 No. 8 bars, Pu = 1560 kip; 3/4 in. studs of 65 ksi, two on each flange.
+
+**Reference.** The force across the interface, two sets of plates between the flanges and the studs of the example.
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.8, p. I-83 to I-96. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Transfer force, load on the steel | kip | 1255.49 | 1260 | 3.6e-03 | 5e-03 | ✅ |
+| Transfer force, load on the concrete | kip | 304.512 | 304 | 1.7e-03 | 1e-02 | ✅ |
+| Bearing strength φRn | kip | 738.485 | 741 | 3.4e-03 | 1e-02 | ✅ |
+| Bearing plate thickness | in | 0.622801 | 0.622 | 1.3e-03 | 1e-02 | ✅ |
+| Studs needed | - | 20 | 20 | < 1e-06 | 1e-09 | ✅ |
+
+<a id="d-71"></a>
+
+### D-71 — Headed stud in shear and tension
+
+**Model.** 3/4 in. stud of 65 ksi, 6 in. long; 10.4 kip of shear and 15.6 kip of tension.
+
+**Reference.** Strengths and interaction of one stud in a composite component (I8.3).
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.12, p. I-123 to I-126. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Stud shear strength φQnv | kip | 18.6655 | 18.7 | 1.8e-03 | 1e-02 | ✅ |
+| Stud tensile strength φQnt | kip | 21.5371 | 21.5 | 1.7e-03 | 1e-02 | ✅ |
+| Shear and tension interaction | - | 0.961476 | 0.962 | 5.5e-04 | 1e-02 | ✅ |
 
 <a id="section-d6"></a>
 

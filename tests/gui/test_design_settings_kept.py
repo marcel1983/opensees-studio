@@ -137,9 +137,11 @@ def _composite() -> Project:
 
 def _composite_columns() -> Project:
     from opensees_studio.core.design.composite_column_model import (
+        ColumnStuds,
         CompositeColumn,
         CompositeColumnSettings,
         Encasement,
+        LoadTransfer,
     )
     from opensees_studio.services.composite_columns import analysis_section
     from tests.gui.test_composite_beams_dialog import _project
@@ -148,9 +150,15 @@ def _composite_columns() -> Project:
         h=24.0, b=22.0, bar_diameter=0.9, bars_h=4, bars_b=5, bar_centre=2.7, fyr=61.0,
         tie_diameter=0.4, tie_spacing=10.0, anchors=True,
     )  # fmt: skip
-    column = CompositeColumn(
-        name="CC", steel="W10X45", fy=51.0, fc=5.5, wc=1e-4, lightweight=True, encasement=encased
+    studs = ColumnStuds(
+        diameter=0.7, length=4.1, fu=66.0, per_face=1, gage=4.2, rows=6, spacing=7.7, tension=0.3
     )
+    column = CompositeColumn(
+        name="CC", steel="W10X45", fy=51.0, fc=5.5, wc=1e-4, lightweight=True, encasement=encased,
+        transfer=LoadTransfer(
+            applied_to="both", mechanism="anchors", connection_depth=9.3, studs=studs
+        ),
+    )  # fmt: skip
     project = _project()
     project.design = _design(
         composite_columns=CompositeColumnSettings(columns=[column], interaction="h1")

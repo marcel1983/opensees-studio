@@ -558,7 +558,59 @@ def _composite_columns(report: Any, ids: Ids) -> list[Table]:
         "ratio",
         "status",
     )
-    return [_section("composite_columns", "CompositeColumns", columns, rows), *details]
+    return [
+        _section("composite_columns", "CompositeColumns", columns, rows),
+        *details,
+        *_load_transfer(found),
+    ]
+
+
+def _load_transfer(found: Any) -> list[Table]:
+    """Section I6 at the joints of the composite columns: a summary and each calculation."""
+    rows: list[list[str]] = []
+    details: list[Table] = []
+    for row in found.transfers:
+        check = row.check
+        numbers = [fmt(row.external), fmt(check.force), fmt(check.ratio)] if check else ["-"] * 3
+        rows.append([row.joint, row.members, row.column, *numbers, row.status])
+        steps: list[list[str]] = []
+        if check is not None:
+            steps.append(
+                ["Force across the interface", check.allocation.equation, fmt(check.force), "", ""]
+            )
+            steps += [_step_line(s) for s in check.allocation.steps]
+            for state in check.checks:
+                numbers = [fmt(state.demand), fmt(state.capacity), fmt(state.ratio)]
+                steps.append([state.name, state.equation, *numbers])
+                steps += [_step_line(s) for s in state.steps]
+            if check.studs_needed is not None:
+                steps.append(["Studs needed for the shear", "", str(check.studs_needed), "", ""])
+            steps += [[q.name, q.text, "", "", "OK" if q.met else "NG"] for q in check.requirements]
+        steps.append([row.load_set, "", "", "", ""])
+        steps += [[note, "", "", "", ""] for note in row.notes]
+        heading: tuple[tuple[PartKind, str], ...] = (
+            ("label", "load_transfer_joint"),
+            ("plain", " "),
+            ("text", f"{row.joint} - {row.column}"),
+        )
+        check_columns = ("check", "equation", "demand", "capacity", "ratio")
+        details.append(Table(heading, check_columns, steps, "LoadTransferJoint", level=3))
+    if not rows:
+        return []
+    columns: tuple[Column, ...] = (
+        "joint",
+        "member",
+        "section",
+        Raw("Pr"),
+        Raw("Vr'"),
+        "ratio",
+        "status",
+    )
+    return [_section("load_transfer", "LoadTransfer", columns, rows), *details]
+
+
+def _step_line(step: Any) -> list[str]:
+    return [step.label, step.formula, step.substitution, fmt(step.value), ""]
 
 
 def _brbf_braces(report: Any, ids: Ids) -> list[Table]:

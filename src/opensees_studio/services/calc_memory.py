@@ -121,6 +121,8 @@ _LABELS: dict[Language, dict[str, str]] = {
         "composite_columns": "Composite columns (AISC 360-22 Chapter I)",
         "composite_column": "Composite column",
         "composite_section": "Composite section",
+        "load_transfer": "Load transfer in composite columns (AISC 360-22 I6)",
+        "load_transfer_joint": "Load transfer at joint",
         "slab": "Slab",
         "effective_width": "Effective width b",
         "studs_half": "Studs per half span",

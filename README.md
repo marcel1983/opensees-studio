@@ -715,8 +715,9 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   Design → Storey Seismic Checks scales the response spectrum and checks
   irregularities, θ, Ax and ρ per storey; Design → Composite Columns defines filled
   HSS, pipes and boxes and encased W-shapes, gives them their analysis section
-  with (EI)eff, checks them to AISC 360-22 Chapter I (I2 to I5) and proposes
-  their steel; Design → Composite Beams checks steel
+  with (EI)eff, checks them to AISC 360-22 Chapter I (I2 to I5), proposes
+  their steel and checks the load transfer at their joints by bond, bearing
+  plates or headed studs (I6, I8.3); Design → Composite Beams checks steel
   beams acting with a concrete slab
   (AISC 360-22 Chapter I: effective width, headed studs, plastic or elastic
   positive moment, construction stage, shear, live load deflection with ILB or

@@ -326,6 +326,79 @@ def _encased_shape() -> list[Check]:
     ]
 
 
+def _transfer_filled() -> list[Check]:
+    from opensees_studio.core.design import composite_column as cc
+    from opensees_studio.core.design import load_transfer as lt
+    from opensees_studio.core.design.composite_column_model import BearingPlates, LoadTransfer
+
+    section = cc.column_section("CC1", _shape("HSS10X6X3/8"), _steel_50(), fc=5.0, wc_pcf=145.0)
+    ring = BearingPlates(thickness=0.625, fy=50.0, projection=1.0)
+    steel = LoadTransfer(mechanism="bearing", plates=ring)
+    bearing = lt.check_transfer(section, steel, "LRFD", force=173.0)
+    bond = lt.check_transfer(section, LoadTransfer(), "LRFD", force=173.0)
+    concrete = lt.check_transfer(section, LoadTransfer(applied_to="concrete"), "LRFD", force=173.0)
+    both = lt.allocation(section, "both", tension=False)
+    return [
+        Check("Transfer force, load on the steel", "kip", bearing.force, 49.7, _ROUNDED),
+        Check("Transfer force, load on the concrete", "kip", concrete.force, 123.0, _ROUNDED),
+        Check("Transfer share, load on both", "-", both.fraction, 0.102, _ROUNDED),
+        Check("Bearing strength φRn", "kip", bearing.checks[0].capacity, 138.0, _ROUNDED),
+        Check("Bearing plate thickness", "in", bearing.thickness_needed or 0.0, 0.512, _ROUNDED),
+        Check("Bond strength φRn", "kip", bond.checks[0].capacity, 7.19, _ROUNDED),
+    ]
+
+
+def _transfer_encased() -> list[Check]:
+    from opensees_studio.core.design import composite_column as cc
+    from opensees_studio.core.design import load_transfer as lt
+    from opensees_studio.core.design.composite_column_model import (
+        BearingPlates,
+        ColumnStuds,
+        Encasement,
+        LoadTransfer,
+    )
+
+    concrete = Encasement(
+        h=24.0,
+        b=24.0,
+        bar_diameter=1.0,
+        bar_centre=2.5,
+        fyr=60.0,
+        tie_diameter=0.375,
+        tie_spacing=12.0,
+    )
+    section = cc.column_section(
+        "SRC", _shape("W10X45"), _steel_50(), fc=5.0, wc_pcf=145.0, encasement=concrete
+    )
+    panels = BearingPlates(thickness=0.625, fy=50.0, clip=0.75, sets=2)
+    studs = ColumnStuds(diameter=0.75, length=4.0, fu=65.0, gage=4.0, rows=5, spacing=10.0)
+    plates = LoadTransfer(applied_to="concrete", mechanism="bearing", plates=panels)
+    anchors = LoadTransfer(applied_to="concrete", mechanism="anchors", studs=studs)
+    bearing = lt.check_transfer(section, plates, "LRFD", force=1560.0)
+    shear = lt.check_transfer(section, anchors, "LRFD", force=1560.0)
+    steel = lt.allocation(section, "steel", tension=False)
+    return [
+        Check("Transfer force, load on the steel", "kip", 1560.0 * steel.fraction, 1260.0, 5e-3),
+        Check("Transfer force, load on the concrete", "kip", bearing.force, 304.0, _ROUNDED),
+        Check("Bearing strength φRn", "kip", bearing.checks[0].capacity, 741.0, _ROUNDED),
+        Check("Bearing plate thickness", "in", bearing.thickness_needed or 0.0, 0.622, _ROUNDED),
+        Check("Studs needed", "-", float(shear.studs_needed or 0), 20.0, 1e-9),
+    ]
+
+
+def _transfer_stud() -> list[Check]:
+    from opensees_studio.core.design import load_transfer as lt
+
+    shear = lt.stud_shear(0.75, 65.0, "LRFD").available
+    tension = lt.stud_tension(0.75, 65.0, "LRFD").available
+    both = lt.stud_interaction(10.4 / shear, 15.6 / tension)
+    return [
+        Check("Stud shear strength φQnv", "kip", shear, 18.7, _ROUNDED),
+        Check("Stud tensile strength φQnt", "kip", tension, 21.5, _ROUNDED),
+        Check("Shear and tension interaction", "-", both, 0.962, _ROUNDED),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-29",
@@ -418,6 +491,39 @@ CASES: list[Case] = [
         source=(
             Citation(AISC_EXAMPLES_16, item="Example I.9", page="I-97 to I-103", checked=READ),
             Citation(AISC_EXAMPLES_16, item="Example I.11", page="I-107 to I-122", checked=READ),
+        ),
+    ),
+    Case(
+        "D-69",
+        "Load transfer in a filled HSS",
+        "Design, AISC 360-22",
+        "The force across the interface for a load on the steel, on the concrete or on both, "
+        "and the bearing and bond mechanisms of the example.",
+        "HSS10x6x3/8, Fy = 50 ksi, filled with 5 ksi concrete, Pu = 173 kip; a ring plate of "
+        "50 ksi that projects 1 in. from the walls.",
+        _transfer_filled,
+        source=(Citation(AISC_EXAMPLES_16, item="Example I.3", page="I-36 to I-46", checked=READ),),
+    ),
+    Case(
+        "D-70",
+        "Load transfer in an encased W-shape",
+        "Design, AISC 360-22",
+        "The force across the interface, two sets of plates between the flanges and the studs "
+        "of the example.",
+        "W10x45, Fy = 50 ksi, in 24 x 24 in. of 5 ksi concrete with 8 No. 8 bars, Pu = 1560 kip; "
+        "3/4 in. studs of 65 ksi, two on each flange.",
+        _transfer_encased,
+        source=(Citation(AISC_EXAMPLES_16, item="Example I.8", page="I-83 to I-96", checked=READ),),
+    ),
+    Case(
+        "D-71",
+        "Headed stud in shear and tension",
+        "Design, AISC 360-22",
+        "Strengths and interaction of one stud in a composite component (I8.3).",
+        "3/4 in. stud of 65 ksi, 6 in. long; 10.4 kip of shear and 15.6 kip of tension.",
+        _transfer_stud,
+        source=(
+            Citation(AISC_EXAMPLES_16, item="Example I.12", page="I-123 to I-126", checked=READ),
         ),
     ),
 ]

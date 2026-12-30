@@ -116,3 +116,49 @@ def test_the_command_is_one_undo_step(qtbot, monkeypatch) -> None:  # type: igno
     window._vm.undo_stack.undo()
     assert project.design is None
     assert project.sections == []
+
+
+@pytest.mark.gui
+def test_load_transfer_tab_checks_and_proposes(qtbot) -> None:  # type: ignore[no-untyped-def]
+    pytest.importorskip("openseespy")
+    from tests.integration.test_composite_columns_run import _two_storeys
+
+    project, results = _two_storeys()
+    dialog = CompositeColumnsDialog(project, results)
+    qtbot.addWidget(dialog)
+    dialog.tabs.setCurrentIndex(2)
+    tab = dialog.transfer
+    assert tab.table.rowCount() == 2
+    assert not tab.propose.isEnabled()  # bond has nothing to change
+    report = dialog.report()
+    assert report is not None and len(report.failing_transfers) == 2
+    assert {2, 3} <= dialog.failing_elements()
+    tab.mechanism.setCurrentIndex(tab.mechanism.findData("bearing"))
+    tab.run_proposal()
+    column = dialog.settings().composite_columns.columns[0]
+    assert column.transfer is not None and column.transfer.plates is not None
+    assert column.transfer.plates.thickness < 0.625
+    report = dialog.report()
+    assert report is not None and not report.failing_transfers
+    assert "I6-3" in tab.detail.toPlainText()
+    tab.connection_depth.setValue(9.0)
+    assert dialog.settings().composite_columns.columns[0].transfer.connection_depth == 9.0
+    tab.active.setChecked(False)
+    assert dialog.settings().composite_columns.columns[0].transfer is None
+    assert tab.table.rowCount() == 0
+
+
+@pytest.mark.gui
+def test_load_transfer_of_an_encased_shape_by_studs(qtbot) -> None:  # type: ignore[no-untyped-def]
+    dialog = CompositeColumnsDialog(_project(), {})
+    qtbot.addWidget(dialog)
+    dialog.add_column("encased")
+    dialog.tabs.setCurrentIndex(2)
+    tab = dialog.transfer
+    assert tab.mechanism.findData("bond") < 0
+    tab.active.setChecked(True)
+    transfer = dialog.settings().composite_columns.columns[0].transfer
+    assert transfer is not None and transfer.studs is not None and transfer.studs.count == 16
+    tab.stud_d.setValue(0.0)
+    assert tab.message.text()
+    assert dialog.settings().composite_columns.columns[0].transfer == transfer
