@@ -9,6 +9,18 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+### Added
+
+- **Composite columns (AISC 360-22 Chapter I).** Design → Composite Columns defines HSS,
+  pipes and boxes of plates filled with concrete, and W-shapes encased in reinforced
+  concrete. Each one gets an analysis section with its effective stiffness (EI)eff and its
+  weight, and every member with that section is checked for compression, tension, biaxial
+  bending, shear and their interaction, compact, noncompact or slender, with the limits of
+  the Specification on materials, bars and ties. **Propose Steel** finds the lightest shape
+  that passes. The calculation memory prints them in English or Spanish, Material Quantities
+  counts steel, concrete and bars apart, and three cases of the verification manual (D-66 to
+  D-68) compare them with the AISC Design Examples.
+
 ## [0.0.97] - 2026-12-30
 
 **Check these again, if they were designed with 0.0.95 or earlier, before building from

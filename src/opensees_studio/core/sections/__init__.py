@@ -204,7 +204,20 @@ class ElasticSection(Entity):
         ),
     )
 
-    serialize_without_defaults = omit_when_default("unit_weight", "As2", "As3", "material_id")
+    tau_b: float = Field(
+        default=1.0,
+        gt=0.0,
+        le=1.0,
+        description=(
+            "Factor on Iy and Iz in a case with reduced stiffness (the direct analysis "
+            "method), besides that case's own factor: 0.8 in a composite column (Design → "
+            "Composite Columns). Any other case ignores it."
+        ),
+    )
+
+    serialize_without_defaults = omit_when_default(
+        "unit_weight", "As2", "As3", "material_id", "tau_b"
+    )
 
     @property
     def has_shear_deformation(self) -> bool:

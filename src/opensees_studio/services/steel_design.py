@@ -708,6 +708,7 @@ class DesignReport:
     chapter_j: list[ChapterJResult] = field(default_factory=list)
     composite: Any = None
     """``services.composite_beams.CompositeReport`` when the project has composite beams."""
+    composite_columns: Any = None  # services.composite_columns.ColumnReport
     joists: Any = None  # services.joist_check.JoistReport when the project has SJI joists
     brbf: Any = None
     """``services.brbf_check.BrbfReport`` when the project has buckling-restrained braces."""

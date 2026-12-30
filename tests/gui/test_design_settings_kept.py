@@ -135,6 +135,33 @@ def _composite() -> Project:
     return project
 
 
+def _composite_columns() -> Project:
+    from opensees_studio.core.design.composite_column_model import (
+        CompositeColumn,
+        CompositeColumnSettings,
+        Encasement,
+    )
+    from opensees_studio.services.composite_columns import analysis_section
+    from tests.gui.test_composite_beams_dialog import _project
+
+    encased = Encasement(
+        h=24.0, b=22.0, bar_diameter=0.9, bars_h=4, bars_b=5, bar_centre=2.7, fyr=61.0,
+        tie_diameter=0.4, tie_spacing=10.0, anchors=True,
+    )  # fmt: skip
+    column = CompositeColumn(
+        name="CC", steel="W10X45", fy=51.0, fc=5.5, wc=1e-4, lightweight=True, encasement=encased
+    )
+    project = _project()
+    project.design = _design(
+        composite_columns=CompositeColumnSettings(columns=[column], interaction="h1")
+    )
+    column = project.design.composite_columns.columns[0]
+    project.sections.append(
+        analysis_section(column, section_id=2, units=project.meta.units, ndm=project.ndm)
+    )
+    return project
+
+
 def _joists() -> Project:
     from opensees_studio.core.design.joist_model import JoistMember, JoistSettings
     from tests.gui.test_steel_joists_dialog import ENTRY, _project
@@ -318,6 +345,7 @@ CASES: dict[str, tuple[Callable[[], Project], tuple[str, ...]]] = {
     "concrete piles": (_piles, ("concrete_piles", "concrete_check", "concrete_design")),
     "concrete walls": (_walls, ("concrete_walls", "concrete_check")),
     "composite beams": (_composite, ("composite_beams", "floor_vibration")),
+    "composite columns": (_composite_columns, ("composite_columns",)),
     "steel joists": (_joists, ("steel_joists",)),
     "damped structure": (_damped, ("damped_structure",)),
     "isolation system": (_isolation, ("isolation_system",)),

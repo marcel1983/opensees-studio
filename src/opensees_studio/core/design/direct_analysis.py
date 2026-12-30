@@ -120,6 +120,7 @@ def analysis_model(
     sections = {s.id: s for s in model.sections}
     scaled_sections: set[int] = set()
     unscaled: list[int] = []
+    softened = 0
     for el in frames:
         if isinstance(el, BeamWithHingesElement):
             el.E = el.E * f
@@ -133,6 +134,12 @@ def analysis_model(
                 section.E = section.E * f
                 if section.G is not None:
                     section.G = section.G * f
+                if section.tau_b != 1.0:
+                    # AISC 360 I1.5(d): on the flexural stiffness of a composite member.
+                    section.Iz = section.Iz * section.tau_b
+                    if section.Iy is not None:
+                        section.Iy = section.Iy * section.tau_b
+                    softened += 1
                 scaled_sections.add(section.id)
         else:
             unscaled.append(el.id)
@@ -167,6 +174,11 @@ def analysis_model(
         f"Stiffness x{format_number(f)} (AISC 360 C2.3): {len(scaled_sections)} elastic section(s), "
         f"{scaled_trusses} truss(es)."
     )
+    if softened:
+        notes.append(
+            f"Composite members: tau_b on the flexural stiffness of {softened} section(s) "
+            "(AISC 360 I1.5)."
+        )
     if unscaled:
         shown = ", ".join(str(i) for i in unscaled[:10]) + (" …" if len(unscaled) > 10 else "")
         notes.append(

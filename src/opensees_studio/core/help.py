@@ -288,6 +288,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_double_angles": "design.double_angles",
     "_act_live_load_reduction": "design.live_load_reduction",
     "_act_composite_beams": "design.composite_beams",
+    "_act_composite_columns": "design.composite_columns",
     "_act_brb_braces": "design.brb_braces",
     "_act_ebf_links": "design.ebf_links",
     "_act_spsw_panels": "design.spsw_panels",

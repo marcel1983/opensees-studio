@@ -491,6 +491,76 @@ def _composite_beams(report: Any, ids: Ids) -> list[Table]:
     return [_section("composite_beams", "CompositeBeams", columns, rows), *details]
 
 
+def _composite_columns(report: Any, ids: Ids) -> list[Table]:
+    """Design → Composite Columns (AISC 360-22 Chapter I): a summary, then one table per
+    section and, for each member, its limit states and calculation steps."""
+    found = getattr(report, "composite_columns", None)
+    if found is None or not found.rows:
+        return []
+    rows: list[list[str]] = []
+    details: list[Table] = []
+    seen: set[str] = set()
+    for row in found.rows:
+        s = row.strengths
+        numbers = (
+            [fmt(v) for v in (*row.lengths, s.compression.available)]
+            + [fmt(s.major.available), fmt(s.minor.available)]
+            if s is not None
+            else ["-"] * 5
+        )
+        ratio = fmt(row.ratio) if row.check is not None else "-"
+        rows.append([row.label, row.column, row.steel, *numbers, ratio, row.status])
+        if row.section is not None and row.column not in seen:
+            seen.add(row.column)
+            sec = row.section
+            values = [
+                ("As", sec.As), ("Ac", sec.Ac), ("Asr", sec.Asr), ("Ec", sec.Ec),
+                ("(EI)eff x", sec.rigidity(True)), ("(EI)eff y", sec.rigidity(False)),
+            ]  # fmt: skip
+            lines = [[name, fmt(value), ""] for name, value in values]
+            lines += [[q.name, q.text, "OK" if q.met else "NG"] for q in row.requirements]
+            heading: tuple[tuple[PartKind, str], ...] = (
+                ("label", "composite_section"),
+                ("plain", " "),
+                ("text", f"{row.column} - {row.steel}"),
+            )
+            details.append(
+                Table(heading, ("check", "value", "status"), lines, "CompositeSection", level=3)
+            )
+        if row.check is None:
+            continue
+        heading = (("label", "composite_column"), ("plain", " "), ("text", row.label))
+        steps: list[list[str]] = []
+        for check in row.check.checks:
+            steps.append(
+                [
+                    check.name,
+                    check.equation,
+                    fmt(check.demand),
+                    fmt(check.capacity),
+                    fmt(check.ratio),
+                ]
+            )
+            steps += [[p.label, p.formula, p.substitution, fmt(p.value), ""] for p in check.steps]
+        steps.append([row.load_set, "", "", "", ""])
+        steps += [[note, "", "", "", ""] for note in row.notes]
+        check_columns = ("check", "equation", "demand", "capacity", "ratio")
+        details.append(Table(heading, check_columns, steps, "CompositeColumn", level=3))
+    columns: tuple[Column, ...] = (
+        "member",
+        "section",
+        "shape",
+        Raw("Lcx"),
+        Raw("Lcy"),
+        Raw("Pc"),
+        Raw("Mcx"),
+        Raw("Mcy"),
+        "ratio",
+        "status",
+    )
+    return [_section("composite_columns", "CompositeColumns", columns, rows), *details]
+
+
 def _brbf_braces(report: Any, ids: Ids) -> list[Table]:
     """Design → BRB Braces (AISC 341-22 F4): strength, adjusted strengths and core strain."""
     brbf = getattr(report, "brbf", None)
@@ -877,6 +947,7 @@ MEMORY_SECTIONS: list[tuple[str, Callable[[Any, Ids], list[Table]]]] = [
     ("aisc360_chapter_j", _chapter_j),
     ("scbf_capacity_design", _capacity_design),
     ("aisc360_composite_beams", _composite_beams),
+    ("aisc360_composite_columns", _composite_columns),
     ("aisc341_brbf_braces", _brbf_braces),
     ("aisc341_ebf_links", _ebf_links),
     ("aisc341_spsw_panels", _spsw_panels),

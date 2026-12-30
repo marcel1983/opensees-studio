@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**113 of 113 cases pass.**
+**116 of 116 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-88 of the 113 cases cite a publication; the others are closed forms,
+91 of the 116 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -41,7 +41,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 3 | 31 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
-| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, AISC Design Guide 11 vibration, SJI joists | 5 | 38 | 8.4e-03 | ✅ pass |
+| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 8 | 60 | 8.4e-03 | ✅ pass |
 | [D6](#section-d6) | Design | Foundations and base plates | AISC Design Guide 1 base plates, ACI 318 footing and pile | 7 | 39 | 5.2e-02 | ✅ pass |
 | [R1](#section-r1) | Reports | Model and results report | Static, modal, spectrum, storey and design results, units, Word and Spanish | 6 | 61 | 1.3e-03 | ✅ pass |
 | [R2](#section-r2) | Reports | Calculation memory | Limit states and steps, four formats, two languages | 3 | 19 | 2.1e-03 | ✅ pass |
@@ -2017,6 +2017,9 @@ so (⚠️): D-62, D-63, D-44.
 | [D-31](#d-31) | Walking vibration of an office bay with hot-rolled beams | Design, AISC Design Guide 11 | 7.3e-03 | ✅ pass |
 | [D-32](#d-32) | Walking vibration of an office bay with open web joists | Design, AISC Design Guide 11 | 3.8e-03 | ✅ pass |
 | [D-33](#d-33) | Moment of inertia of a K-series joist | Design, SJI | 1.3e-03 | ✅ pass |
+| [D-66](#d-66) | Filled rectangular HSS under axial force and bending | Design, AISC 360-22 | 6.0e-03 | ✅ pass |
+| [D-67](#d-67) | Filled box columns with noncompact and slender walls | Design, AISC 360-22 | 4.4e-03 | ✅ pass |
+| [D-68](#d-68) | W-shape encased in reinforced concrete | Design, AISC 360-22 | 4.0e-03 | ✅ pass |
 
 <a id="d-29"></a>
 
@@ -2120,6 +2123,73 @@ so (⚠️): D-62, D-63, D-44.
 | Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
 |---|---|---|---|---|---|---|
 | Joist inertia IJ | in4 | 247.314 | 247 | 1.3e-03 | 5e-03 | ✅ |
+
+<a id="d-66"></a>
+
+### D-66 — Filled rectangular HSS under axial force and bending
+
+**Model.** HSS10x6x3/8, Fy = 50 ksi, filled with 5 ksi concrete, Lc = 14 ft; Pu = 129 kip and Mu = 120 kip-ft about the major axis.
+
+**Reference.** Strengths and interaction of the examples: the simplified plastic curve (Method 2) and the equations of H1.1 (Method 1).
+
+**Source.**
+
+- AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.4, p. I-47 to I-51. *Read in the publication.*
+- AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.6, p. I-54 to I-66. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Area of concrete Ac | in2 | 49.2221 | 49.2 | 4.5e-04 | 1e-02 | ✅ |
+| Zero-length strength Pno | kip | 729.194 | 729 | 2.7e-04 | 1e-02 | ✅ |
+| Effective stiffness (EI)eff | kip-in2 | 2.19588e+06 | 2.2e+06 | 1.9e-03 | 1e-02 | ✅ |
+| φPn | kip | 367.525 | 368 | 1.3e-03 | 1e-02 | ✅ |
+| φMn | kip-ft | 140.782 | 140 | 5.6e-03 | 1e-02 | ✅ |
+| Shear strength Vn | kip | 193.961 | 195 | 5.3e-03 | 1e-02 | ✅ |
+| Interaction by the plastic curve | - | 0.942286 | 0.948 | 6.0e-03 | 1e-02 | ✅ |
+| Interaction by H1.1 | - | 1.10867 | 1.11 | 1.2e-03 | 1e-02 | ✅ |
+
+<a id="d-67"></a>
+
+### D-67 — Filled box columns with noncompact and slender walls
+
+**Model.** 30 x 30 in. boxes of 1/2 in. and 1/4 in. plates, Fy = 50 ksi, filled with 7 ksi concrete, Lc = 30 ft; Pu = 1310 kip and Mu = 552 kip-ft.
+
+**Reference.** The two boxes of the example, one with noncompact and one with slender walls, with the interaction of H1.1.
+
+**Source.** AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.7, p. I-67 to I-82. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Noncompact wall: Pno | kip | 7918.48 | 7910 | 1.1e-03 | 1e-02 | ✅ |
+| Noncompact wall: Pn | kip | 7146.56 | 7140 | 9.2e-04 | 1e-02 | ✅ |
+| Noncompact wall: Mn | kip-ft | 3228.06 | 3230 | 6.0e-04 | 1e-02 | ✅ |
+| Noncompact wall: Interaction by H1.1 | - | 0.413296 | 0.413 | 7.2e-04 | 1e-02 | ✅ |
+| Slender wall: Pno | kip | 4821.88 | 4820 | 3.9e-04 | 1e-02 | ✅ |
+| Slender wall: Pn | kip | 4397.11 | 4400 | 6.6e-04 | 1e-02 | ✅ |
+| Slender wall: Mn | kip-ft | 1345.07 | 1350 | 3.7e-03 | 1e-02 | ✅ |
+| Slender wall: Interaction by H1.1 | - | 0.802552 | 0.799 | 4.4e-03 | 1e-02 | ✅ |
+
+<a id="d-68"></a>
+
+### D-68 — W-shape encased in reinforced concrete
+
+**Model.** W10x45, Fy = 50 ksi, in 24 x 24 in. of 5 ksi concrete with 8 No. 8 bars of 60 ksi and No. 3 ties at 12 in., Lc = 14 ft; Pu = 1170 kip and Mu = 670 kip-ft.
+
+**Reference.** Strengths and interaction of the examples by the simplified plastic curve (Method 2).
+
+**Source.**
+
+- AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.9, p. I-97 to I-103. *Read in the publication.*
+- AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual), Example I.11, p. I-107 to I-122. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Zero-length strength Pno | kip | 3406.76 | 3410 | 9.5e-04 | 1e-02 | ✅ |
+| Effective stiffness (EI)eff | kip-in2 | 5.12334e+07 | 5.13e+07 | 1.3e-03 | 1e-02 | ✅ |
+| φPn | kip | 2359.6 | 2360 | 1.7e-04 | 1e-02 | ✅ |
+| φMn | kip-ft | 670.28 | 673 | 4.0e-03 | 1e-02 | ✅ |
+| Shear strength Vn | kip | 106.05 | 106 | 4.7e-04 | 1e-02 | ✅ |
+| Interaction by the plastic curve | - | 0.999582 | 0.996 | 3.6e-03 | 1e-02 | ✅ |
 
 <a id="section-d6"></a>
 

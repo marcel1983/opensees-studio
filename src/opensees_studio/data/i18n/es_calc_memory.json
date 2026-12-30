@@ -159,5 +159,8 @@
  "floors": "Pisos",
  "steel_joints": "Placas de ala, gussets y nudos HSS (AISC 360-22 capítulos J y K)",
  "unbraced_z": "Longitud entre arriostramientos al giro",
- "bracing_offset": "Excentricidad de los arriostramientos del eje menor"
+ "bracing_offset": "Excentricidad de los arriostramientos del eje menor",
+ "composite_columns": "Columnas compuestas (AISC 360-22 Capítulo I)",
+ "composite_column": "Columna compuesta",
+ "composite_section": "Sección compuesta"
 }

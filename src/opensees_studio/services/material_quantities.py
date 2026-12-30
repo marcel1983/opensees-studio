@@ -8,7 +8,8 @@ in kg), the units a quantity takeoff is priced in:
   and mass. The area is the elastic section's ``A``, the patches of a fibre
   section (the concrete of an RC section), the member's own ``A`` (a
   ``BeamWithHinges``, a truss bar) or, for a non-prismatic member, the mean of
-  its segments' areas over its length.
+  its segments' areas over its length. A composite column (Design → Composite Columns)
+  gives its steel, its concrete and its longitudinal bars, each with its own area.
 * **Shells and plane quads**: count, area of the faces, volume (area times
   thickness) and mass.
 * **Reinforcement**: the longitudinal bars of an RC member, read from its fibre
@@ -268,6 +269,25 @@ class _Part:
     unit_weight: float = 0.0
 
 
+def composite_parts(project: Any, section: ElasticSection) -> list[tuple[str, float, float]] | None:
+    """``(kind, area, unit weight)`` of a composite column's steel, concrete and bars.
+
+    None when the section is not named after a column of Design → Composite Columns.
+    """
+    found = getattr(project.design, "composite_columns", None)
+    column = found.by_name().get((section.name or "").strip().upper()) if found else None
+    if column is None:
+        return None
+    from opensees_studio.services.composite_columns import section_of
+
+    try:
+        parts = section_of(column, project.meta.units)
+    except ValueError:
+        return None
+    out = [(STEEL, parts.As, 0.0), (CONCRETE, parts.Ac, column.wc)]
+    return [*out, (REINFORCEMENT, parts.Asr, 0.0)] if parts.Asr > 0.0 else out
+
+
 def _section_name(section: Any) -> str:
     return str(getattr(section, "name", "") or f"SEC {section.id}")
 
@@ -326,6 +346,8 @@ def _section_parts(
     if section is None or section_id in seen:
         return []
     if isinstance(section, ElasticSection):
+        if (composite := composite_parts(ctx.project, section)) is not None:
+            return [_Part(kind, None, area, weight) for kind, area, weight in composite]
         material = ctx.materials.get(section.material_id) if section.material_id else None
         kind = material_kind(material) if material is not None else ctx.kind_by_modulus(section.E)
         parts = [_Part(kind, material, section.A, section.unit_weight)]
