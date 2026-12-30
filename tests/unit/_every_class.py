@@ -126,6 +126,27 @@ EXPLICIT: dict[str, dict[str, Any]] = {
     "BuiltUpShape": {"d": 0.5, "bf": 0.2, "tf": 0.02, "tw": 0.01},
     "CatalogMaterial": {"gid_name": "Steel01"},
     "ElasticMultiLinear": {"points": [(-0.01, -2.0), (0.0, 0.0), (0.01, 2.0)]},
+    "CompositeColumnSettings": {
+        "columns": [
+            {"name": "A", "box": {"h": 0.5, "b": 0.5, "t": 0.01}, "fy": 1.0, "fc": 1.0, "wc": 1.0},
+            {
+                "name": "B",
+                "steel": "W10X45",
+                "fy": 1.0,
+                "fc": 1.0,
+                "wc": 1.0,
+                "encasement": {
+                    "h": 0.6,
+                    "b": 0.6,
+                    "bar_diameter": 0.025,
+                    "bar_centre": 0.06,
+                    "fyr": 1.0,
+                    "tie_diameter": 0.01,
+                    "tie_spacing": 0.3,
+                },
+            },
+        ]
+    },
     "CouplingBeam": {"spandrel_label": "S1"},
     "FlangePlateJoint": {"gage": 0.1, "bolt_diameter": 0.02, "first_bolt": 2.0},
     "GussetJoint": {"support": "single"},

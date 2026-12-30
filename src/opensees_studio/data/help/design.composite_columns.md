@@ -3,7 +3,7 @@ title: Design → Composite Columns
 group: Design
 summary: HSS, pipes and boxes filled with concrete, and W-shapes encased in reinforced concrete, by AISC 360-22 Chapter I.
 see_also: design.steel_check, design.composite_beams, design.direct_analysis, design.member_classification, design.basis
-order: 512
+order: 506
 ---
 
 A **composite column** is a steel section that works together with concrete:

@@ -577,6 +577,7 @@ def flexure(section: ColumnSection, method: Method, *, major: bool) -> Strength:
     fy = section.steel.Fy
     profile = section.major if major else section.minor
     if not section.composite_flexure:
+        assert isinstance(section.shape, IShape)
         modulus = section.shape.Zx if major else section.shape.Zy
         mn = fy * modulus
         step = CalcStep("Mn", "Fy Z of the steel shape alone (no steel anchors)", "", mn)
