@@ -63,6 +63,7 @@ from opensees_studio.services.composite_columns import (
     steel_text,
 )
 from opensees_studio.services.design_i18n import translate_design
+from opensees_studio.views.dialogs.composite_seismic import ColumnSeismicTab
 from opensees_studio.views.dialogs.composite_transfer import LoadTransferTab
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
@@ -132,8 +133,11 @@ class CompositeColumnsDialog(FittedDialog):
         self._build_sections(stored)
         self._build_check()
         self.transfer = LoadTransferTab(project.meta.units)
-        self.transfer.changed.connect(self._store_transfer)
+        self.transfer.changed.connect(self._store)
         self.tabs.addTab(self.transfer, tr("Load Transfer"))
+        self.seismic = ColumnSeismicTab(project.meta.units)
+        self.seismic.changed.connect(self._store)
+        self.tabs.addTab(self.seismic, tr("Seismic (AISC 341)"))
         self._buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
@@ -442,7 +446,7 @@ class CompositeColumnsDialog(FittedDialog):
         if problem and not self._error:
             self.preview.setHtml(f"<b>{problem}</b>")
         self._buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(not problem)
-        for tab in (1, 2):
+        for tab in (1, 2, 3):
             self.tabs.setTabEnabled(tab, not problem)
         self.list.setEnabled(not self._error)
 
@@ -518,7 +522,8 @@ class CompositeColumnsDialog(FittedDialog):
         if self._report is None:
             return set()
         joints = {e for r in self._report.failing_transfers for e in r.element_ids}
-        return {r.element_id for r in self._report.failing} | joints
+        weak = {e for r in self._report.failing_joints for e in r.element_ids}
+        return {r.element_id for r in self._report.failing} | joints | weak
 
     def _on_select_failing(self) -> None:
         self.select_failing_requested = True
@@ -530,9 +535,14 @@ class CompositeColumnsDialog(FittedDialog):
             self._project, self._results, self.settings()
         )
         language = current_language()
-        said = (report.summary(), report.transfer_summary()) if report.rows else ()
+        said = (
+            (report.summary(), report.transfer_summary(), report.seismic_summary())
+            if report.rows
+            else ()
+        )
         self.summary.setText(" ".join(translate_design(text, language) for text in said))
         self.transfer.show_columns(self._columns, report, self.settings())
+        self.seismic.show_columns(self._columns, report)
         self.select_failing.setEnabled(bool(self.failing_elements()))
         self.propose.setEnabled(any(r.check is not None for r in report.rows))
         self.table.setRowCount(len(report.rows))
@@ -558,8 +568,8 @@ class CompositeColumnsDialog(FittedDialog):
         self.table.resizeColumnsToContents()
         self.detail.setPlainText("\n".join(translate_design(n, language) for n in report.notes))
 
-    def _store_transfer(self, column: CompositeColumn) -> None:
-        """The Load Transfer tab changed ``column``: keep it and check again."""
+    def _store(self, column: CompositeColumn) -> None:
+        """The Load Transfer or the Seismic tab changed ``column``: keep it and check again."""
         self._columns = [column if c.name == column.name else c for c in self._columns]
         self.check()
 
@@ -583,7 +593,7 @@ class CompositeColumnsDialog(FittedDialog):
                     for check in row.check.checks
                 )
             )
-        lines += [_requirement(q, language) for q in row.requirements if not q.met]
+        lines += [_requirement(q, language) for q in (*row.requirements, *row.seismic) if not q.met]
         lines += [t(note) for note in row.notes]
         lines += [t(note) for note in self._report.notes]
         self.detail.setHtml("<br>".join(lines))

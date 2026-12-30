@@ -70,6 +70,12 @@ def _cold_formed_pairs(project: Any) -> bool:
     return any(getattr(shape, "assembly", "single") != "single" for shape in shapes)
 
 
+def _composite_seismic(project: Any) -> bool:
+    """A composite column section that asks for AISC 341."""
+    found = getattr(getattr(project, "design", None), "composite_columns", None)
+    return any(column.seismic is not None for column in getattr(found, "columns", ()))
+
+
 def _unequal_angles(project: Any) -> bool:
     """A section or a member's override names an angle with unequal legs."""
     from opensees_studio.core.aisc import get_shape
@@ -401,6 +407,12 @@ MODULES: tuple[Module, ...] = (
         "boxes of plates, cover-plated shapes and pairs of rolled shapes (AISC 360 E6, F7)",
         ("core/design/compound", "core/design/compound_model", "services/compound_sections"),
         ("BuiltUpShapesDialog",), _STEEL, used=_design("compound_sections"),
+    ),
+    Module(
+        "composite_seismic", "V5",
+        "seismic detailing of composite columns and their joints (AISC 341 D1.4b, G3.4a)",
+        ("core/design/composite_seismic", "services/composite_seismic"),
+        ("CompositeColumnsDialog",), _STEEL, used=_composite_seismic,
     ),
     Module(
         "cold_formed_pairs", "V5", "pairs of cold-formed channels (AISI S100 I1.2)",

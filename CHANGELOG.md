@@ -27,6 +27,12 @@ refused instead of silently downgraded).
   and the breakout of the side of the concrete. **Propose Plates or Studs** finds the least
   that passes. It is in the calculation memory in English and Spanish, and cases D-69 to D-71
   of the verification manual compare it with the AISC Design Examples.
+- **Seismic composite columns (AISC 341-22).** A Seismic tab in Design → Composite Columns
+  checks moderately and highly ductile columns and filled braces: the walls of filled
+  sections (Table D1.1), the ties, hoops and bars of encased ones (D1.4b), the shear with
+  hinges at both ends, Lc/r of the braces, and strong column and weak beam at the joints of
+  special moment frames (G3-1), with steel or composite beams. **Propose Steel** respects
+  them. In the calculation memory, in English and Spanish; case D-75 of the verification manual.
 - **Continuous composite beams (AISC 360-22 I3.2b).** Design → Composite Beams checks the
   negative moment over the supports, in service and before the concrete hardens: with the
   steel alone, or with the slab bars you give when the section is compact, the bottom flange

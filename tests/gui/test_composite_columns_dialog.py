@@ -162,3 +162,45 @@ def test_load_transfer_of_an_encased_shape_by_studs(qtbot) -> None:  # type: ign
     tab.stud_d.setValue(0.0)
     assert tab.message.text()
     assert dialog.settings().composite_columns.columns[0].transfer == transfer
+
+
+@pytest.mark.gui
+def test_seismic_tab_of_an_encased_and_a_filled_section(qtbot) -> None:  # type: ignore[no-untyped-def]
+    dialog = CompositeColumnsDialog(_project(), {})
+    qtbot.addWidget(dialog)
+    dialog.add_column("encased")
+    dialog.tabs.setCurrentIndex(3)
+    tab = dialog.seismic
+    tab.active.setChecked(True)
+    seismic = dialog.settings().composite_columns.columns[0].seismic
+    assert seismic is not None and seismic.ductility == "high"
+    assert (seismic.end_spacing, seismic.end_length) == (4.0, 24.0)
+    tab.ductility.setCurrentIndex(tab.ductility.findData("moderate"))
+    tab.end_spacing.setValue(8.0)
+    seismic = dialog.settings().composite_columns.columns[0].seismic
+    assert (seismic.ductility, seismic.end_spacing) == ("moderate", 8.0)
+    tab.clear_height.setValue(0.0)
+    assert tab.message.text()
+    assert dialog.settings().composite_columns.columns[0].seismic == seismic
+    dialog.add_column("filled")
+    dialog.check()
+    tab.section.setCurrentIndex(1)
+    assert not tab.active.isChecked() and tab.ties.isHidden()
+    tab.active.setChecked(True)
+    tab.role.setCurrentIndex(tab.role.findData("brace"))
+    assert dialog.settings().composite_columns.columns[1].seismic.role == "brace"
+    tab.active.setChecked(False)
+    assert dialog.settings().composite_columns.columns[1].seismic is None
+
+
+@pytest.mark.gui
+def test_seismic_tab_shows_the_joints_of_a_portal(qtbot) -> None:  # type: ignore[no-untyped-def]
+    pytest.importorskip("openseespy")
+    from tests.integration.test_composite_seismic_run import _portal
+
+    dialog = CompositeColumnsDialog(*_portal(size=10.0))
+    qtbot.addWidget(dialog)
+    assert dialog.seismic.table.rowCount() == 2
+    assert dialog.seismic.table.item(0, 6).text() == "NG"
+    assert "D1.1b" in dialog.seismic.members.toPlainText()
+    assert {1, 3} <= dialog.failing_elements()

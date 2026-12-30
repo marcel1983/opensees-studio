@@ -1411,7 +1411,7 @@ structures; the owner may change the order.
   masonry walls, deck diaphragms, solids, Eurocode 3.
 - ⬜ **V4. Group 16**: ETABS import, newer code editions, dampers.
 - ⬜ **V5. Group 3**: double angles, boxes, cover plates and pairs of rolled shapes, pairs of
-  cold-formed channels.
+  cold-formed channels, seismic detailing of composite columns.
 - ⬜ **V6. Group 5**: unequal angles, signs, stairs.
 - ⬜ **V7. Group 6**: telecom towers, monopoles, guyed masts.
 - ⬜ **V8. Group 7**: steel water tanks.

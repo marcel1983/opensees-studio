@@ -164,7 +164,8 @@
   "Headed stud in shear and tension": "Conector de cabeza con corte y tracción",
   "Composite beam over an interior support": "Viga compuesta sobre un apoyo interior",
   "AISC 360: boxes, cover plates and pairs of shapes": "AISC 360: cajones, platabandas y pares de perfiles",
-  "AISI S100-16: two lipped channels as one member": "AISI S100-16: dos canales con labios como una sola barra"
+  "AISI S100-16: two lipped channels as one member": "AISI S100-16: dos canales con labios como una sola barra",
+  "Encased column of a special moment frame": "Columna embebida de un pórtico especial a momento"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -605,6 +606,10 @@
   "Pair back to back, Fcre about y": "Par espalda con espalda, Fcre respecto a y",
   "Pair back to back, Pn": "Par espalda con espalda, Pn",
   "Pair in a box, Fcre of lateral-torsional buckling": "Par en cajón, Fcre de pandeo lateral-torsional",
-  "Pair in a box, Mn": "Par en cajón, Mn"
+  "Pair in a box, Mn": "Par en cajón, Mn",
+  "Hoop area Ash (D1-8)": "Área de estribos Ash (D1-8)",
+  "Length of the end regions": "Longitud de las zonas extremas",
+  "Largest hoop spacing": "Separación máxima de estribos",
+  "Shear with hinges at both ends": "Corte con rótulas en los dos extremos"
  }
 }

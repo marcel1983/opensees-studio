@@ -347,6 +347,16 @@ def mbe_star(mpr_value: float, mv: float = 0.0, *, method: Method = "LRFD") -> f
     return mpr_value + alpha_s(method) * max(0.0, mv)
 
 
+def mpbe_star_beam(mpbe: float, *, clear: float, half_depth: float, gravity: float) -> float:
+    """G3.4a: ``1.1 Mpbe + Muv`` of one beam at a composite column.
+
+    The hinge is on the face of the column, ``half_depth`` from its centre line; its shear
+    is ``2 (1.1 Mpbe) / Lh`` over the ``clear`` span (G3-3) plus the ``gravity`` one.
+    """
+    hinge = 1.1 * mpbe
+    return hinge + (2.0 * hinge / max(clear, 1e-9) + gravity) * half_depth
+
+
 def scwb_ratio(mpc_sum: float, mbe_sum: float) -> float:
     """E3-1: ``sum M*pc / sum M*be``; infinite when the beams contribute none."""
     if mbe_sum <= 0.0:

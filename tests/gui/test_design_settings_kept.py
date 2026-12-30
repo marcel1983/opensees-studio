@@ -145,6 +145,7 @@ def _composite() -> Project:
 
 def _composite_columns() -> Project:
     from opensees_studio.core.design.composite_column_model import (
+        ColumnSeismic,
         ColumnStuds,
         CompositeColumn,
         CompositeColumnSettings,
@@ -161,8 +162,12 @@ def _composite_columns() -> Project:
     studs = ColumnStuds(
         diameter=0.7, length=4.1, fu=66.0, per_face=1, gage=4.2, rows=6, spacing=7.7, tension=0.3
     )
+    seismic = ColumnSeismic(
+        ductility="moderate", frame="braced", clear_height=121.0, end_spacing=5.1,
+        end_length=31.0, legs_h=4, legs_b=3, discontinued=True, steel_carries_gravity=True,
+    )  # fmt: skip
     column = CompositeColumn(
-        name="CC", steel="W10X45", fy=51.0, fc=5.5, wc=1e-4, lightweight=True, encasement=encased,
+        name="CC", steel="W10X45", seismic=seismic, fy=51.0, fc=5.5, wc=1e-4, lightweight=True, encasement=encased,
         transfer=LoadTransfer(
             applied_to="both", mechanism="anchors", connection_depth=9.3, studs=studs
         ),

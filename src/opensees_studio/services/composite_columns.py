@@ -51,6 +51,7 @@ from opensees_studio.core.design.composite_column_model import (
     Encasement,
     SteelBox,
 )
+from opensees_studio.core.design.composite_seismic import SeismicDemand, seismic_requirements
 from opensees_studio.core.design.second_order import missing_second_order_note
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
@@ -58,6 +59,7 @@ from opensees_studio.core.labels import element_label
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.sections import ElasticSection, PipeShape, RectShape, TubeShape
 from opensees_studio.services.composite_beams import _Fields, code_units, unit_weight_pcf
+from opensees_studio.services.composite_seismic import SeismicJointRow, seismic_joints
 from opensees_studio.services.load_transfer import TransferRow, transfer_rows
 from opensees_studio.services.steel_demands import STATIONS
 from opensees_studio.services.steel_design import (
@@ -245,6 +247,8 @@ class ColumnRow:
     strengths: ColumnStrengths | None = None
     check: ColumnCheck | None = None
     requirements: list[Requirement] = field(default_factory=list)
+    seismic: list[Requirement] = field(default_factory=list)
+    """AISC 341-22 D1.1, D1.4b and F2.5b, when its section asks for them."""
     lengths: tuple[float, float] = (0.0, 0.0)
     """Effective lengths ``(Lcx, Lcy)``."""
     ratio_limit: float = 1.0
@@ -260,7 +264,9 @@ class ColumnRow:
     def status(self) -> str:
         if self.check is None:
             return "not checked"
-        ok = self.ratio <= self.ratio_limit and all(r.met for r in self.requirements)
+        ok = self.ratio <= self.ratio_limit and all(
+            r.met for r in (*self.requirements, *self.seismic)
+        )
         return "OK" if ok else "NG"
 
 
@@ -270,6 +276,8 @@ class ColumnReport:
     notes: list[str] = field(default_factory=list)
     transfers: list[TransferRow] = field(default_factory=list)
     """Section I6 at the joints of the columns that say how their load gets in."""
+    joints: list[SeismicJointRow] = field(default_factory=list)
+    """Strong column and weak beam (AISC 341-22 G3-1) of the special moment frames."""
 
     @property
     def failing(self) -> list[ColumnRow]:
@@ -278,6 +286,21 @@ class ColumnReport:
     @property
     def failing_transfers(self) -> list[TransferRow]:
         return [r for r in self.transfers if r.status == "NG"]
+
+    @property
+    def failing_joints(self) -> list[SeismicJointRow]:
+        return [r for r in self.joints if r.status == "NG"]
+
+    def seismic_summary(self) -> str:
+        """One line on AISC 341, empty when no section asks for it."""
+        checked = [r for r in self.rows if r.seismic]
+        if not checked:
+            return ""
+        failing = sum(not all(q.met for q in r.seismic) for r in checked)
+        return (
+            f"AISC 341: {len(checked)} member(s) checked, {failing} not satisfied; "
+            f"{len(self.joints)} joint(s) for G3-1, {len(self.failing_joints)} not satisfied."
+        )
 
     def transfer_summary(self) -> str:
         """One line on the load transfer, empty when no joint was checked."""
@@ -313,6 +336,8 @@ class _Demands:
     minor: np.ndarray
     shear_major: np.ndarray
     shear_minor: np.ndarray
+    about: str = "M3"
+    """The moment about the section's major axis."""
 
 
 def _bending_axes(project: Any, section: ElasticSection, column: ColumnSection) -> tuple[str, ...]:
@@ -413,6 +438,7 @@ class _Reader:
             minor=self._values(eid, minor),
             shear_major=self._values(eid, v_major),
             shear_minor=self._values(eid, v_minor),
+            about=major,
         )
 
 
@@ -445,12 +471,14 @@ def composite_column_check(
         return report
     reader = _Reader(project, results, settings)
     report.notes += reader.notes
-    if settings.seismic_system != "none":
+    if settings.seismic_system != "none" and any(c.seismic is None for c in used.values()):
         report.notes.append(
-            "The composite members' provisions of AISC 341 (Chapters G and H) are not checked."
+            "AISC 341 is checked only for the sections that ask for it in the Seismic tab."
         )
     sections: dict[str, ColumnSection | str] = {}
     axial: dict[int, np.ndarray] = {}
+    special: dict[int, ColumnStrengths] = {}
+    major: dict[int, str] = {}
     for element in project.elements:
         column = used.get(element.id)
         if column is None:
@@ -485,6 +513,10 @@ def composite_column_check(
             length_y=demands.lengths[1],
             interaction=found.interaction,
         )
+        if column.seismic is not None:
+            row.seismic = _seismic(strengths, column, demands, settings)
+            if (column.seismic.ductility, column.seismic.frame) == ("high", "moment"):
+                special[element.id], major[element.id] = strengths, demands.about
         if not demands.labels:
             row.notes.append("No load set with results.")
             continue
@@ -515,7 +547,39 @@ def composite_column_check(
                 "Load transfer at the joints (I6) is checked only for the sections that define "
                 "it in the Load Transfer tab."
             )
+    if axial and special:
+        report.joints, notes = seismic_joints(
+            project,
+            results,
+            settings,
+            special,
+            axial,
+            major,
+            [label for label, _ in reader.alternatives],
+            reader.physical,
+        )
+        report.notes += notes
     return report
+
+
+def _seismic(
+    strengths: ColumnStrengths, column: CompositeColumn, demands: _Demands, settings: DesignSettings
+) -> list[Requirement]:
+    """AISC 341-22 on one member, with the largest compression of its load sets."""
+    assert column.seismic is not None
+    shape = strengths.section.shape
+    pressed = max(-float(demands.axial.min()), 0.0) if demands.axial.size else 0.0
+    slender = max(
+        length / math.sqrt(inertia / shape.A)
+        for length, inertia in zip(demands.lengths, (shape.Ix, shape.Iy), strict=True)
+    )
+    return seismic_requirements(
+        strengths,
+        column.seismic,
+        SeismicDemand(pressed, slender),
+        ry=settings.ry,
+        method=settings.method,
+    )
 
 
 # ──────────────────────────── the proposal ────────────────────────────
@@ -630,6 +694,10 @@ def propose_steel(
                 )
             ratios = _ratios(known[demand.lengths], demand, reader.p_delta)
             worst = max(worst, float(np.max(ratios)))
+            if candidate.seismic is not None and not all(
+                r.met for r in _seismic(known[demand.lengths], candidate, demand, settings)
+            ):
+                worst = math.inf
             if worst > settings.ratio_limit:
                 break
         if worst <= settings.ratio_limit:
