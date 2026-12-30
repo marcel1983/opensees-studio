@@ -264,7 +264,56 @@
   "D1.4b.1(b) length of the end regions": "D1.4b.1(b) longitud de las zonas extremas",
   "D1.4b.2(a) least bar area over the gross area": "D1.4b.2(a) área mínima de barras sobre el área bruta",
   "D1.4b.2(a) largest bar area over the gross area": "D1.4b.2(a) área máxima de barras sobre el área bruta",
-  "F2.5b(a) Lc/r of the steel section": "F2.5b(a) Lc/r de la sección de acero"
+  "F2.5b(a) Lc/r of the steel section": "F2.5b(a) Lc/r de la sección de acero",
+  "Composite plate wall: checked by Design → Composite Plate Walls (AISC 360-22, 341-22).": "Muro de placa compuesto: verificado en Diseño → Muros de placa compuestos (AISC 360-22, 341-22).",
+  "No composite wall was checked.": "No se verificó ningún muro compuesto.",
+  "Not checked: its section is not elastic. Assign the analysis section of the wall.": "No verificada: su sección no es elástica. Asigne la sección de análisis del muro.",
+  "Not checked: the member has no length.": "No verificada: la barra no tiene longitud.",
+  "The plane model bends this wall about its weak axis.": "El modelo plano flexiona este muro respecto a su eje débil.",
+  "No load set has an earthquake case of its own (EX, EQ Y…), so the shear of the walls is not amplified and the mechanism of H8.3c is not checked.": "Ningún grupo de cargas tiene un caso de sismo propio (EX, SISMO X…), por lo que no se amplifica el corte de los muros ni se verifica el mecanismo de H8.3c.",
+  "Not a vertical member: its height hw is not known.": "No es una barra vertical: no se conoce su altura hw.",
+  "The shear across a straight wall is not checked: I4.4 is for the shear in its plane.": "No se verifica el corte transversal a un muro recto: I4.4 es para el corte en su plano.",
+  "H7.2 Vn ≥ shear with the plastic moment": "H7.2 Vn ≥ corte con el momento plástico",
+  "It does not join two walls of the model.": "No une dos muros del modelo.",
+  "A wall of this pair is coupled on both sides: only the beams of this pair are in its forces.": "Un muro de este par está acoplado a ambos lados: sus fuerzas incluyen solo las vigas de este par.",
+  "The coupling beams carry more than the amplified overturning moment: the walls are left with the axial forces of the mechanism only.": "Las vigas de acople resisten más que el momento de volteo amplificado: a los muros les quedan solo las fuerzas axiales del mecanismo.",
+  "No load set has an earthquake that turns this pair over.": "Ningún grupo de cargas tiene un sismo que vuelque este par.",
+  "H8.1 storeys with 3 ≤ L/d ≤ 5, %": "H8.1 pisos con 3 ≤ L/d ≤ 5, %",
+  "The analysis section's stiffness is not (EI)eff of this wall: update its analysis section in Design → Composite Plate Walls and run again.": "La rigidez de la sección de análisis no es la (EI)eff de este muro: actualice su sección de análisis en Diseño → Muros de placa compuestos y vuelva a ejecutar.",
+  "No member has a composite wall section: name a frame section after one, or assign its analysis section.": "Ninguna barra tiene una sección de muro compuesto: asigne su sección de análisis, o dé su nombre a una sección de barra.",
+  "(EI)eff per unit of length": "(EI)eff por unidad de longitud",
+  "Pe per unit of length": "Pe por unidad de longitud",
+  "I1.6 steel, % of the section": "I1.6 acero, % de la sección",
+  "I1-4 plate between ties, b/t": "I1-4 placa entre tensores, b/t",
+  "I1.6b tie spacing ≤ tsc": "I1.6b separación de tensores ≤ tsc",
+  "I1-5 tie spacing / t": "I1-5 separación de tensores / t",
+  "H7-1 ties at the base, w1": "H7-1 tensores en la base, w1",
+  "H7-2 round end, D/t": "H7-2 extremo redondo, D/t",
+  "H7-3 tension of a tie": "H7-3 tracción de un tensor",
+  "H7-6 plate at the base, b/t": "H7-6 placa en la base, b/t",
+  "H8-1 plate at the base, b/t": "H8-1 placa en la base, b/t",
+  "H7-7 ties at the base, s/t": "H7-7 tensores en la base, s/t",
+  "H8-2 ties at the base, s/t": "H8-2 tensores en la base, s/t",
+  "H8.5a steel, % of the section": "H8.5a acero, % de la sección",
+  "H8-4 flange, bc/tf": "H8-4 ala, bc/tf",
+  "H8-5 web, hc/tw": "H8-5 alma, hc/tw",
+  "H8.1 width ≥ wall thickness": "H8.1 ancho ≥ espesor del muro",
+  "sum(1.2 Mp,exp) / sum(Mu,cb) (C-H8-1)": "suma(1.2 Mp,exp) / suma(Mu,cb) (C-H8-1)",
+  "sum(2.4 Mp,exp / Lcb) (C-H8-2)": "suma(2.4 Mp,exp / Lcb) (C-H8-2)",
+  "Amplified overturning moment": "Momento de volteo amplificado",
+  "Moment left for the walls": "Momento que queda para los muros",
+  "Mp, plastic stresses": "Mp, tensiones plásticas",
+  "Axial force": "Fuerza axial",
+  "Flexure with axial force": "Flexión con fuerza axial",
+  "Moment in plane": "Momento en el plano",
+  "Moment across": "Momento transversal",
+  "Moment for the connection to the foundation": "Momento para la conexión a la fundación",
+  "Moment for the connection to the wall": "Momento para la conexión al muro",
+  "Shear for the connection to the wall": "Corte para la conexión al muro",
+  "Wall in tension": "Muro en tracción",
+  "Wall in compression": "Muro en compresión",
+  "Flexure": "Flexión",
+  "Shear": "Corte"
  },
  "inside": [
   [
@@ -696,6 +745,30 @@
   [
    "^Load transfer \\(I6\\): (\\d+) joint\\(s\\) checked, (\\d+) not satisfied\\.$",
    "Transferencia de carga (I6): \\1 nudo(s) verificado(s), \\2 no cumplen."
+  ],
+  [
+   "^(\\d+) member\\(s\\) of composite walls checked, (\\d+) not satisfied; largest ratio (.+) \\((.+)\\)\\.$",
+   "\\1 barra(s) de muros compuestos verificada(s), \\2 no cumplen; mayor relación \\3 (\\4)."
+  ],
+  [
+   "^Coupled walls \\(H8\\.3c\\): (\\d+) pair\\(s\\) checked, (\\d+) not satisfied\\.$",
+   "Muros acoplados (H8.3c): \\1 par(es) verificado(s), \\2 no cumplen."
+  ],
+  [
+   "^(\\d+) wall\\(s\\) set as coupled \\(H8\\) have no coupling beam in the model\\.$",
+   "\\1 muro(s) definidos como acoplados (H8) no tienen viga de acople en el modelo."
+  ],
+  [
+   "^Straight wall (.+), plates (.+)$",
+   "Muro recto \\1, placas \\2"
+  ],
+  [
+   "^([CIL]) wall (.+), plates (.+)$",
+   "Muro en \\1 \\2, placas \\3"
+  ],
+  [
+   "^Coupling beam (.+)$",
+   "Viga de acople \\1"
   ]
  ],
  "about": "respecto a \\1",

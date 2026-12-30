@@ -165,7 +165,9 @@
   "Composite beam over an interior support": "Viga compuesta sobre un apoyo interior",
   "AISC 360: boxes, cover plates and pairs of shapes": "AISC 360: cajones, platabandas y pares de perfiles",
   "AISI S100-16: two lipped channels as one member": "AISI S100-16: dos canales con labios como una sola barra",
-  "Encased column of a special moment frame": "Columna embebida de un pórtico especial a momento"
+  "Encased column of a special moment frame": "Columna embebida de un pórtico especial a momento",
+  "Coupled composite plate shear walls": "Muros de corte de placa compuestos acoplados",
+  "Straight composite plate walls": "Muros rectos de placa compuestos"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -610,6 +612,25 @@
   "Hoop area Ash (D1-8)": "Área de estribos Ash (D1-8)",
   "Length of the end regions": "Longitud de las zonas extremas",
   "Largest hoop spacing": "Separación máxima de estribos",
-  "Shear with hinges at both ends": "Corte con rótulas en los dos extremos"
+  "Shear with hinges at both ends": "Corte con rótulas en los dos extremos",
+  "Steel area of the pair": "Área de acero del par",
+  "(EI)eff of the pair": "(EI)eff del par",
+  "Tension strength Pn": "Resistencia a tracción Pn",
+  "Mn of the walls in tension": "Mn de los muros en tracción",
+  "Mn of the walls in compression": "Mn de los muros en compresión",
+  "Cracked stiffness of the walls in tension": "Rigidez fisurada de los muros en tracción",
+  "Cracked stiffness of the walls in compression": "Rigidez fisurada de los muros en compresión",
+  "Shear strength Vn of the walls": "Resistencia al corte Vn de los muros",
+  "α of the ties": "α de los tensores",
+  "Mp of the coupling beam": "Mp de la viga de acople",
+  "Expected moment of the coupling beam": "Momento esperado de la viga de acople",
+  "Vn of the coupling beam": "Vn de la viga de acople",
+  "Amplification of the overturning γ1": "Amplificación del volteo γ1",
+  "Axial force of the mechanism Pw": "Fuerza axial del mecanismo Pw",
+  "Moment left for the walls": "Momento que queda para los muros",
+  "Mn with closure plates": "Mn con placas de cierre",
+  "Pn between floors": "Pn entre pisos",
+  "Mn with half-round ends": "Mn con extremos semicirculares",
+  "Tension of a tie at the base": "Tracción de un tensor en la base"
  }
 }

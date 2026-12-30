@@ -376,6 +376,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "_act_drift_check",
                     "_act_composite_beams",
                     "_act_composite_columns",
+                    "_act_composite_walls",
                     "_act_floor_vibration",
                     "_act_steel_joists",
                     "_act_brb_braces",

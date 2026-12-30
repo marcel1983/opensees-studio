@@ -287,6 +287,7 @@ class OpenSeesRunner:
         # OpenSees value -> global value of each DOF: -1 on a 2D rotation (core.plane).
         self._dof_sign = np.array(dof_signs(project.ndm, project.ndf), dtype=float)
         self._geom_transf_tags: dict[str, int] = {}
+        self._arm_transf_tags: dict[int, int] = {}
         self._element_geom_transf_tag: dict[int, int] = {}
         self._node_mass: dict[int, np.ndarray] = {}
         self._frame_plan = FramePlan()
@@ -413,6 +414,9 @@ class OpenSeesRunner:
 
         for element in self.project.elements:
             self._emit_element(element)
+        for arm in plan.arms:
+            transf = self._arm_transf_tags[arm.tag]
+            ops.element("elasticBeamColumn", arm.tag, arm.joint, arm.face, *arm.args, transf)
         for spring in plan.springs:
             ops.element(
                 "zeroLength",
@@ -730,6 +734,12 @@ class OpenSeesRunner:
                 self._ops.geomTransf(el.geom_transf, next_tag, *vecxz, *tail)
                 next_tag += 1
             self._element_geom_transf_tag[el.id] = combo_to_tag[key]
+
+        self._arm_transf_tags = {}
+        for arm in self._frame_plan.arms:
+            self._ops.geomTransf(arm.transf, next_tag, *(arm.vecxz or ()))
+            self._arm_transf_tags[arm.tag] = next_tag
+            next_tag += 1
 
         # Backward-compat for tests that read _geom_transf_tags.
         self._geom_transf_tags = {k[0]: v for k, v in combo_to_tag.items()}

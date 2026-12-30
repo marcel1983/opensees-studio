@@ -1,4 +1,4 @@
-"""Composite steel and concrete: AISC 360 Chapter I beams, floor vibration and joists."""
+"""Composite steel and concrete: AISC 360 Chapter I beams, columns and walls, vibration and joists."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from opensees_studio.services.verification.sources import (
     AISC_360_22,
     AISC_DG11,
     AISC_EXAMPLES_16,
+    FEMA_P2192_V1,
     READ,
     VULCRAFT,
     Citation,
@@ -467,6 +468,133 @@ def _seismic_encased() -> list[Check]:
     ]  # fmt: skip
 
 
+def _wall(**changes: Any) -> Any:
+    """The L wall of FEMA P-2192-V1 chapter 5, or a variant of it, in kip and inches."""
+    from opensees_studio.core.design.composite_wall import wall_section
+    from opensees_studio.core.design.composite_wall_model import CompositeWall, WallTies
+
+    ties = WallTies(
+        diameter=0.75, fy=50.0, vertical=14.0, horizontal=14.0, base_vertical=12.0,
+        base_horizontal=12.0,
+    )  # fmt: skip
+    values: dict[str, Any] = {
+        "name": "W", "shape": "L", "length": 144.0, "thickness": 16.0, "plate": 0.5,
+        "end_plate": 0.5, "flange": 144.0, "fy": 50.0, "fc": 6.0, "wc": 0.150 / 1728.0,
+        "ties": ties, "system": "coupled",
+    }  # fmt: skip
+    return wall_section(CompositeWall(**{**values, **changes}), wc_pcf=150.0, inch=1.0, ksi=1.0)
+
+
+def _coupled_walls() -> list[Check]:
+    """The example has two L walls on each side, so its numbers are of a pair.
+
+    Its expected strengths take Rc = 1.5 (AISC 341-16); the program takes the 1.3 of
+    AISC 341-22 A3.2, so the case passes 1.5. Its compression strength is not compared:
+    it takes the inertias of the strip about the other axis (144 and 2160 in.4 where
+    b tsc³/12 gives 721 and 3375), which makes it 21 % lower than I2.3.
+    """
+    from opensees_studio.core.design.composite_wall import (
+        CouplingHinge,
+        beam_section,
+        coupled_demand,
+        cracked_rigidity,
+        nominal_moment,
+        shear_strength,
+        tension,
+        tie_alpha,
+    )
+    from opensees_studio.core.design.composite_wall_model import FilledCouplingBeam
+
+    s = _wall()
+    beam = beam_section(
+        FilledCouplingBeam(
+            name="B", h=24.0, b=16.0, tf=0.5, tw=0.375, fy=50.0, fc=6.0, wc=0.150 / 1728.0
+        ),
+        wc_pcf=150.0, inch=1.0, ksi=1.0,
+    )  # fmt: skip
+    hinges = [CouplingHinge(1583.0, 10.0, 835.0)] * 36
+    pair = coupled_demand(
+        hinges, overturning=217217.0, distance=27.0, share_tension=5.55 / (5.55 + 7.21)
+    )
+    pulled, pressed = 9219.0 / 2.0, -20644.0 / 2.0
+    shear = shear_strength(304.0, 8100.0, s.steel, 4500.0, "LRFD").nominal
+    return [
+        Check("Steel area of the pair", "in²", 2.0 * s.As, 604.0, _ROUNDED),
+        Check("(EI)eff of the pair", "kip·in²", 2.0 * s.rigidity(True), 6.17e10, _ROUNDED),
+        Check("Tension strength Pn", "kip", 2.0 * tension(s, "LRFD").nominal, 30200.0, _ROUNDED),
+        Check(
+            "Mn of the walls in tension", "kip·in", 2.0 * nominal_moment(s, pulled), 1598236.0,
+            _ROUNDED,
+        ),
+        Check(
+            "Mn of the walls in compression", "kip·in",
+            2.0 * nominal_moment(s, pressed, positive=False), 1761166.0, _ROUNDED,
+        ),
+        Check(
+            "Cracked stiffness of the walls in tension", "kip·in²",
+            2.0 * cracked_rigidity(s, pulled, positive=True), 5.55e10, 2e-2,
+        ),
+        Check(
+            "Cracked stiffness of the walls in compression", "kip·in²",
+            2.0 * cracked_rigidity(s, pressed, positive=False), 7.21e10, 2e-2,
+        ),
+        Check("Shear strength Vn of the walls", "kip", shear, 14787.0, _ROUNDED),
+        Check("α of the ties", "—", tie_alpha(16.0, 0.5, 0.75), 10.07, _ROUNDED),
+        Check("Mp of the coupling beam", "kip·ft", beam.plastic_moment() / _FT, 1407.0, _ROUNDED),
+        Check(
+            "Expected moment of the coupling beam", "kip·ft",
+            beam.plastic_moment(ry=1.1, rc=1.5) / _FT, 1582.6, _ROUNDED,
+        ),
+        Check("Vn of the coupling beam", "kip", beam.shear_nominal(), 592.0, _ROUNDED),
+        Check("Amplification of the overturning γ1", "—", pair.amplifier, 2.27, _ROUNDED),
+        Check("Axial force of the mechanism Pw", "kip", pair.axial, 13673.0, _ROUNDED),
+        Check("Moment left for the walls", "kip·ft", pair.moment, 125077.0, _ROUNDED),
+    ]  # fmt: skip
+
+
+def _straight_walls() -> list[Check]:
+    """Straight walls 144 x 16 in. with 1/2 in. plates, by hand (no axial force)."""
+    from opensees_studio.core.design.composite_wall import (
+        compression,
+        nominal_moment,
+        shear_strength,
+        tie_force,
+    )
+
+    fc, es, exact = 0.85 * 6.0, 29000.0, 1e-3
+    s = _wall(shape="planar", flange=0.0, system="none")
+    # Closure plates: 4 t c Fy + fc 15 (c - 1/2) = 2 t L Fy.
+    c = (2 * 0.5 * 144 * 50 + fc * 15 * 0.5) / (4 * 0.5 * 50 + fc * 15)
+    plates = 2 * 0.5 * 50 * (c * (72 - c / 2) + (144 - c) * (c / 2))
+    ends = 2 * 15 * 0.5 * 50 * 71.75
+    concrete = fc * 15 * (c - 0.5) * (72 - (c + 0.5) / 2)
+    # Pressed between floors 204 in. apart, a strip one inch wide.
+    ei = es * (16**3 - 15**3) / 12 + 0.35 * s.Ec * 15**3 / 12
+    slender = (50.0 + fc * 15) / (math.pi**2 * ei / 204.0**2)
+    pn = (50.0 * 159.0 + fc * 15 * 143) * 0.658**slender
+    asw, ac = 144.0, 15.0 * 143.0
+    ks, ec = 11200.0 * asw, s.Ec
+    ksc = 0.7 * ec * ac * es * asw / (4 * es * asw + ec * ac)
+    vn = (ks + ksc) / math.sqrt(3 * ks**2 + ksc**2) * asw * 50.0
+    # Half-round ends (C-H7-2, with 0.85 f'c): the two halves are a ring of 16 in.
+    r = _wall(shape="planar", flange=0.0, ends="half_round", system="uncoupled")
+    b, ring, core = 128.0, math.pi * (8.0**2 - 7.5**2) / 2, math.pi * 7.5**2 / 2
+    at_ring = 4 / (3 * math.pi) * (8.0**3 - 7.5**3) / (8.0**2 - 7.5**2)
+    x = (2 * b * 0.5 * 50 - core * fc) / (4 * 0.5 * 50 + 15 * fc)
+    half = 2 * ring * 50 * (b / 2 + at_ring) + core * fc * (b / 2 + 4 * 7.5 / (3 * math.pi))
+    half += 2 * 0.5 * 50 * x * (b - x) + 15 * x * fc * (b - x) / 2
+    treq = 2 * 0.25 * 50 + 0.5 * 50 * 16 / 4 * 6 / (18 * (16 / 12) ** 2 + 1)
+    return [
+        Check("Mn with closure plates", "kip·in", nominal_moment(s, 0.0), plates + ends + concrete,
+              exact),
+        Check("Pn between floors", "kip", compression(s, "LRFD", length=204.0).nominal, pn, exact),
+        Check("Shear strength Vn", "kip", shear_strength(asw, ac, s.steel, ec, "LRFD").nominal, vn,
+              exact),
+        Check("Mn with half-round ends", "kip·in", nominal_moment(r, 0.0), half, exact),
+        Check("Tension of a tie at the base", "kip", tie_force(r), treq, exact),
+    ]  # fmt: skip
+
+
 CASES: list[Case] = [
     Case(
         "D-29",
@@ -620,5 +748,33 @@ CASES: list[Case] = [
         "4 in. at the ends and 6 in. between them; Pu = 1170 kip.",
         _seismic_encased,
         source=(Citation(AISC_341_22, item="D1.4b", page="9.1-24 to 9.1-27", checked=READ),),
+    ),
+    Case(
+        "D-76",
+        "Coupled composite plate shear walls",
+        "Design, AISC 341-22",
+        "The strengths and stiffnesses of the walls and of the coupling beams of the example, "
+        "and the forces of the mechanism with every beam yielding (H8.3c), with the Rc = 1.5 it "
+        "takes. Its compression strength is not compared: it uses the inertias of the strip "
+        "about the other axis, on the safe side.",
+        "A core of L walls with legs of 12 ft, 16 in. thick with 1/2 in. plates of 50 ksi and "
+        "6 ksi concrete, in two pairs; coupling beams of 24 x 16 in. in 18 storeys.",
+        _coupled_walls,
+        source=(Citation(FEMA_P2192_V1, item="Chapter 5", page="193 to 210", checked=READ),),
+    ),
+    Case(
+        "D-77",
+        "Straight composite plate walls",
+        "Design, AISC 341-22",
+        "The plastic moment with closure plates and with half-round ends, the compression between "
+        "floors, the shear and the tension of the ties, worked by hand (the steps are in the "
+        "source of the case).",
+        "Walls of 144 x 16 in. with 1/2 in. plates of 50 ksi and 6 ksi concrete, storeys of 17 ft, "
+        "3/4 in. ties every 12 in. at the base.",
+        _straight_walls,
+        source=(
+            Citation(AISC_360_22, item="I1.2a, I2.3 and I4.4"),
+            Citation(AISC_341_22, item="H7.4 and H7.5", page="9.1-129 to 9.1-131", checked=READ),
+        ),
     ),
 ]

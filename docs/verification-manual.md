@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**123 of 123 cases pass.**
+**125 of 125 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,11 +23,11 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-98 of the 123 cases cite a publication; the others are closed forms,
+100 of the 125 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
-so (⚠️): D-62, D-63, D-44.
+so (⚠️): D-62, D-63, D-44, D-77.
 
 ## Coverage
 
@@ -41,7 +41,7 @@ so (⚠️): D-62, D-63, D-44.
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 4 | 35 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
-| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams and columns, AISC Design Guide 11 vibration, SJI joists | 13 | 82 | 8.4e-03 | ✅ pass |
+| [D5](#section-d5) | Design | Composite steel and concrete | AISC 360 Chapter I beams, columns and plate walls, AISC Design Guide 11 vibration, SJI joists | 15 | 102 | 8.4e-03 | ✅ pass |
 | [D6](#section-d6) | Design | Foundations and base plates | AISC Design Guide 1 base plates, ACI 318 footing and pile | 7 | 39 | 5.2e-02 | ✅ pass |
 | [R1](#section-r1) | Reports | Model and results report | Static, modal, spectrum, storey and design results, units, Word and Spanish | 6 | 61 | 1.3e-03 | ✅ pass |
 | [R2](#section-r2) | Reports | Calculation memory | Limit states and steps, four formats, two languages | 3 | 19 | 2.1e-03 | ✅ pass |
@@ -2069,6 +2069,8 @@ so (⚠️): D-62, D-63, D-44.
 | [D-71](#d-71) | Headed stud in shear and tension | Design, AISC 360-22 | 1.8e-03 | ✅ pass |
 | [D-72](#d-72) | Composite beam over an interior support | Design, AISC 360-22 | 5.9e-04 | ✅ pass |
 | [D-75](#d-75) | Encased column of a special moment frame | Design, AISC 341-22 | 6.3e-04 | ✅ pass |
+| [D-76](#d-76) | Coupled composite plate shear walls | Design, AISC 341-22 | 6.7e-03 | ✅ pass |
+| [D-77](#d-77) | Straight composite plate walls | Design, AISC 341-22 | < 1e-06 | ✅ pass |
 
 <a id="d-29"></a>
 
@@ -2329,6 +2331,55 @@ so (⚠️): D-62, D-63, D-44.
 | Length of the end regions | in | 28 | 28 | < 1e-06 | 1e-02 | ✅ |
 | Largest hoop spacing | in | 6 | 6 | < 1e-06 | 1e-02 | ✅ |
 | Shear with hinges at both ends | kip | 128.308 | 128.308 | 1.0e-06 | 1e-02 | ✅ |
+
+<a id="d-76"></a>
+
+### D-76 — Coupled composite plate shear walls
+
+**Model.** A core of L walls with legs of 12 ft, 16 in. thick with 1/2 in. plates of 50 ksi and 6 ksi concrete, in two pairs; coupling beams of 24 x 16 in. in 18 storeys.
+
+**Reference.** The strengths and stiffnesses of the walls and of the coupling beams of the example, and the forces of the mechanism with every beam yielding (H8.3c), with the Rc = 1.5 it takes. Its compression strength is not compared: it uses the inertias of the strip about the other axis, on the safe side.
+
+**Source.** FEMA P-2192-V1, *2020 NEHRP Recommended Seismic Provisions: Design Examples*, Volume 1, 2021, Chapter 5, p. 193 to 210. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Steel area of the pair | in² | 604 | 604 | < 1e-06 | 1e-02 | ✅ |
+| (EI)eff of the pair | kip·in² | 6.17055e+10 | 6.17e+10 | 8.8e-05 | 1e-02 | ✅ |
+| Tension strength Pn | kip | 30200 | 30200 | < 1e-06 | 1e-02 | ✅ |
+| Mn of the walls in tension | kip·in | 1.60025e+06 | 1.59824e+06 | 1.3e-03 | 1e-02 | ✅ |
+| Mn of the walls in compression | kip·in | 1.75669e+06 | 1.76117e+06 | 2.5e-03 | 1e-02 | ✅ |
+| Cracked stiffness of the walls in tension | kip·in² | 5.57631e+10 | 5.55e+10 | 4.7e-03 | 2e-02 | ✅ |
+| Cracked stiffness of the walls in compression | kip·in² | 7.22446e+10 | 7.21e+10 | 2.0e-03 | 2e-02 | ✅ |
+| Shear strength Vn of the walls | kip | 14885.7 | 14787 | 6.7e-03 | 1e-02 | ✅ |
+| α of the ties | — | 10.0741 | 10.07 | 4.0e-04 | 1e-02 | ✅ |
+| Mp of the coupling beam | kip·ft | 1407.01 | 1407 | 6.1e-06 | 1e-02 | ✅ |
+| Expected moment of the coupling beam | kip·ft | 1582.57 | 1582.6 | 1.9e-05 | 1e-02 | ✅ |
+| Vn of the coupling beam | kip | 591.55 | 592 | 7.6e-04 | 1e-02 | ✅ |
+| Amplification of the overturning γ1 | — | 2.27497 | 2.27 | 2.2e-03 | 1e-02 | ✅ |
+| Axial force of the mechanism Pw | kip | 13677.1 | 13673 | 3.0e-04 | 1e-02 | ✅ |
+| Moment left for the walls | kip·ft | 124880 | 125077 | 1.6e-03 | 1e-02 | ✅ |
+
+<a id="d-77"></a>
+
+### D-77 — Straight composite plate walls
+
+**Model.** Walls of 144 x 16 in. with 1/2 in. plates of 50 ksi and 6 ksi concrete, storeys of 17 ft, 3/4 in. ties every 12 in. at the base.
+
+**Reference.** The plastic moment with closure plates and with half-round ends, the compression between floors, the shear and the tension of the ties, worked by hand (the steps are in the source of the case).
+
+**Source.**
+
+- ANSI/AISC 360-22, *Specification for Structural Steel Buildings*, I1.2a, I2.3 and I4.4. ⚠️ *Not compared with the publication yet.*
+- ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*, H7.4 and H7.5, p. 9.1-129 to 9.1-131. *Read in the publication.*
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Mn with closure plates | kip·in | 423802 | 423802 | < 1e-06 | 1e-03 | ✅ |
+| Pn between floors | kip | 17055.1 | 17055.1 | < 1e-06 | 1e-03 | ✅ |
+| Shear strength Vn | kip | 6458.22 | 6458.22 | < 1e-06 | 1e-03 | ✅ |
+| Mn with half-round ends | kip·in | 394685 | 394685 | < 1e-06 | 1e-03 | ✅ |
+| Tension of a tie at the base | kip | 43.1818 | 43.1818 | < 1e-06 | 1e-03 | ✅ |
 
 <a id="section-d6"></a>
 

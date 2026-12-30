@@ -33,6 +33,15 @@ refused instead of silently downgraded).
   hinges at both ends, Lc/r of the braces, and strong column and weak beam at the joints of
   special moment frames (G3-1), with steel or composite beams. **Propose Steel** respects
   them. In the calculation memory, in English and Spanish; case D-75 of the verification manual.
+- **Composite plate walls (AISC 360-22 Chapter I, AISC 341-22 H7 and H8).** Design → Composite
+  Plate Walls defines walls of two steel plates filled with concrete, straight or in C, I or L,
+  and the filled beams that couple them. Each one gets an analysis section with its effective
+  stiffness and weight, and its members are checked for axial force with bending, shear, plate
+  slenderness and ties. Uncoupled walls are checked with H7; coupled walls with H8: amplified
+  shear, coupling beams that yield first, and each pair at its base with the forces of the
+  mechanism. **Propose Plates** finds the thinnest that pass. In the calculation memory, in
+  English and Spanish, and in Material Quantities; cases D-76 (the example of FEMA P-2192-V1,
+  chapter 5) and D-77 of the verification manual.
 - **Continuous composite beams (AISC 360-22 I3.2b).** Design → Composite Beams checks the
   negative moment over the supports, in service and before the concrete hardens: with the
   steel alone, or with the slab bars you give when the section is compact, the bottom flange
@@ -54,6 +63,11 @@ refused instead of silently downgraded).
 
 ### Fixed
 
+- **Frame members with shear areas and rigid end zones** gave end moments out of balance: the
+  OpenSees element of a section with shear areas ignores the lever arm of its end offsets. The
+  member now runs between the faces of its joints, on stiff arms. **Results changed** in models
+  that have both (a section with As2 or As3, and end offsets or an insertion point): run them
+  again. Members without shear areas, or without offsets, give the same as before.
 - **Composite beams with moment at their ends** were checked only for their positive moment,
   and the steel check left them to that check, so the negative moment of the supports was
   checked nowhere. Open Design → Composite Beams again in models with continuous or framed

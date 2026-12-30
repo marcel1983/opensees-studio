@@ -88,6 +88,9 @@ AISC_EXAMPLES_16 = "AISC, *Design Examples*, v16.0 (AISC 360-22, 16th ed. Manual
 AISC_360_16 = "ANSI/AISC 360-16, *Specification for Structural Steel Buildings*"
 AISC_360_22 = "ANSI/AISC 360-22, *Specification for Structural Steel Buildings*"
 AISC_341_22 = "ANSI/AISC 341-22, *Seismic Provisions for Structural Steel Buildings*"
+FEMA_P2192_V1 = (
+    "FEMA P-2192-V1, *2020 NEHRP Recommended Seismic Provisions: Design Examples*, Volume 1, 2021"
+)
 ACI_318_19 = "ACI 318-19, *Building Code Requirements for Structural Concrete*"
 ACI_369_1_22 = "ACI CODE-369.1-22, *Seismic Evaluation and Retrofit of Existing Concrete Buildings*"
 ACI_318_25 = "ACI CODE-318-25, *Building Code for Structural Concrete*"

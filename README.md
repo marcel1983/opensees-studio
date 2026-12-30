@@ -721,7 +721,10 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   their steel and checks the load transfer at their joints by bond, bearing
   plates or headed studs (I6, I8.3), and, when the section asks for it, the seismic
   detailing and the strong column and weak beam ratio of AISC 341-22 (D1.1, D1.4b,
-  G3.4a); Design → Composite Beams checks steel
+  G3.4a); Design → Composite Plate Walls checks walls of two steel plates filled with
+  concrete (straight, C, I or L), their coupling beams and the mechanism of each coupled
+  pair to AISC 360-22 Chapter I and AISC 341-22 H7 and H8, and proposes their plates;
+  Design → Composite Beams checks steel
   beams acting with a concrete slab
   (AISC 360-22 Chapter I: effective width, headed studs, plastic or elastic
   positive moment, negative moment over the supports of continuous beams with or

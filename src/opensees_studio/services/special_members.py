@@ -4,7 +4,7 @@ A composite beam (Design → Composite Beams), a composite column (Design → Co
 Columns) and an SJI joist or joist girder (Design → Steel Joists) are not checked as bare AISC members: the steel frame
 check writes the note of the check that owns them and, at the end, attaches
 that check's report to its own (``DesignReport.composite``,
-``.composite_columns``, ``.joists``).
+``.composite_columns``, ``.composite_walls``, ``.joists``).
 The reports of the AISC 341 elements checked on their own (buckling-restrained
 braces, SPSW web plates), of the deck diaphragms and of the flange plates, gussets and
 HSS joints are attached the same way (``.brbf``, ``.spsw``, ``.diaphragms``,
@@ -29,6 +29,11 @@ def special_member_notes(project: Any, settings: DesignSettings) -> dict[int, st
         from opensees_studio.services.composite_columns import COLUMN_NOTE, used_by
 
         notes.update(dict.fromkeys(used_by(project, settings), COLUMN_NOTE))
+    if settings.composite_walls is not None:
+        from opensees_studio.services import composite_walls
+
+        walls = composite_walls.used_by(project, settings)
+        notes.update(dict.fromkeys(walls, composite_walls.WALL_NOTE))
     return notes
 
 
@@ -45,6 +50,13 @@ def attach_special_reports(
 
         if used_by(project, settings):
             report.composite_columns = composite_column_check(project, results, settings)
+    if settings.composite_walls is not None:
+        from opensees_studio.services import composite_walls
+
+        if composite_walls.used_by(project, settings):
+            report.composite_walls = composite_walls.composite_wall_check(
+                project, results, settings
+            )
     if joist_element_ids(project, settings):
         from opensees_studio.services.joist_check import joist_check
 

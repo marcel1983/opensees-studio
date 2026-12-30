@@ -477,6 +477,32 @@ def test_the_3d_shear_areas_follow_the_local_axes(tmp_path: Path) -> None:
     assert tip == pytest.approx(-(p * L**3 / (3 * E * iy) + p * L / (G_SEC * as3)), rel=1e-6)
 
 
+@pytest.mark.parametrize("ndm", [2, 3])
+def test_shear_areas_and_rigid_end_zones_together_keep_equilibrium(
+    ndm: int, tmp_path: Path
+) -> None:
+    """The joint takes the moment at the face plus the shear times the rigid zone.
+
+    OpenSees' ``ElasticTimoshenkoBeam`` leaves the lever arms of ``-jntOffset`` out.
+    """
+    p, as2, a, b = 100.0, 0.008, 0.6, 0.4
+    load = (0.0, 0.0, -p) if ndm == 2 else (0.0, -p)
+    project = _shear_cantilever(
+        ndm=ndm, as2=as2, as3=0.005, iz=I_SEC, iy=I_SEC, load=load,
+        end_offsets=FrameEndOffsets(length_i=a, length_j=b),
+    )  # fmt: skip
+    results = _solve(project, tmp_path)
+    turning = 2 if ndm == 2 else 5
+    assert abs(results.node_reaction[1][0][turning]) == pytest.approx(p * L, rel=1e-6)
+    clear = L - a - b
+    # The clear length with P at its end and the moment P b of the rigid tip.
+    ei = E * I_SEC
+    face = p * clear**3 / (3 * ei) + p * b * clear**2 / (2 * ei) + p * clear / (G_SEC * as2)
+    turn = p * clear**2 / (2 * ei) + p * b * clear / ei
+    assert results.node_disp[2][0][1] == pytest.approx(-(face + turn * b), rel=1e-5)
+    assert abs(results.element_forces[1][0][turning]) == pytest.approx(p * (L - a), rel=1e-6)
+
+
 def test_the_shear_area_modifiers_scale_the_shear_deflection(tmp_path: Path) -> None:
     p, as2 = 100.0, 0.008
     project = _shear_cantilever(

@@ -166,5 +166,9 @@
  "load_transfer": "Transferencia de carga en columnas compuestas (AISC 360-22 I6)",
  "load_transfer_joint": "Transferencia de carga en el nudo",
  "composite_joints": "Columna fuerte y viga débil en columnas compuestas (AISC 341-22 G3-1)",
- "beams": "Vigas"
+ "beams": "Vigas",
+ "composite_walls": "Muros de placa compuestos (AISC 360-22 Capítulo I, AISC 341-22)",
+ "composite_wall": "Muro de placa compuesto",
+ "filled_coupling_beam": "Viga de acople",
+ "coupled_walls": "Muros acoplados (AISC 341-22 H8)"
 }

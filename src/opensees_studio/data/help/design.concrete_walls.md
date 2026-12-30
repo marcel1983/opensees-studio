@@ -2,7 +2,7 @@
 title: Design → Concrete Walls (ACI 318)
 group: Design
 summary: Special and ordinary structural walls, of shells with a pier label or modelled as wide columns, and their coupling beams: flexure with axial force, shear, distributed steel, boundary elements, end ties, sliding and diagonal coupling beams, per ACI 318-19 or 318-25, 18.10 and Chapter 11.
-see_also: assign.wall_labels, design.concrete_check, design.concrete_design, define.load_combinations, design.storey_checks
+see_also: assign.wall_labels, design.concrete_check, design.concrete_design, define.load_combinations, design.storey_checks, design.composite_walls
 order: 482
 ---
 

@@ -2,7 +2,7 @@
 title: Design → Composite Columns
 group: Design
 summary: HSS, pipes and boxes filled with concrete, and W-shapes encased in reinforced concrete, by AISC 360-22 Chapter I.
-see_also: design.steel_check, design.composite_beams, design.direct_analysis, design.member_classification, design.basis
+see_also: design.steel_check, design.composite_beams, design.composite_walls, design.direct_analysis, design.member_classification, design.basis
 order: 506
 ---
 

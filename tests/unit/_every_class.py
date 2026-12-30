@@ -134,6 +134,12 @@ EXPLICIT: dict[str, dict[str, Any]] = {
     },
     "CatalogMaterial": {"gid_name": "Steel01"},
     "ElasticMultiLinear": {"points": [(-0.01, -2.0), (0.0, 0.0), (0.01, 2.0)]},
+    "CompositeWall": {"length": 5.0, "thickness": 1.0, "plate": 0.1, "end_plate": 0.1},
+    "CompositeWallSettings": {
+        "beams": [
+            {"name": "B", "h": 1.0, "b": 1.0, "tf": 0.1, "tw": 0.1, "fy": 1.0, "fc": 1.0, "wc": 1.0}
+        ]
+    },
     "CompositeColumnSettings": {
         "columns": [
             {
