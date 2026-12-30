@@ -22,6 +22,7 @@ from opensees_studio.core.design.built_up_model import BuiltUpShape
 from opensees_studio.core.design.combined_footing import CombinedFootingDesign
 from opensees_studio.core.design.composite_column_model import CompositeColumnSettings
 from opensees_studio.core.design.composite_model import CompositeSettings
+from opensees_studio.core.design.compound_model import CompoundSection
 from opensees_studio.core.design.damper_model import DampedStructure
 from opensees_studio.core.design.diaphragm_model import DiaphragmSettings
 from opensees_studio.core.design.double_angle_model import DoubleAngle
@@ -456,6 +457,7 @@ class DesignSettings(BaseModel):
         "shear_tabs",
         "built_up",
         "double_angles",
+        "compound_sections",
         "footings",
         "combined_footings",
         "pile_caps",
@@ -603,6 +605,13 @@ class DesignSettings(BaseModel):
             "override naming one is checked as a double angle (E4, E6, F9)."
         ),
     )
+    compound_sections: list[CompoundSection] = Field(
+        default_factory=list,
+        description=(
+            "Boxes of plates, I-shapes with cover plates and pairs of rolled shapes "
+            "(Design → Built-Up Shapes), checked by their name."
+        ),
+    )
 
     footings: list[FootingDesign] = Field(
         default_factory=list,
@@ -669,9 +678,9 @@ class DesignSettings(BaseModel):
                 return found
         return None
 
-    def built_up_by_name(self) -> dict[str, BuiltUpShape]:
-        """Built-up shapes by upper-case name (names are matched case-blind)."""
-        return {shape.name.strip().upper(): shape for shape in self.built_up}
+    def built_up_by_name(self) -> dict[str, BuiltUpShape | CompoundSection]:
+        """Built-up shapes and compound sections by upper-case name (matched case-blind)."""
+        return {s.name.strip().upper(): s for s in (*self.built_up, *self.compound_sections)}
 
     def double_angles_by_name(self) -> dict[str, DoubleAngle]:
         """Double angles by upper-case name (names are matched case-blind)."""

@@ -43,10 +43,12 @@ as a lip or a plain channel's flange (60), inside bend radius to thickness
 φ = 0.80 and Ω = 2.00, and the member note says which limit is not met.
 Tension (Chapter D) and I6.2.1 keep their own factors.
 
-Not included: web crippling (G5, H3), the inelastic reserve, holes, built-up
-pairs, hats and angles.
+Two channels joined into a box or back to back are :mod:`core.design.aisi_pairs`.
 
-Every equation, factor and limit here was checked against the text of
+Not included: web crippling (G5, H3), the inelastic reserve, holes, hats and
+angles.
+
+Every equation, factor and limit of single profiles here was checked against the text of
 AISI S100-16 (reaffirmed 2020, with Supplement 2) on 2026-11-24.
 
 Every function works in one consistent unit system (the project's). LRFD uses
@@ -61,7 +63,7 @@ from functools import lru_cache
 
 import numpy as np
 
-from opensees_studio.core.design import fsm
+from opensees_studio.core.design import aisi_pairs, fsm
 from opensees_studio.core.design.aisc360 import (
     Demand,
     MemberCheck,
@@ -329,6 +331,11 @@ class ColdFormedMember:
     """Extreme fibre on the web side (-x)."""
 
     @property
+    def paired(self) -> bool:
+        """Two channels joined into one member (:mod:`core.design.aisi_pairs`)."""
+        return self.shape.assembly != "single"
+
+    @property
     def A(self) -> float:
         return self.props.A
 
@@ -473,10 +480,11 @@ def cold_formed_member(
     """The design shape of ``shape``: its properties and elastic buckling loads (cached).
 
     Raises:
-        ValueError: a profile or an assembly the check does not cover.
+        ValueError: a profile the check does not cover.
     """
     if shape.assembly != "single":
-        raise ValueError("a box or back-to-back pair of channels is not covered yet")
+        pair = aisi_pairs.pair_member(cold_formed_member(shape.single, elastic_modulus, nu), shape)
+        return replace(pair, name=name or pair.name)
     if shape.profile not in CHECKED_PROFILES:
         raise ValueError(f"profile {shape.profile} (hats and angles) is not covered yet")
     props = properties(shape)
@@ -693,6 +701,13 @@ def global_column_stress(
         flexural = _euler(steel.E, max(length_x, length_y), r2)
         return min((flexural, "flexural, minor principal axis"), (sigma_t, "torsional"))
     sigma_ex = _euler(steel.E, length_x, member.rx)
+    if member.paired:
+        sigma_ey = _euler(steel.E, aisi_pairs.modified_length(member, length_y), member.ry)
+        return min(
+            (sigma_ey, "flexural about y"),
+            (sigma_ex, "flexural about x"),
+            (sigma_t, "torsional"),
+        )
     sigma_ey = _euler(steel.E, length_y, member.ry)
     beta = 1.0 - (p.x0 / p.ro) ** 2
     if math.isinf(sigma_ex) or math.isinf(sigma_t):
@@ -750,11 +765,14 @@ def compression(
         candidates.append((pnd, "E4.1 distortional buckling"))
     nominal, equation = min(candidates)
     steps.append(_step("Nominal strength", "Pn = min(Pne, Pnl, Pnd)", nominal))
+    notes = _buckling_notes(member.axial, "Compression")
+    if member.paired:
+        notes += aisi_pairs.compression_notes(member, k_x * length_x, k_y * length_y)
     return Strength(
         nominal,
         _available(nominal, "compression", method),
         f"{SPECIFICATION} {equation}",
-        tuple(_buckling_notes(member.axial, "Compression")),
+        tuple(notes),
         tuple(steps),
     )
 
@@ -806,7 +824,7 @@ def flexure_major(
     steps = [
         _step("Yield moment", "My = Sf Fy", my, f"{format_number(sf)} x {format_number(steel.Fy)}")
     ]
-    if unbraced <= 0.0:
+    if unbraced <= 0.0 or (member.paired and member.Iy >= member.Ix):
         fcre = math.inf
         fn = steel.Fy
     else:
@@ -851,7 +869,12 @@ def _flexure_minor_sense(
     my = steel.Fy * member.Sy
     steps = [_step(f"Yield moment ({sense})", "My = Sfy Fy", my)]
     fn = steel.Fy
-    if member.shape.profile != "ZS" and unbraced > 0.0:
+    if member.paired:
+        if unbraced > 0.0 and member.Iy > member.Ix:
+            sigma_ex = _euler(steel.E, unbraced, member.rx)
+            fcre = p.ro * p.A * math.sqrt(sigma_ex * _torsional(member, steel, unbraced)) / sf
+            fn = _beam_stress(steel.Fy, fcre)
+    elif member.shape.profile != "ZS" and unbraced > 0.0:
         # F2.1.2: bending about the axis perpendicular to the axis of symmetry.
         sigma_ex = _euler(steel.E, unbraced, member.rx)
         sigma_t = _torsional(member, steel, unbraced)
@@ -893,9 +916,12 @@ def flexure_minor(
     ]
     nominal, equation, steps = min(senses, key=lambda s: s[0])
     steps = [*steps, _step("Nominal strength", "Mn = min(Mne, Mnl, Mnd)", nominal)]
-    notes = [
+    senses_note = (
         "Minor flexure: the lower strength of the two senses of the moment "
-        "(flange tips or web in compression).",
+        "(flange tips or web in compression)."
+    )
+    notes = [
+        *([] if member.paired else [senses_note]),
         *_buckling_notes(member.bending_y_tips, "Minor flexure"),
     ]
     return Strength(
@@ -1036,6 +1062,8 @@ def flexure_sheeted(
             braced.nominal, braced.available, braced.equation, (note, *braced.notes), braced.steps
         )
     discrete = flexure_major(member, steel, method, unbraced=unbraced, cb=cb)
+    if member.paired:
+        return discrete
     fu_over_fy = None if steel.Fu is None else steel.Fu / steel.Fy
     r, reasons = uplift_r_factor(member, inch=inch, continuous=continuous, fu_over_fy=fu_over_fy)
     if r is None:
@@ -1082,7 +1110,7 @@ def _shear(
 
 def shear_major(member: ColdFormedMember, steel: Steel, method: Method) -> Strength:
     """G2.1: shear along the web, without transverse stiffeners."""
-    vn, steps = _shear(member.web_flat, 1, member.shape.t, steel, member.nu)
+    vn, steps = _shear(member.web_flat, 2 if member.paired else 1, member.shape.t, steel, member.nu)
     return Strength(
         vn, _available(vn, "shear", method), f"{SPECIFICATION} G2.1 web shear", (), tuple(steps)
     )
@@ -1090,7 +1118,9 @@ def shear_major(member: ColdFormedMember, steel: Steel, method: Method) -> Stren
 
 def shear_minor(member: ColdFormedMember, steel: Steel, method: Method) -> Strength:
     """Shear across the depth: the two flanges taken as webs (G2.1)."""
-    vn, steps = _shear(member.flange_flat, 2, member.shape.t, steel, member.nu)
+    vn, steps = _shear(
+        member.flange_flat, 4 if member.paired else 2, member.shape.t, steel, member.nu
+    )
     return Strength(
         vn,
         _available(vn, "shear", method),

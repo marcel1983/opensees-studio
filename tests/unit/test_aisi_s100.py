@@ -556,7 +556,6 @@ def test_the_design_shape_is_cached_and_carries_the_section() -> None:
     [
         (ColdFormedShape(profile="HU", d=3.0, bf=4.0, t=0.06, r=0.1, b2=1.0), "hats and angles"),
         (ColdFormedShape(profile="LU", d=3.0, bf=3.0, t=0.06, r=0.1), "hats and angles"),
-        (_c9().model_copy(update={"assembly": "box"}), "box or back-to-back"),
         (ColdFormedShape(profile="CU", d=2.0, bf=6.0, t=0.06, r=0.1), "wider than it is deep"),
     ],
 )

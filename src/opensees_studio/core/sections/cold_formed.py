@@ -86,7 +86,7 @@ class ColdFormedShape(BaseModel):
     """A cold-formed profile by its out-to-out dimensions (a section's drawing hint)."""
 
     model_config = ConfigDict(extra="forbid", allow_inf_nan=False, validate_assignment=True)
-    serialize_without_defaults = omit_when_default("assembly")
+    serialize_without_defaults = omit_when_default("assembly", "connector_spacing")
     kind: Literal["cold_formed"] = "cold_formed"
     profile: ColdFormedProfile
     d: PositiveFloat = Field(..., description="Overall depth (web, out-to-out).")
@@ -104,6 +104,11 @@ class ColdFormedShape(BaseModel):
         default="single",
         description="One profile, or two channels joined toe to toe (box) or back to back.",
     )
+    connector_spacing: float = Field(
+        default=0.0,
+        ge=0.0,
+        description="Spacing of the fasteners that join two channels; 0 = not given.",
+    )
 
     @model_validator(mode="after")
     def _fits(self) -> ColdFormedShape:
@@ -115,6 +120,8 @@ class ColdFormedShape(BaseModel):
             raise ValueError("The depth and the flange must exceed 2 (t + r).")
         if self.assembly != "single" and self.profile not in ASSEMBLY_PROFILES:
             raise ValueError("Only channels (CS, CU) are joined into a box or back to back.")
+        if self.assembly == "single" and self.connector_spacing > 0.0:
+            raise ValueError("Only two joined channels have a fastener spacing.")
         return self
 
     @property
@@ -122,7 +129,7 @@ class ColdFormedShape(BaseModel):
         """One of the channels an assembly is made of (the shape itself when single)."""
         if self.assembly == "single":
             return self
-        return self.model_copy(update={"assembly": "single"})
+        return self.model_copy(update={"assembly": "single", "connector_spacing": 0.0})
 
     def shear_areas(self) -> tuple[float, float]:
         """Shear areas along the depth and across it (``core.section_materials``).

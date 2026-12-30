@@ -85,11 +85,18 @@ slightly conservative.
 A member whose section comes from Section Library → Add Cold-Formed (AISI) is
 checked by **AISI S100-16** with the **Direct Strength Method**, LRFD or ASD, in
 place of AISC 360: a **lipped channel**, a **plain channel** or a **lipped zee**.
-Hats, angles and the box and back-to-back pairs are reported as not checked. Fy
+Two channels joined into a **box** or **back to back** are checked too (below); hats
+and angles are reported as not checked. Fy
 and Fu are those of the **section's material** (the A653 sheet steels of the
 default materials carry them), unless the member has a grade of its own; a
 material without Fy takes the dialog's values, and the member note says so.
 
+- **Two joined channels.** Each channel buckles by itself: the pair has twice the local
+  and distortional loads of one. Global buckling takes the section of both, with the
+  slenderness about y modified for the spacing of the fasteners given in the section
+  (I1.2) and a note when `a/ri` passes half the governing slenderness. Without a spacing
+  the pair is taken as one section and the report says so. The fasteners, their spacing
+  along a beam (I1.1) and the end connection are not checked.
 - **Elastic buckling.** The local and distortional buckling loads (Pcrl, Pcrd,
   Mcrl, Mcrd) come from the finite strip signature curve of the section
   (Appendix 2 allows a rational analysis). When the curve has no distortional

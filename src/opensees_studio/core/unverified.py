@@ -64,6 +64,12 @@ def _aci_25(project: Any) -> bool:
     return getattr(getattr(project, "design", None), "concrete_code", "") == "ACI 318-25"
 
 
+def _cold_formed_pairs(project: Any) -> bool:
+    """A section made of two cold-formed channels."""
+    shapes = (getattr(section, "shape", None) for section in getattr(project, "sections", ()))
+    return any(getattr(shape, "assembly", "single") != "single" for shape in shapes)
+
+
 def _unequal_angles(project: Any) -> bool:
     """A section or a member's override names an angle with unequal legs."""
     from opensees_studio.core.aisc import get_shape
@@ -389,6 +395,16 @@ MODULES: tuple[Module, ...] = (
         "double_angles", "V5", "double angles (AISC 360 E4, E6, F9)",
         ("core/design/double_angle", "core/design/double_angle_model"),
         ("DoubleAnglesDialog",), _STEEL, used=_design("double_angles"),
+    ),
+    Module(
+        "compound_sections", "V5",
+        "boxes of plates, cover-plated shapes and pairs of rolled shapes (AISC 360 E6, F7)",
+        ("core/design/compound", "core/design/compound_model", "services/compound_sections"),
+        ("BuiltUpShapesDialog",), _STEEL, used=_design("compound_sections"),
+    ),
+    Module(
+        "cold_formed_pairs", "V5", "pairs of cold-formed channels (AISI S100 I1.2)",
+        ("core/design/aisi_pairs",), ("SteelDesignDialog",), _STEEL, used=_cold_formed_pairs,
     ),
     Module(
         "unequal_angles", "V6", "single angles with unequal legs (AISC 360 E5, F10)",

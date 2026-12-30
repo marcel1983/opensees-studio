@@ -671,7 +671,9 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   that combination's own factored gravity; it then reports Δ2/Δ1 per storey
   (C2.2b(d)), and the steel check reads these cases with K = 1. Design →
   Built-Up Shapes defines welded I-shapes and plate girders from their plates
-  (kc flange limits, F4/F5, web shear with stiffeners), and Design → Double
+  (kc flange limits, F4/F5, web shear with stiffeners), boxes of plates (E7, F7), rolled
+  shapes with cover plates, and pairs of channels, I-shapes or HSS joined by battens or
+  connectors (E6), and Design → Double
   Angles pairs of AISC angles back to back, in contact or with a gap, with
   their stitch connectors (E4 with the E6 modified slenderness, F9). Design →
   Member Classification shows the physical members (collinear elements of one

@@ -162,7 +162,9 @@
   "Load transfer in a filled HSS": "Transferencia de carga en un HSS relleno",
   "Load transfer in an encased W-shape": "Transferencia de carga en un perfil W embebido",
   "Headed stud in shear and tension": "Conector de cabeza con corte y tracción",
-  "Composite beam over an interior support": "Viga compuesta sobre un apoyo interior"
+  "Composite beam over an interior support": "Viga compuesta sobre un apoyo interior",
+  "AISC 360: boxes, cover plates and pairs of shapes": "AISC 360: cajones, platabandas y pares de perfiles",
+  "AISI S100-16: two lipped channels as one member": "AISI S100-16: dos canales con labios como una sola barra"
  },
  "QUANTITIES": {
   "Force in the flange plate": "Fuerza en la placa de ala",
@@ -587,6 +589,22 @@
   "Steel in tension": "Acero en tracción",
   "Plastic neutral axis below the top of steel": "Eje neutro plástico bajo la cara superior del acero",
   "Mn over the support": "Mn sobre el apoyo",
-  "Cb of the bottom flange": "Cb del ala inferior"
+  "Cb of the bottom flange": "Cb del ala inferior",
+  "Box, Ix": "Cajón, Ix",
+  "Box, Iy": "Cajón, Iy",
+  "Box, Pn over 30 ft": "Cajón, Pn en 30 ft",
+  "Box, Mn": "Cajón, Mn",
+  "Box, Vn": "Cajón, Vn",
+  "Cover plates, Ix": "Platabandas, Ix",
+  "Cover plates, Pn over 20 ft": "Platabandas, Pn en 20 ft",
+  "Cover plates, Mn": "Platabandas, Mn",
+  "Cover plates, Q/I": "Platabandas, Q/I",
+  "Pair, Iy": "Par, Iy",
+  "Pair, Pn with (Lc/r)m": "Par, Pn con (Lc/r)m",
+  "Pair, Vn of the panels": "Par, Vn de los paños",
+  "Pair back to back, Fcre about y": "Par espalda con espalda, Fcre respecto a y",
+  "Pair back to back, Pn": "Par espalda con espalda, Pn",
+  "Pair in a box, Fcre of lateral-torsional buckling": "Par en cajón, Fcre de pandeo lateral-torsional",
+  "Pair in a box, Mn": "Par en cajón, Mn"
  }
 }

@@ -124,6 +124,14 @@ def value(t: Any, meta: tuple[Any, ...] = ()) -> Any:
 
 EXPLICIT: dict[str, dict[str, Any]] = {
     "BuiltUpShape": {"d": 0.5, "bf": 0.2, "tf": 0.02, "tw": 0.01},
+    "PlateBox": {"d": 0.5, "b": 0.4, "tf": 0.02, "tw": 0.01},
+    "DoubleSection": {
+        "shape": "C10X20",
+        "gap": 0.1,
+        "connector_spacing": 0.9,
+        "batten_length": 0.15,
+        "batten_thickness": 0.01,
+    },
     "CatalogMaterial": {"gid_name": "Steel01"},
     "ElasticMultiLinear": {"points": [(-0.01, -2.0), (0.0, 0.0), (0.01, 2.0)]},
     "CompositeColumnSettings": {

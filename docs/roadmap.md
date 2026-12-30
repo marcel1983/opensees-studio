@@ -1410,7 +1410,8 @@ structures; the owner may change the order.
 - ⬜ **V3. Group 17**: ASCE 41, moment connections, area mesh, joists, slabs, SPSW,
   masonry walls, deck diaphragms, solids, Eurocode 3.
 - ⬜ **V4. Group 16**: ETABS import, newer code editions, dampers.
-- ⬜ **V5. Group 3**: double angles.
+- ⬜ **V5. Group 3**: double angles, boxes, cover plates and pairs of rolled shapes, pairs of
+  cold-formed channels.
 - ⬜ **V6. Group 5**: unequal angles, signs, stairs.
 - ⬜ **V7. Group 6**: telecom towers, monopoles, guyed masts.
 - ⬜ **V8. Group 7**: steel water tanks.

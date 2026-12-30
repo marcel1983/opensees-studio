@@ -309,6 +309,11 @@ def _mats() -> Project:
 
 
 def _shapes() -> Project:
+    from opensees_studio.core.design.compound_model import (
+        CoverPlatedShape,
+        DoubleSection,
+        PlateBox,
+    )
     from opensees_studio.core.design.double_angle_model import DoubleAngle
     from tests.unit._every_class import instance
 
@@ -318,6 +323,13 @@ def _shapes() -> Project:
         base.model_copy(
             update={
                 "double_angles": [DoubleAngle(name="2L4", angle="L4X4X3/8")],
+                "compound_sections": [
+                    PlateBox(name="BOX", d=20.0, b=16.0, tf=1.0, tw=0.75),
+                    CoverPlatedShape(
+                        name="CP", shape="W14X90", plate_width=12.0, plate_thickness=0.7
+                    ),
+                    DoubleSection(name="2C", shape="C10X20", gap=4.0, connector_spacing=30.0),
+                ],
                 "sds": 0.7,
                 "fy": 50.0,
                 "fu": 65.0,

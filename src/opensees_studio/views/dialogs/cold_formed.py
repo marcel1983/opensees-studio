@@ -64,6 +64,7 @@ _LABELS: dict[str, str] = {
     "d": "Depth d",
     "bf": "Flange bf",
     "lip": "Lip",
+    "connector_spacing": "Fastener spacing a (0 = not given)",
     "lip_angle": "Lip angle (°)",
     "b2": "Bottom flange b2",
     "t": "Thickness t",
@@ -138,7 +139,7 @@ class ColdFormedDialog(FittedDialog):
 
         self._fields: dict[str, FloatField] = {}
         self._form = QFormLayout()
-        for name in ("d", "bf", "lip", "lip_angle", "b2", "t", "r"):
+        for name in ("d", "bf", "lip", "lip_angle", "b2", "t", "r", "connector_spacing"):
             field = FloatField()
             field.setRange(0.0, 1e9)
             field.valueChanged.connect(self._update)
@@ -216,6 +217,8 @@ class ColdFormedDialog(FittedDialog):
             name: self._fields[name].value() for name in _FIELDS[self.profile()]
         }
         values.update(profile=self.profile(), assembly=self.assembly())
+        if self.assembly() != "single":
+            values["connector_spacing"] = self._fields["connector_spacing"].value()
         return ColdFormedShape.model_validate(values)
 
     def result_section(self) -> ElasticSection:
@@ -246,6 +249,8 @@ class ColdFormedDialog(FittedDialog):
         code = self.profile()
         for name, field in self._fields.items():
             shown = name in _FIELDS[code]
+            if name == "connector_spacing":
+                shown = self.assembly() != "single"
             field.setVisible(shown)
             label = self._form.labelForField(field)
             if label is not None:
@@ -268,6 +273,8 @@ class ColdFormedDialog(FittedDialog):
         size = next(s for s in self._sizes if s.designation == item.text())
         shape = in_units(size, self._units)
         for name, field in self._fields.items():
+            if name == "connector_spacing":  # not a dimension of the size: it stays as typed
+                continue
             field.blockSignals(True)
             field.setValue(float(getattr(shape, name)))
             field.blockSignals(False)

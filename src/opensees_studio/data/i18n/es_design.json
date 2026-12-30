@@ -248,9 +248,47 @@
   "I8.2d(d) minimum spacing over the support": "I8.2d(d) separación mínima sobre el apoyo",
   "The slab bars must be developed beyond the region of negative moment (I3.2b(c)).": "Las barras de la losa deben quedar ancladas más allá de la zona de momento negativo (I3.2b(c)).",
   "Cantilever: Cb = 1.0 (F1), and its deflection and camber are not checked here.": "Voladizo: Cb = 1.0 (F1); su deflexión y su contraflecha no se revisan aquí.",
-  "Studs over the support": "Conectores sobre el apoyo"
+  "Studs over the support": "Conectores sobre el apoyo",
+  "Bent as two chords joined by the connectors: elastic strength.": "Flexionada como dos cordones unidos por los conectores: resistencia elástica.",
+  "Battens or lacing of the pair not given: they are not checked.": "Presillas o celosía del par no indicadas: no se verifican.",
+  "Slender web and slender flange: outside F7; both reductions were applied.": "Alma esbelta y ala esbelta: fuera de F7; se aplicaron las dos reducciones.",
+  "Noncompact web under cover plates: the yield moment was taken.": "Alma no compacta con platabandas: se tomó el momento de fluencia.",
+  "E6.2(d): a batten is shorter than half the distance between its lines of welds.": "E6.2(d): una presilla es más corta que la mitad de la distancia entre sus líneas de soldadura.",
+  "E6.2(d): the battens at the ends must be as long as the distance between their lines of welds.": "E6.2(d): las presillas de los extremos deben ser tan largas como la distancia entre sus líneas de soldadura.",
+  "E6.2(d): a batten is thinner than 1/50 of the distance between its lines of welds.": "E6.2(d): una presilla es más delgada que 1/50 de la distancia entre sus líneas de soldadura.",
+  "Flange plate": "Placa de ala",
+  "Web plate": "Placa de alma",
+  "The spacing of the fasteners between the two channels is not given: the pair is taken as one section (I1.2 is not applied).": "No se dio la separación de los conectores entre las dos canales: el par se toma como una sola sección (no se aplica I1.2)."
  },
  "inside": [
+  [
+   "cover plate local buckling",
+   "pandeo local de la platabanda"
+  ],
+  [
+   "chord between connectors",
+   "cordón entre conectores"
+  ],
+  [
+   "chord bending",
+   "flexión del cordón"
+  ],
+  [
+   "batten shear",
+   "corte de la presilla"
+  ],
+  [
+   "batten bending",
+   "flexión de la presilla"
+  ],
+  [
+   "% Pc off",
+   "% de Pc descontado"
+  ],
+  [
+   "noncompact web",
+   "alma no compacta"
+  ],
   [
    "I3.2b steel alone",
    "I3.2b acero solo"
@@ -365,6 +403,46 @@
   ]
  ],
  "patterns": [
+  [
+   "^Compression: the signature curve has no local minimum; its lowest value up to the section's size was taken\\.$",
+   "Compresión: la curva característica no tiene mínimo local; se tomó su menor valor hasta el tamaño de la sección."
+  ],
+  [
+   "^Compression: the signature curve has no distortional minimum; its value at the closed-form Lcrd = (.+) was taken \\(Appendix 2\\)\\.$",
+   "Compresión: la curva característica no tiene mínimo distorsional; se tomó su valor en la Lcrd = \\1 de la fórmula cerrada (Apéndice 2)."
+  ],
+  [
+   "^Major flexure: the signature curve has no local minimum; its lowest value up to the section's size was taken\\.$",
+   "Flexión eje mayor: la curva característica no tiene mínimo local; se tomó su menor valor hasta el tamaño de la sección."
+  ],
+  [
+   "^Major flexure: the signature curve has no distortional minimum; its value at the closed-form Lcrd = (.+) was taken \\(Appendix 2\\)\\.$",
+   "Flexión eje mayor: la curva característica no tiene mínimo distorsional; se tomó su valor en la Lcrd = \\1 de la fórmula cerrada (Apéndice 2)."
+  ],
+  [
+   "^Minor flexure: the signature curve has no local minimum; its lowest value up to the section's size was taken\\.$",
+   "Flexión eje menor: la curva característica no tiene mínimo local; se tomó su menor valor hasta el tamaño de la sección."
+  ],
+  [
+   "^Minor flexure: the signature curve has no distortional minimum; its value at the closed-form Lcrd = (.+) was taken \\(Appendix 2\\)\\.$",
+   "Flexión eje menor: la curva característica no tiene mínimo distorsional; se tomó su valor en la Lcrd = \\1 de la fórmula cerrada (Apéndice 2)."
+  ],
+  [
+   "^I1\\.2: \\(KL/r\\)m = (.+) from \\(KL/r\\)o = (.+) and a/ri = (.+)\\.$",
+   "I1.2: (KL/r)m = \\1 a partir de (KL/r)o = \\2 y a/ri = \\3."
+  ],
+  [
+   "^I1\\.2: a/ri = (.+) exceeds half the governing slenderness \\((.+)\\)\\.$",
+   "I1.2: a/ri = \\1 supera la mitad de la esbeltez que gobierna (\\2)."
+  ],
+  [
+   "^\\(Lc/r\\)m = (.+) from \\(Lc/r\\)o = (.+) \\((.+)\\)\\.$",
+   "(Lc/r)m = \\1 a partir de (Lc/r)o = \\2 (\\3)."
+  ],
+  [
+   "^E6\\.2: a/ri = (.+) exceeds 3/4 of the member's slenderness \\((.+)\\)\\.$",
+   "E6.2: a/ri = \\1 supera 3/4 de la esbeltez de la barra (\\2)."
+  ],
   [
    "^Slender element\\(s\\): effective area (.+) Ag\\.$",
    "Elemento(s) esbelto(s): área efectiva \\1 Ag."
