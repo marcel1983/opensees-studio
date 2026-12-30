@@ -385,6 +385,7 @@ CASES: dict[str, Factory] = {
         vm, auto_mesh(p, set(JOIN_ELEMENTS), target_size=1.0)
     ),
     "ApplyHingePlanCommand": lambda vm, p: _hinges(vm, p),
+    "UpdateFromRevitCommand": lambda vm, p: _revit_update(vm, p),
     "BuildSlabCommand": lambda vm, p: BuildSlabCommand(
         vm,
         plan_slab(p, SlabOutline(20.0, tuple(rectangle((3.0, 3.0), 6.0, 6.0)), PLATE, 2.0)),
@@ -465,6 +466,16 @@ def _hinges(vm: Any, project: Any) -> Any:
         changed=1,
     )
     return ApplyHingePlanCommand(vm, plan, "Generate 1 member hinge")
+
+
+def _revit_update(vm: Any, project: Any) -> Any:
+    """File → Import → Update from Revit: the project as a new export left it, a joint moved."""
+    from opensees_studio.commands.revit_update import UpdateFromRevitCommand
+
+    updated = project.model_copy(deep=True)
+    node = updated.nodes[0]
+    node.coords = (node.coords[0] + 0.5, *node.coords[1:])
+    return UpdateFromRevitCommand(vm, updated)
 
 
 def _rigid_link(retained: int, constrained: int) -> Any:

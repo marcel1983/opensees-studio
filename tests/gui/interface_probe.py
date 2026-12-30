@@ -136,17 +136,20 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
     from opensees_studio.core.model_tables import joint_table
     from opensees_studio.core.number_format import with_copy_text
     from opensees_studio.core.object_info import node_info
+    from opensees_studio.core.revit_exchange import RevitExchange
     from opensees_studio.core.slab_outline import SlabOutline, rectangle
     from opensees_studio.core.units import UnitSystem
     from opensees_studio.core.view_settings import ViewSettings
     from opensees_studio.services.engines import SolverSettings
     from opensees_studio.services.ifc_import import IfcInventory
     from opensees_studio.services.report import report_sections
+    from opensees_studio.services.revit_update import RevitUpdate
     from opensees_studio.viewmodels import AnalysisRunner
     from opensees_studio.viewmodels.ground_motion_catalog_vm import (
         GroundMotionCatalogViewModel,
     )
     from opensees_studio.views.start_page import RecentFiles
+    from tests.revit_samples import building
 
     named = [(p.id, p.name or f"Pattern {p.id}") for p in project.load_patterns]
     runner = AnalysisRunner()
@@ -205,6 +208,15 @@ def _class_arguments(project: Any) -> dict[str, dict[str, Any]]:
         "VerificationDialog": {"log": lambda _text: None},
         "ConcreteHingeChoices": {"stored": ConcreteHingeSettings()},
         "MemberHingesDialog": {"members": [], "stored": []},
+        "RevitImportDialog": {
+            "exchange": RevitExchange.model_validate(building()),
+            "file_name": "model.osrevit",
+        },
+        "RevitUpdateDialog": {
+            "update": RevitUpdate(project=project, changes={}, kept=[], notes=[]),
+            "file_name": "model.osrevit",
+            "warning": "",
+        },
         "ViewColorsDialog": {"settings": ViewSettings()},
         "WallLabelsDialog": {"shells": [], "labels": {"pier": ["P1"], "spandrel": ["S1"]}},
         "_DirectionRow": {"direction": 2},
