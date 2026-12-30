@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QApplication
 
@@ -35,6 +35,9 @@ def _forget_choices() -> Iterator[None]:
 
 @pytest.fixture
 def window(qtbot) -> MainWindow:  # type: ignore[no-untyped-def]
+    # The windows of the tests before this file are deleted by the first event loop
+    # that runs: in the whole suite that took longer than the wait for the answer.
+    QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     window = MainWindow()
     qtbot.addWidget(window)
     return window
