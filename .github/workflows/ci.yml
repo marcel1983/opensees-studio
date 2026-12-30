@@ -76,8 +76,10 @@ jobs:
         # mypy is pinned here, in the job that runs it: tools/mypy-budget.txt is
         # an exact error count, and a new mypy release could move it for reasons
         # that are not our code. The `dev` extra alone installs any mypy>=1.8.
+        # numpy's own annotations count too: 2.6.0 adds 21 errors that are not
+        # ours, so the check takes the numpy the budget was measured with.
         run: |
-          pip install mypy==2.4.0
+          pip install mypy==2.4.0 numpy==2.5.5
           python tools/typecheck.py
       - name: Layering (import-linter)
         # Views > commands > viewmodels > services > core, plus "core and
