@@ -171,10 +171,10 @@ CASES: list[Case] = [
         "D-28",
         "Masonry house by the simplified method",
         "Design, RNC-07",
-        "Reduced coefficient of Tabla 3, base shear c W and Ec. 11 for the storey forces.",
+        "Reduced coefficient of Table 3, base shear c W and Eq. 11 for the storey forces.",
         "Two storeys of 2.5 m, 9 x 7 m in plan, in Managua (zone C, soil II, group B), "
         "with the weights of the example: 43.16 and 40.64 ton.",
         _simplified_method,
-        source=(Citation(RNC_07, item="Anexo D, Ejemplo I", page="131 to 132", checked=READ),),
+        source=(Citation(RNC_07, item="Annex D, Example I", page="131 to 132", checked=READ),),
     ),
 ]

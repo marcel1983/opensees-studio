@@ -67,11 +67,11 @@ from opensees_studio.core.design.steel_grades import (
     grade_stresses,
 )
 from opensees_studio.core.help import TOPIC_PROPERTY
-from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.table_copy import enable_full_copy, rounded, table_item
 
 PROJECT_STEEL = "Project Fy / Fu"
 """The grade choice that leaves a family on the project's Fy and Fu."""
@@ -136,7 +136,8 @@ class DesignBasisDialog(FittedDialog):
         form.addRow("R, Ω0, Cd:", self._coefficients)
         self._sds = FloatField()
         self._sds.setRange(1e-6, 10.0)
-        self._sds.setValue(self._base.sds or 1.0)
+        self._sds_shown = self._base.sds or 1.0
+        self._sds.setValue(self._sds_shown)
         self._sds.setToolTip("SDS (g) of the 0.2 SDS D term of the overstrength combinations.")
         form.addRow("SDS:", self._sds)
         self._ry = FloatField()
@@ -207,8 +208,9 @@ class DesignBasisDialog(FittedDialog):
                 text = "project"
             else:
                 fy, fu = grade_stresses(key, family, units)
-                text = f"{format_number(fy)} / {format_number(fu)}"
-            self._grades.setItem(row, 2, QTableWidgetItem(text))
+                text = rounded("{} / {}", fy, fu)
+            self._grades.setItem(row, 2, table_item(text))
+        enable_full_copy(self._grades)
 
     def settings(self) -> DesignSettings:
         grades = {
@@ -225,7 +227,8 @@ class DesignBasisDialog(FittedDialog):
                 "seismic_system_y": self._system_y.currentData()
                 if self._project.ndm == 3
                 else None,
-                "sds": None if abs(sds - 1.0) <= 1e-12 else sds,
+                # Left as it was shown, it stays as it was stored: not given, or 1.0.
+                "sds": self._base.sds if sds == self._sds_shown else sds,
                 "ry": self._ry.value(),
                 "steel_grades": grades,
             }
@@ -407,18 +410,19 @@ class DirectAnalysisDialog(FittedDialog):
     def _update_ratios(self) -> None:
         rows = self.ratios()
         self._ratio_table.setRowCount(len(rows))
+        enable_full_copy(self._ratio_table)
         for k, row in enumerate(rows):
             ratio = row.ratio
             for col, text in enumerate(
                 (
                     row.combination,
                     row.storey,
-                    f"{format_number(row.first)}",
-                    f"{format_number(row.second)}",
-                    "-" if ratio is None else f"{ratio:.3f}",
+                    rounded("{}", row.first),
+                    rounded("{}", row.second),
+                    "-" if ratio is None else rounded("{:.3f}", ratio),
                 )
             ):
-                self._ratio_table.setItem(k, col, QTableWidgetItem(text))
+                self._ratio_table.setItem(k, col, table_item(text))
         self._ratio_table.resizeColumnsToContents()
         if not rows:
             self._ratio_status.setText(

@@ -20,11 +20,20 @@ from opensees_studio.core import (
 )
 from opensees_studio.core.design.rc_detail_model import RcColumnDetail
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
+from opensees_studio.core.drawings.texts import drawing_language
 from opensees_studio.core.sections.concrete import ConcreteSectionSpec, build_concrete_section
 from opensees_studio.services.bar_schedule import TIE_LEGS, TIES, bar_schedule
 from opensees_studio.services.concrete_design import concrete_frame_check
 from opensees_studio.services.concrete_reinforcement import apply_design, design_reinforcement
 from opensees_studio.services.opensees_runner import OpenSeesRunner
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _in_spanish():  # type: ignore[no-untyped-def]
+    """These read the Spanish sheets; ``test_drawing_language.py`` the English ones."""
+    with drawing_language("es"):
+        yield
+
 
 BAY, WIDTH, HEIGHT = 6.0, 5.0, 3.2
 FLEXURE = "Flexure (biaxial) with axial force"

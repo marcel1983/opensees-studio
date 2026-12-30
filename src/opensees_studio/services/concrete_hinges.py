@@ -48,6 +48,7 @@ from opensees_studio.core.design.rc_detail_model import RcColumnDetail
 from opensees_studio.core.design.rc_development import hook_length, straight_length
 from opensees_studio.core.design.rc_shapes import CircGeometry, RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.labels import element_label
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, length_scale, stress_scale
@@ -56,6 +57,8 @@ from opensees_studio.services.rc_detail_sections import detail_fits, detail_sect
 from opensees_studio.services.rc_frame_geometry import RcFrame, RcMember, rc_frame
 from opensees_studio.services.results import PushoverResults
 from opensees_studio.services.steel_hinges import global_motion, target_step
+
+_TEXTS = resource("es_concrete_hinges")
 
 Axis = Literal["y", "z"]
 
@@ -401,11 +404,15 @@ def hinge_states(
         if forces.shape[1] == 12:
             upright = abs(float(member.local_y[2])) >= abs(float(member.local_z[2]))
             axes = ("y", "z") if member.kind == "column" else ("y",) if upright else ("z",)
-        found = [
-            model.states(_bending(forces, step, axis, member, motion), gravity, axial)
-            for axis in axes
-        ]
-        out += [max(pair, key=lambda s: s.demand) for pair in zip(*found, strict=True)]
+        bent = [_bending(forces, step, axis, member, motion) for axis in axes]
+        found = [model.states(bending, gravity, axial) for bending in bent]
+        for end, pair in enumerate(zip(*found, strict=True)):
+            # The larger demand; before either yields, the axis nearer to its My.
+            used = [
+                (s.demand, abs(b.moments[end]) / s.strength if s.strength > 0.0 else 0.0)
+                for s, b in zip(pair, bent, strict=True)
+            ]
+            out.append(pair[used.index(max(used))])
     return out
 
 
@@ -462,24 +469,4 @@ def at_target(
 
 
 #: The report's Spanish (``report_i18n`` reads this table too).
-SPANISH_HINGES: dict[str, str] = {
-    "Hinges of concrete beams and columns at δt — ACI 369.1-22": (
-        "Rótulas de vigas y columnas de concreto en δt — ACI 369.1-22"
-    ),
-    "Section": "Sección",
-    "4.2.2.2.2a (embedment)": "4.2.2.2.2a (anclaje en el nudo)",
-    "4.2.2.2.2a (splices)": "4.2.2.2.2a (empalmes)",
-    "4.2.2.2.2b (splices)": "4.2.2.2.2b (empalmes)",
-    "4.2.2.2.2c (splices)": "4.2.2.2.2c (empalmes)",
-    "ρt < 0.0005": "ρt < 0,0005: elástica",
-    # Assign → Frame → Concrete Hinges
-    "Axis": "Eje",
-    "Note": "Nota",
-    "Elastic: ρt under 0.0005": "Elástica: ρt menor que 0,0005",
-    "Elastic: the member goes on": "Elástica: la barra continúa",
-    "Limited by shear": "Limitada por el cortante",
-    "No forces in the gravity case": "Sin fuerzas en el caso gravitacional",
-    "Joints along it: divide it first": "Tiene nudos en su longitud: divídala primero",
-    "Tension only": "Solo a tracción",
-    "Designed as a steel shape": "Se diseña como perfil de acero",
-}
+SPANISH_HINGES: dict[str, str] = _TEXTS["SPANISH_HINGES"]

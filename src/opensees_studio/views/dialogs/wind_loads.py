@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -45,6 +44,7 @@ from opensees_studio.views.dialogs.lateral_patterns import write_nodal_patterns
 from opensees_studio.views.dialogs.wind_code_fields import WindCodeFields, wind_field
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
+from opensees_studio.views.table_copy import enable_full_copy, rounded, table_item
 
 
 class WindLoadsDialog(FittedDialog):
@@ -116,6 +116,7 @@ class WindLoadsDialog(FittedDialog):
         self.table = QTableWidget(0, 4)
         self.table.setHorizontalHeaderLabels(["Storey", "Height", "Net pressure", "Force"])
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        enable_full_copy(self.table)
         layout.addWidget(self.table)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
@@ -191,15 +192,12 @@ class WindLoadsDialog(FittedDialog):
             for name, height, pressure, force in result.table():
                 row = self.table.rowCount()
                 self.table.insertRow(row)
-                for col, text in enumerate(
-                    (
-                        f"{name} ({axis})",
-                        format_number(height),
-                        format_number(pressure),
-                        format_number(force),
-                    )
-                ):
-                    self.table.setItem(row, col, QTableWidgetItem(text))
+                cells = (
+                    f"{name} ({axis})",
+                    *(rounded("{}", value) for value in (height, pressure, force)),
+                )
+                for col, text in enumerate(cells):
+                    self.table.setItem(row, col, table_item(text))
             lines.append(
                 tr("{axis}: base shear {v} {force}, B = {b}, L = {d} {length}.").format(
                     axis=axis,

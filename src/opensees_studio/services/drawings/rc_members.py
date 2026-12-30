@@ -34,6 +34,7 @@ from opensees_studio.core.design.rc_flanged import flanged_faces
 from opensees_studio.core.design.rc_shapes import RcGeometry, RectGeometry
 from opensees_studio.core.design.settings import ConcreteDesign
 from opensees_studio.core.drawings.framing import plan_levels, plan_system
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.core.grid_view import default_window
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.services.rc_detail_sections import bar
@@ -509,7 +510,7 @@ def concrete_drawing(project: Any) -> ConcreteDrawing | None:
     runs = _runs(project, frame, details, mm)
     typed: dict[tuple[Any, ...], BeamRun] = {}
     for run in runs:
-        place = f"EJE {run.line or '?'}, {run.level}"
+        place = _TEXT["axis_level"].format(run.line or "?", run.level)
         if run.axes[0] or run.axes[-1]:
             place += f" ({run.axes[0]}-{run.axes[-1]})"
         found = typed.setdefault(run.signature(), run)

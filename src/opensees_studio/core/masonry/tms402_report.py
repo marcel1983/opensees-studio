@@ -9,10 +9,15 @@ No Qt.
 from __future__ import annotations
 
 from opensees_studio import __version__
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.masonry.simplified_report import SimplifiedReport, Table, Text
 from opensees_studio.core.masonry.tms402_check import Tms402Check
 from opensees_studio.core.number_format import format_number
 from opensees_studio.core.units import UnitSystem, labels_for
+from opensees_studio.core.unverified import MODULES, notice
+
+_TEXTS = resource("es_tms402_report")
+"""Its words in Spanish, data (``data/i18n/es_tms402_report.json``)."""
 
 _EN: dict[str, str] = {
     "title": "Reinforced masonry shear walls: strength design (TMS 402-16)",
@@ -68,65 +73,11 @@ _EN: dict[str, str] = {
     "ratios": "reinforcement ratios below 7.3.2.6 (c)",
     "rho_fails": "over the maximum reinforcement of 9.3.3.2",
     "spacing_fails": "bar spacing over the limit",
+    "end_bars": "({0} mm² at the ends)",
     "every": "@",
 }
 
-_ES: dict[str, str] = {
-    "title": "Muros de cortante de mampostería reforzada: diseño por resistencia (TMS 402-16)",
-    "method": (
-        "Diseño por resistencia del capítulo 9 de la TMS 402-16 (las ecuaciones del "
-        "MSJC 2008, 3.3). Flexocompresión por compatibilidad de deformaciones (εmu en "
-        "el borde comprimido, 0.80 f'm sobre a = 0.80 c, barras elastoplásticas), "
-        "φ = 0.9; cortante Vn = (Vnm + Vns) γg con Vnm = [4.0 - 1.75 Mu/(Vu dv)] An "
-        "√f'm + 0.25 Pu y Vns = 0.5 (Av/s) fy dv, a lo sumo de 6 a 4 An √f'm γg, "
-        "φ = 0.8; refuerzo máximo a flexión de 9.3.3.2 con D + 0.75 L. Un muro especial "
-        "resiste el cortante de 1.25 Mn, a lo sumo 2.5 Vu (7.3.2.6.1.1), y cumple las "
-        "cuantías mínimas y separaciones de 7.3.2.6. El cortante y el momento de vuelco "
-        "de cada entrepiso salen de la revisión simplificada y se reparten entre los "
-        "muros en proporción a su área efectiva; Pu es 0.9 D y 1.2 D + {f1} L. Cada muro "
-        "se toma con su longitud completa, sin descontar aberturas."
-    ),
-    "project": "Proyecto",
-    "program": "Programa",
-    "units": "Unidades",
-    "data": "Datos",
-    "unit": "Piezas",
-    "concrete": "bloque de concreto",
-    "clay": "arcilla",
-    "fm": "f'm",
-    "fy": "fy",
-    "class": "Clase de muro de cortante",
-    "ordinary": "ordinario",
-    "intermediate": "intermedio",
-    "special": "especial",
-    "grouting": "Relleno",
-    "full": "relleno total (γg = 1.0)",
-    "partial": "relleno parcial (γg = 0.75)",
-    "compression_steel": "Se cuentan las barras en compresión",
-    "yes": "sí",
-    "no": "no",
-    "coefficient": "Coeficiente sísmico",
-    "bars": "Refuerzo",
-    "checks": "Revisiones",
-    "wall": "Muro",
-    "storey": "Entrepiso",
-    "dir": "Dir.",
-    "length": "L",
-    "thickness": "t",
-    "vertical": "Barras verticales",
-    "horizontal": "Horizontal",
-    "status": "Estado",
-    "ok": "Cumple",
-    "fails": "No cumple",
-    "skipped": "Muros divisorios sin revisar: {walls}.",
-    "notes": "Notas",
-    "none": "ninguna",
-    "beyond": "carga axial mayor que la de la sección",
-    "ratios": "cuantías menores que las de 7.3.2.6 (c)",
-    "rho_fails": "excede el refuerzo máximo de 9.3.3.2",
-    "spacing_fails": "separación de barras mayor que el límite",
-    "every": "@",
-}
+_ES: dict[str, str] = _TEXTS["_ES"]
 
 _NOTE_KEYS = {
     "axial load beyond the section": "beyond",
@@ -163,6 +114,8 @@ def build_tms402_report(
         rows.insert(0, [t["project"], project_name])
     add(Table(["", ""], rows))
     add(Text("p", t["method"].format(f1=_f(s.live_factor))))
+    if mark := notice((m for m in MODULES if m.key == "tms402"), language):
+        add(Text("p", mark))
     add(Text("h2", t["data"]))
     add(
         Table(
@@ -188,11 +141,7 @@ def build_tms402_report(
         spec = s.reinforcement(w.wall_id)
         vertical = f"{w.bars} × {_f(spec.vertical_area_mm2)} mm² {t['every']} {_f(w.spacing_v)} mm"
         if spec.end_area_mm2 > 0.0:
-            vertical += (
-                f" ({_f(spec.end_area_mm2)} mm² en extremos)"
-                if language == "es"
-                else (f" ({_f(spec.end_area_mm2)} mm² at the ends)")
-            )
+            vertical += " " + t["end_bars"].format(_f(spec.end_area_mm2))
         bar_rows.append(
             [
                 w.name,

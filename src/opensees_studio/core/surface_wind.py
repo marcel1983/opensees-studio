@@ -116,7 +116,7 @@ LEFT_NOTE = (
     "family of members carries the cladding there."
 )
 ASCE_ZONES_NOTE = "ASCE 7-16 Figures {figures}: zones {zones}; a = {a} m."
-RNC_ZONES_NOTE = "RNC-07 Tabla 16: zones {zones}; edge strip b/10 = {strip} m."
+RNC_ZONES_NOTE = "RNC-07 Table 16: zones {zones}; edge strip b/10 = {strip} m."
 NOTES = (FLAT_NOTE, GABLE_NOTE, MONO_NOTE, LEFT_NOTE, ASCE_ZONES_NOTE, RNC_ZONES_NOTE)
 
 

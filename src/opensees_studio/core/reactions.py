@@ -12,11 +12,15 @@ A six-wide array is already ``(Fx, Fy, Fz, Mx, My, Mz)``.
 
 from __future__ import annotations
 
+import contextlib
 from dataclasses import dataclass
 
 import numpy as np
 
+from opensees_studio.core.loads import ImposedSupportMotionPattern
+from opensees_studio.core.plane import dof_indices
 from opensees_studio.core.project import Project
+from opensees_studio.core.support_springs import SpringError, nodal_springs
 
 
 @dataclass(frozen=True)
@@ -42,34 +46,86 @@ class ReactionRow:
         return float(np.linalg.norm(self.moments))
 
 
-def _split(values: object) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
-    """``(forces, moments)`` from a reaction array, or None if it is unusable."""
+def support_node_ids(project: Project) -> set[int]:
+    """The joints that are supports, the only ones a reaction is listed for.
+
+    A support holds a joint against the ground: a restraint, a support spring of
+    the joint or one gathered from a line, edge or area spring, or an imposed
+    displacement or support motion. A joint tied to other joints by a rigid
+    diaphragm, an ``equalDOF`` or a rigid link is not one: OpenSees reports the
+    force that crosses the tie at such a joint as if it were a reaction, and those
+    forces cancel inside the structure instead of reaching the ground.
+    """
+    held = {node.id for node in project.nodes if node.is_restrained}
+    held.update(node.id for node in project.nodes if any(k > 0 for k in node.spring))
+    with contextlib.suppress(SpringError):  # a spring on a missing element: Check Model says so
+        held.update(spring.node_id for spring in nodal_springs(project))
+    for pattern in project.load_patterns:
+        held.update(d.node_id for d in getattr(pattern, "imposed_displacements", ()) or ())
+        if isinstance(pattern, ImposedSupportMotionPattern):
+            held.update(pattern.node_ids)
+    return held
+
+
+def supports_only(project: Project | None, reactions: object) -> dict[int, object]:
+    """``reactions`` (node id → values) cut to the supports of ``project``.
+
+    Without a project every entry is kept, as there is nothing to tell a support by.
+    """
+    if not isinstance(reactions, dict):
+        return {}
+    if project is None:
+        return dict(reactions)
+    held = support_node_ids(project)
+    return {nid: values for nid, values in reactions.items() if nid in held}
+
+
+def _slots(project: Project, size: int) -> tuple[int, ...] | None:
+    """Global slot (Fx, Fy, Fz, Mx, My, Mz) of each stored reaction component.
+
+    A result keeps OpenSees' DOF order (``core.plane.dof_indices``): a 2D truss
+    ``(Fx, Fz)``, a 2D frame ``(Fx, Fz, My)``, a 3D truss ``(Fx, Fy, Fz)``, a 3D
+    frame all six. A row of another length is unusable.
+    """
+    try:
+        slots = dof_indices(project.ndm, project.ndf)
+    except ValueError:
+        return None
+    if size == len(slots):
+        return slots
+    if size == 6:
+        return (0, 1, 2, 3, 4, 5)
+    return None
+
+
+def _split(
+    project: Project, values: object
+) -> tuple[tuple[float, float, float], tuple[float, float, float]] | None:
+    """``(forces, moments)`` in global components from a reaction array, or None if it
+    is unusable."""
     array = np.asarray(values, dtype=float)
     if array.ndim > 1:
         # One row per step: the table and the drawing show the final state.
         array = array[-1]
     flat = array.ravel()
-    if flat.size >= 6:
-        return (
-            (float(flat[0]), float(flat[1]), float(flat[2])),
-            (float(flat[3]), float(flat[4]), float(flat[5])),
-        )
-    if flat.size == 3:
-        # 2D: (Ux, Uz, Ry) in the global X-Z plane.
-        return (
-            (float(flat[0]), 0.0, float(flat[1])),
-            (0.0, 0.0, float(flat[2])),
-        )
-    return None
+    slots = _slots(project, flat.size)
+    if slots is None:
+        return None
+    full = [0.0] * 6
+    for slot, value in zip(slots, flat, strict=True):
+        full[slot] = float(value)
+    return (full[0], full[1], full[2]), (full[3], full[4], full[5])
 
 
-def _split_names(names: list[str]) -> tuple[str, ...]:
+def _split_names(project: Project, names: list[str]) -> tuple[str, ...]:
     """Governing names in the same order :func:`_split` puts the values."""
-    if len(names) >= 6:
-        return tuple(names[:6])
-    if len(names) == 3:
-        return (names[0], "", names[1], "", "", names[2])
-    return ()
+    slots = _slots(project, len(names))
+    if slots is None:
+        return ()
+    full = [""] * 6
+    for slot, name in zip(slots, names, strict=True):
+        full[slot] = name
+    return tuple(full)
 
 
 def reaction_rows(
@@ -79,25 +135,28 @@ def reaction_rows(
     bound: str = "",
     governing: dict[int, list[str]] | None = None,
 ) -> list[ReactionRow]:
-    """Every node that carries a reaction, in project order.
+    """Every support that carries a reaction, in project order.
 
-    ``reactions`` is the results object's ``node_reaction`` mapping; a node with
-    no entry (free joints report none) is skipped rather than shown as a row of
-    zeros. The final step is the one read when the array carries a time axis.
-    ``bound`` and ``governing`` (node id → name per stored component) label the
-    rows of one bound of an envelope.
+    ``reactions`` is the results object's ``node_reaction`` mapping. Only the
+    joints of :func:`support_node_ids` have a row: a free joint, or one held by a
+    constraint only, is not a support even when the run stored a value for it, and
+    a support with no entry is skipped rather than shown as a row of zeros. The
+    final step is the one read when the array carries a time axis. ``bound`` and
+    ``governing`` (node id → name per stored component) label the rows of one
+    bound of an envelope.
     """
     if not isinstance(reactions, dict):
         return []
+    held = support_node_ids(project)
     rows: list[ReactionRow] = []
     for node in project.nodes:
-        values = reactions.get(node.id)
+        values = reactions.get(node.id) if node.id in held else None
         if values is None:
             continue
-        split = _split(values)
+        split = _split(project, values)
         if split is None:
             continue
-        names = _split_names(list((governing or {}).get(node.id, [])))
+        names = _split_names(project, list((governing or {}).get(node.id, [])))
         rows.append(
             ReactionRow(
                 node_id=node.id,

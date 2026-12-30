@@ -10,8 +10,9 @@ from PySide6.QtWidgets import QDialog, QFileDialog, QInputDialog, QMessageBox
 
 from opensees_studio.commands import AddElementsCommand, AddNodesCommand, AddSectionsCommand
 from opensees_studio.core import UnitSystem, make_default_section
-from opensees_studio.core.model_check import check_model
+from opensees_studio.core.model_check import review_model
 from opensees_studio.core.units import unit_system_label
+from opensees_studio.core.unverified import MODULES, notice
 from opensees_studio.diagnostics.performance import perf
 from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import (
@@ -128,11 +129,8 @@ class ImportsController(QObject):
         The whole model is replaced, so this asks about unsaved changes like Open
         does. What the file has and the import cannot carry is written to the log.
         """
-        from opensees_studio.services.sap2000_text import (
-            Sap2000TextError,
-            import_s2k,
-            read_s2k,
-        )
+        from opensees_studio.services.sap2000_text import import_s2k, read_s2k
+        from opensees_studio.services.sap2000_units import Sap2000TextError
 
         if not self._confirm_discard("Importing a SAP2000 text file"):
             return
@@ -182,7 +180,7 @@ class ImportsController(QObject):
         storeys come across, floors and walls are reported as not imported.
         """
         from opensees_studio.services.etabs_text import EtabsTextError, import_e2k
-        from opensees_studio.services.sap2000_text import Sap2000TextError
+        from opensees_studio.services.sap2000_units import Sap2000TextError
 
         if not self._confirm_discard("Importing an ETABS text file"):
             return
@@ -205,6 +203,7 @@ class ImportsController(QObject):
         )
         for note in imported.notes:
             self._shell.log(note)
+        self._shell.log(notice(m for m in MODULES if m.key == "etabs_import"))
 
     def ifc(self) -> None:
         """File → Import → IFC: the analytical or the physical model as a new, unsaved project.
@@ -248,7 +247,7 @@ class ImportsController(QObject):
         self._shell.log(f"Imported {Path(path).name}: {imported.summary()}")
         for note in imported.notes:
             self._shell.log(note)
-        report = check_model(imported.project)
+        report = review_model(imported.project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 
@@ -296,7 +295,7 @@ class ImportsController(QObject):
         self._shell.log(f"Imported {Path(path).name}: {imported.summary()}")
         for note in imported.notes:
             self._shell.log(note)
-        report = check_model(imported.project)
+        report = review_model(imported.project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 
@@ -363,7 +362,7 @@ class ImportsController(QObject):
             self._shell.log(f"Kept as it is here: {line}.")
         for note in update.notes:
             self._shell.log(note)
-        report = check_model(project)
+        report = review_model(project)
         if not report.is_clean:
             self._shell.log(f"{report.summary()} See Analyze → Check Model.")
 

@@ -14,6 +14,7 @@ from opensees_studio.core.design.aci318 import (
     design_moment_capacity,
     interaction_curve,
 )
+from opensees_studio.core.design.concrete_outline import ConcreteOutline, rectangle
 
 B, H, FC, FY = 0.3, 0.5, 28e6, 420e6
 BAR = math.pi * 0.02**2 / 4
@@ -31,6 +32,9 @@ def _section(bars: list[tuple[float, float]]) -> RcSection:
         fc=FC,
         fy=FY,
         es=200e9,
+        outline=ConcreteOutline(
+            polygons=(rectangle(-H / 2, -B / 2, H / 2, B / 2),), weights=(1.0,)
+        ),
     )
 
 
@@ -53,13 +57,15 @@ def test_beam_flexure_by_hand() -> None:
     capacity, phi = design_moment_capacity(interaction_curve(section, "y"), 0.0, section, 1.0)
     a = 3 * BAR * FY / (0.85 * FC * B)
     assert phi == 0.9
-    assert capacity == pytest.approx(0.9 * 3 * BAR * FY * (H - 0.06 - a / 2), rel=2e-3)
+    assert capacity == pytest.approx(0.9 * 3 * BAR * FY * (H - 0.06 - a / 2), rel=1e-9)
 
 
 @pytest.mark.parametrize("area", [4e-4, 7e-4, 1e-3, 1.4e-3, 2e-3, 3e-3])
 def test_a_t_beam_with_steel_in_one_face_only(area: float) -> None:
     """Both senses of curvature give moments of one sign here: the larger one counts."""
-    n, bf, hf, h, d = 300, 2.0, 0.15, 0.7, 0.64
+    # Fibres fine enough for the shallow block of the wide flange (a few mm): with the
+    # exact capacity a coarse fibre entering the block makes φPn jump over zero.
+    n, bf, hf, h, d = 30000, 2.0, 0.15, 0.7, 0.64
     y = h / 2 - (np.arange(n) + 0.5) * h / n
     concrete = np.column_stack((y, 0.0 * y, np.where(y > h / 2 - hf, bf, B) * h / n))
     section = RcSection(concrete, np.array([[h / 2 - d, 0.0, area]]), fc=FC, fy=FY, es=200e9)

@@ -10,6 +10,7 @@ from typing import Any
 
 from ezdxf.fonts import fonts
 
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.core.number_format import format_number
 from opensees_studio.services.drawings import template as t
 from opensees_studio.services.drawings.rc_members import ConcreteDrawing
@@ -64,22 +65,19 @@ def mm_text(value: float) -> str:
 def material_lines(drawing: ConcreteDrawing) -> list[str]:
     fc, fy = drawing.fc_mpa, drawing.fy_mpa
     lines = [
-        f"CONCRETO: f'c = {format_number(round(fc, 1))} MPa "
-        f"({format_number(round(fc / KG_CM2))} kg/cm²).",
-        f"ACERO DE REFUERZO: fy = {format_number(round(fy))} MPa "
-        f"({format_number(round(fy / KG_CM2))} kg/cm²).",
-        "DIMENSIONES EN mm.",
+        _TEXT["concrete_strength"].format(
+            format_number(round(fc, 1)), format_number(round(fc / KG_CM2))
+        ),
+        _TEXT["rebar_steel"].format(format_number(round(fy)), format_number(round(fy / KG_CM2))),
+        _TEXT["dimensions_mm"],
     ]
     if drawing.special:
-        lines.append(
-            f"PÓRTICO ESPECIAL RESISTENTE A MOMENTO ({drawing.code} CAP. 18): ARO CERRADO CON "
-            "GANCHOS SÍSMICOS DE 135° Y GRAPAS CON GANCHO DE 135° Y 90° ALTERNADOS (25.3.4)."
-        )
+        lines.append(_TEXT["special_frame_hoops"].format(code=drawing.code))
     return lines
 
 
 def development_rows(drawing: ConcreteDrawing) -> list[list[str]]:
-    rows = [["BARRA", "ld INF.", "ld SUP.", "ldh 90°", "TRASL. INF.", "TRASL. SUP."]]
+    rows = [list(_TEXT["development_columns"])]
     for dev in drawing.developments.values():
         rows.append(
             [
@@ -127,19 +125,18 @@ def notes_column(
     psp: Any, drawing: ConcreteDrawing, extra: list[str], x: float, top: float, bottom: float
 ) -> None:
     """Materials, the ld table and ``extra`` notes in a column of :data:`NOTES_WIDTH`."""
-    t.texto(psp, "NOTAS", (x, top), h=3.5, capa="S-ANNO-TITL")
+    t.texto(psp, _TEXT["notes"], (x, top), h=3.5, capa="S-ANNO-TITL")
     y = top - 7.0
     for line in material_lines(drawing):
         for part in wrap(line, NOTES_WIDTH):
             t.texto(psp, part, (x, y), capa="S-ANNO-NOTE", mayus=False)
             y -= LINE
     y -= 2.0
-    t.texto(psp, "LONGITUDES DE DESARROLLO Y TRASLAPE (mm)", (x, y), capa="S-ANNO-NOTE")
+    t.texto(psp, _TEXT["development_title"], (x, y), capa="S-ANNO-NOTE")
     y = table(psp, development_rows(drawing), x, y - 2.5, NOTES_WIDTH) - 5.0
     general = [
-        f"ld: {drawing.code} 25.4.2.3 SIMPLIFICADA (SEPARACIÓN LIBRE ≥ db, RECUBRIMIENTO ≥ db, "
-        "ESTRIBOS ≥ MÍNIMO); SUPERIORES ψt = 1.3. TRASLAPES CLASE B = 1.3 ld (25.5.2).",
-        "ldh: GANCHO ESTÁNDAR DE 90° CON EXTENSIÓN 12 db, "
+        _TEXT["development_length"].format(code=drawing.code),
+        _TEXT["hook_development"]
         + (
             "18.8.5.1."
             if drawing.special

@@ -116,6 +116,16 @@ class AssignSectionCommand(ProjectCommand):
         self.project.load_patterns[:] = patterns
         self.project.groups[:] = groups
 
+    def changes_nothing(self) -> bool:
+        # Members with hinges keep their section (redo skips them).
+        return all(
+            getattr(el, "section_id", None) == self._section_id
+            for el in self.project.elements
+            if el.id in self._element_ids
+            and getattr(el, "section_id", None) is not None
+            and not isinstance(el, BeamWithHingesElement)
+        )
+
     def redo(self) -> None:
         from opensees_studio.core import ElasticBeamColumn, NonprismaticSection
         from opensees_studio.services.nonprismatic import materialize_nonprismatic
@@ -341,6 +351,13 @@ class AssignMaterialCommand(ProjectCommand):
         self._material_id = material_id
         self._previous: dict[int, int] = {}
 
+    def changes_nothing(self) -> bool:
+        return all(
+            el.material_id == self._material_id
+            for el in self.project.elements
+            if el.id in self._element_ids and hasattr(el, "material_id")
+        )
+
     def redo(self) -> None:
         self._previous.clear()
         for i, el in enumerate(self.project.elements):
@@ -400,6 +417,11 @@ class AssignElementFieldsCommand(ProjectCommand):
     def accepts(element: Any, fields: dict[str, Any]) -> bool:
         """``element`` declares every one of ``fields``."""
         return all(k in type(element).model_fields for k in fields)
+
+    def changes_nothing(self) -> bool:
+        return all(
+            self._updated[el.id] == el for el in self.project.elements if el.id in self._updated
+        )
 
     def redo(self) -> None:
         self._previous.clear()

@@ -306,7 +306,8 @@ class SlenderDemand:
 
     values: dict[str, np.ndarray]
     extra: list[tuple[float, float, float]]
-    """Rows (N, M3, M2) of the minimum moments of 6.6.4.5.4, one axis at a time."""
+    """Rows (N, M3, M2) of the minimum moments of 6.6.4.5.4, one axis at a time; N is
+    tension positive, as in the diagrams."""
     checks: list[Check]
     notes: list[str]
 
@@ -378,7 +379,7 @@ class ColumnSlenderness:
         values = dict(demands.values(alternative, eid))
         member = self.frame.members[eid]
         out = SlenderDemand(values, [], [], [])
-        pu = float(max(values["N"]))
+        pu = float(max(-values["N"]))  # the diagrams' N is tension positive
         found: dict[str, slenderness.AxisMagnifier] = {}
         ec = concrete_modulus(rc.fc, self.units)
         for axis, component in (("y", "M3"), ("z", "M2")):
@@ -427,7 +428,7 @@ class ColumnSlenderness:
                     component: m.design_moment * _sign(values[component]),
                     other: float(max(values[other], key=abs)),
                 }
-                out.extra.append((pu, row["M3"], row["M2"]))
+                out.extra.append((-pu, row["M3"], row["M2"]))
         return out
 
     def _sway_check(

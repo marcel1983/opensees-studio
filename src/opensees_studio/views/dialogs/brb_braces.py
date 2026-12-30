@@ -36,7 +36,7 @@ from opensees_studio.core import ResponseSpectrumCase, StaticCase
 from opensees_studio.core.design.brbf_model import BrbBrace, BrbfSettings
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.labels import element_label
-from opensees_studio.core.number_format import format_number
+from opensees_studio.core.number_format import format_number, shown_number
 from opensees_studio.core.units import labels_for
 from opensees_studio.services.brbf_check import BrbfReport, brbf_check
 from opensees_studio.services.design_i18n import translate_design
@@ -44,6 +44,7 @@ from opensees_studio.services.member_steel import project_steel
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.table_copy import rounded, table_item
 
 _FAIL = QColor("#f8d7da")
 _BRACE_HEADERS = (
@@ -68,6 +69,17 @@ _RESULT_HEADERS = (
     "Core strain %",
     "Status",
 )
+
+
+TESTED_STRAIN = Qt.ItemDataRole.UserRole + 1
+"""Where a row keeps the tested strain of its brace as it was stored."""
+
+
+def _from_percent(shown: float, stored: float | None) -> float:
+    """The fraction of a percentage; the stored one, to the last digit, when it was not edited."""
+    if stored is not None and shown == 100.0 * stored:
+        return stored
+    return shown / 100.0
 
 
 def _field(value: float, low: float = 0.0) -> FloatField:
@@ -159,6 +171,7 @@ class BrbBracesDialog(FittedDialog):
         element = self._elements.get(brace.element_id)
         item = QTableWidgetItem(element_label(element) if element else str(brace.element_id))
         item.setData(Qt.ItemDataRole.UserRole, brace.element_id)
+        item.setData(TESTED_STRAIN, brace.tested_strain)
         item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
         self.braces.setItem(r, 0, item)
         values = (
@@ -226,7 +239,9 @@ class BrbBracesDialog(FittedDialog):
                     yield_ratio=v[4],
                     omega=max(v[5], 1.0),
                     beta=max(v[6], 1.0),
-                    tested_strain=v[7] / 100.0 if v[7] > 0.0 else None,
+                    tested_strain=_from_percent(v[7], item.data(TESTED_STRAIN))
+                    if v[7] > 0.0
+                    else None,
                 )
             )
         return out
@@ -239,6 +254,7 @@ class BrbBracesDialog(FittedDialog):
         form.addRow(tr("Deflection amplification Cd:"), self.cd)
         self.ie = _field(brbf.ie, 0.1)
         form.addRow(tr("Importance factor Ie:"), self.ie)
+        self._min_drift = brbf.min_drift
         self.min_drift = _field(100.0 * brbf.min_drift, 0.1)
         form.addRow(tr("Minimum storey drift %:"), self.min_drift)
         note = QLabel(
@@ -290,7 +306,7 @@ class BrbBracesDialog(FittedDialog):
             braces=self.brace_list(),
             cd=self.cd.value(),
             ie=self.ie.value(),
-            min_drift=min(self.min_drift.value(), 99.0) / 100.0,
+            min_drift=_from_percent(min(self.min_drift.value(), 99.0), self._min_drift),
             drift_cases=[
                 self.cases.item(k).text()
                 for k in range(self.cases.count())
@@ -324,17 +340,17 @@ class BrbBracesDialog(FittedDialog):
             d = row.deformation
             values = (
                 row.label,
-                format_number(row.pu),
-                format_number(row.strength),
-                format_number(row.ratio),
-                format_number(row.tension),
-                format_number(row.compression),
-                format_number(d.two_delta_bm) if d else "",
-                f"{100.0 * d.strain:.2f}" if d else "",
+                shown_number(row.pu),
+                shown_number(row.strength),
+                shown_number(row.ratio),
+                shown_number(row.tension),
+                shown_number(row.compression),
+                shown_number(d.two_delta_bm) if d else "",
+                rounded("{:.2f}", 100.0 * d.strain) if d else "",
                 tr(row.status),
             )
             for c, text in enumerate(values):
-                item = QTableWidgetItem(text)
+                item = table_item(text)
                 if row.status == "NG":
                     item.setBackground(_FAIL)
                 self.table.setItem(r, c, item)

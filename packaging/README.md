@@ -34,9 +34,8 @@ into Applications.
   (`Contents/MacOS/OpenSeesStudio`), both the CLI one and, in `desktop.yml`,
   the GUI start: the `.app` layout moves data files to `Contents/Resources`
   and links them back, and only a run from there shows that they are found.
-- **The icon** is `packaging/linux/opensees-studio.svg`, drawn by Qt at every
-  `.iconset` size and packed by `iconutil` into `build/macos/OpenSeesStudio.icns`
-  before PyInstaller runs. If that fails the build goes on with the default icon.
+- **The icon** is `data/branding/icon.icns` (Windows: `icon.ico`), written by
+  `python tools/make_icons.py` from `docs/branding/LOGO.jpeg` and committed.
 - **The zip is written by `ditto`, not `zipfile`.** The `.app` links
   `Contents/Resources` and `Contents/Frameworks` with symlinks, which
   `zipfile` would store as copies (breaking a signature), and `ditto` keeps the
@@ -51,8 +50,8 @@ into Applications.
 
 The AppImage is the Linux bundle unchanged, wrapped in an AppDir
 (`build/OpenSeesStudio.AppDir`): the PyInstaller folder under
-`usr/lib/OpenSeesStudio`, plus `AppRun`, `opensees-studio.desktop` and the
-icon from `packaging/linux/`. It is built from an existing `dist/OpenSeesStudio`
+`usr/lib/OpenSeesStudio`, plus `AppRun` and `opensees-studio.desktop` from
+`packaging/linux/` and the icon of `data/branding`. It is built from an existing `dist/OpenSeesStudio`
 and then smoke-tested as a file, the way a user runs it:
 
 ```bash
@@ -215,45 +214,14 @@ archives.
 
 ### Windows
 
-Since June 2023 a code-signing certificate's private key must live on a
-hardware token or in the issuer's cloud HSM, so a new certificate can no
-longer be exported to a `.pfx` and stored as a secret. `desktop.yml` therefore
-signs through **SignPath**, which keeps the key and signs what CI sends it.
-Open-source projects can get the certificate and the service free from the
-SignPath Foundation (apply at <https://signpath.org/apply>; it asks for an
-OSI license, MFA on the repository, a "Code signing policy" section on the
-project page and one manual approval per release). Azure Artifact Signing
-(formerly Trusted Signing) is cheaper than a paid certificate but, as of
-2026-12, takes individual developers only from the USA and Canada.
-
-Once the SignPath project exists:
-
-1. In SignPath, add the predefined *GitHub.com* trusted build system and link
-   it to the project.
-2. Give the project an artifact configuration whose root is the zip that
-   `actions/upload-artifact` makes of the one executable:
-
-   ```xml
-   <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
-     <zip-file>
-       <pe-file path="OpenSeesStudio.exe">
-         <authenticode-sign />
-       </pe-file>
-     </zip-file>
-   </artifact-configuration>
-   ```
-3. Add the repository secret `SIGNPATH_API_TOKEN` (a submitter's API token)
-   and the repository variables `SIGNPATH_ORGANIZATION_ID`, and, when they
-   differ from the defaults, `SIGNPATH_PROJECT_SLUG` (`opensees-studio`) and
-   `SIGNPATH_SIGNING_POLICY_SLUG` (`release-signing`).
-
-Only tag builds are signed. The job waits up to an hour for the request to be
-approved in SignPath, puts the signed `OpenSeesStudio.exe` back in the bundle,
-checks it with `Get-AuthenticodeSignature` and only then zips it.
-
-A certificate whose key *can* be exported (an older one, or your own HSM)
-still works through `WINDOWS_CERT_PFX` / `WINDOWS_CERT_PASSWORD`; that step is
-skipped when SignPath is configured.
+`desktop.yml` signs `OpenSeesStudio.exe` with a certificate whose key can be
+exported (an older one, or your own HSM), through `WINDOWS_CERT_PFX` /
+`WINDOWS_CERT_PASSWORD`. Since June 2023 a new certificate keeps its key on a
+hardware token or in the issuer's cloud HSM and cannot be exported, so such a
+certificate needs a signing service (SignPath, Azure Artifact Signing). A
+service that takes the executable through `actions/upload-artifact` needs a
+second upload, which `tools/scan_bundles.py`'s rule of one scanned upload per
+job does not allow yet, so none is wired.
 
 ### macOS and the secrets
 
@@ -265,7 +233,6 @@ skipped when SignPath is configured.
 | `MACOS_NOTARY_APPLE_ID` | Apple ID used with `notarytool` |
 | `MACOS_NOTARY_TEAM_ID` | team id |
 | `MACOS_NOTARY_PASSWORD` | app-specific password for that Apple ID |
-| `SIGNPATH_API_TOKEN` | SignPath API token (Windows, see above) |
 | `WINDOWS_CERT_PFX` | base64 of an exportable code-signing certificate (`.pfx`) |
 | `WINDOWS_CERT_PASSWORD` | its password |
 

@@ -49,7 +49,7 @@ def test_components_and_cladding_ask_for_an_area_and_no_direction(qtbot) -> None
     qtbot.addWidget(dlg)
     dlg.action.setCurrentIndex(dlg.action.findData(CLADDING))
     assert dlg.area.isEnabled() and not dlg.directions["+X"].isEnabled()
-    assert dlg.table.rowCount() == 2 and "Tabla 16" in dlg.summary.text()
+    assert dlg.table.rowCount() == 2 and "Table 16" in dlg.summary.text()
     before = dlg.table.item(0, 1).text()
     dlg.area.setValue(1.0)
     assert dlg.table.item(0, 1).text() != before

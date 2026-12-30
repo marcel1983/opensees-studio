@@ -29,7 +29,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -79,6 +78,7 @@ from opensees_studio.views.dialogs.wizard_sections import (
 )
 from opensees_studio.views.float_field import format_float
 from opensees_studio.views.i18n import tr
+from opensees_studio.views.table_copy import table_item
 
 #: What plans the tower the fields describe: ``(spec, arms, sections, loads)``.
 Planner = Callable[
@@ -124,7 +124,7 @@ class RowTable(QWidget):
         self.table.blockSignals(True)
         self.table.insertRow(row)
         for column, text in enumerate(values):
-            self.table.setItem(row, column, QTableWidgetItem(text))
+            self.table.setItem(row, column, table_item(text))
         self.table.blockSignals(False)
         self.changed.emit()
 
@@ -372,7 +372,7 @@ class TransmissionTowerWizard(ParametricWizard):
         page.setTitle("Wind on the steel")
         page.setSubTitle(
             "ASCE 7-22 29.4 (trussed towers), ASCE MOP 74 2.1, the larger of the two, or "
-            "RNC-07 Art. 54 Caso III (lattices)."
+            "RNC-07 Art. 54 Case III (lattices)."
         )
         layout = QVBoxLayout(page)
         form = QFormLayout()
@@ -382,7 +382,7 @@ class TransmissionTowerWizard(ParametricWizard):
         self._speed = number_field(45.0, minimum=0.0, maximum=150.0, step=1.0, suffix="m/s")
         self._speed.setToolTip(
             "ASCE 7-22: basic wind speed V. MOP 74: 3-second gust of the return period "
-            "(100 years). RNC-07: regional speed VR (Tabla 5)."
+            "(100 years). RNC-07: regional speed VR (Table 5)."
         )
         self._exposure = QComboBox()
         self._exposure.addItems(list(ASCE7_EXPOSURES))

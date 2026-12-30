@@ -204,7 +204,8 @@ def _frame_reader(
         v = demands.values(alternative, element_id)
         at = range(len(v["N"])) if stations is None else stations
         return [
-            Actions(float(v["N"][k]), float(v[moment][k]), float(v[shear][k]), float(v[other][k]))
+            # The diagrams' N is tension positive; ``pu`` is compression positive.
+            Actions(-float(v["N"][k]), float(v[moment][k]), float(v[shear][k]), float(v[other][k]))
             for k in at
         ]
 

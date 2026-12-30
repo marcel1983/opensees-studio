@@ -1,0 +1,31 @@
+{
+ "SPANISH_COMPONENTS": {
+  "Component": "Componente",
+  "Where": "Ubicación",
+  "Type": "Tipo",
+  "Measure": "Medida",
+  "Demand": "Demanda",
+  "IO limit": "Límite IO",
+  "LS limit": "Límite LS",
+  "CP limit": "Límite CP",
+  "Interior joint": "Nudo interior",
+  "Exterior joint": "Nudo exterior",
+  "Knee joint": "Nudo de esquina superior",
+  "Wall, flexure": "Muro, flexión",
+  "Wall, shear": "Muro, cortante",
+  "Wall, light web steel": "Muro, poco acero en el alma",
+  "Coupling beam, flexure": "Viga de acople, flexión",
+  "Coupling beam, shear": "Viga de acople, cortante",
+  "Slab-column connection": "Conexión losa-columna",
+  "Joint shear strain": "Distorsión del nudo",
+  "Storey drift ratio": "Deriva de entrepiso",
+  "Total rotation over lp [rad]": "Rotación total en lp [rad]",
+  "Plastic rotation [rad]": "Rotación plástica [rad]",
+  "Chord rotation [rad]": "Rotación de cuerda [rad]"
+ },
+ "SPANISH_COMPONENTS_by_constant": {
+  "COMPONENT_TITLE": "Nudos, muros y conexiones losa-columna de concreto en δt — ACI 369.1-22",
+  "FORCE_CONTROLLED": "Controlado por fuerza, demanda / resistencia",
+  "JOINT_YIELDS": "Fluye: hay que modelarlo"
+ }
+}

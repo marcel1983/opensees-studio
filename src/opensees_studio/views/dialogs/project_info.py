@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QTableWidget,
-    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -22,6 +21,7 @@ from PySide6.QtWidgets import (
 from opensees_studio.core.help import TOPIC_PROPERTY
 from opensees_studio.core.project import DesignBasis, ProjectMeta, Revision
 from opensees_studio.views.screen_fit import FittedDialog
+from opensees_studio.views.table_copy import table_item
 
 
 class ProjectInfoDialog(FittedDialog):
@@ -29,7 +29,7 @@ class ProjectInfoDialog(FittedDialog):
 
     def __init__(self, meta: ProjectMeta, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._original = meta
+        self._meta = meta
         self.setWindowTitle("Project Information")
         self.setProperty(TOPIC_PROPERTY, "file.project_info")
         layout = QVBoxLayout(self)
@@ -53,7 +53,8 @@ class ProjectInfoDialog(FittedDialog):
         form.addRow("Location:", self._location)
         self._checked_by = QLineEdit(meta.checked_by)
         form.addRow("Checked by:", self._checked_by)
-        self._date = QLineEdit(meta.date or _dt.date.today().isoformat())
+        self._shown_date = meta.date or _dt.date.today().isoformat()
+        self._date = QLineEdit(self._shown_date)
         self._date.setPlaceholderText("YYYY-MM-DD")
         form.addRow("Date:", self._date)
         self._description = QPlainTextEdit(meta.description)
@@ -74,7 +75,7 @@ class ProjectInfoDialog(FittedDialog):
             ("live_load", "Design live load:"),
         ):
             field = QLineEdit(getattr(basis, key))
-            field.setPlaceholderText("POR DEFINIR")
+            field.setPlaceholderText("TO BE DEFINED")
             basis_form.addRow(label, field)
             self._basis[key] = field
         layout.addLayout(basis_form)
@@ -114,7 +115,7 @@ class ProjectInfoDialog(FittedDialog):
             revision.description if revision else "",
         )
         for column, value in enumerate(values):
-            self._revisions.setItem(row, column, QTableWidgetItem(value))
+            self._revisions.setItem(row, column, table_item(value))
 
     def _add_revision(self) -> None:
         self._append()
@@ -143,8 +144,12 @@ class ProjectInfoDialog(FittedDialog):
                     description=self._cell(row, 3),
                 )
             )
-        # A copy keeps what the dialog does not show (units, display units, workspace).
-        return self._original.model_copy(
+        date = self._date.text().strip()
+        if not self._meta.date and date == self._shown_date:
+            date = ""  # today's date was only offered: the report still dates itself
+        # A copy of the project's own metadata: what the dialog does not edit (the
+        # units, the display units, the workspace) stays as it is.
+        return self._meta.model_copy(
             update={
                 "name": self._name.text().strip() or "Untitled",
                 "description": self._description.toPlainText().strip(),
@@ -153,7 +158,7 @@ class ProjectInfoDialog(FittedDialog):
                 "client": self._client.text().strip(),
                 "location": self._location.text().strip(),
                 "checked_by": self._checked_by.text().strip(),
-                "date": self._date.text().strip(),
+                "date": date,
                 "revisions": revisions,
                 "design_basis": DesignBasis(
                     **{key: field.text().strip() for key, field in self._basis.items()}

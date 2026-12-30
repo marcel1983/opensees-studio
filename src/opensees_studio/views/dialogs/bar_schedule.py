@@ -9,7 +9,6 @@ from PySide6.QtCore import QModelIndex, QPersistentModelIndex, QPointF, QRectF, 
 from PySide6.QtGui import QIcon, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QApplication,
-    QDialog,
     QDialogButtonBox,
     QHBoxLayout,
     QHeaderView,
@@ -37,6 +36,7 @@ from opensees_studio.services.result_tables import ResultTable
 from opensees_studio.views.docks.results_panel import ResultTableModel
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
+from opensees_studio.views.screen_fit import FittedDialog
 
 ICON = QSize(80, 32)
 """Logical size of a shape's sketch."""
@@ -92,7 +92,7 @@ class _BendingModel(ResultTableModel):
         return super().data(index, role)
 
 
-class BarScheduleDialog(QDialog):
+class BarScheduleDialog(FittedDialog):
     """The bending schedule and the steel by size; OK keeps the commercial bar length.
 
     ``export`` writes the two tables it is given to a spreadsheet.
@@ -131,6 +131,7 @@ class BarScheduleDialog(QDialog):
         self.stock = FloatField()
         self.stock.setRange(*((10.0, 100.0) if self._us else (3.0, 30.0)))
         self.stock.setValue(stock_length(project) / self._factor)
+        self._opened = self.stock.value()
         self.stock.setToolTip(tr("Longer bars are lapped, and the bars to buy are counted in it."))
         self.stock.valueChanged.connect(self._refresh)
         row.addWidget(self.stock)
@@ -200,6 +201,8 @@ class BarScheduleDialog(QDialog):
     def settings(self) -> DesignSettings:
         """The project's design settings with the commercial bar length."""
         settings = self._project.design or DesignSettings()
+        if self.stock.value() == self._opened:
+            return settings
         length = self.stock.value() * self._factor
         if abs(length - stock_length(self._project)) < 1e-6:
             return settings

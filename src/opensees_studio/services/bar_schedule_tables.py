@@ -13,6 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from opensees_studio.core.design.bar_shapes import NAMES
+from opensees_studio.core.i18n import resource
 from opensees_studio.core.number_format import format_number
 from opensees_studio.services.bar_schedule import (
     NOTES_ES,
@@ -22,6 +23,8 @@ from opensees_studio.services.bar_schedule import (
     has_bar_schedule,
 )
 from opensees_studio.services.result_tables import Cell, ResultTable
+
+_TEXTS = resource("es_bar_schedule")
 
 BENDING_TITLE = "Bar bending schedule"
 STEEL_TITLE = "Reinforcing steel by bar size"
@@ -56,31 +59,10 @@ STOCK_NOTE = "Commercial bars of {length} m, cut the longest pieces first."
 
 #: The chapter in the report's Spanish (``report_i18n`` reads it); the window uses the catalog.
 SPANISH_BARS: dict[str, str] = {
-    BENDING_TITLE: "Planilla de doblado de barras",
-    STEEL_TITLE: "Acero de refuerzo por diámetro",
-    "Bending schedule": "Planilla de doblado",
-    "Member": "Elemento",
-    "Members": "N.º de elementos",
-    "Mark": "Marca",
-    "Bar": "Barra",
-    "Shape": "Forma",
-    "Per member": "Por elemento",
-    "Total": "Total",
-    "Cut length": "Largo de corte",
-    "Total length": "Largo total",
-    "Mass": "Masa",
-    "Bar position": "Ubicación",
-    "Pieces": "Piezas",
-    "Commercial bars": "Varillas comerciales",
-    "Left over": "Sobrante",
-    VARIES: "varía",
-    "Straight": "Recta",
-    "90° hook at one end": "Gancho de 90° en un extremo",
-    "90° hooks at both ends": "Ganchos de 90° en ambos extremos",
-    "Closed stirrup, 135° hooks": "Estribo cerrado, ganchos de 135°",
-    "Crosstie, 135° and 90° hooks": "Grapa, ganchos de 135° y 90°",
-    "Circular tie, 135° hooks": "Aro circular, ganchos de 135°",
-    "Spiral": "Espiral",
+    **_TEXTS["SPANISH_BARS"],
+    BENDING_TITLE: _TEXTS["SPANISH_BARS_by_constant"]["BENDING_TITLE"],
+    STEEL_TITLE: _TEXTS["SPANISH_BARS_by_constant"]["STEEL_TITLE"],
+    VARIES: _TEXTS["SPANISH_BARS_by_constant"]["VARIES"],
     **USES,
     **NOTES_ES,
 }

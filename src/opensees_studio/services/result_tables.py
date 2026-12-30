@@ -22,14 +22,17 @@ import numpy as np
 
 from opensees_studio.core import (
     BeamWithHingesElement,
+    CorotTrussElement,
     DispBeamColumn,
     ElasticBeamColumn,
     ForceBeamColumn,
     Project,
+    TrussElement,
 )
-from opensees_studio.core.labels import element_label
-from opensees_studio.core.number_format import DECIMALS, format_number
+from opensees_studio.core.labels import element_label, label_of
+from opensees_studio.core.number_format import DECIMALS, Shown, format_number
 from opensees_studio.core.plane import dof_indices
+from opensees_studio.core.reactions import supports_only
 from opensees_studio.core.section_cuts import cut_geometry
 from opensees_studio.core.storey_results import (
     BASE_NAME,
@@ -43,6 +46,7 @@ from opensees_studio.core.storeys import (
     storey_levels,
 )
 from opensees_studio.core.units import UnitConverter, UnitLabels, UnitSystem
+from opensees_studio.services.element_forces import AXIAL_SIGN, axial_indices
 from opensees_studio.services.results import (
     BucklingResults,
     CombinationResults,
@@ -60,6 +64,8 @@ Cell = int | float | str
 
 FRAME_TYPES = (ElasticBeamColumn, ForceBeamColumn, DispBeamColumn, BeamWithHingesElement)
 """Elements whose recorded forces are OpenSees ``localForce`` (N, V, M per end)."""
+TRUSS_TYPES = (TrussElement, CorotTrussElement)
+"""Elements whose recorded forces are an axial force per end, zero-padded to ``ndm``."""
 
 _LOCAL_2D = ("N", "V", "M")
 _LOCAL_3D = ("N", "Vy", "Vz", "T", "My", "Mz")
@@ -163,6 +169,11 @@ class Layout:
 
 
 # ─────────────────────────── builders ───────────────────────────
+def _supports(project: Project | None, reactions: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
+    """The reactions of the supports only (``core.reactions.support_node_ids``)."""
+    return supports_only(project, reactions)  # type: ignore[return-value]
+
+
 def _node_table(
     title: str,
     values: dict[int, np.ndarray],
@@ -187,25 +198,41 @@ def _component_names(element: object, n: int, layout: Layout) -> list[tuple[str,
     """``(component, unit, factor)`` per recorded force component of one element.
 
     Frame elements record ``localForce``: N, V, M per end in 2D, N, Vy, Vz,
-    T, My, Mz in 3D. Other elements record their nodal forces, ``ndf`` values
-    per node, named by DOF. ``factor`` takes the recorded value to display units.
+    T, My, Mz in 3D; a truss its axial force at each end, zero-padded (N i, N j).
+    Other elements record their nodal forces, ``ndf`` values per node, named by
+    DOF. ``factor`` takes the recorded value to display units, and the axial force
+    to **tension positive** at both ends (``element_forces.AXIAL_SIGN``): OpenSees
+    reports end i's N negative in tension. Shears and moments stay end forces.
     """
     labels = layout.labels
+    names: tuple[str, ...] | None = None
     if isinstance(element, FRAME_TYPES) and n in (6, 12):
         names = _LOCAL_2D if n == 6 else _LOCAL_3D
+    if names is not None:
         out = []
         for end in ("i", "j"):
             for name in names:
                 is_moment = name in ("M", "T", "My", "Mz")
                 unit = labels.moment if is_moment else labels.force
                 factor = layout.converter.factor("moment" if is_moment else "force")
+                if name == "N" and end == "i":
+                    factor *= AXIAL_SIGN
                 out.append((f"{name} {end}", unit, factor))
         return out
     per_node = layout.ndf if layout.ndf and n % layout.ndf == 0 else n
+    # A truss records its axial force at each end, zero-padded (element_forces): those
+    # two entries are named N i and N j and shown tension positive.
+    axial = axial_indices(element, n) if isinstance(element, TRUSS_TYPES) else None
     out = []
     for k in range(n):
         node, dof = divmod(k, per_node)
         unit = labels.moment if layout.is_rotation(dof + 1) else labels.force
+        if axial is not None and k in axial:
+            factor = layout.converter.factor("force")
+            out.append(
+                ("N i", unit, AXIAL_SIGN * factor) if k == axial[0] else ("N j", unit, factor)
+            )
+            continue
         out.append(
             (f"node {node + 1} DOF {dof + 1}", unit, layout.force_dof_factor(dof + 1)),
         )
@@ -237,7 +264,7 @@ def static_tables(r: StaticResults, project: Project | None = None) -> list[Resu
     layout = Layout.of(project, ndf)
     return [
         _node_table("Final-step displacements", r.node_disp, layout, "disp"),
-        _node_table("Final-step reactions", r.node_reaction, layout, "force"),
+        _node_table("Final-step reactions", _supports(project, r.node_reaction), layout, "force"),
         element_force_table("Final-step element forces", r.element_forces, project, layout),
     ]
 
@@ -323,20 +350,20 @@ def _bounded_element_force_table(
         a, b = np.atleast_2d(upper[eid])[-1], np.atleast_2d(lower[eid])[-1]
         element = by_id.get(eid)
         kind = type(element).__name__ if element is not None else ""
+        names = _component_names(element, len(a), layout)
+        # Bound what is shown: a factor that turns the sign (the axial force at end i)
+        # swaps which bound is the maximum, and which case gives it.
+        factors = np.array([factor for _c, _u, factor in names])
+        a, b = a * factors, b * factors
         hi_from, lo_from = (
             _governing_pair(a, b, governing[0].get(eid, []), governing[1].get(eid, []))
             if governing is not None
             else ([], [])
         )
-        for i, ((component, unit, factor), hi, lo) in enumerate(
-            zip(
-                _component_names(element, len(a), layout),
-                np.maximum(a, b),
-                np.minimum(a, b),
-                strict=True,
-            )
+        for i, ((component, unit, _factor), hi, lo) in enumerate(
+            zip(names, np.maximum(a, b), np.minimum(a, b), strict=True)
         ):
-            row: list[Cell] = [eid, kind, component, unit, float(hi) * factor, float(lo) * factor]
+            row: list[Cell] = [eid, kind, component, unit, float(hi), float(lo)]
             if governing is not None:
                 row += [hi_from[i], lo_from[i]] if hi_from else ["", ""]
             table.rows.append(row)
@@ -366,6 +393,8 @@ def combination_tables(
         if name in r.missing_fields:
             continue
         upper, lower = getattr(r.max, name), getattr(r.min, name)
+        if name == "node_reaction":
+            upper, lower = _supports(project, upper), _supports(project, lower)
         title = f"Combination '{r.combination_name}' {what}"
         governing = (
             (r.governing["max"].get(name, {}), r.governing["min"].get(name, {}))
@@ -390,8 +419,9 @@ def combination_tables(
 def pushover_tables(r: PushoverResults, project: Project | None = None) -> list[ResultTable]:
     ndf = next(iter(r.node_disp.values())).shape[-1] if r.node_disp else None
     layout = Layout.of(project, ndf)
+    node = label_of(project, "node", r.control_node) if project else f"node {r.control_node}"
     curve = ResultTable(
-        f"Pushover curve (node {r.control_node})",
+        f"Pushover curve ({node})",
         [
             "Step",
             f"Control {layout.disp_column(r.control_dof)}",
@@ -548,13 +578,14 @@ def response_spectrum_tables(
                 ]
             )
     tables = [combined]
+    reactions = _supports(project, r.node_reaction)
     ndf = next(iter(r.node_reaction.values())).shape[-1] if r.node_reaction else None
     layout = Layout.of(project, ndf)
-    if r.node_reaction:
+    if reactions:
         tables.append(
             _node_table(
                 f"{r.combination} combined peak reactions (magnitudes)",
-                r.node_reaction,
+                reactions,
                 layout,
                 "force",
             )
@@ -710,7 +741,7 @@ def storey_table(results: object, project: Project | None) -> ResultTable | None
             table.notes.append(
                 "Storey shears need a re-run: the storeys changed after the analysis."
             )
-        base = base_shear_from_reactions(project, last(results.node_reaction))
+        base = base_shear_from_reactions(project, last(_supports(project, results.node_reaction)))
         table.rows = _storey_rows(
             profile.disp, profile.drift, shears, profile.base, base, levels, base_z, layout, []
         )
@@ -856,7 +887,7 @@ def full_text(value: Cell) -> str:
     """A cell as exported: the shortest text that reads back to the same double."""
     if isinstance(value, float):
         return repr(value)
-    return str(value)
+    return value.full if isinstance(value, Shown) else str(value)
 
 
 def write_csv(table: ResultTable, path: Path | str) -> Path:

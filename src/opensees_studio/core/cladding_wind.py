@@ -284,7 +284,7 @@ def rnc07_cladding_cp(zone: int, area: float) -> tuple[float, float]:
         return min(-1.4 + area / 50.0, -1.2), max(1.3 - area / 50.0, 1.1)
     if zone == 5:
         return min(-1.7 + area / 35.0, -1.4), max(1.3 - area / 50.0, 1.1)
-    raise WindError(f"Tabla 16 has zones 1 to 5, not {zone!r}.")
+    raise WindError(f"Table 16 of RNC-07 has zones 1 to 5, not {zone!r}.")
 
 
 def rnc07_roof_map(shape: BuildingShape) -> ZoneMap:
@@ -347,7 +347,7 @@ def rnc07_cladding_cases(
         raise WindError("The regional velocity must be positive.")
     if shape.ridge_height >= RNC07_MAX_HEIGHT:
         raise WindError(
-            "Tabla 16 of RNC-07 is for buildings under 20 m, and Tabla 15 (20 m and over) "
+            "Table 16 of RNC-07 is for buildings under 20 m, and Table 15 (20 m and over) "
             "is printed incomplete: use ASCE 7-16 or your own coefficients."
         )
 

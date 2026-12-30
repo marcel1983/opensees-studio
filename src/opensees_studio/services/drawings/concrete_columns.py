@@ -20,6 +20,7 @@ from opensees_studio.core.design.rc_flanged import flanged_bars
 from opensees_studio.core.design.rc_round import round_bars
 from opensees_studio.core.design.rc_shapes import CircGeometry, RectGeometry
 from opensees_studio.core.drawings.general_notes import title_block
+from opensees_studio.core.drawings.texts import TEXT as _TEXT
 from opensees_studio.core.units import UnitSystem, length_scale
 from opensees_studio.services.bar_schedule import bar_schedule
 from opensees_studio.services.drawings import template as t
@@ -174,48 +175,47 @@ def describe(ctype: ColumnType, drawing: ConcreteDrawing) -> list[str]:
     lines = [
         f"{ctype.section}: {mm_text(ctype.b)} x {mm_text(ctype.h)}",
         f"{detail.bar_count} {detail.bar}",
-        f"AROS {detail.tie} ({len(along_z)} x {len(along_y)} RAMAS)",
+        _TEXT["ties_label"].format(detail.tie, len(along_z), len(along_y)),
     ]
     if detail.n_round is not None:
         lines[0] = f"{ctype.section}: D = {mm_text(ctype.b)}"
-        kind = "ESPIRAL" if detail.spiral else "AROS CIRCULARES"
+        kind = _TEXT["spiral" if detail.spiral else "circular_ties"]
         lines[2] = f"{kind} {detail.tie}"
     if detail.n_flange is not None:
         bf = ctype.b + sum(ctype.overhangs)
-        lines[0] += f", PATÍN {mm_text(bf)} x {mm_text(ctype.hf)}"
+        lines[0] += _TEXT["column_flange"].format(mm_text(bf), mm_text(ctype.hf))
         of_web, of_flange = ctype.flange_crossties(drawing)
         ties = len(of_web) + detail.overhangs * len(of_flange)
-        lines[2] = f"AROS {detail.tie}: ALMA Y PATÍN" + (
-            f" + {ties} GRAPA{'S' if ties > 1 else ''}" if ties else ""
+        lines[2] = _TEXT["column_flange_ties"].format(detail.tie) + (
+            _TEXT["crossties" if ties > 1 else "crosstie"].format(ties) if ties else ""
         )
     if detail.spacing_end is not None and detail.end_length is not None:
         lo = detail.end_length / mm
         lines.append(
-            f"EXTREMOS lo = {mm_text(lo)}: 1@50, @{mm_text(detail.spacing_end / mm)}; "
-            f"RESTO @{mm_text(detail.spacing / mm)}"
+            _TEXT["ties_ends"].format(
+                mm_text(lo), mm_text(detail.spacing_end / mm), mm_text(detail.spacing / mm)
+            )
         )
     else:
-        lines.append(f"@{mm_text(detail.spacing / mm)} EN TODA LA ALTURA")
-    lines.append(f"EJES: {', '.join(ctype.places)}")
-    lines.append(f"NIVELES: {', '.join(ctype.levels)}")
-    lines.append(f"ALTURA LIBRE: {mm_text(ctype.clear_height)}")
+        lines.append(_TEXT["column_ties_full_height"].format(mm_text(detail.spacing / mm)))
+    lines.append(_TEXT["column_axes"].format(", ".join(ctype.places)))
+    lines.append(_TEXT["levels_line"].format(", ".join(ctype.levels)))
+    lines.append(_TEXT["column_clear_height"].format(mm_text(ctype.clear_height)))
     return lines
 
 
 def column_notes(drawing: ConcreteDrawing) -> list[str]:
     lines = [
-        "SECCIONES VISTAS DESDE ARRIBA: b A LO ANCHO (EJE LOCAL z), h A LO ALTO (EJE LOCAL y).",
-        "AROS CON GANCHOS DE 135° Y GRAPAS CON GANCHO DE 135° Y 90° ALTERNADOS; CADA BARRA DE ESQUINA Y ALTERNADA SOPORTADA "
-        "LATERALMENTE (25.7.2.3).",
+        _TEXT["column_sections_view"],
+        _TEXT["column_hoops"],
     ]
     if drawing.special:
         lines += [
-            "TRASLAPES SOLO EN LA MITAD CENTRAL DE LA ALTURA LIBRE, CLASE B, CON AROS A LA "
-            "SEPARACIÓN DE lo (18.7.4.3).",
-            "AROS DE lo CONTINÚAN DENTRO DEL NUDO (18.8.3.1).",
+            _TEXT["column_splices"],
+            _TEXT["column_hoops_joint"],
         ]
     else:
-        lines.append("TRASLAPES CLASE B SOBRE EL NIVEL DE PISO (10.7.5).")
+        lines.append(_TEXT["column_splices_floor"])
     return lines
 
 
@@ -237,9 +237,9 @@ def column_sheet(project: Any, drawing: ConcreteDrawing, sheet: str, size: str) 
         raise DrawingError(f"{sheet}: the columns do not fit on {size}: choose a larger size.")
     doc = t.nuevo_plano()
     msp = doc.modelspace()
-    title = "Cuadro de columnas " + ", ".join(c.mark for c in types)
+    title = _TEXT["column_schedule_title"] + ", ".join(c.mark for c in types)
     psp, _area = t.lamina(doc, sheet, size, title_block(project, sheet, title, f"1:{esc}"))
-    t.texto(psp, "CUADRO DE COLUMNAS", (x0 + 6.0, y1 - 8.0), h=5, capa="S-ANNO-TITL")
+    t.texto(psp, _TEXT["column_schedule"], (x0 + 6.0, y1 - 8.0), h=5, capa="S-ANNO-TITL")
     for k, ctype in enumerate(types):
         row, col = divmod(k, COLUMNS)
         cx = x0 + 6.0 + (col + 0.5) * cell_w
@@ -260,7 +260,7 @@ def column_sheet(project: Any, drawing: ConcreteDrawing, sheet: str, size: str) 
         )
         y = centre[1] - hgt / 2.0 - 5.0
         marks = ", ".join(r.mark for r in schedule.rows if r.member == ctype.mark)
-        for line in [*describe(ctype, drawing), f"PLANILLA DE DOBLADO: {marks}"]:
+        for line in [*describe(ctype, drawing), _TEXT["bending_marks"].format(marks)]:
             for part in wrap(line, cell_w - 6.0, 2.5):
                 t.texto(
                     psp, part, (cx - cell_w / 2.0 + 3.0, y), h=2.5, capa="S-ANNO-NOTE", mayus=False

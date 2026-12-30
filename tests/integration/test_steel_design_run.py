@@ -34,8 +34,8 @@ from opensees_studio.services.opensees_runner import OpenSeesRunner
 from opensees_studio.services.steel_design import (
     ishape_in_units,
     steel_frame_check,
-    storey_drift_check,
 )
+from opensees_studio.services.steel_drift import storey_drift_check
 
 KIP_IN = UnitSystem.US_IN_KIP
 E, G = 29000.0, 11200.0
@@ -563,7 +563,7 @@ def test_scbf_capacity_design_scales_the_seismic_terms() -> None:
     record = report.capacity_design[0]
     assert record.brace_element_id == 5
     assert record.state == "tension"
-    assert record.analysis_force < 0.0
+    assert record.analysis_force > 0.0  # tension positive
     assert record.expected_force == pytest.approx(1.1 * 50.0 * 14.7)
     assert record.factor == pytest.approx(record.expected_force / abs(record.analysis_force))
     beam = next(member for member in report.members if member.element_id == 2)

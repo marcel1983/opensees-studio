@@ -650,7 +650,7 @@ class CapacityDesign:
     state: str = ""
     """``tension`` or ``compression`` of the governing brace."""
     analysis_force: float = 0.0
-    """Brace force from the seismic terms of the load set."""
+    """Brace force from the seismic terms of the load set, tension positive."""
     expected_force: float = 0.0
     """Expected brace strength for that state (F2.3)."""
     factor: float = 1.0
@@ -723,7 +723,8 @@ class DesignReport:
     def failing(self) -> list[MemberResult]:
         return [m for m in self.members if m.status == "NG"]
 
-    def summary(self) -> str:
+    def summary(self, label: Callable[[int], str] | None = None) -> str:
+        """One line on the whole check; ``label`` names an element by its id (``B12``)."""
         designed = [m for m in self.members if m.status != "not designed"]
         worst = max(designed, key=lambda m: m.ratio, default=None)
         text = (
@@ -731,7 +732,8 @@ class DesignReport:
             f"{len(self.members) - len(designed)} not designed"
         )
         if worst is not None:
-            text += f"; largest ratio {worst.ratio:.3f} (element {worst.element_id})"
+            name = label(worst.element_id) if label is not None else str(worst.element_id)
+            text += f"; largest ratio {worst.ratio:.3f} (element {name})"
         if self.joints:
             below = [j for j in self.joints if j.status == "NG"]
             panels = [j for j in self.joints if j.panel_status == "NG"]
@@ -964,7 +966,7 @@ def _capacity_alternatives(
                 k_y=overrides.k_minor,
                 method=settings.method,
             )
-            if peak or force < 0.0:
+            if peak or force > 0.0:  # the diagram's sign: tension positive
                 state, magnitude, post = "tension", expected.tension, expected.tension
             else:
                 state, magnitude, post = "compression", expected.compression, expected.post_buckling
@@ -1708,68 +1710,6 @@ def steel_frame_check(
     from opensees_studio.services.special_members import attach_special_reports
 
     attach_special_reports(report, project, results, settings)
-    return report
-
-
-# ──────────────────────────── storey drift ────────────────────────────
-@dataclass
-class DriftRow:
-    storey: str
-    height: float
-    drift: tuple[float, ...]
-    """Drift ratio per lateral axis, amplified."""
-    ratio: float
-    """Largest amplified drift over the allowable one."""
-
-
-@dataclass
-class DriftReport:
-    load_set: str
-    limit: float
-    amplification: float
-    rows: list[DriftRow] = field(default_factory=list)
-
-    @property
-    def worst(self) -> float:
-        return max((row.ratio for row in self.rows), default=0.0)
-
-
-def storey_drift_check(
-    project: Any, results: Any, settings: DesignSettings | None = None
-) -> DriftReport | None:
-    """Amplified storey drift ratios of one static or response spectrum result.
-
-    ``None`` when the project has no storeys or the result kind has no drift.
-    """
-    from opensees_studio.core.storey_results import storey_profile
-    from opensees_studio.services.spectrum import storey_response
-
-    settings = settings or DesignSettings()
-    if not project.storeys:
-        return None
-    case = next((c for c in project.analyses if c.id == results.case_id), None)
-    label = f"Case {case.name}" if case is not None else f"Case {results.case_id}"
-    if isinstance(results, StaticResults):
-        last = {nid: np.atleast_2d(v)[-1] for nid, v in results.node_disp.items()}
-        profile = storey_profile(project, last)
-        levels, drift = profile.levels, profile.drift
-    elif isinstance(results, ResponseSpectrumResults):
-        combined = storey_response(project, results)
-        levels, drift = combined.levels, combined.drift
-    else:
-        return None
-    report = DriftReport(label, settings.drift_limit, settings.drift_amplification)
-    for level, row in zip(levels, drift, strict=True):
-        amplified = tuple(abs(float(v)) * settings.drift_amplification for v in row)
-        worst = max(amplified, default=0.0)
-        report.rows.append(
-            DriftRow(
-                storey=level.storey.name or str(level.storey.id),
-                height=float(level.height),
-                drift=amplified,
-                ratio=worst / settings.drift_limit if settings.drift_limit > 0 else math.inf,
-            )
-        )
     return report
 
 

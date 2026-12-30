@@ -92,7 +92,7 @@ class StaticRecorder:
             if el.id not in self.element_forces:
                 self.element_forces[el.id] = np.zeros((self._n, len(forces)))
             self.element_forces[el.id][step, :] = forces
-            if thermal:
+            if thermal and len(forces):  # a dry run (the script export) reads no forces
                 for factor_of, fixed_end in self._thermal.get(el.id, ()):
                     self.element_forces[el.id][step, :] += factor_of(step) * fixed_end
             stresses = runner._element_stress_resultants(el.id)

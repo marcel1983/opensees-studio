@@ -24,6 +24,7 @@ from opensees_studio.core import LinearTimeSeries
 from opensees_studio.core.analysis import ScaleKey
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.stability import notional_pattern
+from opensees_studio.core.labels import label_of
 from opensees_studio.core.number_format import format_number
 from opensees_studio.services.design_cache import steel_frame_report
 from opensees_studio.services.steel_design import CheckCancelledError
@@ -77,8 +78,7 @@ class DesignController(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         settings = dialog.settings()
-        if settings != project.design:
-            self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+        if self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings)):
             self._shell.log(
                 f"Design basis: {settings.method}, {settings.stability_method} stability "
                 f"design, system {settings.seismic_system}"
@@ -436,7 +436,8 @@ class DesignController(QObject):
         report = dialog.report()
         if report is not None:
             self._shell.log(
-                f"Steel frame check ({settings.code}, {settings.method}): {report.summary()}"
+                f"Steel frame check ({settings.code}, {settings.method}): "
+                f"{report.summary(lambda eid: label_of(project, 'element', eid))}"
             )
             for note in report.notes:
                 self._shell.log(note)
@@ -525,7 +526,8 @@ class DesignController(QObject):
             QMessageBox.information(self._window, "Display Steel Ratios", reason)
             return
         self._shell.log(
-            f"Steel frame check ({settings.code}, {settings.method}): {report.summary()}"
+            f"Steel frame check ({settings.code}, {settings.method}): "
+            f"{report.summary(lambda eid: label_of(project, 'element', eid))}"
         )
         self._show_ratios(report, settings)
 
@@ -587,10 +589,11 @@ class DesignController(QObject):
         if project is None:
             return
         dialog = StoreyChecksDialog(project, self._results(), self._apply_scales, self._window)
+        opened = dialog.settings().storey_checks
         dialog.run_check()
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        settings = dialog.settings()
+        settings = _unedited_as_none(project.design, dialog.settings(), "storey_checks", opened)
         if settings != project.design:
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
 
@@ -616,10 +619,12 @@ class DesignController(QObject):
         dialog.compute()
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
-        settings = (project.design or DesignSettings()).model_copy(
-            update={"nsp": dialog.settings()}
+        settings = _unedited_as_none(
+            project.design,
+            (project.design or DesignSettings()).model_copy(update={"nsp": dialog.settings()}),
+            "nsp",
         )
-        if settings != project.design:
+        if settings != (project.design or DesignSettings()):
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         if dialog.outcome is not None:
             self._shell.log(
@@ -1090,7 +1095,7 @@ class DesignController(QObject):
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         settings = dialog.settings()
-        if settings != project.design:
+        if settings != (project.design or DesignSettings()):
             self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
         report = dialog.report()
         if report is not None:
@@ -1170,3 +1175,19 @@ class DesignController(QObject):
         results = self._results()
         reports = all_footing_reports(project, results, project.design)
         FootingPressuresDialog(project, reports, self._window).exec()
+
+
+def _unedited_as_none(
+    current: DesignSettings | None, settings: DesignSettings, field: str, opened: Any = None
+) -> DesignSettings:
+    """``settings`` with ``field`` put back to None when the dialog only showed its defaults.
+
+    A dialog opened on a project without that part of the settings shows the default
+    one (a default storey check or NSP); accepted unedited, it must leave the project
+    as it was and push no undo entry. ``opened`` is what the dialog opened on when that
+    is not the bare default (a code read from the project).
+    """
+    after = getattr(settings, field)
+    if getattr(current or DesignSettings(), field) is None and after in (type(after)(), opened):
+        return settings.model_copy(update={field: None})
+    return settings

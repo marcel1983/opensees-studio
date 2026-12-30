@@ -32,6 +32,7 @@ from opensees_studio.core.design.settings import ConcreteDesign, DesignSettings
 from opensees_studio.core.sections import (
     ElasticSection,
     FiberSection,
+    QuadPatch,
     RectangularPatch,
     RectShape,
 )
@@ -226,6 +227,9 @@ def resize_fibre(fibre: FiberSection, old: RcGeometry, new: RcGeometry, name: st
         if isinstance(patch, RectangularPatch):
             patches.append(_resize_patch(patch, old, dy, dz))
             continue
+        if isinstance(patch, QuadPatch):
+            patches.append(_resize_quad(patch, old, dy, dz))
+            continue
         inner = patch.r_inner + dy if patch.r_inner > 0.0 else 0.0
         patches.append(
             patch.model_copy(
@@ -238,16 +242,28 @@ def resize_fibre(fibre: FiberSection, old: RcGeometry, new: RcGeometry, name: st
     return fibre.model_copy(update={"name": name, "patches": patches, "layers": layers, "GJ": gj})
 
 
+def _moved(value: float, centre: float, grow: float, edge: float) -> float:
+    """A corner goes with the face it is nearest to; one of a flange's edge stays."""
+    away = value - centre
+    if away == 0.0 or abs(away) > edge * (1.0 + 1e-6):
+        return value
+    return portable(value + (grow if away > 0.0 else -grow))
+
+
+def _resize_quad(patch: QuadPatch, old: RcGeometry, dy: float, dz: float) -> QuadPatch:
+    """A quadrilateral patch: each corner moves as :func:`_resize_patch` moves them."""
+    update: dict[str, Any] = {}
+    for corner, (y, z) in zip("ijkl", patch.corners, strict=True):
+        update[f"y_{corner}"] = _moved(y, old.yc, dy, old.h / 2.0)
+        update[f"z_{corner}"] = _moved(z, old.zc, dz, old.b / 2.0)
+    return patch.model_copy(update=update)
+
+
 def _resize_patch(
     patch: RectangularPatch, old: RcGeometry, dy: float, dz: float
 ) -> RectangularPatch:
     """The corners go with the face they are nearest to; those of a flange's edge stay."""
-
-    def moved(value: float, centre: float, grow: float, edge: float) -> float:
-        away = value - centre
-        if away == 0.0 or abs(away) > edge * (1.0 + 1e-6):
-            return value
-        return portable(value + (grow if away > 0.0 else -grow))
+    moved = _moved
 
     update: dict[str, Any] = {
         "y_i": moved(patch.y_i, old.yc, dy, old.h / 2.0),

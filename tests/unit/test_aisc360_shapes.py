@@ -89,7 +89,8 @@ def test_slender_hss_flange_uses_the_effective_section_modulus() -> None:
     lost = (b - be) * t
     arm = (8.0 - t) / 2
     shift = lost * arm / (hss.A - lost)
-    se = (hss.Ix - lost * arm**2 - (hss.A - lost) * shift**2) / (4.0 + shift)
+    own = (b - be) * t**3 / 12
+    se = (hss.Ix - own - lost * arm**2 - (hss.A - lost) * shift**2) / (4.0 + shift)
     strength = hss.flexure_major(STEEL, "LRFD", unbraced=0.0)
     assert strength.equation == "F7-3 flange local buckling"
     assert strength.nominal == pytest.approx(50 * se, rel=1e-9)
@@ -228,7 +229,7 @@ def test_tee_lateral_torsional_buckling_stem_in_compression() -> None:
     mcr = 1.95 * 29000 / lb * math.sqrt(7.67 * 0.252) * (b + math.sqrt(1 + b * b))
     strength = tee.flexure_major(STEEL, "LRFD", unbraced=lb)
     assert strength.nominal == pytest.approx(mcr)
-    assert strength.equation == "F9-7 LTB, stem in compression"
+    assert strength.equation == "F9-13 LTB, stem in compression"
 
 
 def test_tee_centroid_from_the_table() -> None:

@@ -5,6 +5,12 @@ name: Desktop bundle
 # produces ~700 MB per platform), so it builds on demand, on tags, and on
 # changes to the packaging itself.
 #
+# Two ways to release: push a tag v* from a workstation (the push trigger), or
+# run the Release workflow (release.yml), which creates the tag and calls this
+# workflow with it (workflow_call): a tag pushed with the workflow token does
+# not start the push trigger. Either way RELEASE_TAG names the release, and
+# the build, the file names and the notes come from that tag.
+#
 # Python 3.12 is required on every runner: the Windows OpenSeesPy wheel ships
 # a single `opensees.pyd` linked against `python312.dll`, and the bundled
 # interpreter has to be the one that can load it.
@@ -16,15 +22,31 @@ on:
         description: "Build the macOS bundle too"
         type: boolean
         default: true
+  workflow_call:
+    inputs:
+      tag:
+        description: "Release tag to build and publish, for example v0.0.87"
+        required: true
+        type: string
+      build_macos:
+        description: "Build the macOS bundle too"
+        type: boolean
+        default: true
   push:
     tags: ["v*"]
   pull_request:
     paths:
       - "packaging/**"
+      - "tools/scan_bundles.py"
       - ".github/workflows/desktop.yml"
 
 permissions:
   contents: write # attach the archives to the release on a tag
+
+# The release this run builds: the tag Release passed in, or the pushed tag.
+# Empty on pull request and manual runs, which publish nothing.
+env:
+  RELEASE_TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}
 
 jobs:
   plan:
@@ -49,6 +71,8 @@ jobs:
               {"os": "ubuntu-22.04", "artifact": "OpenSeesStudio-linux"},
               {"os": "windows-latest", "artifact": "OpenSeesStudio-windows"},
           ]
+          # A called run reports its caller's event (workflow_dispatch of
+          # Release); its build_macos input defaults to true.
           event = os.environ["GITHUB_EVENT_NAME"]
           if event == "workflow_dispatch":
               build_macos = os.environ.get("BUILD_MACOS_INPUT", "true").lower() == "true"
@@ -75,13 +99,14 @@ jobs:
     env:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
       WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
-      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-      OPENSEES_STUDIO_RELEASE_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+      OPENSEES_STUDIO_RELEASE_VERSION: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name || '') }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - uses: actions/setup-python@v7
         with:
@@ -154,9 +179,8 @@ jobs:
       # just with the Gatekeeper / SmartScreen prompts the README describes.
       # Set MACOS_CERT_P12, MACOS_CERT_PASSWORD, MACOS_SIGN_IDENTITY,
       # MACOS_NOTARY_APPLE_ID, MACOS_NOTARY_TEAM_ID, MACOS_NOTARY_PASSWORD for
-      # macOS. Windows signs through SignPath (SIGNPATH_API_TOKEN plus the
-      # SIGNPATH_* repository variables) or, with a certificate whose key can
-      # be exported, WINDOWS_CERT_PFX / WINDOWS_CERT_PASSWORD. See
+      # macOS. Windows signs with a certificate whose key can be exported,
+      # WINDOWS_CERT_PFX / WINDOWS_CERT_PASSWORD. See
       # packaging/README.md, "Signing".
       - name: Sign and notarize (macOS, when configured)
         if: runner.os == 'macOS' && env.MACOS_CERT_P12 != ''
@@ -198,52 +222,11 @@ jobs:
           rm -f dist/*.zip
           python packaging/build.py --zip-only
 
-      # SignPath (free for open source through the SignPath Foundation) keeps
-      # the key in its HSM: the job uploads the executable, SignPath signs it
-      # once a SignPath approver accepts the request (the Foundation wants a
-      # manual approval per release), and the signed file goes back into the
-      # bundle before it is zipped. Tag builds only, so a PR or a manual run
-      # never waits on an approval. The artifact configuration in SignPath is
-      # a zip-file root holding pe-file OpenSeesStudio.exe (packaging/README.md).
-      - name: Upload the executable for signing (Windows, SignPath)
-        id: unsigned-exe
-        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
-        uses: actions/upload-artifact@v7
-        with:
-          name: OpenSeesStudio-windows-unsigned-exe
-          path: dist/OpenSeesStudio/OpenSeesStudio.exe
-          if-no-files-found: error
-          retention-days: 1
-
-      - name: Sign (Windows, SignPath)
-        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
-        uses: signpath/github-action-submit-signing-request@v3
-        with:
-          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
-          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'opensees-studio' }}
-          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
-          github-artifact-id: ${{ steps.unsigned-exe.outputs.artifact-id }}
-          wait-for-completion: true
-          # The approval is a person clicking in SignPath: give them an hour.
-          wait-for-completion-timeout-in-seconds: 3600
-          output-artifact-directory: build/signed
-
-      - name: Put the signed executable in the bundle (Windows, SignPath)
-        if: runner.os == 'Windows' && env.SIGNPATH_API_TOKEN != '' && startsWith(github.ref, 'refs/tags/v')
-        shell: pwsh
-        run: |
-          $exe = "dist\OpenSeesStudio\OpenSeesStudio.exe"
-          Copy-Item "build\signed\OpenSeesStudio.exe" $exe -Force
-          $sig = Get-AuthenticodeSignature $exe
-          Write-Output "$($sig.Status): $($sig.SignerCertificate.Subject)"
-          if ($sig.Status -ne 'Valid') { throw "the signed executable does not verify: $($sig.StatusMessage)" }
-
       # A certificate in a .pfx file. Certificates issued since June 2023 keep
       # their key on a token or in the issuer's cloud and cannot be exported,
       # so this path only fits an older certificate or a self-managed HSM.
       - name: Sign (Windows, .pfx certificate)
-        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX != '' && env.SIGNPATH_API_TOKEN == ''
+        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX != ''
         env:
           WINDOWS_CERT_PFX: ${{ secrets.WINDOWS_CERT_PFX }}
           WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
@@ -311,6 +294,11 @@ jobs:
         shell: bash
         run: du -sh dist/OpenSeesStudio $(ls -d dist/*.app 2>/dev/null) dist/*.zip $(ls dist/*.AppImage 2>/dev/null)
 
+      # An artifact of a public repository is public: a bundle with a SAP2000
+      # file or licence data in it must not even be uploaded.
+      - name: Scan the bundle for SAP2000 files and licence data
+        run: python tools/scan_bundles.py dist
+
       - uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.artifact }}
@@ -332,12 +320,14 @@ jobs:
   # job, which adds it to the same release and rewrites SHA256SUMS.txt.
   publish:
     needs: [plan, bundle]
-    if: ${{ !cancelled() && startsWith(github.ref, 'refs/tags/') }}
+    if: ${{ !cancelled() && (inputs.tag || startsWith(github.ref, 'refs/tags/v')) }}
     runs-on: ubuntu-latest
     steps:
       # The release notes come out of CHANGELOG.md, so the publisher needs the
       # file; the artifacts arrive separately, as a download.
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.RELEASE_TAG }}
 
       - uses: actions/setup-python@v7
         with:
@@ -355,7 +345,7 @@ jobs:
       # OPENSEES_STUDIO_RELEASE_VERSION): OpenSeesStudio-0.0.65-linux.zip.
       - name: Require the Linux and Windows bundles
         run: |
-          v="${GITHUB_REF_NAME#v}"
+          v="${RELEASE_TAG#v}"
           for file in "OpenSeesStudio-$v-linux.zip" "OpenSeesStudio-$v-x86_64.AppImage" \
                       "OpenSeesStudio-$v-windows.zip"; do
             if [ ! -f "dist/$file" ]; then
@@ -363,6 +353,10 @@ jobs:
               exit 1
             fi
           done
+
+      # Again on exactly the files that are about to be published.
+      - name: Scan the bundles for SAP2000 files and licence data
+        run: python tools/scan_bundles.py dist
 
       # Users have no way to check a 500 MB download against anything. The
       # hashes are cheap and they also make a corrupted upload obvious.
@@ -377,8 +371,8 @@ jobs:
       # publishing a blank page, when the tagged version has no section.
       - name: Take the release notes from the changelog
         run: |
-          python tools/release_notes.py "${{ github.ref_name }}" > release-notes.md
-          if [ ! -f "dist/OpenSeesStudio-${GITHUB_REF_NAME#v}-macos.zip" ]; then
+          python tools/release_notes.py "$RELEASE_TAG" > release-notes.md
+          if [ ! -f "dist/OpenSeesStudio-${RELEASE_TAG#v}-macos.zip" ]; then
             if [ "${{ needs.plan.outputs.macos }}" = "false" ]; then
               printf '\n> macOS is not part of this release.\n' >> release-notes.md
             else
@@ -389,6 +383,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v3
         with:
+          tag_name: ${{ env.RELEASE_TAG }}
           body_path: release-notes.md
           files: |
             dist/*.zip

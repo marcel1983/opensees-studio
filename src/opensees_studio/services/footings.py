@@ -33,6 +33,7 @@ from typing import Any
 
 import numpy as np
 
+from opensees_studio.core.design.aci318 import SI_FORMULAS_NOTE
 from opensees_studio.core.design.combined_footing import (
     CombinedColumn,
     CombinedFooting,
@@ -524,6 +525,7 @@ def finish_report(
     """Fill ``report`` with the checks, the governing one and the status of ``result``."""
     report.checks = result.checks
     report.notes.extend(n for n in result.notes if n not in report.notes)
+    report.notes.append(SI_FORMULAS_NOTE)
     report.q_max = result.q_max / _scales(units).stress
     report.pressure, report.pressure_load = result.pressure, result.pressure_load
     governing = result.governing
