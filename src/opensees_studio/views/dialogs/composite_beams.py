@@ -4,8 +4,9 @@ The numbers are in :mod:`core.design.composite_beam`; the demands come from the
 results in memory through :mod:`services.composite_beams`. The dialog edits
 ``DesignSettings.composite``: the slabs (Define → Steel Deck Slab adds one), the
 beams (the members selected in the model are offered), the construction and
-live load cases, and shows the check of what is on screen. OK hands the
-settings back; the controller stores them in one undo step.
+live load cases, and shows the check of what is on screen. Propose Lightest W
+looks for the lightest shape each beam passes with. OK hands the settings and
+the shapes to change back; the controller stores them in one undo step.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from PySide6.QtWidgets import (
 )
 
 from opensees_studio.core import StaticCase
+from opensees_studio.core.auto_select import SectionChange
 from opensees_studio.core.design.composite_model import (
     CompositeBeam,
     CompositeDeck,
@@ -46,7 +48,13 @@ from opensees_studio.core.geometry.elements import FRAME_ELEMENT_CLASSES
 from opensees_studio.core.labels import label_of
 from opensees_studio.core.number_format import format_number, shown_number
 from opensees_studio.core.units import labels_for
-from opensees_studio.services.composite_beams import CompositeReport, composite_beam_check
+from opensees_studio.services.composite_beams import (
+    CompositeReport,
+    ShapeProposal,
+    composite_beam_check,
+    propose_shapes,
+    shape_changes,
+)
 from opensees_studio.services.design_i18n import translate_design
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import current_language, tr
@@ -75,6 +83,11 @@ _BEAM_HEADERS = (
     "Spacing right",
     "Edge left",
     "Edge right",
+    "Slab bars over the support",
+    "Fy of the bars",
+    "Depth of the bars",
+    "Studs over the support",
+    "Bottom flange braced every",
 )
 _RESULT_HEADERS = (
     "Beam",
@@ -83,6 +96,7 @@ _RESULT_HEADERS = (
     "Studs per half span",
     "Composite",
     "φMn or Mn/Ω",
+    "φMn or Mn/Ω at the support",
     "Ratio",
     "Status",
 )
@@ -124,6 +138,7 @@ class CompositeBeamsDialog(FittedDialog):
         member_of = {eid: m.id for m in self._members.values() for eid in m.element_ids}
         self._offered = sorted({member_of[e] for e in selected_elements if e in member_of})
         self._report: CompositeReport | None = None
+        self._proposals: list[ShapeProposal] = []
         self.select_failing_requested = False
 
         root = QVBoxLayout(self)
@@ -239,13 +254,20 @@ class CompositeBeamsDialog(FittedDialog):
             tr(
                 "Studs per half span blank: the check designs the number. Spacing blank: "
                 "the distance to the next parallel beam in the model. Edge: the distance to "
-                "the slab edge of a beam at the edge."
+                "the slab edge of a beam at the edge. Over a support of a continuous beam "
+                "the developed slab bars within the effective width count when the bottom "
+                "flange is braced closely enough (blank: 60 ksi, half the concrete above the "
+                "deck, designed studs, braced only at the supports)."
             )
         )
         note.setWordWrap(True)
         layout.addWidget(note)
         self.beams = QTableWidget(0, len(_BEAM_HEADERS))
-        self.beams.setHorizontalHeaderLabels([tr(h) for h in _BEAM_HEADERS])
+        length, stress = self._labels.length, self._labels.stress
+        units = ("",) * 7 + (length,) * 4 + (f"{length}²", stress, length, "", length)
+        self.beams.setHorizontalHeaderLabels(
+            [f"{tr(h)} [{u}]" if u else tr(h) for h, u in zip(_BEAM_HEADERS, units, strict=True)]
+        )
         layout.addWidget(self.beams, 1)
         row = QHBoxLayout()
         self.add_selected = QPushButton(tr("Add Selected Members"))
@@ -310,8 +332,20 @@ class CompositeBeamsDialog(FittedDialog):
         shored = QCheckBox()
         shored.setChecked(beam.shored)
         self.beams.setCellWidget(r, 6, shored)
-        for c, value in enumerate(
-            (beam.spacing_left, beam.spacing_right, beam.edge_left, beam.edge_right), start=7
+        support_studs = QSpinBox()
+        support_studs.setRange(0, 999)
+        support_studs.setSpecialValueText(tr("design"))
+        support_studs.setValue(beam.support_studs or 0)
+        self.beams.setCellWidget(r, 14, support_studs)
+        for c, value in (
+            (7, beam.spacing_left),
+            (8, beam.spacing_right),
+            (9, beam.edge_left),
+            (10, beam.edge_right),
+            (11, beam.bars_area),
+            (12, beam.bars_fy),
+            (13, beam.bars_depth),
+            (15, beam.bottom_unbraced),
         ):
             field = FloatField()
             field.setRange(0.0, 1e15)
@@ -337,6 +371,11 @@ class CompositeBeamsDialog(FittedDialog):
                     spacing_right=_optional(w[8]),  # type: ignore[arg-type]
                     edge_left=_optional(w[9]),  # type: ignore[arg-type]
                     edge_right=_optional(w[10]),  # type: ignore[arg-type]
+                    bars_area=_optional(w[11]),  # type: ignore[arg-type]
+                    bars_fy=_optional(w[12]),  # type: ignore[arg-type]
+                    bars_depth=_optional(w[13]),  # type: ignore[arg-type]
+                    support_studs=w[14].value() or None,  # type: ignore[attr-defined]
+                    bottom_unbraced=_optional(w[15]),  # type: ignore[arg-type]
                 )
             )
         return out
@@ -417,6 +456,26 @@ class CompositeBeamsDialog(FittedDialog):
         self.summary = QLabel()
         top.addWidget(self.summary, 1)
         layout.addLayout(top)
+        propose = QHBoxLayout()
+        self.propose = QPushButton(tr("Propose Lightest W"))
+        self.propose.setToolTip(
+            tr("Try every W from the lightest up with the forces of the present analysis.")
+        )
+        self.propose.clicked.connect(self.run_proposal)
+        propose.addWidget(self.propose)
+        propose.addWidget(QLabel(f"{tr('Maximum depth')} [{self._labels.length}]:"))
+        self.largest_depth = FloatField()
+        self.largest_depth.setRange(0.0, 1e15)
+        self.largest_depth.setToolTip(tr("0 = any depth"))
+        propose.addWidget(self.largest_depth)
+        self.same_section = QCheckBox(tr("One shape for the beams that share a section"))
+        self.same_section.setChecked(True)
+        propose.addWidget(self.same_section)
+        self.use_proposal = QCheckBox(tr("Assign the proposed shapes on OK"))
+        self.use_proposal.setEnabled(False)
+        propose.addWidget(self.use_proposal)
+        propose.addStretch(1)
+        layout.addLayout(propose)
         self.table = QTableWidget(0, len(_RESULT_HEADERS))
         self.table.setHorizontalHeaderLabels([tr(h) for h in _RESULT_HEADERS])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -450,16 +509,53 @@ class CompositeBeamsDialog(FittedDialog):
     def failing_elements(self) -> set[int]:
         if self._report is None:
             return set()
-        wanted = {r.element_id for r in self._report.failing}
-        return {e for m in self._members.values() if m.id in wanted for e in m.element_ids}
+        return {e for r in self._report.failing for e in r.element_ids}
 
     def _on_select_failing(self) -> None:
         self.select_failing_requested = True
         self.accept()
 
+    def run_proposal(self) -> None:
+        """Look for the lightest W of each beam and show it under the table."""
+        self.check()
+        self._proposals = propose_shapes(
+            self._project,
+            self._results,
+            self.settings(),
+            largest_depth=self.largest_depth.value(),
+            same_section=self.same_section.isChecked(),
+        )
+        lines: list[str] = []
+        for found in self._proposals:
+            line = (
+                f"{', '.join(found.labels)}: {found.current} "
+                f"({tr('ratio')} {format_number(found.current_ratio)})"
+            )
+            if found.proposed is not None:
+                line += (
+                    f" → <b>{found.proposed}</b>, {tr('ratio')} {format_number(found.ratio)}, "
+                    f"{tr('weight')} {format_number(100.0 * found.weight)} %, "
+                    f"{tr('Studs per half span')}: {found.studs}"
+                )
+            lines.append(f"<p>{line}<br>{tr(found.note)}</p>")
+        self.detail.setHtml("".join(lines) or tr("No beam to propose a shape for."))
+        moving = any(p.changes for p in self._proposals)
+        self.use_proposal.setEnabled(moving)
+        self.use_proposal.setChecked(moving)
+
+    def chosen_changes(self) -> list[SectionChange]:
+        """The sections to assign on OK: none unless the user keeps the proposal ticked."""
+        if not self.use_proposal.isChecked():
+            return []
+        return shape_changes(self._project, self._proposals)
+
     def check(self) -> None:
         """Run the check on what the dialog holds now."""
         self._report = composite_beam_check(self._project, self._results, self.settings())
+        self._proposals = []
+        self.use_proposal.setChecked(False)
+        self.use_proposal.setEnabled(False)
+        self.propose.setEnabled(any(r.result is not None for r in self._report.rows))
         report = self._report
         self.summary.setText(tr(report.summary()) if report.rows else "")
         self.select_failing.setEnabled(bool(report.failing))
@@ -473,6 +569,7 @@ class CompositeBeamsDialog(FittedDialog):
                 str(result.studs_per_half) if result else "",
                 rounded("{:.0f} %", 100.0 * result.composite) if result else "",
                 shown_number(result.phi_mn) if result else "",
+                shown_number(result.phi_mn_negative) if result and result.phi_mn_negative else "",
                 shown_number(row.ratio) if result else "",
                 tr(row.status),
             )
@@ -507,6 +604,8 @@ class CompositeBeamsDialog(FittedDialog):
                 f"I = {format_number(result.inertia)}"
                 + (f", {tr('camber')} {format_number(result.camber)}" if result.camber else "")
             )
+            if result.support_studs:
+                lines.append(f"{tr('Studs over the support')}: {result.support_studs}")
             lines.append("<table cellspacing='4'>")
             for check in result.checks:
                 lines.append(

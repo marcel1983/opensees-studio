@@ -22,6 +22,7 @@ from opensees_studio.commands import (
 )
 from opensees_studio.core import LinearTimeSeries
 from opensees_studio.core.analysis import ScaleKey
+from opensees_studio.core.auto_select import SectionChange
 from opensees_studio.core.design.settings import DesignSettings
 from opensees_studio.core.design.stability import notional_pattern
 from opensees_studio.core.labels import label_of
@@ -255,9 +256,13 @@ class DesignController(QObject):
         )
         accepted = dialog.exec() == QDialog.DialogCode.Accepted
         if accepted:
-            settings = dialog.settings()
-            if settings != (project.design or DesignSettings()):
-                self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
+            changes = dialog.chosen_changes()
+            self._assign_shapes("Composite beams", dialog.settings(), changes)
+            for change in changes:
+                self._shell.log(
+                    f"Composite beams: {change.current} → {change.proposed} "
+                    f"({len(change.element_ids)} element(s)). Run the analysis again."
+                )
         report = dialog.report()
         if report is not None and report.rows:
             self._shell.log(f"Composite beams (AISC 360-22 Chapter I): {report.summary()}")
@@ -487,8 +492,6 @@ class DesignController(QObject):
         cases after applying" the cases run again so the next proposal sees the
         forces of the new sections.
         """
-        from opensees_studio.commands import AssignSectionCommand
-        from opensees_studio.core.auto_select import apply_changes, with_pairs
         from opensees_studio.views.dialogs.auto_select import AutoSelectDialog
 
         project = self._vm.project
@@ -500,6 +503,26 @@ class DesignController(QObject):
         settings = dialog.settings()
         changes = dialog.chosen_changes()
         if settings == (project.design or DesignSettings()) and not changes:
+            return
+        self._assign_shapes("Auto select sections", settings, changes)
+        for change in changes:
+            self._shell.log(
+                f"Auto select: {change.current} → {change.proposed} "
+                f"({len(change.element_ids)} member(s), list {change.list_name})."
+            )
+        if changes and dialog.run_after_apply() and self._run_all is not None:
+            self._shell.log("Auto select: running every case again with the new sections.")
+            self._run_all()
+
+    def _assign_shapes(
+        self, title: str, settings: DesignSettings, changes: list[SectionChange]
+    ) -> None:
+        """Store ``settings`` and give the elements of ``changes`` their new sections, one undo."""
+        from opensees_studio.commands import AssignSectionCommand
+        from opensees_studio.core.auto_select import apply_changes, with_pairs
+
+        project = self._vm.project
+        if project is None or (settings == (project.design or DesignSettings()) and not changes):
             return
         changed = apply_changes(project, changes) if changes else project
         if changed.design is not None:  # the double angles the changes made
@@ -513,7 +536,7 @@ class DesignController(QObject):
             if section_id is not None and section_id != before.get(element.id):
                 assign.setdefault(int(section_id), set()).add(element.id)
         stack = self._vm.undo_stack
-        stack.beginMacro("Auto select sections")
+        stack.beginMacro(title)
         try:
             if settings != (project.design or DesignSettings()):
                 self._vm.apply_command(SetDesignSettingsCommand(self._vm, settings))
@@ -523,14 +546,6 @@ class DesignController(QObject):
                 self._vm.apply_command(AssignSectionCommand(self._vm, element_ids, section_id))
         finally:
             stack.endMacro()
-        for change in changes:
-            self._shell.log(
-                f"Auto select: {change.current} → {change.proposed} "
-                f"({len(change.element_ids)} member(s), list {change.list_name})."
-            )
-        if changes and dialog.run_after_apply() and self._run_all is not None:
-            self._shell.log("Auto select: running every case again with the new sections.")
-            self._run_all()
 
     def steel_ratios(self) -> None:
         """Design → Display Steel Ratios: paint the members by the stored check's ratios.

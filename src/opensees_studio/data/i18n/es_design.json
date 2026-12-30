@@ -238,9 +238,23 @@
   "I6.2a slender wall loaded directly": "I6.2a pared esbelta cargada directamente",
   "I6.3 bond in a slender section": "I6.3 adherencia en una sección esbelta",
   "I6.3 bond where a slip is not held": "I6.3 adherencia donde nada retiene el deslizamiento",
-  "I6.4 plates within the load introduction length, a depth apart": "I6.4 placas dentro de la longitud de introducción de carga, separadas un peralte"
+  "I6.4 plates within the load introduction length, a depth apart": "I6.4 placas dentro de la longitud de introducción de carga, separadas un peralte",
+  "Negative flexure at the supports": "Flexión negativa en los apoyos",
+  "Construction flexure at the supports (steel alone)": "Flexión en los apoyos durante la construcción (acero solo)",
+  "I3.2b with the slab bars, PNA in the top flange": "I3.2b con las barras de la losa, EN plástico en el ala superior",
+  "I3.2b with the slab bars, PNA in the web": "I3.2b con las barras de la losa, EN plástico en el alma",
+  "I1.3(c) reinforcing bars": "I1.3(c) barras de refuerzo",
+  "I3.2d(2) studs fit in the ribs over the support": "I3.2d(2) los conectores caben en las nervaduras sobre el apoyo",
+  "I8.2d(d) minimum spacing over the support": "I8.2d(d) separación mínima sobre el apoyo",
+  "The slab bars must be developed beyond the region of negative moment (I3.2b(c)).": "Las barras de la losa deben quedar ancladas más allá de la zona de momento negativo (I3.2b(c)).",
+  "Cantilever: Cb = 1.0 (F1), and its deflection and camber are not checked here.": "Voladizo: Cb = 1.0 (F1); su deflexión y su contraflecha no se revisan aquí.",
+  "Studs over the support": "Conectores sobre el apoyo"
  },
  "inside": [
+  [
+   "I3.2b steel alone",
+   "I3.2b acero solo"
+  ],
   [
    "lateral-torsional buckling stress",
    "tensión de pandeo lateral-torsional"

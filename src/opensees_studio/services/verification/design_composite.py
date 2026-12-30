@@ -6,6 +6,7 @@ from typing import Any
 
 from opensees_studio.services.verification.base import Case, Check
 from opensees_studio.services.verification.sources import (
+    AISC_360_22,
     AISC_DG11,
     AISC_EXAMPLES_16,
     READ,
@@ -399,6 +400,28 @@ def _transfer_stud() -> list[Check]:
     ]
 
 
+def _continuous_beam() -> list[Check]:
+    from opensees_studio.core.design.composite_beam import (
+        SlabBars,
+        gravity_cb,
+        negative_plastic_moment,
+    )
+
+    shape, slab = _shape("W21X50"), _slab("perpendicular")
+    bars = SlabBars(area=3.0, Fy=60.0, depth=2.0)
+    found = negative_plastic_moment(shape, 50.0, slab, bars, 180.0)
+    # By hand: Pyc = 14.7 x 50 = 735; T = 180; steel in tension (735 - 180) / 2 = 277.5, the
+    # flange 6.53 x 0.535 x 50 = 174.7 and 102.8 of a 0.391 in. web, 5.26 in.; d1 = 5.5,
+    # d2 = (174.7 x 0.268 + 102.8 x 3.165) / 277.5 = 1.341, d3 = 10.4;
+    # Mn = 180 x 6.841 + 735 x 9.059 = 7890 kip-in.
+    return [
+        Check("Steel in tension", "kip", 735.0 - found.steel_compression, 277.5, 2e-3),
+        Check("Plastic neutral axis below the top of steel", "in", found.pna, 5.795, 2e-3),
+        Check("Mn over the support", "kip·ft", found.Mn / _FT, 7890.0 / _FT, 2e-3),
+        Check("Cb of the bottom flange", "-", gravity_cb(-100.0, 50.0, 200.0), 5.67, 2e-3),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-29",
@@ -524,6 +547,22 @@ CASES: list[Case] = [
         _transfer_stud,
         source=(
             Citation(AISC_EXAMPLES_16, item="Example I.12", page="I-123 to I-126", checked=READ),
+        ),
+    ),
+    Case(
+        "D-72",
+        "Composite beam over an interior support",
+        "Design, AISC 360-22",
+        "The plastic stress distribution of C-I3-13 worked by hand (the steps are in the "
+        "source of the case), and the Cb the Commentary prints for its moment diagram.",
+        "W21x50, Fy = 50 ksi, with the slab of D-29 and 3 in.² of 60 ksi bars 2 in. below its "
+        "top; Cb for end moments of -100 and +200 kip-ft with +50 kip-ft at the middle.",
+        _continuous_beam,
+        source=(
+            Citation(AISC_360_22, item="Commentary C-I3-13", page="16.1-439", checked=READ),
+            Citation(
+                AISC_360_22, item="Commentary C-F1-5 and C-F1.4", page="16.1-375", checked=READ
+            ),
         ),
     ),
 ]

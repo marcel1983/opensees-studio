@@ -720,8 +720,9 @@ the only one — and from an AI assistant (Help → Connect AI Assistant).
   plates or headed studs (I6, I8.3); Design → Composite Beams checks steel
   beams acting with a concrete slab
   (AISC 360-22 Chapter I: effective width, headed studs, plastic or elastic
-  positive moment, construction stage, shear, live load deflection with ILB or
-  Iequiv, camber), the slab coming from the Steel Deck Slab Wizard; Design →
+  positive moment, negative moment over the supports of continuous beams with or
+  without slab bars, construction stage, shear, live load deflection with ILB or
+  Iequiv, camber) and proposes the lightest W, the slab coming from the Steel Deck Slab Wizard; Design →
   Floor Vibration checks floor bays for walking (AISC Design Guide 11 Chapter
   4, beams or open-web joists and girders); Design → Steel Joists (SJI)
   checks K and LH joists and joist girders against the SJI 100-2020 load

@@ -128,7 +128,15 @@ def _composite() -> Project:
 
     bay = instance(FloorBay).model_copy(update={"deck": "Deck"})
     project = _project()
-    beam = CompositeBeam(element_id=1, deck="Deck")
+    beam = CompositeBeam(
+        element_id=1,
+        deck="Deck",
+        bars_area=3.0,
+        bars_fy=50.0,
+        bars_depth=2.0,
+        support_studs=7,
+        bottom_unbraced=60.0,
+    )
     project.design = _design(
         composite=CompositeSettings(decks=[DECK], beams=[beam], floor_bays=[bay])
     )

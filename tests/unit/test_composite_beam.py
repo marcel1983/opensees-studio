@@ -16,12 +16,18 @@ from opensees_studio.core.design.aisc360 import IShape, Steel
 from opensees_studio.core.design.composite_beam import (
     CompositeBeamInput,
     Slab,
+    SlabBars,
     Studs,
+    SupportDemand,
     check_composite_beam,
     concrete_modulus,
+    cracked_inertia,
     effective_width,
     equivalent_inertia,
+    gravity_cb,
     lower_bound_inertia,
+    negative_lp,
+    negative_plastic_moment,
     plastic_moment,
     stud_strength,
     transformed_section,
@@ -164,3 +170,99 @@ def test_with_deck_replaces_a_deck_of_the_same_name() -> None:
 def test_deck_rib_width_is_the_average_but_not_over_the_top_opening() -> None:
     assert deck_rib_width(6.0, 7.0) == pytest.approx(6.5)
     assert deck_rib_width(8.0, 7.0) == pytest.approx(7.0)
+
+
+# ── negative flexure over a support (I3.2b) ──
+def _fibre_moment(shape: IShape, slab: Slab, bars: SlabBars, fy: float) -> float:
+    """Mn by slicing the section: bars and upper steel in tension, the rest in compression.
+
+    Shares nothing with the check: a neutral axis found by bisection over 20,000 slices.
+    """
+    tw = (shape.A - 2.0 * shape.bf * shape.tf) / (shape.d - 2.0 * shape.tf)
+    n = 20000
+    h = shape.d / n
+    rows = [
+        ((k + 0.5) * h, (shape.bf if min(k, n - 1 - k) * h < shape.tf else tw) * h * fy)
+        for k in range(n)
+    ]
+    pull = bars.area * bars.Fy
+    low, high = 0.0, shape.d
+    for _ in range(60):
+        axis = 0.5 * (low + high)
+        net = pull + sum(f if y < axis else -f for y, f in rows)
+        low, high = (axis, high) if net < 0.0 else (low, axis)
+    arm = slab.depth - bars.depth
+    return pull * (arm + axis) + sum(f * abs(y - axis) for y, f in rows)
+
+
+def _negative_input(**changes: object) -> CompositeBeamInput:
+    values: dict[str, object] = {
+        "mu": 200.0 * 12.0,
+        "supports": (SupportDemand("start", 400.0 * 12.0, 1.0, 36.0, 100.0, "U1"),),
+        "bars": SlabBars(area=3.0, Fy=60.0, depth=2.0),
+        "positive_length": 200.0,
+    }
+    values.update(changes)
+    return _beam_input(**values)
+
+
+@pytest.mark.parametrize("name", ["W21X50", "W18X35", "W24X76"])
+def test_negative_plastic_moment_is_the_one_of_the_sliced_section(name: str) -> None:
+    shape = _shape(name)
+    slab = _beam_input().slab
+    bars = SlabBars(area=3.0, Fy=60.0, depth=2.0)
+    found = negative_plastic_moment(shape, 50.0, slab, bars, 180.0)
+    assert found.Mn == pytest.approx(_fibre_moment(shape, slab, bars, 50.0), rel=2e-3)
+
+
+def test_without_bars_the_steel_alone_resists_the_support_moment() -> None:
+    result = check_composite_beam(_negative_input(bars=None))
+    check = next(c for c in result.checks if c.name == "Negative flexure at the supports")
+    assert check.capacity == pytest.approx(0.9 * 50.0 * _shape("W21X50").Zx)
+    assert "steel alone" in check.equation
+    assert result.support_studs == 0
+
+
+def test_slab_bars_count_only_when_the_bottom_flange_is_braced_within_lp() -> None:
+    shape = _shape("W21X50")
+    bars = SlabBars(area=3.0, Fy=60.0, depth=2.0)
+    lp = negative_lp(shape, STEEL, bars)
+    # The cover plate moves the neutral axis up, so F4-7 gives less than F2-5.
+    assert 36.0 < lp < 1.76 * shape.ry * math.sqrt(29000.0 / 50.0)
+    braced = check_composite_beam(_negative_input())
+    loose = check_composite_beam(
+        _negative_input(supports=(SupportDemand("start", 4800.0, 1.0, 1.01 * lp, 100.0),))
+    )
+    assert braced.phi_mn_negative > 1.2 * loose.phi_mn_negative
+    assert braced.support_studs == math.ceil(180.0 / braced.qn)
+    alone = next(c for c in loose.checks if c.name == "Negative flexure at the supports")
+    assert "steel alone" in alone.equation
+    assert any("not counted" in str(s) for s in alone.steps)
+
+
+def test_few_studs_over_the_support_limit_the_force_of_the_bars() -> None:
+    full = check_composite_beam(_negative_input())
+    few = check_composite_beam(_negative_input(support_studs=3))
+    assert few.phi_mn_negative < full.phi_mn_negative
+
+
+def test_deflections_of_a_continuous_beam_take_the_weighted_inertia() -> None:
+    simple = check_composite_beam(_negative_input(supports=(), bars=None))
+    alone = check_composite_beam(_negative_input(bars=None))
+    ix = _shape("W21X50").Ix
+    assert alone.inertia == pytest.approx(0.6 * simple.inertia + 0.4 * ix)
+    bars = SlabBars(area=3.0, Fy=60.0, depth=2.0)
+    shape, slab = _shape("W21X50"), _beam_input().slab
+    area, arm = shape.A + 3.0, shape.d / 2.0 + 5.5
+    centre = 3.0 * arm / area
+    expected = ix + shape.A * centre**2 + 3.0 * (arm - centre) ** 2
+    assert cracked_inertia(shape, slab, bars) == pytest.approx(expected)
+
+
+def test_gravity_cb_is_the_one_of_the_commentary_example() -> None:
+    """Figure C-F1.4: -100, +50 and +200 kip-ft give Cb = 5.67."""
+    assert gravity_cb(-100.0, 50.0, 200.0) == pytest.approx(5.67, abs=0.005)
+    assert gravity_cb(200.0, 50.0, -100.0) == pytest.approx(5.67, abs=0.005)
+    # Both ends fixed under a uniform load: 3 - 2/3 + 8/3 x 0.5 / 2.
+    assert gravity_cb(-1.0, 0.5, -1.0) == pytest.approx(3.0)
+    assert gravity_cb(-1.0, -0.2, -1.0) == 1.0
