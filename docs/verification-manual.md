@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**126 of 126 cases pass.**
+**127 of 127 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-101 of the 126 cases cite a publication; the others are closed forms,
+102 of the 127 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -37,7 +37,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
-| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 24 | 137 | 9.1e-03 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 25 | 141 | 9.1e-03 | ✅ pass |
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 4 | 35 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
@@ -894,6 +894,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [D-55](#d-55) | AISC 360 Chapter K: joints of HSS trusses | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
 | [D-73](#d-73) | AISC 360: boxes, cover plates and pairs of shapes | Design, AISC 360-22 | 1.6e-03 | ✅ pass |
 | [D-78](#d-78) | AISC Design Guide 33: vertically curved member | Design, AISC 360-16 | 9.1e-03 | ✅ pass |
+| [D-79](#d-79) | AISC Design Guide 33: beam curved in plan | Design, AISC 360-16 | 2.8e-03 | ✅ pass |
 
 <a id="d-01"></a>
 
@@ -1361,6 +1362,27 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | φc Pn out of plane, span 1 | kip | 817.636 | 815 | 3.2e-03 | 5e-03 | ✅ |
 | φc Pn out of plane, span 3 | kip | 725.02 | 726 | 1.3e-03 | 5e-03 | ✅ |
 | Interaction at the crown | - | 0.877963 | 0.886 | 9.1e-03 | 1e-02 | ✅ |
+
+<a id="d-79"></a>
+
+### D-79 — AISC Design Guide 33: beam curved in plan
+
+**Model.** W21X83 on a 30 ft radius over 30 degrees, 1.5 kip/ft; the ends hold it against twist and are free to bend and to warp.
+
+**Reference.** φbMn = 6,160 kip-in (Example 8.3). Statics of the curved beam and the solution of GJ θ' - ECw θ''' = T for the moment and the warping stress; the example takes a uniform torque of the same load instead, which gives 14.7 ksi and a ratio of 0.284.
+
+**Source.** B. Dowswell, *Curved Member Design*, AISC Design Guide 33, 2018 (AISC 360-16), Example 8.3, p. 133-142. *Read in the publication.*
+
+**Open it.** [D-79_aisc-design-guide-33-beam-curved-in-plan.osmodel](../examples/verification/D-79_aisc-design-guide-33-beam-curved-in-plan.osmodel).
+
+**Where to read it.** Design → Steel Frame Check, with AISC 360-16: element 8.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| φb Mn of the curved beam | kip·in | 6156.09 | 6160 | 6.4e-04 | 5e-03 | ✅ |
+| Ratio of bending alone | - | 0.0925091 | 0.0927718 | 2.8e-03 | 5e-03 | ✅ |
+| Warping stress at midspan | ksi | 17.2007 | 17.1716 | 1.7e-03 | 5e-03 | ✅ |
+| Bending and warping | - | 0.31902 | 0.3189 | 3.8e-04 | 5e-03 | ✅ |
 
 <a id="section-d2"></a>
 

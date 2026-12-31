@@ -118,6 +118,134 @@ def _arch() -> list[Check]:
     ]
 
 
+_PLAN_RADIUS, _PLAN_ANGLE, _PLAN_LOAD = 360.0, math.pi / 6.0, 1.5 / 12.0  # in, rad, kip/in
+
+
+def plan_beam_model(pieces: int = 16) -> Any:
+    """Example 8.3: a W21X83 of 30 ft radius over 30 degrees; its ends hold torsion alone."""
+    from opensees_studio.core import (
+        ElasticBeamColumn,
+        LinearTimeSeries,
+        NodalLoad,
+        Node,
+        PlainLoadPattern,
+        Project,
+        ProjectMeta,
+        StaticCase,
+        UnitSystem,
+    )
+    from opensees_studio.core.aisc import get_shape, shape_to_elastic_section
+    from opensees_studio.core.geometry.frame_options import EndRelease, FrameReleases
+
+    angles = [_PLAN_ANGLE * k / pieces for k in range(pieces + 1)]
+    ends = (0, pieces)
+    each = _PLAN_LOAD * 2.0 * _PLAN_RADIUS * math.sin(angles[1] / 2.0)
+    units = UnitSystem.US_IN_KIP
+    hinge, none = EndRelease(released=("M2", "M3")), EndRelease()
+    return Project(
+        meta=ProjectMeta(units=units),
+        nodes=[
+            Node(
+                id=k + 1,
+                coords=(_PLAN_RADIUS * math.cos(a), _PLAN_RADIUS * math.sin(a), 0.0),
+                restraint=(k in ends,) * 6,
+            )
+            for k, a in enumerate(angles)
+        ],
+        sections=[
+            shape_to_elastic_section(
+                get_shape("W21X83"),
+                elastic_modulus=29000.0,
+                shear_modulus=11200.0,
+                units=units,
+                section_id=1,
+                ndm=3,
+            )
+        ],
+        elements=[
+            ElasticBeamColumn(
+                id=k,
+                nodes=(k, k + 1),
+                section_id=1,
+                releases=FrameReleases(
+                    i=hinge if k == 1 else none, j=hinge if k == pieces else none
+                ),
+            )
+            for k in range(1, pieces + 1)
+        ],
+        time_series=[LinearTimeSeries(id=1, name="Ramp")],
+        load_patterns=[
+            PlainLoadPattern(
+                id=1,
+                name="Factored load",
+                time_series_id=1,
+                nodal_loads=[
+                    NodalLoad(
+                        node_id=k + 1,
+                        forces=(0.0, 0.0, -each * (0.5 if k in ends else 1.0), 0.0, 0.0, 0.0),
+                    )
+                    for k in range(pieces + 1)
+                ],
+            )
+        ],
+        analyses=[StaticCase(id=1, name="LRFD", pattern_ids=[1])],
+    )
+
+
+def curved_beam_closed_form(gj: float, ecw: float) -> tuple[float, float, float]:
+    """Midspan moment, end torque and midspan ``θ''`` of Example 8.3, by statics and by the
+    solution of ``GJ θ' - E Cw θ''' = T`` with ends free to warp.
+
+    From midspan, ``M = w R² (cos φ / cos α - 1)`` and ``T = w R² (sin φ / cos α - φ)``,
+    with α half the angle of the beam.
+    """
+    r, half = _PLAN_RADIUS, _PLAN_ANGLE / 2.0
+    scale = _PLAN_LOAD * r**2
+    moment = scale * (1.0 / math.cos(half) - 1.0)
+    torque = scale * (math.tan(half) - half)
+    sine = scale / math.cos(half) / (gj + ecw / r**2)
+    linear = scale / gj
+    root = r * math.sqrt(gj / ecw)
+    # θ' = sine sin φ - linear φ + c sinh(root φ), with θ'' = 0 at the end.
+    c = (linear - sine * math.cos(half)) / (root * math.cosh(root * half))
+    return moment, torque, (sine - linear + c * root) / r
+
+
+def _plan_beam() -> list[Check]:
+    from opensees_studio.core.design.aisc360 import Steel, flexure_major
+    from opensees_studio.core.design.settings import DesignSettings, SteelMemberDesign
+    from opensees_studio.services.plan_curves import BENDING
+    from opensees_studio.services.steel_design import ishape_in_units, steel_frame_check
+
+    project = plan_beam_model()
+    results = run_case(project, project.analyses[0])
+    # The example takes Cb = 1.0 for the straight beam, before Eq. 7-24.
+    overrides = [SteelMemberDesign(element_id=e.id, cb=1.0) for e in project.elements]
+    settings = DesignSettings(code="AISC 360-16", members=overrides)
+    report = steel_frame_check(project, {1: results}, settings)
+    middle = report.members[7]
+    record = next(check for check in middle.checks if check.name == BENDING)
+    warping = next(step.value or 0.0 for step in record.steps if step.label == "Warping stress")
+    shape = ishape_in_units("W21X83", project.meta.units)
+    steel = Steel(Fy=50.0, E=29000.0, G=11200.0, edition="AISC 360-16")
+    moment, _torque, second = curved_beam_closed_form(11200.0 * shape.J, 29000.0 * shape.Cw)
+    stress = 29000.0 * shape.ho * shape.bf / 4.0 * abs(second)
+    # The Mn of the example, with Cb = 0.945 and Lb = 188 in.
+    strength = flexure_major(shape, steel, "LRFD", unbraced=188.5, cb=0.945).available
+    return [
+        Check("φb Mn of the curved beam", "kip·in", strength, 6160.0, 5e-3),
+        Check("Ratio of bending alone", "-", middle.ratios["Major flexure"], moment / 6160.0, 5e-3),
+        Check("Warping stress at midspan", "ksi", warping, stress, 5e-3),
+        Check(
+            "Bending and warping",
+            "-",
+            middle.ratio,
+            moment / 6160.0 + 16.0 / 27.0 * stress / 45.0,
+            5e-3,
+        ),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-78",
@@ -132,6 +260,19 @@ CASES: list[Case] = [
         source=(Citation(AISC_DG33, item="Example 8.1", page="89-105", checked=READ),),
         read="Design → Steel Frame Check, with AISC 360-16: elements 1 and 18",
     ),
+    Case(
+        "D-79",
+        "AISC Design Guide 33: beam curved in plan",
+        "Design, AISC 360-16",
+        "φbMn = 6,160 kip-in (Example 8.3). Statics of the curved beam and the solution of "
+        "GJ θ' - ECw θ''' = T for the moment and the warping stress; the example takes a "
+        "uniform torque of the same load instead, which gives 14.7 ksi and a ratio of 0.284.",
+        "W21X83 on a 30 ft radius over 30 degrees, 1.5 kip/ft; the ends hold it against twist "
+        "and are free to bend and to warp.",
+        _plan_beam,
+        source=(Citation(AISC_DG33, item="Example 8.3", page="133-142", checked=READ),),
+        read="Design → Steel Frame Check, with AISC 360-16: element 8",
+    ),
 ]
 
-__all__ = ["CASES", "arch_model"]
+__all__ = ["CASES", "arch_model", "curved_beam_closed_form", "plan_beam_model"]

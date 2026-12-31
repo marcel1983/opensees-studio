@@ -483,7 +483,8 @@ MODULES: tuple[Module, ...] = (
 
 VERIFIED: tuple[str, ...] = (
     "core/design/aci318", "core/design/aisc341", "core/design/aisc360",
-    "core/design/aisc360_shapes", "core/design/arch", "core/design/aisi_buckling", "core/design/aisi_s100",
+    "core/design/aisc360_shapes", "core/design/arch",
+    "core/design/curved_torsion", "core/design/aisi_buckling", "core/design/aisi_s100",
     "core/design/base_plate", "core/design/bolt_groups", "core/design/brace_connections",
     "core/design/built_up", "core/design/chapter_j", "core/design/combined_footing",
     "core/design/composite_column", "core/design/composite_column_model",
@@ -494,7 +495,8 @@ VERIFIED: tuple[str, ...] = (
     "core/design/rbs_web", "core/design/scbf_joints", "core/design/shear_tab",
     "core/design/stability", "core/design/station_ratios", "core/masonry/codes/",
     "core/masonry/joint_reinforcement", "core/masonry/simplified", "core/masonry/walls",
-    "core/seismic_codes/", "services/arch_design", "services/base_plates", "services/chapter_j_check",
+    "core/seismic_codes/", "services/arch_design",
+    "services/plan_curves", "services/base_plates", "services/chapter_j_check",
     "services/composite_columns", "services/composite_walls", "services/concrete_design",
     "services/deflection_check", "services/footings",
     "services/load_transfer",

@@ -195,10 +195,26 @@ HSS or a pipe is checked by AISC Design Guide 33, Chapter 6, on top of AISC 360:
 - A tight radius reduces the section modulus (Section 6.7: bending of the flanges,
   buckling of the web, ovalization of a pipe).
 
-A **Kx**, **Ky** or length entered in the overrides wins over these. The rest of the curved
-members (other shapes, AISI S100 and EN 1993-1-1, beams curved in plan) keep the K
-entered and Cb = 1.0, and the torsion of an open shape curved in plan is not
-checked. The member's notes say what was applied.
+A **Kx**, **Ky** or length entered in the overrides wins over these.
+
+A **beam curved in plan** of an I-shape is twisted by its own loads, and is checked by
+Chapter 7 of the guide:
+
+- The torque of the analysis is split along the arc between St. Venant torsion and
+  **warping**, the bending of each flange in its own plane, by the differential equation of
+  AISC Design Guide 9. The ends are taken as free to warp; an end with every rotation
+  restrained is also tried held, and the worse counts.
+- **Bending and warping** adds the warping stress of the flange tips to the interaction
+  (Eq. 7-39), and **Shear and torsion** adds the shear stresses of web and flanges
+  against 0.6 Fy. Both include the second-order factor Bo (Eq. 7-37).
+- **Cb** is reduced when the beam turns more than 22.5 degrees between braces (Eq. 7-24).
+- The analysis itself knows St. Venant torsion alone, so it shows an open beam twisting more
+  than it will. The twist in service often governs these beams: check it apart.
+- The torque of a response spectrum has no sign, and its warping is not reliable.
+
+An HSS carries torsion without warping, and AISC 360-22 H3 checks it. The other curved
+members (channels and other shapes, AISI S100 and EN 1993-1-1) keep the K entered and
+Cb = 1.0, without the torsion of an open shape. The member's notes say what was applied.
 
 # The values the dialog asks for
 - **Method** LRFD (φ) or ASD (Ω); **Fy** and **Fu** (50 and 65 ksi by default,

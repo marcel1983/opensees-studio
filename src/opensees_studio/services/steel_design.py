@@ -148,9 +148,8 @@ from opensees_studio.core.project import Project
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import length_scale, stress_scale
-from opensees_studio.services.arch_design import arch_check
 from opensees_studio.services.chapter_j_check import ChapterJResult, chapter_j_results
-from opensees_studio.services.curved_members import curved_member_notes
+from opensees_studio.services.curved_members import curved_checks
 from opensees_studio.services.element_forces import (
     ForceComponent,
     extract_diagram_data,
@@ -1278,6 +1277,7 @@ def steel_frame_check(
         for e in project.elements
         if isinstance(e, FRAME_ELEMENT_CLASSES) and (only is None or e.id in only)
     ]
+    torsion_cache: dict[Any, Any] = {}
     for done, element in enumerate(checked):
         if progress is not None:
             progress(done, len(checked))
@@ -1373,26 +1373,25 @@ def steel_frame_check(
         result.unbraced = (lx, ly, lb)
         result.length = _length(project, element)
         result.member_length = member.length if member is not None else result.length
-        arch = None
-        if cold is None and settings.code != ec3.EDITION:
-            arch, arch_notes = arch_check(
-                project,
-                member,
-                element,
-                shape,
-                steel,
-                m_major=m_major,
-                about_major=about_major,
-                lengths=(lx, ly, lb),
-                overrides=overrides,
-                k_entered=(k_major, k_minor),
-                method=settings.method,
-                p_delta=settings.p_delta or direct,
-                elements=elements_by_id,
-            )
-        if member is not None:
-            covered = arch_notes if arch is not None else None
-            result.notes.extend(curved_member_notes(member, shape, project.meta.units, covered))
+        arch, plan_curve, curve_notes = curved_checks(
+            project,
+            member,
+            element,
+            shape,
+            steel,
+            by_aisc360=cold is None and settings.code != ec3.EDITION,
+            m_major=m_major,
+            about_major=about_major,
+            lengths=(lx, ly, lb),
+            overrides=overrides,
+            k_entered=(k_major, k_minor),
+            method=settings.method,
+            p_delta=settings.p_delta or direct,
+            elements=elements_by_id,
+            cache=torsion_cache,
+        )
+        curved = arch or plan_curve
+        result.notes.extend(curve_notes)
         if arch is not None:
             shape, (k_major, k_minor) = arch.shape, arch.k_factors
         result.k_factors = (k_major, k_minor)
@@ -1447,6 +1446,7 @@ def steel_frame_check(
             gamma_m=settings.gamma_m,
             torsion=twist,
             arch=arch,
+            plan_curve=plan_curve,
         )
         # Without AISC 341 ratios to add, the load sets are screened with arrays
         # and only the stations that can govern are checked one by one.
@@ -1458,7 +1458,7 @@ def steel_frame_check(
             if terms is None:
                 terms = AlternativeTerms([alt for _, alt in alternatives])
             plan = plan_demands(
-                terms, fields, element, m_major, m_minor, member, overrides, elements_by_id, arch
+                terms, fields, element, m_major, m_minor, member, overrides, elements_by_id, curved
             )
             screened = screen(setup, plan)
         if screened is not None:
@@ -1482,7 +1482,15 @@ def steel_frame_check(
                     # The braces of an SCBF or a BRBF are the fuse; an EBF's link is.
                     continue
                 values, cb = alternative_demands(
-                    alt, fields, element, m_major, m_minor, member, overrides, elements_by_id, arch
+                    alt,
+                    fields,
+                    element,
+                    m_major,
+                    m_minor,
+                    member,
+                    overrides,
+                    elements_by_id,
+                    curved,
                 )
                 # Evaluate every station with the axial force, moments and shears of
                 # that same station, so the H1 interaction is not built from maxima

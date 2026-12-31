@@ -8,6 +8,14 @@
   "Minor shear": "Corte eje menor",
   "P-M interaction": "Interacción P-M",
   "Flexure and shear": "Flexión y corte",
+  "Bending and warping": "Flexión y alabeo",
+  "Shear and torsion": "Corte y torsión",
+  "Ratio without torsion": "Relación sin torsión",
+  "Warping stress": "Esfuerzo de alabeo",
+  "Available warping stress": "Esfuerzo de alabeo disponible",
+  "Shear stress of the web": "Esfuerzo cortante del alma",
+  "Shear stress of the flanges": "Esfuerzo cortante de las alas",
+  "Available shear stress": "Esfuerzo cortante disponible",
   "Interaction": "Interacción",
   "Available strength": "Resistencia disponible",
   "Axial ratio": "Relación axial",
@@ -50,6 +58,10 @@
   "Arch outside Table 6-2 of Design Guide 33: its two ends are not supports that hold it in its plane, so it can spread. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: sus dos extremos no son apoyos que lo sujeten en su plano, así que puede abrirse. El K en el plano es el ingresado.",
   "Arch outside Table 6-2 of Design Guide 33: it is held in its plane between its ends. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: está sujeto en su plano entre los extremos. El K en el plano es el ingresado.",
   "Arch outside Table 6-2 of Design Guide 33: it is neither a circular nor a parabolic arc. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: no es un arco circular ni parabólico. El K en el plano es el ingresado.",
+  "Member curved in plan: its torsion is carried by St. Venant and by warping, solved along the arc from the torque of the analysis, and combined with bending (Design Guide 33, Eq. 7-39).": "Barra curva en planta: su torsión la llevan St. Venant y el alabeo, resueltos a lo largo del arco con el momento torsor del análisis, y se combina con la flexión (Design Guide 33, Ec. 7-39).",
+  "Member curved in plan: its ends are taken as free to warp.": "Barra curva en planta: sus extremos se toman libres de alabearse.",
+  "Member curved in plan: an end with every rotation restrained is checked both free to warp and held against warping.": "Barra curva en planta: un extremo con todos los giros restringidos se verifica libre de alabearse y también con el alabeo impedido.",
+  "Member curved in plan: a response spectrum gives its torque without a sign, so the warping it causes is not reliable.": "Barra curva en planta: un espectro de respuesta da su momento torsor sin signo, así que el alabeo que causa no es confiable.",
   "Curved member: the in-plane length is the whole arc with the K entered; for an arch Design Guide 33, Table 6-2, gives K = 0.35 to 0.60.": "Barra curva: la longitud en el plano es todo el arco con el K ingresado; para un arco, la Design Guide 33, Tabla 6-2, da K = 0.35 a 0.60.",
   "Curved member: the effect of the curvature on out-of-plane buckling (Design Guide 33, Sections 6.3.2 and 6.4.2), snap-through and the local effects of Section 6.7 are not checked.": "Barra curva: no se verifican el efecto de la curvatura en el pandeo fuera del plano (Design Guide 33, Secciones 6.3.2 y 6.4.2), el pandeo por salto (snap-through) ni los efectos locales de la Sección 6.7.",
   "Member curved in plan: its loads twist it, and torsion and warping of this shape are not checked (Design Guide 33, Chapter 7).": "Barra curva en planta: sus cargas la tuercen, y no se verifican la torsión ni el alabeo de este perfil (Design Guide 33, Capítulo 7).",
@@ -607,6 +619,10 @@
   [
    "^Arch outside Table 6-2 of Design Guide 33: Ls/ri = (.+) is under the (.+) of Table 6-1, so it can snap through; check it with a second-order analysis\\. The in-plane K is the one entered\\.$",
    "Arco fuera de la Tabla 6-2 de la Design Guide 33: Ls/ri = \\1 es menor que el \\2 de la Tabla 6-1, así que no se evita el pandeo por salto (snap-through); verifícalo con un análisis de segundo orden. El K en el plano es el ingresado."
+  ],
+  [
+   "^Member curved in plan: Cb is multiplied by (.+) for the (.+) degrees between its braces \\(Design Guide 33, Eq\\. 7-24\\)\\.$",
+   "Barra curva en planta: Cb se multiplica por \\1 por los \\2 grados entre sus arriostramientos (Design Guide 33, Ec. 7-24)."
   ],
   [
    "^No AISC shape to check with: (.+)$",

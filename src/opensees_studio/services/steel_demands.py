@@ -9,6 +9,7 @@ values are the same to the last bit, and ``Cb`` comes from the same calls.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from functools import partial
 from typing import Any
 
 import numpy as np
@@ -17,11 +18,15 @@ from opensees_studio.core.design.aisc360 import cb_from_moments
 from opensees_studio.core.design.members import DesignMember
 from opensees_studio.core.design.settings import SteelMemberDesign
 from opensees_studio.services.arch_design import ArchCheck
+from opensees_studio.services.plan_curves import PlanCurveCheck
 
 #: Points along each member where the demands are read (ends included).
 STATIONS = 25
 
 _GRID = np.linspace(0.0, 1.0, STATIONS)
+
+CurvedCheck = ArchCheck | PlanCurveCheck
+"""The checks of Design Guide 33, for an arch and for a beam curved in plan."""
 
 Alternative = dict[int, float]
 """Case id → factor; a response spectrum case's factor carries the ± of its peak."""
@@ -79,9 +84,11 @@ def segment_cb(
     return cb_from_moments(peak, *quarter) if peak > 0.0 else 1.0
 
 
-def _uniform_cb(member: DesignMember, element_id: int, axis: Any, arch: ArchCheck | None) -> bool:
-    """``Cb = 1`` whatever the moments; an arch keeps F1-1, which Eq. 6-12 then multiplies."""
-    if arch is not None:
+def _uniform_cb(
+    member: DesignMember, element_id: int, axis: Any, curved: CurvedCheck | None
+) -> bool:
+    """``Cb = 1`` whatever the moments; a curved check multiplies F1-1 by its own factor."""
+    if curved is not None:
         return member.cantilever(element_id, axis)
     return member.uniform_cb(element_id, axis)
 
@@ -95,11 +102,11 @@ def alternative_demands(
     member: DesignMember | None,
     overrides: SteelMemberDesign,
     elements_by_id: Mapping[int, Any],
-    arch: ArchCheck | None = None,
+    curved: CurvedCheck | None = None,
 ) -> tuple[dict[str, np.ndarray], float]:
     """One load alternative's demands on ``element`` at the stations, and its ``Cb``.
 
-    With ``arch``, the forces are those of :meth:`ArchCheck.demands` and ``Cb`` is that of
+    With ``curved``, the forces are those of its ``demands`` and ``Cb`` is that of
     the equivalent straight member (``Cbs``).
     """
 
@@ -119,7 +126,7 @@ def alternative_demands(
         cb is None
         and m_major
         and member is not None
-        and _uniform_cb(member, element.id, lateral, arch)
+        and _uniform_cb(member, element.id, lateral, curved)
     ):
         # F1: a cantilever or overhang whose free end is unbraced takes Cb = 1.0;
         # so does a curved member without the factors of Design Guide 33.
@@ -141,8 +148,8 @@ def alternative_demands(
         quarter = [float(np.interp(s, _GRID, major_moment)) for s in (0.25, 0.5, 0.75)]
         peak = float(np.max(np.abs(major_moment)))
         cb = cb_from_moments(peak, *quarter)
-    if arch is not None:
-        values = arch.demands(values, lambda eid: summed("N", eid))
+    if curved is not None:
+        values = curved.demands(values, summed)
     return values, cb
 
 
@@ -216,7 +223,7 @@ def plan_demands(
     member: DesignMember | None,
     overrides: SteelMemberDesign,
     elements_by_id: Mapping[int, Any],
-    arch: ArchCheck | None = None,
+    curved: CurvedCheck | None = None,
 ) -> list[tuple[dict[str, np.ndarray], float]]:
     """:func:`alternative_demands` of every alternative of ``terms``, the same to the last bit."""
     totals = {
@@ -226,7 +233,7 @@ def plan_demands(
     lateral = bending_axes(m_major, m_minor)[1] if m_major else "z"
     if overrides.cb is not None:
         cbs = [overrides.cb] * terms.count
-    elif m_major and member is not None and _uniform_cb(member, element.id, lateral, arch):
+    elif m_major and member is not None and _uniform_cb(member, element.id, lateral, curved):
         cbs = [1.0] * terms.count  # F1: a free end, or a curved member
     elif m_major and member is not None and len(member.element_ids) > 1:
         # Cb over the whole laterally unbraced segment (segment_cb, every alternative).
@@ -253,10 +260,17 @@ def plan_demands(
         ({component: totals[component][a] for component in COMPONENTS}, cbs[a])
         for a in range(terms.count)
     ]
-    if arch is None:
+    if curved is None:
         return plan
-    axial = {eid: terms.summed(fields, "N", eid, missing=False) for eid in arch.elements}
+    kept: dict[tuple[str, int], np.ndarray] = {}
+
+    def diagram(component: str, element_id: int, a: int) -> np.ndarray:
+        key = (component, element_id)
+        if key not in kept:
+            kept[key] = terms.summed(fields, component, element_id, missing=False)
+        found: np.ndarray = kept[key][a]
+        return found
+
     return [
-        (arch.demands(values, lambda eid, a=a: axial[eid][a]), cb)  # type: ignore[misc]
-        for a, (values, cb) in enumerate(plan)
+        (curved.demands(values, partial(diagram, a=a)), cb) for a, (values, cb) in enumerate(plan)
     ]

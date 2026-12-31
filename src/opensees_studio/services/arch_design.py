@@ -123,9 +123,11 @@ class ArchCheck:
         return arch.amplifier(pressed, critical, alpha=alpha)
 
     def demands(
-        self, values: Mapping[str, np.ndarray], axial_of: Callable[[int], np.ndarray]
+        self, values: Mapping[str, np.ndarray], diagram: Callable[[str, int], np.ndarray]
     ) -> dict[str, np.ndarray]:
         """``values`` of one load set with the axial forces and moments of the guide.
+
+        ``diagram(component, element id)`` is the same load set on another element.
 
         Section 6.5: the in-plane axial ratio takes the largest compression of the
         whole arch (``N_in``), the out-of-plane one that of the segment between
@@ -133,7 +135,7 @@ class ArchCheck:
         in-plane moment is amplified with the arch's compression.
         """
         out = dict(values)
-        peaks = {eid: max(0.0, -float(np.min(axial_of(eid)))) for eid in self.elements}
+        peaks = {eid: max(0.0, -float(np.min(diagram("N", eid)))) for eid in self.elements}
         whole = max(peaks.values())
         part = max(peaks[eid] for eid in self.segment)
         n = values["N"]

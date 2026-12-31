@@ -32,6 +32,7 @@ from opensees_studio.core.design.aisc360 import (
 from opensees_studio.core.design.calc import LimitStateCheck
 from opensees_studio.core.design.station_ratios import aisc_ratios, aisi_ratios
 from opensees_studio.services.arch_design import ArchCheck
+from opensees_studio.services.plan_curves import PlanCurveCheck
 
 #: One ksi in MPa (the frame check carries one ksi in the project's stresses).
 KSI_IN_MPA = 6.894757293168361
@@ -72,6 +73,8 @@ class MemberSetup:
     """How an I-shape is held against twist (AISC 360 E4), read only by that code."""
     arch: ArchCheck | None = None
     """The arch of Design Guide 33 the member is; its demands carry two axial forces."""
+    plan_curve: PlanCurveCheck | None = None
+    """The beam curved in plan the member is; its demands carry its torsion."""
     memo_out: StrengthMemo = field(default_factory=dict)
     """The strengths of an arch out of its plane (``memo`` keeps those in it)."""
 
@@ -97,15 +100,37 @@ class ArchDemand(Demand):
     axial_out: float = 0.0
 
 
+@dataclass(frozen=True)
+class PlanCurveDemand(Demand):
+    """A demand on a beam curved in plan, with the stresses of its torsion."""
+
+    warping: float = 0.0
+    twist: float = 0.0
+    warping_shear: float = 0.0
+
+
 def scalar_only(code: str, shape: Any) -> bool:
     """True when the arrays of :func:`screen` cannot stand for the scalar check: the
     torsion of an HSS under AISC 360-22 (H3), and every member under EN 1993-1-1."""
     return code == ec3.EDITION or (code == "AISC 360-22" and aisc360_torsion.is_hss(shape))
 
 
-def _arch_demand(demand: Demand, values: Mapping[str, Sequence[float]], k: int) -> ArchDemand:
+def _curved_demand(
+    setup: MemberSetup, demand: Demand, values: Mapping[str, Sequence[float]], k: int
+) -> Demand:
+    """``demand`` with what the check of a curved member reads besides; itself for others."""
+    if setup.arch is None and setup.plan_curve is None:
+        return demand
+    common = {f.name: getattr(demand, f.name) for f in fields(Demand)}
+    if setup.plan_curve is not None:
+        return PlanCurveDemand(
+            **common,
+            warping=values["warping"][k],
+            twist=values["twist"][k],
+            warping_shear=values["warping_shear"][k],
+        )
     return ArchDemand(
-        **{f.name: getattr(demand, f.name) for f in fields(Demand)},
+        **common,
         axial_in=values["N_in"][k],
         axial_out=values["N_out"][k],
     )
@@ -142,10 +167,12 @@ def station_demand(
             shear_major=0.0,
             shear_minor=values["V2"][k],
         )
-        return demand if setup.arch is None else _arch_demand(demand, values, k)
+        return _curved_demand(setup, demand, values, k)
     moment = values[setup.m_major][k] if setup.m_major else 0.0
     if setup.arch is not None:
         cb = setup.arch.cb(moment, cb)
+    if setup.plan_curve is not None:
+        cb = setup.plan_curve.cb(moment, cb)
     demand = Demand(
         axial=values["N"][k],
         moment_major=moment,
@@ -155,7 +182,7 @@ def station_demand(
         cb=cb,
         torsion=values["T"][k] if setup.edition == "AISC 360-22" and "T" in values else 0.0,
     )
-    return demand if setup.arch is None else _arch_demand(demand, values, k)
+    return _curved_demand(setup, demand, values, k)
 
 
 def _sheeted(setup: MemberSetup) -> bool:
@@ -171,6 +198,11 @@ def station_check(setup: MemberSetup, demand: Demand, *, records: bool) -> Membe
             station_check(inside, replace(demand, axial=demand.axial_in), records=records),
             station_check(outside, replace(demand, axial=demand.axial_out), records=records),
         )
+    if setup.plan_curve is not None and isinstance(demand, PlanCurveDemand):
+        check = station_check(replace(setup, plan_curve=None), demand, records=records)
+        stresses = (demand.shear_major, demand.warping, demand.twist, demand.warping_shear)
+        setup.plan_curve.add_to(check, stresses, records=records)
+        return check
     if not setup.cold and setup.edition == ec3.EDITION:
         return ec3.check_member(
             setup.shape,
@@ -235,6 +267,8 @@ def _arrays(
     major = stacked(setup.m_major)
     if setup.arch is not None:
         cb = setup.arch.cb(major, cb)
+    if setup.plan_curve is not None:
+        cb = setup.plan_curve.cb(major, cb)
     return (
         axial,
         major,
@@ -342,6 +376,12 @@ def screen(
         ratios = _ratios(one, arrays)
         if ratios is None:
             return None
+        if setup.plan_curve is not None:
+            torsion = (
+                np.concatenate([values[name] for values, _ in plan])
+                for name in ("warping", "twist", "warping_shear")
+            )
+            ratios |= setup.plan_curve.ratios(ratios["P-M interaction"], arrays[3], *torsion)
         tension = arrays[0] >= 0.0
         everywhere = np.ones_like(tension)
         for name, values in ratios.items():
