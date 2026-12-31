@@ -154,7 +154,7 @@ def test_the_notes_say_what_is_left_out_and_have_spanish() -> None:
     plan = _member(_project(_arc(5.0, 0.0, 90.0, 6, in_plan=True)))
     shape = object()
     notes = curved_member_notes(arch, shape, UnitSystem.SI_M_N)
-    assert "8 straight pieces" in notes[0] and "Table 6-2" in notes[1]
+    assert "8 straight pieces" in notes[0] and any("Table 6-2" in n for n in notes)
     twisted = curved_member_notes(plan, shape, UnitSystem.SI_M_N)
     assert any("torsion and warping" in n for n in twisted)
     for note in (*notes, *twisted):

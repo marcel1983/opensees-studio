@@ -15,6 +15,7 @@ from opensees_studio.services.verification import (
     design_compound,
     design_concrete,
     design_concrete_hinges,
+    design_curved,
     design_foundations,
     design_masonry,
     design_steel,
@@ -92,6 +93,7 @@ SECTIONS: tuple[Section, ...] = (
             *design_steel_seismic.CASES,
             *design_steel_joints.CASES,
             *design_compound.CASES,
+            *design_curved.CASES,
         ),
     ),
     Section(

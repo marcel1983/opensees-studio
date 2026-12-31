@@ -16,6 +16,7 @@ import numpy as np
 from opensees_studio.core.design.aisc360 import cb_from_moments
 from opensees_studio.core.design.members import DesignMember
 from opensees_studio.core.design.settings import SteelMemberDesign
+from opensees_studio.services.arch_design import ArchCheck
 
 #: Points along each member where the demands are read (ends included).
 STATIONS = 25
@@ -78,6 +79,13 @@ def segment_cb(
     return cb_from_moments(peak, *quarter) if peak > 0.0 else 1.0
 
 
+def _uniform_cb(member: DesignMember, element_id: int, axis: Any, arch: ArchCheck | None) -> bool:
+    """``Cb = 1`` whatever the moments; an arch keeps F1-1, which Eq. 6-12 then multiplies."""
+    if arch is not None:
+        return member.cantilever(element_id, axis)
+    return member.uniform_cb(element_id, axis)
+
+
 def alternative_demands(
     alt: Alternative,
     fields: Mapping[int, Field],
@@ -87,22 +95,34 @@ def alternative_demands(
     member: DesignMember | None,
     overrides: SteelMemberDesign,
     elements_by_id: Mapping[int, Any],
+    arch: ArchCheck | None = None,
 ) -> tuple[dict[str, np.ndarray], float]:
-    """One load alternative's demands on ``element`` at the stations, and its ``Cb``."""
-    values: dict[str, np.ndarray] = {}
-    for component in ("N", "V2", "V3", "T", "M2", "M3"):
+    """One load alternative's demands on ``element`` at the stations, and its ``Cb``.
+
+    With ``arch``, the forces are those of :meth:`ArchCheck.demands` and ``Cb`` is that of
+    the equivalent straight member (``Cbs``).
+    """
+
+    def summed(component: str, element_id: int) -> np.ndarray:
         total = np.zeros(STATIONS)
         for cid, factor in alt.items():
-            per_case = fields[cid].get(component, {}).get(element.id)
+            per_case = fields[cid].get(component, {}).get(element_id)
             if per_case is not None:
                 total = total + factor * per_case
-        values[component] = total
+        return total
+
+    values = {name: summed(name, element.id) for name in ("N", "V2", "V3", "T", "M2", "M3")}
     major_moment = values[m_major] if m_major else np.zeros(STATIONS)
     cb = overrides.cb
     lateral = bending_axes(m_major, m_minor)[1] if m_major else "z"
-    if cb is None and m_major and member is not None and member.uniform_cb(element.id, lateral):  # type: ignore[arg-type]
+    if (
+        cb is None
+        and m_major
+        and member is not None
+        and _uniform_cb(member, element.id, lateral, arch)
+    ):
         # F1: a cantilever or overhang whose free end is unbraced takes Cb = 1.0;
-        # so does a curved member, which F1-1 is not for.
+        # so does a curved member without the factors of Design Guide 33.
         cb = 1.0
     if cb is None and m_major and member is not None and len(member.element_ids) > 1:
         # Cb over the whole laterally unbraced segment, not this element alone.
@@ -121,6 +141,8 @@ def alternative_demands(
         quarter = [float(np.interp(s, _GRID, major_moment)) for s in (0.25, 0.5, 0.75)]
         peak = float(np.max(np.abs(major_moment)))
         cb = cb_from_moments(peak, *quarter)
+    if arch is not None:
+        values = arch.demands(values, lambda eid: summed("N", eid))
     return values, cb
 
 
@@ -194,6 +216,7 @@ def plan_demands(
     member: DesignMember | None,
     overrides: SteelMemberDesign,
     elements_by_id: Mapping[int, Any],
+    arch: ArchCheck | None = None,
 ) -> list[tuple[dict[str, np.ndarray], float]]:
     """:func:`alternative_demands` of every alternative of ``terms``, the same to the last bit."""
     totals = {
@@ -203,7 +226,7 @@ def plan_demands(
     lateral = bending_axes(m_major, m_minor)[1] if m_major else "z"
     if overrides.cb is not None:
         cbs = [overrides.cb] * terms.count
-    elif m_major and member is not None and member.uniform_cb(element.id, lateral):  # type: ignore[arg-type]
+    elif m_major and member is not None and _uniform_cb(member, element.id, lateral, arch):
         cbs = [1.0] * terms.count  # F1: a free end, or a curved member
     elif m_major and member is not None and len(member.element_ids) > 1:
         # Cb over the whole laterally unbraced segment (segment_cb, every alternative).
@@ -226,7 +249,14 @@ def plan_demands(
     else:
         major = totals[m_major] if m_major else np.zeros((terms.count, STATIONS))
         cbs = _quarter_cb(_GRID, np.abs(major), [0.25, 0.5, 0.75])
-    return [
+    plan = [
         ({component: totals[component][a] for component in COMPONENTS}, cbs[a])
         for a in range(terms.count)
+    ]
+    if arch is None:
+        return plan
+    axial = {eid: terms.summed(fields, "N", eid, missing=False) for eid in arch.elements}
+    return [
+        (arch.demands(values, lambda eid, a=a: axial[eid][a]), cb)  # type: ignore[misc]
+        for a, (values, cb) in enumerate(plan)
     ]
