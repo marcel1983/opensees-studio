@@ -174,6 +174,17 @@ member along each of its local axes, and Lb is the minor-axis one; see that page
 for what counts as a brace. A beam meshed into four elements is therefore
 checked with its whole unbraced length, not a quarter of it.
 
+A **curved member** drawn as straight pieces is one member too, with its lengths
+along the arc and Cb = 1.0. In the plane of an arch that is the whole developed
+length, which with K = 1 is on the safe side: enter the K of AISC Design Guide 33,
+Table 6-2 (0.35 to 0.60, by shape, supports and rise) in the overrides, as **Kx** when
+the arch bends about its major axis. With the direct analysis method, which uses
+K = 1, enter the length K times the arc as **Lx** instead. Between lateral braces the
+guide lengthens **Ly** for the curvature (Ko of Eq. 6-6, 1.30 for an HSS that turns no
+more than 45 degrees between braces), and a moment that compresses the outer flange
+lowers the lateral-torsional buckling strength (Section 6.4.2): neither is applied, nor
+the torsion of an open shape curved in plan. The member's notes say so.
+
 # The values the dialog asks for
 - **Method** LRFD (φ) or ASD (Ω); **Fy** and **Fu** (50 and 65 ksi by default,
   in the project's stress unit) for a member with no grade and no steel

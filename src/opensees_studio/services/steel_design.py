@@ -149,6 +149,7 @@ from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import length_scale, stress_scale
 from opensees_studio.services.chapter_j_check import ChapterJResult, chapter_j_results
+from opensees_studio.services.curved_members import curved_member_notes
 from opensees_studio.services.element_forces import (
     ForceComponent,
     extract_diagram_data,
@@ -819,7 +820,7 @@ def _member_role(project: Any, element: Any, settings: DesignSettings) -> Role:
 def _design_members(project: Any, settings: DesignSettings) -> dict[int, DesignMember]:
     """Element id -> its physical member, with the roles the user chose."""
     roles = {m.element_id: m.role for m in settings.members if m.role is not None}
-    return members_by_element(design_members(project, roles))
+    return members_by_element(design_members(project, roles, curves=True))
 
 
 @dataclass(frozen=True)
@@ -1356,6 +1357,7 @@ def steel_frame_check(
         member = physical.get(element.id)
         if member is not None:
             result.member_id = member.id
+            result.notes.extend(curved_member_notes(member, shape, project.meta.units))
         auto_x, auto_y, auto_b = _unbraced(
             member, element, m_major, m_minor, _length(project, element)
         )
