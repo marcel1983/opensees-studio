@@ -43,6 +43,9 @@
   "clear": "libre",
   "node inside": "nodo dentro",
   "No load set with results.": "Ningún conjunto de carga tiene resultados.",
+  "Curved member: the in-plane length is the whole arc with the K entered; for an arch Design Guide 33, Table 6-2, gives K = 0.35 to 0.60.": "Barra curva: la longitud en el plano es todo el arco con el K ingresado; para un arco, la Design Guide 33, Tabla 6-2, da K = 0.35 a 0.60.",
+  "Curved member: the effect of the curvature on out-of-plane buckling (Design Guide 33, Sections 6.3.2 and 6.4.2), snap-through and the local effects of Section 6.7 are not checked.": "Barra curva: no se verifican el efecto de la curvatura en el pandeo fuera del plano (Design Guide 33, Secciones 6.3.2 y 6.4.2), el pandeo por salto (snap-through) ni los efectos locales de la Sección 6.7.",
+  "Member curved in plan: its loads twist it, and torsion and warping of this shape are not checked (Design Guide 33, Chapter 7).": "Barra curva en planta: sus cargas la tuercen, y no se verifican la torsión ni el alabeo de este perfil (Design Guide 33, Capítulo 7).",
   "Bent about the shape's minor axis in this 2D model.": "Flexión respecto al eje menor del perfil en este modelo 2D.",
   "Slender element(s), fully effective at the buckling stress (E7).": "Elemento(s) esbelto(s), totalmente efectivo(s) a la tensión de pandeo (E7).",
   "Web crippling (G5, H3) is not checked.": "El aplastamiento del alma (G5, H3) no se verifica.",
@@ -557,6 +560,10 @@
   [
    "^The analysis section's area differs from (.+)'s by (.+)\\.$",
    "El área de la sección de análisis difiere de la de \\1 en \\2."
+  ],
+  [
+   "^Curved member of (\\d+) straight pieces, (.+) along the arc: Lx, Ly and Lb run along it between bracing points, and Cb = 1\\.0\\.$",
+   "Barra curva de \\1 tramos rectos, \\2 a lo largo del arco: Lx, Ly y Lb se miden sobre él entre arriostramientos, y Cb = 1.0."
   ],
   [
    "^No AISC shape to check with: (.+)$",

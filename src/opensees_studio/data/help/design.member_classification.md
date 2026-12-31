@@ -15,6 +15,14 @@ degree), form one member. A member continues through a joint where other
 members frame in, as long as exactly one collinear element of its section goes
 on from there. Its ends are taken as braced.
 
+**Curved members.** An arch, or a beam curved in plan, is modelled as straight
+pieces. Three or more pieces of the same section form **one member** when each
+turns from the last by more than 1 and at most 30 degrees, all in one plane, to
+the same side and with a curvature that changes gradually. Its lengths are
+measured along the arc, and a member that only holds it up by bending (the last
+point below) does not brace it. A gable has one bend only: its rafters stay two members.
+Draw 10 to 20 pieces for a semicircle (AISC Design Guide 33, Section 6.6).
+
 # Bracing points and unbraced lengths
 An interior joint holds the member along one of its local axes (y or z) when, at
 that joint:

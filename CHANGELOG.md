@@ -9,6 +9,20 @@ refused instead of silently downgraded).
 
 ## [Unreleased]
 
+**Check these again, if they were done with 0.0.98 or earlier:** steel arches, and steel beams
+curved in plan, modelled as straight pieces. The details are under Fixed.
+
+### Fixed
+
+- **Results changed: steel arches and curved beams.** The steel checks (AISC 360, AISI S100,
+  EN 1993-1-1) took each straight piece of a curved member as a member of its own, so its
+  buckling lengths were the length of one piece and an arch that fails could be reported OK.
+  Three or more pieces of one section that follow a curve are now one member, with Lx, Ly and
+  Lb measured along the arc between bracing points and Cb = 1.0. Design → Member
+  Classification lists it as one row, and its notes say what the check leaves out (the
+  effective length factors of AISC Design Guide 33, and the torsion of open shapes).
+  Lengths entered in the overrides are kept.
+
 ## [0.0.98] - 2026-12-30
 
 **Check these again, if they were done with 0.0.97 or earlier:**
