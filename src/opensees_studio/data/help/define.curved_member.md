@@ -31,7 +31,8 @@ has straight elements only; with enough of them the result is that of the curve.
 # Mechanics
 An arch works in compression and pushes its supports outwards: with supports that
 give way it bends as a beam. A beam curved in plan twists under its own weight,
-so its ends must be held against torsion.
+so its ends must be held against torsion; the steel check then adds that torsion and its
+warping for an I-shape.
 
 The steel frame check measures the buckling lengths along the curve. Its page says
 what it leaves out for curved members.

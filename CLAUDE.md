@@ -347,6 +347,8 @@ These are non-obvious things that are easy to break if you don't know:
   on top of AISC 360: `services.arch_design.arch_check` gives its K, `Cb` factors, shape and
   demands, and `steel_stations` checks each station twice, in its plane (`N_in`) and out of
   it (`N_out`), keeping the larger ratios, in the scalar check and in the screen alike.
+  A beam curved in plan is `services.plan_curves` (Chapter 7): two more ratios, from the
+  torque of the whole member solved for warping (`core.design.curved_torsion`).
 - A command that can tell it would change nothing says so in
   `ProjectCommand.changes_nothing()`; `ProjectViewModel.apply_command` then
   pushes nothing and returns `False`, so a dialog accepted unedited leaves no

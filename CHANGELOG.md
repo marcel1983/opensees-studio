@@ -26,6 +26,10 @@ curved in plan, modelled as straight pieces. The details are under Fixed.
   modulus of a tight bend, and warns where snap-through is not prevented. It covers I-shapes,
   rectangular HSS and pipes. The verification manual compares it with Example 8.1 of the guide
   (D-78).
+- **Beams curved in plan: torsion with warping (AISC Design Guide 33, Chapter 7).** The steel
+  frame check of an I-shape curved in plan solves how its torque is carried along the arc, and
+  adds two ratios: bending with warping, and shear with torsion (D-79 of the verification
+  manual).
 
 ### Fixed
 
@@ -35,7 +39,7 @@ curved in plan, modelled as straight pieces. The details are under Fixed.
   Three or more pieces of one section that follow a curve are now one member, with Lx, Ly and
   Lb measured along the arc between bracing points. Design → Member
   Classification lists it as one row, and its notes say what the check leaves out
-  (the torsion of open shapes curved in plan, for one).
+  (the torsion of a channel curved in plan, for one).
   Lengths entered in the overrides are kept.
 
 ## [0.0.98] - 2026-12-30
