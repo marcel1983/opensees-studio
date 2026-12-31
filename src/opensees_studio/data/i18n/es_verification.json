@@ -73,6 +73,7 @@
   "Four-bolt extended end plate": "Placa de extremo extendida de cuatro pernos",
   "Eight-bolt stiffened end plate": "Placa de extremo rigidizada de ocho pernos",
   "AISC 360: bolted flange-plated moment connection": "AISC 360: conexión a momento con placas de ala empernadas",
+  "AISC Design Guide 33: vertically curved member": "AISC Design Guide 33: barra curva vertical (arco)",
   "AISC 360: welded flange-plated moment connection": "AISC 360: conexión a momento con placas de ala soldadas",
   "AISC 360: gusset of a brace at a beam and a column": "AISC 360: gusset de una riostra en la esquina de viga y columna",
   "AISC 360: slotted HSS brace on a gusset": "AISC 360: riostra HSS ranurada sobre un gusset",
@@ -631,6 +632,13 @@
   "Mn with closure plates": "Mn con placas de cierre",
   "Pn between floors": "Pn entre pisos",
   "Mn with half-round ends": "Mn con extremos semicirculares",
-  "Tension of a tie at the base": "Tracción de un tensor en la base"
+  "Tension of a tie at the base": "Tracción de un tensor en la base",
+  "In-plane K": "K en el plano",
+  "Out-of-plane K, span 1": "K fuera del plano, tramo 1",
+  "Out-of-plane K, span 3": "K fuera del plano, tramo 3",
+  "φc Pn in plane": "φc Pn en el plano",
+  "φc Pn out of plane, span 1": "φc Pn fuera del plano, tramo 1",
+  "φc Pn out of plane, span 3": "φc Pn fuera del plano, tramo 3",
+  "Interaction at the crown": "Interacción en la clave"
  }
 }

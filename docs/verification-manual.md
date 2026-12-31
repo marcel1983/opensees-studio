@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**125 of 125 cases pass.**
+**126 of 126 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-100 of the 125 cases cite a publication; the others are closed forms,
+101 of the 126 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -37,7 +37,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
-| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 23 | 130 | 5.2e-03 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 24 | 137 | 9.1e-03 | ✅ pass |
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 4 | 35 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
@@ -893,6 +893,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [D-54](#d-54) | AISC 360: slotted HSS brace on a gusset | Design, AISC 360-22 | 2.8e-03 | ✅ pass |
 | [D-55](#d-55) | AISC 360 Chapter K: joints of HSS trusses | Design, AISC 360-22 | 5.1e-03 | ✅ pass |
 | [D-73](#d-73) | AISC 360: boxes, cover plates and pairs of shapes | Design, AISC 360-22 | 1.6e-03 | ✅ pass |
+| [D-78](#d-78) | AISC Design Guide 33: vertically curved member | Design, AISC 360-16 | 9.1e-03 | ✅ pass |
 
 <a id="d-01"></a>
 
@@ -1336,6 +1337,30 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | Pair, Iy | in⁴ | 206.567 | 206.236 | 1.6e-03 | 5e-03 | ✅ |
 | Pair, Pn with (Lc/r)m | kip | 195.058 | 194.787 | 1.4e-03 | 5e-03 | ✅ |
 | Pair, Vn of the panels | kip | 11.6444 | 11.6444 | < 1e-06 | 5e-03 | ✅ |
+
+<a id="d-78"></a>
+
+### D-78 — AISC Design Guide 33: vertically curved member
+
+**Model.** W18X86 bent the hard way to a 40 ft radius over 120 degrees, both ends pinned, held out of its plane at five points; 120 kip at the crown and 75 kip at 41.4 degrees on each side, plus 1.2 times the self-weight, which the example does not list.
+
+**Reference.** Ki = 0.55, Ko = 1.14 and 1.19; φcPn = 783, 815 and 726 kips; interaction 0.886 at the crown (Example 8.1, LRFD).
+
+**Source.** B. Dowswell, *Curved Member Design*, AISC Design Guide 33, 2018 (AISC 360-16), Example 8.1, p. 89-105. *Read in the publication.*
+
+**Open it.** [D-78_aisc-design-guide-33-vertically-curved-member.osmodel](../examples/verification/D-78_aisc-design-guide-33-vertically-curved-member.osmodel).
+
+**Where to read it.** Design → Steel Frame Check, with AISC 360-16: elements 1 and 18.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| In-plane K | - | 0.55 | 0.55 | < 1e-06 | 1e-09 | ✅ |
+| Out-of-plane K, span 1 | - | 1.13583 | 1.14 | 3.7e-03 | 5e-03 | ✅ |
+| Out-of-plane K, span 3 | - | 1.19162 | 1.19 | 1.4e-03 | 5e-03 | ✅ |
+| φc Pn in plane | kip | 786.282 | 783 | 4.2e-03 | 5e-03 | ✅ |
+| φc Pn out of plane, span 1 | kip | 817.636 | 815 | 3.2e-03 | 5e-03 | ✅ |
+| φc Pn out of plane, span 3 | kip | 725.02 | 726 | 1.3e-03 | 5e-03 | ✅ |
+| Interaction at the crown | - | 0.877963 | 0.886 | 9.1e-03 | 1e-02 | ✅ |
 
 <a id="section-d2"></a>
 

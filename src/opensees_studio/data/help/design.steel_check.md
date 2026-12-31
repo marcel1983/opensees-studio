@@ -175,15 +175,30 @@ for what counts as a brace. A beam meshed into four elements is therefore
 checked with its whole unbraced length, not a quarter of it.
 
 A **curved member** drawn as straight pieces is one member too, with its lengths
-along the arc and Cb = 1.0. In the plane of an arch that is the whole developed
-length, which with K = 1 is on the safe side: enter the K of AISC Design Guide 33,
-Table 6-2 (0.35 to 0.60, by shape, supports and rise) in the overrides, as **Kx** when
-the arch bends about its major axis. With the direct analysis method, which uses
-K = 1, enter the length K times the arc as **Lx** instead. Between lateral braces the
-guide lengthens **Ly** for the curvature (Ko of Eq. 6-6, 1.30 for an HSS that turns no
-more than 45 degrees between braces), and a moment that compresses the outer flange
-lowers the lateral-torsional buckling strength (Section 6.4.2): neither is applied, nor
-the torsion of an open shape curved in plan. The member's notes say so.
+along the arc. An **arch** (curved in a vertical plane) of an I-shape, a rectangular
+HSS or a pipe is checked by AISC Design Guide 33, Chapter 6, on top of AISC 360:
+- **In its plane**, K comes from Table 6-2 (0.35 to 0.60) over the whole arc, by the
+  form (circular or parabolic), the rise and the supports. Both ends must be supports
+  that hold it in its plane, with nothing holding it in between, and its span must be
+  slender enough not to snap through (Table 6-1). If not, K stays the one entered (1 by
+  default) and a note says why. An arch on columns or with a tie is in that case,
+  because its ends can spread: model the tie and the columns, and enter K if you know it.
+- **Out of its plane**, K comes from Eq. 6-6 between braces. It grows fast with the
+  angle between them, above all in open shapes, so an arch held only at its ends usually
+  fails. The equation takes the arch as free to turn at the braces. In a 2D model the
+  braces are not drawn: enter **Ly** and **Lb** along the arc.
+- **Cb** is multiplied by a factor above 1 where the moment compresses the inner
+  flange and below 1 where it compresses the outer one (Eq. 6-12).
+- The moments are amplified for the arch's own second-order effect (Eq. 6-10), and the
+  axial ratio takes the largest compression of the arch in its plane and of the
+  segment between braces out of it (Section 6.5).
+- A tight radius reduces the section modulus (Section 6.7: bending of the flanges,
+  buckling of the web, ovalization of a pipe).
+
+A **Kx**, **Ky** or length entered in the overrides wins over these. The rest of the curved
+members (other shapes, AISI S100 and EN 1993-1-1, beams curved in plan) keep the K
+entered and Cb = 1.0, and the torsion of an open shape curved in plan is not
+checked. The member's notes say what was applied.
 
 # The values the dialog asks for
 - **Method** LRFD (φ) or ASD (Ω); **Fy** and **Fu** (50 and 65 ksi by default,

@@ -148,6 +148,7 @@ from opensees_studio.core.project import Project
 from opensees_studio.core.sections import ElasticSection
 from opensees_studio.core.sections.cold_formed import ColdFormedShape
 from opensees_studio.core.units import length_scale, stress_scale
+from opensees_studio.services.arch_design import arch_check
 from opensees_studio.services.chapter_j_check import ChapterJResult, chapter_j_results
 from opensees_studio.services.curved_members import curved_member_notes
 from opensees_studio.services.element_forces import (
@@ -1357,7 +1358,6 @@ def steel_frame_check(
         member = physical.get(element.id)
         if member is not None:
             result.member_id = member.id
-            result.notes.extend(curved_member_notes(member, shape, project.meta.units))
         auto_x, auto_y, auto_b = _unbraced(
             member, element, m_major, m_minor, _length(project, element)
         )
@@ -1373,6 +1373,28 @@ def steel_frame_check(
         result.unbraced = (lx, ly, lb)
         result.length = _length(project, element)
         result.member_length = member.length if member is not None else result.length
+        arch = None
+        if cold is None and settings.code != ec3.EDITION:
+            arch, arch_notes = arch_check(
+                project,
+                member,
+                element,
+                shape,
+                steel,
+                m_major=m_major,
+                about_major=about_major,
+                lengths=(lx, ly, lb),
+                overrides=overrides,
+                k_entered=(k_major, k_minor),
+                method=settings.method,
+                p_delta=settings.p_delta or direct,
+                elements=elements_by_id,
+            )
+        if member is not None:
+            covered = arch_notes if arch is not None else None
+            result.notes.extend(curved_member_notes(member, shape, project.meta.units, covered))
+        if arch is not None:
+            shape, (k_major, k_minor) = arch.shape, arch.k_factors
         result.k_factors = (k_major, k_minor)
         if not alternatives:
             result.notes.append("No load set with results.")
@@ -1411,7 +1433,7 @@ def steel_frame_check(
             k_y=k_minor,
             net_area=overrides.net_area,
             shear_lag=overrides.shear_lag,
-            p_delta=settings.p_delta or direct,
+            p_delta=(settings.p_delta or direct) and arch is None,
             memo=memo,
             ksi=ksi,
             inch=inch,
@@ -1424,6 +1446,7 @@ def steel_frame_check(
             edition=settings.code,
             gamma_m=settings.gamma_m,
             torsion=twist,
+            arch=arch,
         )
         # Without AISC 341 ratios to add, the load sets are screened with arrays
         # and only the stations that can govern are checked one by one.
@@ -1435,7 +1458,7 @@ def steel_frame_check(
             if terms is None:
                 terms = AlternativeTerms([alt for _, alt in alternatives])
             plan = plan_demands(
-                terms, fields, element, m_major, m_minor, member, overrides, elements_by_id
+                terms, fields, element, m_major, m_minor, member, overrides, elements_by_id, arch
             )
             screened = screen(setup, plan)
         if screened is not None:
@@ -1459,7 +1482,7 @@ def steel_frame_check(
                     # The braces of an SCBF or a BRBF are the fuse; an EBF's link is.
                     continue
                 values, cb = alternative_demands(
-                    alt, fields, element, m_major, m_minor, member, overrides, elements_by_id
+                    alt, fields, element, m_major, m_minor, member, overrides, elements_by_id, arch
                 )
                 # Evaluate every station with the axial force, moments and shears of
                 # that same station, so the H1 interaction is not built from maxima

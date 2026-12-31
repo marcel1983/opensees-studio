@@ -20,15 +20,22 @@ curved in plan, modelled as straight pieces. The details are under Fixed.
 - **Draw Arc.** Tools → Draw Arc draws a curved member with three clicks: its two ends and a
   point the arc passes through, with a preview of the arc under the pointer.
 
+- **Design of steel arches (AISC Design Guide 33, Chapter 6).** The steel frame check takes the
+  effective length factors in and out of the plane of an arch from its form, rise, supports
+  and braces, corrects Cb for the curvature, amplifies the moments and reduces the section
+  modulus of a tight bend, and warns where snap-through is not prevented. It covers I-shapes,
+  rectangular HSS and pipes. The verification manual compares it with Example 8.1 of the guide
+  (D-78).
+
 ### Fixed
 
 - **Results changed: steel arches and curved beams.** The steel checks (AISC 360, AISI S100,
   EN 1993-1-1) took each straight piece of a curved member as a member of its own, so its
   buckling lengths were the length of one piece and an arch that fails could be reported OK.
   Three or more pieces of one section that follow a curve are now one member, with Lx, Ly and
-  Lb measured along the arc between bracing points and Cb = 1.0. Design → Member
-  Classification lists it as one row, and its notes say what the check leaves out (the
-  effective length factors of AISC Design Guide 33, and the torsion of open shapes).
+  Lb measured along the arc between bracing points. Design → Member
+  Classification lists it as one row, and its notes say what the check leaves out
+  (the torsion of open shapes curved in plan, for one).
   Lengths entered in the overrides are kept.
 
 ## [0.0.98] - 2026-12-30

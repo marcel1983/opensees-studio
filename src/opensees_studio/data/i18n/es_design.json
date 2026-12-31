@@ -43,6 +43,13 @@
   "clear": "libre",
   "node inside": "nodo dentro",
   "No load set with results.": "Ningún conjunto de carga tiene resultados.",
+  "Curved member: Cb = 1.0, without the gain of F1-1.": "Barra curva: Cb = 1.0, sin la ganancia de F1-1.",
+  "Arch: its in-plane moments are amplified by 1/(1 - a Pr/Pei) (Design Guide 33, Eq. 6-10), also when the analysis is already second-order.": "Arco: sus momentos en el plano se amplifican por 1/(1 - a Pr/Pei) (Design Guide 33, Ec. 6-10), también cuando el análisis ya es de segundo orden.",
+  "Arch bent about the minor axis: the local bending of the web by the curvature (Design Guide 33, Section 6.7.1) is not checked.": "Arco flexionado respecto al eje menor: no se verifica la flexión local del alma por la curvatura (Design Guide 33, Sección 6.7.1).",
+  "Arch: its out-of-plane braces are 180 degrees of arc or more apart, where Design Guide 33 gives it no buckling strength. Brace it out of its plane or enter K.": "Arco: sus arriostramientos fuera del plano están separados 180 grados de arco o más, y ahí la Design Guide 33 no le da resistencia a pandeo. Arrióstralo fuera de su plano o ingresa K.",
+  "Arch outside Table 6-2 of Design Guide 33: its two ends are not supports that hold it in its plane, so it can spread. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: sus dos extremos no son apoyos que lo sujeten en su plano, así que puede abrirse. El K en el plano es el ingresado.",
+  "Arch outside Table 6-2 of Design Guide 33: it is held in its plane between its ends. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: está sujeto en su plano entre los extremos. El K en el plano es el ingresado.",
+  "Arch outside Table 6-2 of Design Guide 33: it is neither a circular nor a parabolic arc. The in-plane K is the one entered.": "Arco fuera de la Tabla 6-2 de la Design Guide 33: no es un arco circular ni parabólico. El K en el plano es el ingresado.",
   "Curved member: the in-plane length is the whole arc with the K entered; for an arch Design Guide 33, Table 6-2, gives K = 0.35 to 0.60.": "Barra curva: la longitud en el plano es todo el arco con el K ingresado; para un arco, la Design Guide 33, Tabla 6-2, da K = 0.35 a 0.60.",
   "Curved member: the effect of the curvature on out-of-plane buckling (Design Guide 33, Sections 6.3.2 and 6.4.2), snap-through and the local effects of Section 6.7 are not checked.": "Barra curva: no se verifican el efecto de la curvatura en el pandeo fuera del plano (Design Guide 33, Secciones 6.3.2 y 6.4.2), el pandeo por salto (snap-through) ni los efectos locales de la Sección 6.7.",
   "Member curved in plan: its loads twist it, and torsion and warping of this shape are not checked (Design Guide 33, Chapter 7).": "Barra curva en planta: sus cargas la tuercen, y no se verifican la torsión ni el alabeo de este perfil (Design Guide 33, Capítulo 7).",
@@ -562,8 +569,44 @@
    "El área de la sección de análisis difiere de la de \\1 en \\2."
   ],
   [
-   "^Curved member of (\\d+) straight pieces, (.+) along the arc: Lx, Ly and Lb run along it between bracing points, and Cb = 1\\.0\\.$",
-   "Barra curva de \\1 tramos rectos, \\2 a lo largo del arco: Lx, Ly y Lb se miden sobre él entre arriostramientos, y Cb = 1.0."
+   "^Curved member of (\\d+) straight pieces, (.+) along the arc: Lx, Ly and Lb run along it between bracing points\\.$",
+   "Barra curva de \\1 tramos rectos, \\2 a lo largo del arco: Lx, Ly y Lb se miden sobre él entre arriostramientos."
+  ],
+  [
+   "^Arch, circular, pinned ends: in-plane K = (.+) for H/Ls = (.+) \\(Design Guide 33, Table 6-2\\)\\.$",
+   "Arco circular de extremos articulados: K en el plano = \\1 para H/Ls = \\2 (Design Guide 33, Tabla 6-2)."
+  ],
+  [
+   "^Arch, circular, fixed ends: in-plane K = (.+) for H/Ls = (.+) \\(Design Guide 33, Table 6-2\\)\\.$",
+   "Arco circular de extremos empotrados: K en el plano = \\1 para H/Ls = \\2 (Design Guide 33, Tabla 6-2)."
+  ],
+  [
+   "^Arch, parabolic, pinned ends: in-plane K = (.+) for H/Ls = (.+) \\(Design Guide 33, Table 6-2\\)\\.$",
+   "Arco parabólico de extremos articulados: K en el plano = \\1 para H/Ls = \\2 (Design Guide 33, Tabla 6-2)."
+  ],
+  [
+   "^Arch, parabolic, fixed ends: in-plane K = (.+) for H/Ls = (.+) \\(Design Guide 33, Table 6-2\\)\\.$",
+   "Arco parabólico de extremos empotrados: K en el plano = \\1 para H/Ls = \\2 (Design Guide 33, Tabla 6-2)."
+  ],
+  [
+   "^Arch: out-of-plane K = (.+) over (.+) along the arc between braces \\(Design Guide 33, Eq\\. 6-6\\)\\.$",
+   "Arco: K fuera del plano = \\1 en \\2 a lo largo del arco entre arriostramientos (Design Guide 33, Ec. 6-6)."
+  ],
+  [
+   "^Arch: Cb is multiplied by (.+) where the moment compresses the inner flange and by (.+) where it compresses the outer one \\(Design Guide 33, Eq\\. 6-12\\)\\.$",
+   "Arco: Cb se multiplica por \\1 donde el momento comprime el ala interior y por \\2 donde comprime la exterior (Design Guide 33, Ec. 6-12)."
+  ],
+  [
+   "^Arch: the in-plane section modulus is reduced to (.+) of the straight member's by the local effects of the curvature \\(Design Guide 33, Section 6\\.7\\)\\.$",
+   "Arco: el módulo de sección en el plano se reduce a \\1 del de la barra recta por los efectos locales de la curvatura (Design Guide 33, Sección 6.7)."
+  ],
+  [
+   "^Arch outside Table 6-2 of Design Guide 33: its rise-to-span ratio H/Ls is (.+); check snap-through with a second-order analysis\\. The in-plane K is the one entered\\.$",
+   "Arco fuera de la Tabla 6-2 de la Design Guide 33: su relación flecha-luz H/Ls es \\1; verifica el pandeo por salto (snap-through) con un análisis de segundo orden. El K en el plano es el ingresado."
+  ],
+  [
+   "^Arch outside Table 6-2 of Design Guide 33: Ls/ri = (.+) is under the (.+) of Table 6-1, so it can snap through; check it with a second-order analysis\\. The in-plane K is the one entered\\.$",
+   "Arco fuera de la Tabla 6-2 de la Design Guide 33: Ls/ri = \\1 es menor que el \\2 de la Tabla 6-1, así que no se evita el pandeo por salto (snap-through); verifícalo con un análisis de segundo orden. El K en el plano es el ingresado."
   ],
   [
    "^No AISC shape to check with: (.+)$",
