@@ -17,6 +17,8 @@ curved in plan, modelled as straight pieces. The details are under Fixed.
 - **Create Curved Member.** Define → Create Curved Member builds an arch, or a beam curved in
   plan, from its span and rise or its radius and angle: a circular arc or a parabola, as
   straight pieces on the curve, with its section and supports, in one undo step.
+- **Draw Arc.** Tools → Draw Arc draws a curved member with three clicks: its two ends and a
+  point the arc passes through, with a preview of the arc under the pointer.
 
 ### Fixed
 

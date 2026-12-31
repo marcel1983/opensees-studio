@@ -23,7 +23,7 @@ Load Pattern or Group; Supported Joints, Joints with Mass, Elements with Self
 Weight; Joints of Selected Elements, Elements between Selected Joints.
 
 # Draw
-- Select, Draw Node, Draw Frame, Draw Truss.
+- Select, Draw Node, Draw Frame, Draw Arc, Draw Truss.
 - Object snaps on members (midpoint, perpendicular, nearest point) from the
   left-hand icon bar.
 

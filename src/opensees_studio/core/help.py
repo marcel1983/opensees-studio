@@ -376,6 +376,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_tool_select": "tools.select",
     "_act_tool_draw_node": "tools.draw_node",
     "_act_tool_draw_frame": "tools.draw_frame",
+    "_act_tool_draw_arc": "tools.draw_arc",
     "_act_tool_draw_truss": "tools.draw_truss",
     "_act_tool_quick_frame": "tools.quick_frame",
     "_act_tool_quick_shell": "tools.quick_frame",

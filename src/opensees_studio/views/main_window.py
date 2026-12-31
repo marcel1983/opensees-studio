@@ -597,6 +597,7 @@ class MainWindow(QMainWindow):
         self._act_tool_select = QAction("Se&lect", self, checkable=True, checked=True)
         self._act_tool_draw_node = QAction("Draw &Node", self, checkable=True, shortcut="F4")
         self._act_tool_draw_frame = QAction("&Draw Frame", self, checkable=True, shortcut="F2")
+        self._act_tool_draw_arc = QAction("Draw &Arc", self, checkable=True)
         self._act_tool_draw_truss = QAction("Draw &Truss", self, checkable=True, shortcut="F3")
         self._act_tool_quick_frame = QAction("&Quick Draw Frame", self, checkable=True)
         self._act_tool_quick_shell = QAction("Quick Draw S&hell", self, checkable=True)
@@ -611,6 +612,7 @@ class MainWindow(QMainWindow):
         self._tool_group.addAction(self._act_tool_select)
         self._tool_group.addAction(self._act_tool_draw_node)
         self._tool_group.addAction(self._act_tool_draw_frame)
+        self._tool_group.addAction(self._act_tool_draw_arc)
         self._tool_group.addAction(self._act_tool_draw_truss)
         self._tool_group.addAction(self._act_tool_quick_frame)
         self._tool_group.addAction(self._act_tool_quick_shell)
@@ -1137,6 +1139,7 @@ class MainWindow(QMainWindow):
                 self._act_tool_select,
                 self._act_tool_draw_node,
                 self._act_tool_draw_frame,
+                self._act_tool_draw_arc,
                 self._act_tool_draw_truss,
                 self._act_tool_quick_frame,
                 self._act_tool_draw_shell,
@@ -1591,6 +1594,7 @@ class MainWindow(QMainWindow):
         self._act_tool_select.triggered.connect(self.drawing.select)
         self._act_tool_draw_node.triggered.connect(self.drawing.draw_node)
         self._act_tool_draw_frame.triggered.connect(self.drawing.draw_frame)
+        self._act_tool_draw_arc.triggered.connect(self.drawing.draw_arc)
         self._act_tool_draw_truss.triggered.connect(self.drawing.draw_truss)
         self._act_tool_quick_frame.triggered.connect(self.drawing.quick_frame)
         self._act_tool_quick_shell.triggered.connect(self.drawing.quick_shell)
@@ -2431,6 +2435,7 @@ class MainWindow(QMainWindow):
         self.action("edit.paste").setEnabled(bool(self.transforms.clipboard_contents()[0]))
         self._act_tool_draw_frame.setEnabled(has_project)
         self._act_tool_draw_node.setEnabled(has_project)
+        self._act_tool_draw_arc.setEnabled(has_project)
         self._act_tool_draw_truss.setEnabled(has_project)
         self._act_tool_quick_frame.setEnabled(has_project)
         self._act_tool_quick_shell.setEnabled(has_project)

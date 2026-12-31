@@ -17,6 +17,8 @@ import math
 from dataclasses import dataclass
 from typing import Literal
 
+import numpy as np
+
 from opensees_studio.core.frames import PLANE_AXES, SUPPORTED_NDF
 from opensees_studio.core.geometry.elements import ElasticBeamColumn
 from opensees_studio.core.geometry.node import Node
@@ -30,6 +32,10 @@ MAX_TURN = math.radians(30.0)
 """The steel check joins pieces that turn by no more than this."""
 MIN_TURN = math.radians(1.0)
 """… and by more than this; flatter pieces are one straight member to it."""
+
+DRAWN_TURN = math.radians(180.0 / 16.0)
+"""Draw Arc: 16 pieces for a semicircle."""
+DRAWN_PIECES = 8
 
 
 class CurvedMemberError(ValueError):
@@ -182,10 +188,52 @@ def build_curved_member(
     return CurvedMember(spec, nodes, elements)
 
 
+def arc_through(
+    start: tuple[float, float, float],
+    end: tuple[float, float, float],
+    through: tuple[float, float, float],
+) -> list[tuple[float, float, float]]:
+    """The joints of the circular arc from ``start`` to ``end`` that passes ``through``.
+
+    The pieces are equal, each turning at most :data:`DRAWN_TURN`, at least
+    :data:`DRAWN_PIECES` of them.
+
+    Raises:
+        CurvedMemberError: if the three points are in line, or nearly.
+    """
+    a, b, c = (np.asarray(p, dtype=float) for p in (start, end, through))
+    ab, ac = b - a, c - a
+    normal = np.cross(ac, ab)
+    size = float(np.linalg.norm(normal))
+    longest = max(float(np.linalg.norm(v)) for v in (ab, ac, b - c))
+    if size <= 1e-9 * longest**2 or min(float(np.linalg.norm(v)) for v in (ab, ac, b - c)) == 0.0:
+        raise CurvedMemberError("The three points are in line: they make no arc.")
+    # Circumcentre of the triangle, from ``start``.
+    centre = a + (float(ab @ ab) * np.cross(ac, normal) - float(ac @ ac) * np.cross(ab, normal)) * (
+        -1.0 / (2.0 * size**2)
+    )
+    e1 = a - centre
+    radius = float(np.linalg.norm(e1))
+    e1 = e1 / radius
+    # The arc turns about ``normal``, from start through ``through`` to end.
+    e2 = np.cross(normal / size, e1)
+    angle = math.atan2(float((b - centre) @ e2), float((b - centre) @ e1)) % (2.0 * math.pi)
+    pieces = max(DRAWN_PIECES, math.ceil(angle / DRAWN_TURN - 1e-9))
+    if angle / pieces <= MIN_TURN:
+        raise CurvedMemberError("The arc is almost straight: click farther from the chord.")
+    joints = [start]
+    for k in range(1, pieces):
+        t = angle * k / pieces
+        p = centre + radius * (math.cos(t) * e1 + math.sin(t) * e2)
+        joints.append((float(p[0]), float(p[1]), float(p[2])))
+    return [*joints, end]
+
+
 __all__ = [
     "CurvedMember",
     "CurvedMemberError",
     "CurvedMemberSpec",
+    "arc_through",
     "build_curved_member",
     "span_rise",
 ]
