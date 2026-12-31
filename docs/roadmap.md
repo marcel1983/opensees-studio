@@ -68,7 +68,7 @@ Status legend: ✅ done · 🟡 partial · ⬜ planned · ✂️ deferred / out-
 - ✅ Grid system dialog (X / Y / Z spacing, generates nodes); SAP2000-style
   table editor; off-grid clicks rejected
 - ✅ Working-plane filter — grid + snap restricted to the active level
-- ✅ Draw Node / Draw Frame / Draw Truss tools with hover snap highlight
+- ✅ Draw Node / Draw Frame / Draw Arc / Draw Truss tools with hover snap highlight
 - ✅ Inline element editing from the Properties dock (truss area,
   any scalar field)
 - ✅ Assign Support tool (Free / Pin / Roller / Fix + custom 6-DOF dialog)

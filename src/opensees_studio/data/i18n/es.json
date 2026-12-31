@@ -283,6 +283,7 @@
  "A curved member needs a 2D frame model (ndm = 2, ndf = 3) or a 3D frame model (ndm = 3, ndf = 6).": "Una barra curva necesita un modelo de pórtico 2D (ndm = 2, ndf = 3) o 3D (ndm = 3, ndf = 6).",
  "Cannot create the curved member": "No se puede crear la barra curva",
  "Open or create a project first.": "Abra o cree un proyecto primero.",
+ "Draw Arc": "Dibujar arco",
  "Create Truss": "Crear cercha",
  "Create shell": "Crear lámina",
  "Create the missing load cases": "Crear los casos de carga faltantes",

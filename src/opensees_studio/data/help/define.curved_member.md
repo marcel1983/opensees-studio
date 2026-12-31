@@ -2,7 +2,7 @@
 title: Define → Create Curved Member
 group: Define
 summary: An arch, or a beam curved in plan, from a few numbers.
-see_also: design.steel_check, design.member_classification, define.truss
+see_also: tools.draw_arc, design.steel_check, design.member_classification, define.truss
 order: 925
 ---
 

@@ -14,6 +14,7 @@ from opensees_studio.views.controllers.shell import Shell
 from opensees_studio.views.dialogs import MoveDialog, ReplicateDialog
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.tools import (
+    DrawArcTool,
     DrawFrameTool,
     DrawNodeTool,
     DrawShellTool,
@@ -59,6 +60,7 @@ class DrawingController(QObject):
         # Each tool is created when it is first armed.
         self.node_tool: DrawNodeTool | None = None
         self.frame_tool: DrawFrameTool | None = None
+        self.arc_tool: DrawArcTool | None = None
         self.truss_tool: DrawTrussTool | None = None
         self.quick_frame_tool: DrawFrameTool | None = None
         self.shell_tool: DrawShellTool | None = None
@@ -113,6 +115,18 @@ class DrawingController(QObject):
                 lambda msg: self._window.statusBar().showMessage(msg)
             )
         self._tools.set_active(self.frame_tool)
+
+    def draw_arc(self) -> None:
+        """Tools → Draw Arc: both ends, then a point the arc passes through."""
+        if self._vm.project is None:
+            self._abort()
+            return
+        if self.arc_tool is None or self.arc_tool.canvas is not self._shell.canvas():
+            self.arc_tool = DrawArcTool(self._shell.canvas(), self._vm, self._window)
+            self.arc_tool.statusChanged.connect(
+                lambda msg: self._window.statusBar().showMessage(msg)
+            )
+        self._tools.set_active(self.arc_tool)
 
     def draw_truss(self) -> None:
         if self._vm.project is None:
@@ -325,8 +339,8 @@ class DrawingController(QObject):
 
     def _on_section_changed(self, _index: int = 0) -> None:
         data = self.section_combo.currentData()
-        # Draw Frame and Quick Draw Frame share the box, and so the choice.
-        for tool in (self.frame_tool, self.quick_frame_tool):
+        # Draw Frame, Draw Arc and Quick Draw Frame share the box, and so the choice.
+        for tool in (self.frame_tool, self.arc_tool, self.quick_frame_tool):
             if tool is not None:
                 tool.section_id = None if data is None else int(data)
 

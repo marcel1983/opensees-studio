@@ -118,6 +118,7 @@ RIBBON_LAYOUT: tuple[tuple[str, str, tuple[tuple[str, tuple[str, ...]], ...]], .
                     "*_act_tool_draw_frame",
                     "_act_tool_quick_frame",
                     "_act_tool_draw_node",
+                    "_act_tool_draw_arc",
                     "_act_tool_draw_truss",
                     "*_act_tool_draw_shell",
                     "_act_tool_quick_shell",

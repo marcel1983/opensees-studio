@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 
 import pytest
@@ -10,6 +11,7 @@ from opensees_studio.core import ElasticSection, Project
 from opensees_studio.core.curved_frames import (
     CurvedMemberError,
     CurvedMemberSpec,
+    arc_through,
     build_curved_member,
     span_rise,
 )
@@ -97,3 +99,30 @@ def test_a_model_that_cannot_hold_it_is_refused() -> None:
         build_curved_member(spec, ndm=2, ndf=3)
     with pytest.raises(CurvedMemberError, match="frame model"):
         build_curved_member(spec, ndm=3, ndf=3)
+
+
+@pytest.mark.parametrize("through", [(4.0, 0.0, 3.0), (0.0, 0.0, 8.0), (4.0, 2.0, 1.0)])
+def test_an_arc_through_three_points(through: tuple[float, float, float]) -> None:
+    start, end = (0.0, 0.0, 0.0), (8.0, 0.0, 0.0)
+    points = arc_through(start, end, through)
+    assert points[0] == start and points[-1] == end
+    # Circumradius from the sides and the area of the triangle: R = abc / 4K.
+    a, b, c = math.dist(end, through), math.dist(start, through), 8.0
+    s = (a + b + c) / 2.0
+    radius = a * b * c / (4.0 * math.sqrt(s * (s - a) * (s - b) * (s - c)))
+    sides = [math.dist(p, q) for p, q in itertools.pairwise(points)]
+    assert max(sides) == pytest.approx(min(sides))
+    turn = 2.0 * math.asin(sides[0] / (2.0 * radius))
+    assert turn <= math.radians(11.25) * (1 + 1e-9)
+    # It passes on the side of the third point, through it: the polyline comes within a sagitta.
+    sagitta = radius * (1.0 - math.cos(turn / 2.0))
+    nearest = min(math.dist(p, through) for p in points)
+    assert nearest <= math.hypot(sides[0] / 2.0, sagitta) * (1 + 1e-9)
+
+
+@pytest.mark.parametrize(
+    "through", [(4.0, 0.0, 0.0), (12.0, 0.0, 0.0), (0.0, 0.0, 0.0), (4.0, 0.0, 0.1)]
+)
+def test_three_points_in_line_or_nearly_make_no_arc(through: tuple[float, float, float]) -> None:
+    with pytest.raises(CurvedMemberError):
+        arc_through((0.0, 0.0, 0.0), (8.0, 0.0, 0.0), through)

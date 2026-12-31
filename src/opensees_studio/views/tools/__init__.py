@@ -1,6 +1,7 @@
 """Canvas interaction tools."""
 
 from opensees_studio.views.tools.base import CanvasTool, SelectTool, ToolController
+from opensees_studio.views.tools.draw_arc import DrawArcTool
 from opensees_studio.views.tools.draw_frame import DrawFrameTool
 from opensees_studio.views.tools.draw_node import DrawNodeTool
 from opensees_studio.views.tools.draw_shell import DrawShellTool
@@ -10,6 +11,7 @@ from opensees_studio.views.tools.measure import MeasureDistanceTool
 
 __all__ = [
     "CanvasTool",
+    "DrawArcTool",
     "DrawFrameTool",
     "DrawNodeTool",
     "DrawShellTool",
