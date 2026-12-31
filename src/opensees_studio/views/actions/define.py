@@ -151,6 +151,16 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
         "define.truss_wizard", "Create &Truss…", "generators.create_truss", needs=Needs.PROJECT
     ),
     ActionSpec(
+        "define.curved_member_wizard",
+        "Create Cur&ved Member…",
+        "generators.create_curved_member",
+        needs=Needs.PROJECT,
+        tooltip=(
+            "An arch, or a beam curved in plan, from its span and rise or its radius and "
+            "angle: straight pieces on the curve, which the steel check takes as one member."
+        ),
+    ),
+    ActionSpec(
         "define.warehouse_wizard",
         "Create &Warehouse…",
         "generators.create_warehouse",
@@ -280,6 +290,29 @@ DEFINE_ACTIONS: tuple[ActionSpec, ...] = (
             "the wind of the AASHTO Guide Specifications for Pedestrian Bridges."
         ),
     ),
+)
+
+#: The structure wizards, in the order of the Define menu.
+DEFINE_WIZARDS_MENU = tuple(
+    f"define.{name}_wizard"
+    for name in (
+        "frame",
+        "truss",
+        "curved_member",
+        "warehouse",
+        "building",
+        "sign",
+        "stair",
+        "tower",
+        "monopole",
+        "guyed",
+        "transmission",
+        "elevated_tank",
+        "truss_bridge",
+        "footbridge",
+        "girder_bridge",
+        "concrete_tank",
+    )
 )
 
 #: Masses and loads of the whole model, in the order of the Define menu.

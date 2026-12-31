@@ -402,6 +402,61 @@ class GeneratorsController(QObject):
         )
         self._shell.log(f"{truss.summary()} Left selected.")
 
+    def create_curved_member(self) -> None:
+        """Define → Create Curved Member: an arch or a beam curved in plan, one undo step."""
+        from opensees_studio.core.curved_frames import build_curved_member
+        from opensees_studio.views.dialogs.curved_member_wizard import CurvedMemberWizard
+
+        title = tr("Curved member")
+        project = self._vm.project
+        if project is None:
+            QMessageBox.information(self._window, title, tr("Open or create a project first."))
+            return
+        if (project.ndm, project.ndf) not in SUPPORTED_NDF:
+            QMessageBox.information(
+                self._window,
+                title,
+                tr(
+                    "A curved member needs a 2D frame model (ndm = 2, ndf = 3) or a 3D frame "
+                    "model (ndm = 3, ndf = 6)."
+                ),
+            )
+            return
+        wizard = CurvedMemberWizard(
+            [s for s in project.sections if isinstance(s, ElasticSection)],
+            ndm=project.ndm,
+            units=project.meta.units,
+            parent=self._window,
+        )
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+        section_id = wizard.section_choice()
+        try:
+            new_sections = []
+            if section_id is None:
+                section = make_default_section(project.next_section_id(), project)
+                new_sections.append(section)
+                section_id = section.id
+            member = build_curved_member(
+                wizard.spec(section_id=section_id),
+                ndm=project.ndm,
+                ndf=project.ndf,
+                first_node_id=project.next_node_id(),
+                first_element_id=project.next_element_id(),
+            )
+            insert_generated(
+                self._vm,
+                GeneratedModel(sections=new_sections, nodes=member.nodes, elements=member.elements),
+                text="Create curved member",
+            )
+        except Exception as exc:
+            QMessageBox.critical(self._window, tr("Cannot create the curved member"), str(exc))
+            return
+        self._shell.canvas().selection.set_selection(
+            {node.id for node in member.nodes}, {element.id for element in member.elements}
+        )
+        self._shell.log(f"{member.summary()} Left selected.")
+
     def create_warehouse(self) -> None:
         """Define → Create Warehouse: a parametric 3D warehouse, one undo step.
 

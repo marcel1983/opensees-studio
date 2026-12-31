@@ -40,6 +40,7 @@ NO_CALCULATION = {
     "core/aisc": "the shape table",
     "core/analysis/__init__": "case models",
     "core/cold_formed_sections": "section models of a catalog",
+    "core/curved_frames": "geometry",
     "core/default_materials": "the material presets",
     "core/design/__init__": "exports",
     "core/design/built_up_model": "model",

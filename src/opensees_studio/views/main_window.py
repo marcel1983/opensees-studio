@@ -71,7 +71,7 @@ from opensees_studio.viewmodels.results_session import ResultsSession
 from opensees_studio.viewmodels.stability_checker import StabilityChecker
 from opensees_studio.views import window_layout
 from opensees_studio.views.actions import ALL_ACTIONS, CONCRETE_MENU, REPORT_MENU, ActionState
-from opensees_studio.views.actions.define import DEFINE_LOADS_MENU
+from opensees_studio.views.actions.define import DEFINE_LOADS_MENU, DEFINE_WIZARDS_MENU
 from opensees_studio.views.actions.design import STEEL_MENU
 from opensees_studio.views.actions.registry import ActionRegistry
 from opensees_studio.views.canvas3d import ModelCanvas, SnapMode
@@ -863,10 +863,7 @@ class MainWindow(QMainWindow):
         m_define.addActions([self.action(name) for name in DEFINE_LOADS_MENU])
         m_define.addAction(self._act_add_node)
         m_define.addActions([self.action(f"define.{k}") for k in ("create_shell", "slab_outline")])
-        wizards = ("frame", "truss", "warehouse", "building", "sign", "stair", "tower", "monopole")
-        more_wizards = ("transmission", "elevated_tank", "truss_bridge", "footbridge")
-        for kind in (*wizards, "guyed", *more_wizards, "girder_bridge", "concrete_tank"):
-            m_define.addAction(self.action(f"define.{kind}_wizard"))
+        m_define.addActions([self.action(name) for name in DEFINE_WIZARDS_MENU])
         m_define.addSeparator()
         m_define.addActions(
             [

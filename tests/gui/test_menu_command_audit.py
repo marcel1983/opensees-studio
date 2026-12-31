@@ -85,6 +85,7 @@ MAKES: dict[str, str] = {
     "Define/Add Node…": "a joint at the coordinates it offers",
     "define.frame_wizard": "the portal frame it proposes",
     "define.truss_wizard": "the truss it proposes",
+    "define.curved_member_wizard": "the arch it proposes",
     "define.warehouse_wizard": "the warehouse it proposes",
     "define.building_wizard": "the building it proposes",
     "define.mc2010": "a creep and shrinkage concrete",

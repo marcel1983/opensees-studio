@@ -416,6 +416,7 @@ ACTION_TOPICS: dict[str, str] = {
     "_act_wall_labels": "assign.wall_labels",
     "_act_frame_wizard": "define.portal_frame",
     "_act_truss_wizard": "define.truss",
+    "_act_curved_member_wizard": "define.curved_member",
     "_act_warehouse_wizard": "define.warehouse",
     "_act_building_wizard": "define.building",
     "_act_sign_wizard": "define.sign",

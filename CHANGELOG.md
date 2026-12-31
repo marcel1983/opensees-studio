@@ -12,6 +12,12 @@ refused instead of silently downgraded).
 **Check these again, if they were done with 0.0.98 or earlier:** steel arches, and steel beams
 curved in plan, modelled as straight pieces. The details are under Fixed.
 
+### Added
+
+- **Create Curved Member.** Define → Create Curved Member builds an arch, or a beam curved in
+  plan, from its span and rise or its radius and angle: a circular arc or a parabola, as
+  straight pieces on the curve, with its section and supports, in one undo step.
+
 ### Fixed
 
 - **Results changed: steel arches and curved beams.** The steel checks (AISC 360, AISI S100,
