@@ -58,4 +58,4 @@ record is still responsible.
 - "There is no solver": install it in Options → Solver.
 
 To drive the program from a script instead, see the
-[Python API](https://github.com/marcel1983/opensees-studio/blob/main/docs/api.md).
+[Python API](https://github.com/ogunc/opensees-studio/blob/main/docs/api.md).

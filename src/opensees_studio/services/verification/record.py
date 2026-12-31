@@ -24,7 +24,7 @@ from opensees_studio.services.verification.spanish import named
 
 _TEXTS = resource("es_verification_record")
 
-MANUAL_URL = "https://github.com/marcel1983/opensees-studio/blob/main/docs/verification-manual.md"
+MANUAL_URL = "https://github.com/ogunc/opensees-studio/blob/main/docs/verification-manual.md"
 #: Relative errors below this are floating-point noise.
 _NOISE = 1e-6
 

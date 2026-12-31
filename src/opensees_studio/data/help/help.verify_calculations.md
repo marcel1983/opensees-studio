@@ -45,7 +45,7 @@ or your design settings, and it does not replace the review of the engineer of
 record.
 
 The model, the reference and the sources of each case are in the
-[Verification Manual](https://github.com/marcel1983/opensees-studio/blob/main/docs/verification-manual.md);
+[Verification Manual](https://github.com/ogunc/opensees-studio/blob/main/docs/verification-manual.md);
 the models of the analysis cases, to open and run by hand, are in the folder
 `examples/verification` of the source code.
 

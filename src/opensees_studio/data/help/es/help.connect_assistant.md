@@ -58,4 +58,4 @@ responsable sigue siendo usted.
 - Si dice que no hay motor de cálculo, instálelo en Opciones → Solver.
 
 Para manejar el programa desde un script, vea la
-[API de Python](https://github.com/marcel1983/opensees-studio/blob/main/docs/api.md).
+[API de Python](https://github.com/ogunc/opensees-studio/blob/main/docs/api.md).

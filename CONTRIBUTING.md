@@ -7,7 +7,7 @@ breadth.
 ## Contributing without code
 
 Most of what helps is not code. Open an issue from a
-[template](https://github.com/marcel1983/opensees-studio/issues/new/choose):
+[template](https://github.com/ogunc/opensees-studio/issues/new/choose):
 
 | I want to… | Template |
 |---|---|
@@ -17,7 +17,7 @@ Most of what helps is not code. Open an issue from a
 | Ask for a new feature | **Feature request** |
 
 Questions go to the
-[Issues](https://github.com/marcel1983/opensees-studio/issues) of this repository.
+[Issues](https://github.com/ogunc/opensees-studio/issues) of this repository.
 Translations (`data/i18n/`), help pages (`data/help/`), tutorials and testing
 new releases on your system help too. The templates are in English and
 Spanish; write in either.
@@ -139,7 +139,7 @@ workflow on `main`: Actions → Release → Run workflow, version `0.0.87`, or
 through the REST API:
 
 ```bash
-gh api repos/marcel1983/opensees-studio/actions/workflows/release.yml/dispatches \
+gh api repos/ogunc/opensees-studio/actions/workflows/release.yml/dispatches \
   -f ref=main -f inputs[version]=0.0.87
 ```
 

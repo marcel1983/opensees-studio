@@ -6,6 +6,6 @@
     <AddInId>7C1B7B0E-52E5-4B0C-9A9E-6B1C0F0B7D35</AddInId>
     <FullClassName>OpenSeesStudio.Revit.App</FullClassName>
     <VendorId>OpenSeesStudio</VendorId>
-    <VendorDescription>OpenSees Studio, https://github.com/marcel1983/opensees-studio</VendorDescription>
+    <VendorDescription>OpenSees Studio, https://github.com/ogunc/opensees-studio</VendorDescription>
   </AddIn>
 </RevitAddIns>

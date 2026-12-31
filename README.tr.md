@@ -296,7 +296,7 @@ Adım adım anlatımlar, İngilizce ve İspanyolca: [docs/tutorials](docs/tutori
 ## Kurulum (Python gerekmez)
 
 Masaüstü paketleri
-[releases](https://github.com/marcel1983/opensees-studio/releases) sayfasındadır:
+[releases](https://github.com/ogunc/opensees-studio/releases) sayfasındadır:
 sisteminize uygun dosyayı indirin, istediğiniz yere açın ve `OpenSeesStudio`
 (ya da `OpenSeesStudio.exe`) dosyasını çalıştırın. Kendi Python, Qt ve VTK'sını
 getirir. OpenSees çözücüsünün kendi lisansı vardır ve pakete dahil değildir:
@@ -344,7 +344,7 @@ kullanın: OpenSeesPy 3.8.0.0 tekerleği başka bir sürümde yüklenmez ve uygu
 başka bir sürümde çalışıyorsa Options → Solver bunu belirtir.
 
 ```bash
-git clone https://github.com/marcel1983/opensees-studio.git
+git clone https://github.com/ogunc/opensees-studio.git
 cd opensees-studio
 
 python -m venv .venv

@@ -14,9 +14,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/marcel1983/opensees-studio/releases/latest"><strong>Descargar</strong></a> ·
+  <a href="https://github.com/ogunc/opensees-studio/releases/latest"><strong>Descargar</strong></a> ·
   <a href="#participar">Participar</a> ·
-  <a href="https://github.com/marcel1983/opensees-studio/issues/new/choose">Reportar un problema</a>
+  <a href="https://github.com/ogunc/opensees-studio/issues/new/choose">Reportar un problema</a>
 </p>
 
 <p align="center">
@@ -351,7 +351,7 @@ Recorridos paso a paso, en español e inglés: [docs/tutorials](docs/tutorials/R
 ## Instalación (sin Python)
 
 Los paquetes de escritorio están en los
-[releases](https://github.com/marcel1983/opensees-studio/releases): descarga el archivo
+[releases](https://github.com/ogunc/opensees-studio/releases): descarga el archivo
 de tu sistema, descomprímelo donde quieras y ejecuta `OpenSeesStudio` (o
 `OpenSeesStudio.exe`). Trae su propio Python, Qt y VTK. El solver OpenSees tiene
 su propia licencia y no viene incluido: instálalo una vez desde **Options →
@@ -396,7 +396,7 @@ Python 3.12: la rueda de OpenSeesPy 3.8.0.0 no carga en otra versión, y
 Opciones → Solver lo indica si la aplicación corre en otra.
 
 ```bash
-git clone https://github.com/marcel1983/opensees-studio.git
+git clone https://github.com/ogunc/opensees-studio.git
 cd opensees-studio
 
 python -m venv .venv
@@ -491,7 +491,7 @@ historia no lineal. Hay familias reproducibles con
 ## Participar
 
 No hace falta programar para ayudar. Desde
-[Issues](https://github.com/marcel1983/opensees-studio/issues/new/choose)
+[Issues](https://github.com/ogunc/opensees-studio/issues/new/choose)
 (plantillas en inglés y español) puedes:
 
 - aportar un **caso de validación**: un ejemplo con resultado conocido (un
@@ -502,7 +502,7 @@ No hace falta programar para ayudar. Desde
 - **solicitar una característica**.
 
 Las preguntas van a los
-[Issues](https://github.com/marcel1983/opensees-studio/issues) de este repositorio. Para
+[Issues](https://github.com/ogunc/opensees-studio/issues) de este repositorio. Para
 aportar código, ver [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licencia
