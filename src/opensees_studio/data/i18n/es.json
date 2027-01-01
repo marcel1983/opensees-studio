@@ -1,4 +1,13 @@
 {
+ "Twist in service of beams curved in plan": "Giro en servicio de vigas curvas en planta",
+ "Largest rotation of each beam about its own axis under the service loads ticked here, with warping. No code sets the limit: it depends on what the beam carries.": "Mayor giro de cada viga alrededor de su propio eje con las cargas de servicio marcadas aquí, con alabeo. Ningún código fija el límite: depende de lo que apoye en la viga.",
+ "2 degrees is the limit of Example 8.3 of AISC Design Guide 33. Take less under masonry or glass.": "2 grados es el límite del ejemplo 8.3 de la AISC Design Guide 33. Use uno menor bajo mampostería o vidrio.",
+ "With none ticked, the twist is checked with the load sets of the strength check, which is conservative.": "Sin ninguna marcada, el giro se verifica con los conjuntos de cargas de la revisión de resistencia, lo que es conservador.",
+ "Twist [°]": "Giro [°]",
+ "Twist of the analysis [°]": "Giro del análisis [°]",
+ "Limit [°]": "Límite [°]",
+ "Stress / Fy": "Esfuerzo / Fy",
+ "{first} to {last}": "{first} a {last}",
  "(no selection)": "(sin selección)",
  "<i>The values below are not used: the selection's loads of this kind in this pattern are removed.</i>": "<i>Los valores de abajo no se usan: se borran las cargas de este tipo que la selección tiene en este patrón.</i>",
  "A shell needs a plate section. Add one from Define → Section Library (type 'Plate Section (shell)')": "Una lámina necesita una sección de placa. Agregue una desde Definir → Biblioteca de secciones (tipo 'Plate Section (shell)')",

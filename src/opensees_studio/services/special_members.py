@@ -8,12 +8,13 @@ that check's report to its own (``DesignReport.composite``,
 The reports of the AISC 341 elements checked on their own (buckling-restrained
 braces, SPSW web plates), of the deck diaphragms and of the flange plates, gussets and
 HSS joints are attached the same way (``.brbf``, ``.spsw``, ``.diaphragms``,
-``.steel_joints``).
+``.steel_joints``), and so is the twist in service of the beams curved in plan
+(``.plan_twist``).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from opensees_studio.core.design.settings import DesignSettings
@@ -38,9 +39,17 @@ def special_member_notes(project: Any, settings: DesignSettings) -> dict[int, st
 
 
 def attach_special_reports(
-    report: Any, project: Any, results: Mapping[int, Any], settings: DesignSettings
+    report: Any,
+    project: Any,
+    results: Mapping[int, Any],
+    settings: DesignSettings,
+    plan_curves: Sequence[Any] = (),
 ) -> None:
     """``report.composite``, ``.joists``, ``.brbf`` and ``.spsw`` when the project has them."""
+    if plan_curves:
+        from opensees_studio.services.plan_twist import plan_twist_check
+
+        report.plan_twist = plan_twist_check(project, results, settings, plan_curves)
     if composite_element_ids(project, settings):
         from opensees_studio.services.composite_beams import composite_beam_check
 

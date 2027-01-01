@@ -52,6 +52,7 @@ from opensees_studio.services.steel_design import (
 )
 from opensees_studio.services.steel_drift import storey_drift_check
 from opensees_studio.views.design_progress import DesignProgress
+from opensees_studio.views.dialogs.plan_twist_box import PlanTwistBox, has_plan_curves
 from opensees_studio.views.float_field import FloatField
 from opensees_studio.views.i18n import tr
 from opensees_studio.views.screen_fit import FittedDialog, MessageArea
@@ -272,6 +273,9 @@ class SteelDesignDialog(FittedDialog):
         over.addRow(apply)
         self._overrides.setEnabled(bool(self._selected))
         layout.addWidget(self._overrides)
+        self.twist = PlanTwistBox(self._project, self._settings)
+        layout.addWidget(self.twist)
+        self.twist.setVisible(has_plan_curves(self._project))
 
         run_row = QHBoxLayout()
         self._run = QPushButton("Check")
@@ -439,6 +443,7 @@ class SteelDesignDialog(FittedDialog):
                 "load_sets": [] if same_as_default else chosen,
                 "members": members,
             }
+            | (self.twist.values() if not self.twist.isHidden() else {})
         )
 
     def report(self) -> DesignReport | None:
@@ -489,12 +494,14 @@ class SteelDesignDialog(FittedDialog):
                     item.setForeground(QBrush(_ON_TINT))
                 self._table.setItem(row, column, item)
         self._table.resizeColumnsToContents()
-        text = report.summary()
-        if report.notes:
-            text += " " + " ".join(report.notes)
-        self._summary.show_message(
-            text, level="warning" if report.failing or report.notes else "info"
+        twist = report.plan_twist
+        self.twist.show_report(twist)
+        notes = [*report.notes, *(twist.notes if twist is not None else [])]
+        text = " ".join(
+            [report.summary(), *([twist.summary()] if twist is not None else []), *notes]
         )
+        failing = report.failing or (twist is not None and twist.failing)
+        self._summary.show_message(text, level="warning" if failing or notes else "info")
         self._select_failing.setEnabled(bool(report.failing))
         self._show_ratios.setEnabled(bool(report.members))
         return report

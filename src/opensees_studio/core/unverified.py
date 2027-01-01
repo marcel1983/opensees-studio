@@ -496,7 +496,7 @@ VERIFIED: tuple[str, ...] = (
     "core/design/stability", "core/design/station_ratios", "core/masonry/codes/",
     "core/masonry/joint_reinforcement", "core/masonry/simplified", "core/masonry/walls",
     "core/seismic_codes/", "services/arch_design",
-    "services/plan_curves", "services/base_plates", "services/chapter_j_check",
+    "services/plan_curves", "services/plan_twist", "services/base_plates", "services/chapter_j_check",
     "services/composite_columns", "services/composite_walls", "services/concrete_design",
     "services/deflection_check", "services/footings",
     "services/load_transfer",

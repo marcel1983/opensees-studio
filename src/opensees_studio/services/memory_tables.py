@@ -961,6 +961,41 @@ def _steel_joints(report: Any, ids: Ids) -> list[Table]:
     return [replace(table, translated=True)]
 
 
+def _plan_twist(report: Any, ids: Ids) -> list[Table]:
+    """The twist in service of beams curved in plan (AISC Design Guide 33, Section 7.7)."""
+    found = getattr(report, "plan_twist", None)
+    if found is None or not found.rows:
+        return []
+    rows = [
+        [
+            f"{ids.element(row.element_ids[0])} - {ids.element(row.element_ids[-1])}",
+            row.shape,
+            ids.node(row.node_id),
+            fmt(row.twist),
+            fmt(row.analysis),
+            fmt(row.limit),
+            fmt(row.ratio),
+            fmt(row.stress_ratio),
+            row.status,
+            row.load_set,
+        ]
+        for row in found.rows
+    ]
+    columns: tuple[Column, ...] = (
+        "member",
+        "shape",
+        "joint",
+        "twist_warping",
+        "twist_analysis",
+        "twist_limit",
+        "ratio",
+        "stress_fy",
+        "status",
+        "load_set",
+    )
+    return [_section("plan_twist", "PlanTwist", columns, rows)]
+
+
 def _joists(report: Any, ids: Ids) -> list[Table]:
     """Design → Steel Joists (SJI 100-2020): a summary and each member's checks."""
     joists = getattr(report, "joists", None)
@@ -1132,6 +1167,7 @@ MEMORY_SECTIONS: list[tuple[str, Callable[[Any, Ids], list[Table]]]] = [
     ("aisc341_spsw_panels", _spsw_panels),
     ("deck_diaphragms", _deck_diaphragms),
     ("steel_joints", _steel_joints),
+    ("dg33_plan_twist", _plan_twist),
     ("dg11_floor_vibration", _floor_vibration),
     ("sji_joists", _joists),
     ("material_quantities", _quantities),

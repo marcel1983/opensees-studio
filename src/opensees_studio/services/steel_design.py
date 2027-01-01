@@ -752,6 +752,7 @@ class DesignReport:
     spsw: Any = None  # services.spsw_check.SpswReport when the project has SPSW panels
     diaphragms: Any = None  # services.diaphragm_check.DiaphragmReport
     steel_joints: Any = None  # services.steel_joints_check.SteelJointsReport
+    plan_twist: Any = None  # services.plan_twist.TwistReport of beams curved in plan
     load_sets: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -1278,6 +1279,7 @@ def steel_frame_check(
         if isinstance(e, FRAME_ELEMENT_CLASSES) and (only is None or e.id in only)
     ]
     torsion_cache: dict[Any, Any] = {}
+    plan_curves: list[Any] = []
     for done, element in enumerate(checked):
         if progress is not None:
             progress(done, len(checked))
@@ -1391,6 +1393,8 @@ def steel_frame_check(
             cache=torsion_cache,
         )
         curved = arch or plan_curve
+        if plan_curve is not None:
+            plan_curves.append(plan_curve)
         result.notes.extend(curve_notes)
         if arch is not None:
             shape, (k_major, k_minor) = arch.shape, arch.k_factors
@@ -1780,7 +1784,7 @@ def steel_frame_check(
         report.chapter_j = chapter_j_results(project, settings)
     from opensees_studio.services.special_members import attach_special_reports
 
-    attach_special_reports(report, project, results, settings)
+    attach_special_reports(report, project, results, settings, plan_curves)
     return report
 
 

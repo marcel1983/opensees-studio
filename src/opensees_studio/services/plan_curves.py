@@ -58,6 +58,7 @@ class PlanCurveCheck:
 
     major: str
     """The moment component across the plane of the curve, about the major axis."""
+    member: DesignMember
     elements: tuple[int, ...]
     """The elements of the member, in order along it."""
     reversed: tuple[bool, ...]
@@ -273,6 +274,7 @@ def plan_curve_check(
     return (
         PlanCurveCheck(
             major=m_major,
+            member=member,
             elements=member.element_ids,
             reversed=tuple(
                 int(elements[eid].nodes[0]) != member.node_ids[k]

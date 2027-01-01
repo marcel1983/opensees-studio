@@ -14,7 +14,7 @@ Units are SI (m, N, kg, s) for the V cases and D-15; the R cases name theirs. Th
 keep the units of their publication, mostly kips and inches. Errors below 1e-6 are floating-point noise
 and are printed as `< 1e-6`.
 
-**127 of 127 cases pass.**
+**128 of 128 cases pass.**
 
 ## How to check a case yourself
 
@@ -23,7 +23,7 @@ their models in [examples/verification](../examples/verification): open the file
 of the case (File → Open), press Run and compare what *Where to read it* names with
 the table of the case. A joint is `N` and its number, a member `B` and its number.
 
-102 of the 127 cases cite a publication; the others are closed forms,
+103 of the 128 cases cite a publication; the others are closed forms,
 independent computations or statics that can be derived by hand. Each citation says how
 it was confirmed: read in the publication, or through another published verification
 that cites it. A citation that nobody has compared with the publication yet says
@@ -37,7 +37,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [A2](#section-a2) | Analysis | Nonlinear static | P-Δ, buckling, large rotation, snap-through, plastic collapse, tension-only braces, creep and shrinkage | 9 | 25 | 9.3e-03 | ✅ pass |
 | [A3](#section-a3) | Analysis | Linear dynamic | Modes, damping, harmonic and ground motion histories, response spectra | 9 | 23 | 3.6e-04 | ✅ pass |
 | [A4](#section-a4) | Analysis | Nonlinear dynamic | Yielding, friction and large displacements in time, energy balance | 4 | 12 | 7.3e-04 | ✅ pass |
-| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 25 | 141 | 9.1e-03 | ✅ pass |
+| [D1](#section-d1) | Design | Structural steel | AISC 360 members and connections, AISC 341 braced frames, end plates and plate shear walls, flange plates, gussets and HSS joints | 26 | 143 | 9.1e-03 | ✅ pass |
 | [D2](#section-d2) | Design | Reinforced concrete | ACI 318 beam, column, torsion, slenderness, deflection, special and ordinary walls, coupling beams and flat plate | 23 | 173 | 4.8e-02 | ✅ pass |
 | [D3](#section-d3) | Design | Cold-formed steel | AISI S100 section properties and Direct Strength Method, AISI S310 deck diaphragms | 4 | 35 | 4.0e-02 | ✅ pass |
 | [D4](#section-d4) | Design | Masonry | TMS 402 reinforced walls, simplified method of RNC-07 | 4 | 15 | 1.3e-02 | ✅ pass |
@@ -895,6 +895,7 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | [D-73](#d-73) | AISC 360: boxes, cover plates and pairs of shapes | Design, AISC 360-22 | 1.6e-03 | ✅ pass |
 | [D-78](#d-78) | AISC Design Guide 33: vertically curved member | Design, AISC 360-16 | 9.1e-03 | ✅ pass |
 | [D-79](#d-79) | AISC Design Guide 33: beam curved in plan | Design, AISC 360-16 | 2.8e-03 | ✅ pass |
+| [D-80](#d-80) | AISC Design Guide 33: twist in service of a beam curved in plan | Design, AISC 360-16 | 6.9e-03 | ✅ pass |
 
 <a id="d-01"></a>
 
@@ -1383,6 +1384,25 @@ so (⚠️): D-62, D-63, D-44, D-77.
 | Ratio of bending alone | - | 0.0925091 | 0.0927718 | 2.8e-03 | 5e-03 | ✅ |
 | Warping stress at midspan | ksi | 17.2007 | 17.1716 | 1.7e-03 | 5e-03 | ✅ |
 | Bending and warping | - | 0.31902 | 0.3189 | 3.8e-04 | 5e-03 | ✅ |
+
+<a id="d-80"></a>
+
+### D-80 — AISC Design Guide 33: twist in service of a beam curved in plan
+
+**Model.** The beam of D-79 under its service load of 1.0 kip/ft. The analysis alone, with St. Venant torsion, gives 4.7 degrees.
+
+**Reference.** Statics of the curved beam, the solution of GJ θ' - ECw θ''' = T and the sum of its twist and bending along the beam. The example takes a uniform torque instead, which gives 1.67 degrees; its limit is 2 degrees.
+
+**Source.** B. Dowswell, *Curved Member Design*, AISC Design Guide 33, 2018 (AISC 360-16), Example 8.3, p. 133-142. *Read in the publication.*
+
+**Open it.** [D-80_aisc-design-guide-33-twist-in-service-of-a-beam-curved-in-plan.osmodel](../examples/verification/D-80_aisc-design-guide-33-twist-in-service-of-a-beam-curved-in-plan.osmodel).
+
+**Where to read it.** Design → Steel Frame Check: Twist in service of beams curved in plan.
+
+| Quantity | Unit | OpenSees Studio | Reference | Rel. error | Tolerance | |
+|---|---|---|---|---|---|---|
+| Twist at midspan | ° | 1.94953 | 1.96311 | 6.9e-03 | 1e-02 | ✅ |
+| Elastic stress at midspan | ksi | 13.688 | 13.6757 | 8.9e-04 | 1e-02 | ✅ |
 
 <a id="section-d2"></a>
 
