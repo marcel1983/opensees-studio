@@ -311,6 +311,7 @@ DIMENSIONS: dict[str, Dimension] = {
             "lam",
             "sustained_ratio",
             "drift_amplification",
+            "curved_twist_limit",
             "drift_limit",
             "gamma_m",
             "ratio_limit",

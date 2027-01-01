@@ -246,6 +246,68 @@ def _plan_beam() -> list[Check]:
     ]
 
 
+def curved_beam_twist(gj: float, ecw: float, ei: float, load: float = 1.0 / 12.0) -> float:
+    """Midspan rotation (rad) of the beam of Example 8.3 under ``load``, with warping.
+
+    The rotation vector of a section grows along the beam by ``θ'`` about its tangent and
+    by ``M / EI`` about its radius. By symmetry it is a twist at midspan, and the supports
+    hold the twist at the ends. ``θ'`` is that of :func:`curved_beam_closed_form`; the sum
+    along the beam is Simpson's rule.
+    """
+    r, half = _PLAN_RADIUS, _PLAN_ANGLE / 2.0
+    scale = load * r**2
+    sine = scale / math.cos(half) / (gj + ecw / r**2)
+    linear = scale / gj
+    root = r * math.sqrt(gj / ecw)
+    c = (linear - sine * math.cos(half)) / (root * math.cosh(root * half))
+
+    def growth(angle: float) -> float:
+        """What a length at ``angle`` adds to the twist at the support."""
+        rate = sine * math.sin(angle) - linear * angle + c * math.sinh(root * angle)
+        bending = scale * (math.cos(angle) / math.cos(half) - 1.0) / ei
+        return rate * math.cos(half - angle) + bending * math.sin(half - angle)
+
+    count = 200
+    step = half / count
+    total = sum(
+        (1.0 if k in (0, count) else 4.0 if k % 2 else 2.0) * growth(k * step)
+        for k in range(count + 1)
+    )
+    return total * step / 3.0 * r / math.cos(half)
+
+
+def service_twist_model() -> Any:
+    """The beam under its service load of 1.0 kip/ft."""
+    project = plan_beam_model()
+    pattern = project.load_patterns[0]
+    for load in pattern.nodal_loads:
+        load.forces = tuple(f / 1.5 for f in load.forces)
+    pattern.name = project.analyses[0].name = "Service"
+    return project
+
+
+def _service_twist() -> list[Check]:
+    from opensees_studio.core.design.settings import DesignLoadSet, DesignSettings
+    from opensees_studio.services.steel_design import ishape_in_units, steel_frame_check
+
+    project = service_twist_model()
+    results = run_case(project, project.analyses[0])
+    settings = DesignSettings(
+        code="AISC 360-16", curved_twist_sets=[DesignLoadSet(source="case", ref_id=1)]
+    )
+    report = steel_frame_check(project, {1: results}, settings)
+    row = report.plan_twist.rows[0]
+    shape = ishape_in_units("W21X83", project.meta.units)
+    gj, ecw, ei = 11200.0 * shape.J, 29000.0 * shape.Cw, 29000.0 * shape.Ix
+    moment, _torque, second = curved_beam_closed_form(gj, ecw)
+    stress = (moment / shape.Sx + 29000.0 * shape.ho * shape.bf / 4.0 * abs(second)) / 1.5
+    exact = math.degrees(curved_beam_twist(gj, ecw, ei))
+    return [
+        Check("Twist at midspan", "°", row.twist, exact, 1e-2),
+        Check("Elastic stress at midspan", "ksi", row.stress, stress, 1e-2),
+    ]
+
+
 CASES: list[Case] = [
     Case(
         "D-78",
@@ -273,6 +335,26 @@ CASES: list[Case] = [
         source=(Citation(AISC_DG33, item="Example 8.3", page="133-142", checked=READ),),
         read="Design → Steel Frame Check, with AISC 360-16: element 8",
     ),
+    Case(
+        "D-80",
+        "AISC Design Guide 33: twist in service of a beam curved in plan",
+        "Design, AISC 360-16",
+        "Statics of the curved beam, the solution of GJ θ' - ECw θ''' = T and the sum of its "
+        "twist and bending along the beam. The example takes a uniform torque instead, which "
+        "gives 1.67 degrees; its limit is 2 degrees.",
+        "The beam of D-79 under its service load of 1.0 kip/ft. The analysis alone, with St. "
+        "Venant torsion, gives 4.7 degrees.",
+        _service_twist,
+        source=(Citation(AISC_DG33, item="Example 8.3", page="133-142", checked=READ),),
+        read="Design → Steel Frame Check: Twist in service of beams curved in plan",
+    ),
 ]
 
-__all__ = ["CASES", "arch_model", "curved_beam_closed_form", "plan_beam_model"]
+__all__ = [
+    "CASES",
+    "arch_model",
+    "curved_beam_closed_form",
+    "curved_beam_twist",
+    "plan_beam_model",
+    "service_twist_model",
+]

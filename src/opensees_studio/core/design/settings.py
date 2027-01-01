@@ -488,6 +488,8 @@ class DesignSettings(BaseModel):
         "pattern_live_load",
         "steel_joints",
         "bar_stock_length",
+        "curved_twist_limit",
+        "curved_twist_sets",
     )
 
     @property
@@ -642,6 +644,21 @@ class DesignSettings(BaseModel):
         description=(
             "Strength (LRFD) cases and combinations the footing concrete is checked with; "
             "empty = the steel check's load sets without the service ones."
+        ),
+    )
+
+    curved_twist_limit: PositiveFloat = Field(
+        default=2.0,
+        description=(
+            "Largest rotation in service of a steel beam curved in plan, in degrees. No code "
+            "sets one: 2 is that of Example 8.3 of AISC Design Guide 33."
+        ),
+    )
+    curved_twist_sets: list[DesignLoadSet] = Field(
+        default_factory=list,
+        description=(
+            "Service cases and combinations that rotation is checked with; empty = the "
+            "combinations named ASD, service or SLS."
         ),
     )
 

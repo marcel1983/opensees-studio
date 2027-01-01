@@ -62,6 +62,8 @@
   "Member curved in plan: its ends are taken as free to warp.": "Barra curva en planta: sus extremos se toman libres de alabearse.",
   "Member curved in plan: an end with every rotation restrained is checked both free to warp and held against warping.": "Barra curva en planta: un extremo con todos los giros restringidos se verifica libre de alabearse y también con el alabeo impedido.",
   "Member curved in plan: a response spectrum gives its torque without a sign, so the warping it causes is not reliable.": "Barra curva en planta: un espectro de respuesta da su momento torsor sin signo, así que el alabeo que causa no es confiable.",
+  "No beam curved in plan was checked for twist.": "No se verificó el giro de ninguna viga curva en planta.",
+  "Twist of beams curved in plan: there is no service (ASD) combination, so it is checked with the strength loads, which is conservative. Name service combinations ASD or SLS, or pick them.": "Giro de vigas curvas en planta: no hay combinación de servicio (ASD), así que se verifica con las cargas de resistencia, lo que es conservador. Nombre las combinaciones de servicio ASD o SLS, o márquelas.",
   "Curved member: the in-plane length is the whole arc with the K entered; for an arch Design Guide 33, Table 6-2, gives K = 0.35 to 0.60.": "Barra curva: la longitud en el plano es todo el arco con el K ingresado; para un arco, la Design Guide 33, Tabla 6-2, da K = 0.35 a 0.60.",
   "Curved member: the effect of the curvature on out-of-plane buckling (Design Guide 33, Sections 6.3.2 and 6.4.2), snap-through and the local effects of Section 6.7 are not checked.": "Barra curva: no se verifican el efecto de la curvatura en el pandeo fuera del plano (Design Guide 33, Secciones 6.3.2 y 6.4.2), el pandeo por salto (snap-through) ni los efectos locales de la Sección 6.7.",
   "Member curved in plan: its loads twist it, and torsion and warping of this shape are not checked (Design Guide 33, Chapter 7).": "Barra curva en planta: sus cargas la tuercen, y no se verifican la torsión ni el alabeo de este perfil (Design Guide 33, Capítulo 7).",
@@ -623,6 +625,14 @@
   [
    "^Member curved in plan: Cb is multiplied by (.+) for the (.+) degrees between its braces \\(Design Guide 33, Eq\\. 7-24\\)\\.$",
    "Barra curva en planta: Cb se multiplica por \\1 por los \\2 grados entre sus arriostramientos (Design Guide 33, Ec. 7-24)."
+  ],
+  [
+   "^Twist in service: (\\d+) beam\\(s\\) curved in plan, (\\d+) over the limit; largest (.+)°\\.$",
+   "Giro en servicio: \\1 viga(s) curva(s) en planta, \\2 sobre el límite; el mayor es de \\3°."
+  ],
+  [
+   "^Twist of beams curved in plan: (.+) left out\\. Only static cases with results are read\\.$",
+   "Giro de vigas curvas en planta: se dejó fuera \\1. Solo se leen casos estáticos con resultados."
   ],
   [
    "^No AISC shape to check with: (.+)$",

@@ -213,7 +213,7 @@ def test_every_memory_table_is_verified_or_marked() -> None:
 
     ours = {
         "aisc358_rbs", "aisc360_chapter_j", "aisc360_composite_columns", "aisc341_composite_walls",
-        "aisc341_joints", "material_quantities",
+        "aisc341_joints", "dg33_plan_twist", "material_quantities",
         "scbf_capacity_design", "scbf_column_splices", "scbf_gussets", "scbf_joints",
         "scbf_protected_zones",
     }  # fmt: skip

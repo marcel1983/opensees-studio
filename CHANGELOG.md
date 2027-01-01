@@ -30,6 +30,10 @@ curved in plan, modelled as straight pieces. The details are under Fixed.
   frame check of an I-shape curved in plan solves how its torque is carried along the arc, and
   adds two ratios: bending with warping, and shear with torsion (D-79 of the verification
   manual).
+- **Twist in service of beams curved in plan (AISC Design Guide 33, Section 7.7).** Design →
+  Steel Frame Check compares the rotation of an I-shape curved in plan under the service
+  loads, with warping, with a limit you can edit (2 degrees to begin with), in the window, the
+  report and the calculation memory (D-80 of the verification manual).
 
 ### Fixed
 

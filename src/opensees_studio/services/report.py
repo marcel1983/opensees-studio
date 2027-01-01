@@ -42,6 +42,7 @@ from opensees_studio.services.member_steel import default_fu, default_fy
 from opensees_studio.services.memory_tables import Ids
 from opensees_studio.services.moment_connection_check import moment_connections_section
 from opensees_studio.services.nsp_check import nsp_section
+from opensees_studio.services.plan_twist import member_label
 from opensees_studio.services.reaction_totals import reaction_totals
 from opensees_studio.services.report_concrete import concrete_section
 from opensees_studio.services.report_footings import footings_section
@@ -465,6 +466,45 @@ def _design_section(project: Project, results: Mapping[int, Any]) -> str:
     skipped = len(report.members) - len(designed)
     if skipped:
         out.append(f"<p class='note'>{skipped} frame member(s) not designed.</p>")
+    if report.plan_twist is not None:
+        twist = report.plan_twist
+        out.append(
+            "<h3>Twist in service of beams curved in plan (AISC Design Guide 33, Section 7.7)</h3>"
+        )
+        out.append(f"<p>{_e(twist.summary())}</p>")
+        out += [f"<p class='note'>{_e(note)}</p>" for note in twist.notes]
+        if twist.rows:
+            out.append(
+                _table(
+                    [
+                        "Member",
+                        "Shape",
+                        "Joint",
+                        "Twist [°]",
+                        "Twist of the analysis [°]",
+                        "Limit [°]",
+                        "Ratio",
+                        "Stress / Fy",
+                        "Status",
+                        "Load set",
+                    ],
+                    [
+                        [
+                            member_label(row, ids.element, "{first} - {last}"),
+                            row.shape,
+                            ids.node(row.node_id),
+                            row.twist,
+                            row.analysis,
+                            row.limit,
+                            ratio_text(row.ratio),
+                            ratio_text(row.stress_ratio),
+                            row.status,
+                            row.load_set,
+                        ]
+                        for row in twist.rows
+                    ],
+                )
+            )
     if report.joints:
         joint_rows = [
             [

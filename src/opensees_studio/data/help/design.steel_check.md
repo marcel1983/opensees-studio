@@ -208,9 +208,27 @@ Chapter 7 of the guide:
   (Eq. 7-39), and **Shear and torsion** adds the shear stresses of web and flanges
   against 0.6 Fy. Both include the second-order factor Bo (Eq. 7-37).
 - **Cb** is reduced when the beam turns more than 22.5 degrees between braces (Eq. 7-24).
-- The analysis itself knows St. Venant torsion alone, so it shows an open beam twisting more
-  than it will. The twist in service often governs these beams: check it apart.
+- The analysis itself knows St. Venant torsion alone, so its deformed shape shows an open
+  beam twisting more than it will. The twist in service is checked with warping, as below.
 - The torque of a response spectrum has no sign, and its warping is not reliable.
+
+The **twist in service** often governs these beams (Section 7.7 of the guide). When the model
+has one, the window shows a box for it:
+
+- **Limit**: the largest rotation of the beam about its own axis, 2 degrees to begin with.
+  No code sets a limit: 2 degrees is that of Example 8.3 of the guide. Take less under
+  masonry or glass.
+- **Service loads**: the combinations and cases to check it with. Those whose name says ASD,
+  SLS or service are ticked. With none, the loads of the strength check are used, which is
+  conservative, and a note says so.
+- The table gives the **twist with warping** next to the **twist of the analysis**, the joint
+  where it is largest, and the elastic **stress over Fy** under the same loads, which has to
+  stay below 1.0 for the twist to be elastic. Do not raise the torsional constant with a
+  property modifier to allow for warping: this check already does.
+- A fixed end is taken free to warp or held, whichever twists more. For a balcony held at one
+  end this is well on the safe side.
+- This check is apart from the ratio of the members: it does not paint the model, and Auto
+  Select does not read it.
 
 An HSS carries torsion without warping, and AISC 360-22 H3 checks it. The other curved
 members (channels and other shapes, AISI S100 and EN 1993-1-1) keep the K entered and
